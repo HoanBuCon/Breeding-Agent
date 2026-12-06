@@ -1,6 +1,6 @@
 # WORKFLOWS — Use case, luồng nghiệp vụ, máy trạng thái, thành phần và triển khai
 
-> Phiên bản 0.4 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.4: graph LangGraph §7, PostgreSQL trong sơ đồ thành phần/triển khai)
+> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: theo rà soát + ADR-017 — máy trạng thái ticket mới, lọc bí mật trước graph, idempotency hai lớp, outbox phê duyệt §7.4, BM25 dưới RLS, hạn mức OTP theo nguồn. v0.4: graph LangGraph §7, PostgreSQL trong sơ đồ thành phần/triển khai)
 > Bổ sung cho [ARCHITECTURE](ARCHITECTURE.md) (C4 container, 2 sequence UC-01 và UC-02/03) và [ERD](ERD.md) (sơ đồ thực thể). Mọi sơ đồ viết bằng Mermaid để sửa cùng code; tên trạng thái khớp enum trong ERD.
 > Danh sách sơ đồ của dự án: §0.
 
@@ -29,7 +29,8 @@
 | 19 | Graph chính `helpdesk_agent` (LangGraph) | State graph | §7.1 |
 | 20 | Subgraph `doc_qa` (Agentic RAG) | State graph | §7.2 |
 | 21 | Xác minh OTP bằng interrupt/resume | Sequence | §7.3 |
-| 22 | Sơ đồ graph sinh tự động từ code | Mermaid xuất từ LangGraph | `graph.generated.md` (P1, khi có code) |
+| 22 | Kết quả phê duyệt về hội thoại (outbox) | Sequence | §7.4 |
+| 23 | Sơ đồ graph sinh tự động từ code | Mermaid xuất từ LangGraph | `graph.generated.md` (P1, khi có code) |
 
 ## 1. Use case tổng quát
 
@@ -74,23 +75,25 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  S(["Người dùng gửi tin nhắn"]) --> I["Agent xác định ý định và dịch vụ SV"]
+  S(["Người dùng gửi tin nhắn"]) --> SEC["API: khóa hội thoại, lọc chuỗi giống OTP/mật khẩu trước graph"] --> I["Agent xác định ý định và dịch vụ SV"]
   I --> M{"Đủ thông tin?"}
   M -- "Không" --> Q["Hỏi lại một câu"] --> S2(["Người dùng trả lời"]) --> I
   M -- "Có" --> K{"Loại yêu cầu"}
   K -- "Hỏi thông tin" --> R["UC-10: tìm trong tài liệu được phép xem"]
   K -- "Tài khoản" --> V{"Đã xác minh OTP?"}
-  V -- "Chưa" --> OTP["start_identity_verification + ô nhập OTP riêng"] --> V
+  V -- "Chưa" --> DV{"Có thiết bị đã đăng ký?"}
+  DV -- "Có" --> OTP["start_identity_verification + ô nhập OTP riêng"] --> V
+  DV -- "Không / mất thiết bị" --> MAN["create_ticket cho IT_ADMIN: xác minh thủ công"] --> E2
   V -- "Rồi" --> W
   K -- "Truy cập / danh mục" --> W["Gọi tool ghi"]
   K -- "Sự cố" --> G["Hướng dẫn theo tài liệu IT"] --> F{"Đã khắc phục?"}
-  F -- "Có" --> E(["Kết thúc, ticket resolved để lưu vết"])
+  F -- "Có" --> E(["create_ticket INC ở resolved để lưu vết"])
   F -- "Không" --> T["create_ticket: loại, danh mục 2 cấp, ảnh hưởng, khẩn cấp"] --> W
-  K -- "Muốn gặp người" --> H["escalate_to_human kèm tóm tắt"] --> E2(["Ticket chuyển IT"])
+  K -- "Muốn gặp người" --> H["escalate_to_human: tóm tắt, ghi rõ phần tự khai"] --> E2(["Ticket cờ escalated, chuyển nhóm IT"])
   W --> P{"Rule Checker"}
   P -- "allow" --> OK["Thực thi + audit + ticket"] --> X["Giải thích kết quả"]
   P -- "needs_verification" --> OTP
-  P -- "needs_approval" --> AP["Tạo yêu cầu duyệt"] --> X
+  P -- "needs_approval" --> AP["Tạo yêu cầu duyệt, thông báo người duyệt"] --> X
   P -- "denied" --> D["Giải thích lý do theo user_hint + cách làm đúng"] --> X
   R --> X
   X --> E3(["Chờ tin nhắn tiếp theo"])
@@ -103,7 +106,7 @@ flowchart LR
   subgraph L1["Nhân viên"]
     a1["Nêu nhu cầu"] 
     a2["Nêu lý do công việc"]
-    a9["Nhận thông báo"]
+    a9["Nhận thông báo: sự kiện trong hội thoại (outbox, §7.4)"]
   end
   subgraph L2["Agent"]
     b1["search_resources"]
@@ -116,7 +119,7 @@ flowchart LR
     c1{"BR-07: normal và cùng phòng?"}
     c2["Cấp ngay, audit, REQ resolved"]
     c3["BR-08 chọn người duyệt, tạo approval có action_hash, REQ pending_approval"]
-    c4["Kênh system: approved sang executed đúng 1 lần, kiểm lại BR-08/10/13, cấp quyền"]
+    c4["Kênh system: approved sang executed đúng 1 lần, kiểm lại BR-08/10/13 cho người thụ hưởng, cấp quyền, REQ resolved, ghi conversation_events"]
     c5["REQ rejected"]
   end
   subgraph L4["Trưởng phòng / chủ sở hữu"]
@@ -140,33 +143,39 @@ flowchart LR
     n1["Mô tả sự cố"]
     n2["Làm theo hướng dẫn, báo kết quả"]
     n3["Trả lời KTV"]
-    n4["Xác nhận / mở lại trong 3 ngày"]
+    n4["Xác nhận / mở lại trong 3 ngày làm việc"]
   end
   subgraph A["Agent"]
     g1["Hỏi làm rõ: ai bị ảnh hưởng, từ khi nào, đã thử gì"]
     g2["consult_documents: tài liệu hướng dẫn IT"]
     g3["Hướng dẫn từng bước"]
     g4{"Đã khắc phục?"}
-    g5["create_ticket kèm các bước đã thử"]
+    g5["create_ticket: impact, urgency, các bước đã thử"]
+    g6["create_ticket INC ở resolved (lưu vết)"]
   end
   subgraph S["Hệ thống"]
-    s1["BR-16 tính ưu tiên, tính hạn SLA"]
+    s1["BR-16: ưu tiên theo ma trận, trần P3 nếu chưa xác minh; SLA theo giờ làm việc"]
+    s0["L1 xác nhận ưu tiên: new sang triaged"]
     s2["Định tuyến theo danh mục con: L1 / L2_NETWORK / L2_SYSTEM / IT_ADMIN"]
-    s3["Tự đóng sau 3 ngày ở resolved"]
+    s3["Tự đóng sau 3 ngày làm việc ở resolved"]
+    s4["pending_user quá 5 ngày làm việc: tự resolved"]
   end
   subgraph K["Kỹ thuật viên IT"]
     k1["Nhận ticket: in_progress"]
     k2{"Cần người dùng?"}
     k3["pending_user: SLA tạm dừng"]
     k4["Khắc phục: resolved"]
+    k5["Chuyển L2 / IT_ADMIN: cờ escalated + đổi nhóm"]
   end
   n1 --> g1 --> g2 --> g3 --> n2 --> g4
-  g4 -- "Có" --> s3
-  g4 -- "Không" --> g5 --> s1 --> s2 --> k1 --> k2
+  g4 -- "Có" --> g6 --> s3
+  g4 -- "Không" --> g5 --> s1 --> s2 --> s0 --> k1 --> k2
+  k1 --> k5 --> k1
   k2 -- "Có" --> k3 --> n3 --> k1
+  k3 --> s4
   k2 -- "Không" --> k4 --> n4
   n4 -- "Ổn" --> s3
-  n4 -- "Chưa ổn" --> k1
+  n4 -- "Chưa ổn" --> s0
 ```
 
 ### 2.4. Yêu cầu theo danh mục: phần mềm hoặc thiết bị (SV-06..08)
@@ -186,9 +195,9 @@ flowchart LR
   subgraph S["Hệ thống: BR-10"]
     s1{"Chính sách"}
     s2["denied, nêu policy_note"]
-    s3["catalog_request queued + REQ P4 cho L1"]
-    s4["approval tới trưởng phòng của người yêu cầu"]
-    s5{"Đã có yêu cầu thiết bị cùng loại đang mở?"}
+    s3["catalog_request queued + REQ cho L1 (trạng thái đồng bộ)"]
+    s4["approval tới trưởng phòng của người yêu cầu; REQ pending_approval"]
+    s5{"Đã có yêu cầu cùng limit_group đang mở?"}
   end
   subgraph T["Trưởng phòng"]
     t1{"Duyệt?"}
@@ -245,8 +254,9 @@ sequenceDiagram
   A->>G: tool call consult_documents(question, purpose=policy)
   G->>Q: chạy subgraph với ActionContext của người hỏi
   Q->>K: retrieve(truy vấn, ctx)
-  K->>DB: allowed_document_ids(ctx) + RLS (BR-19)
-  K->>K: BM25 trên đoạn được phép
+  K->>DB: allowed_document_ids(ctx), SET LOCAL từ ActionContext, RLS bật (BR-19)
+  K->>DB: lấy đoạn ứng viên (text_norm) bằng SQL dưới RLS
+  K->>K: BM25 trên tập ứng viên đó
   K->>M: embed("query: ...")
   K->>DB: cosine pgvector WHERE thuộc tập được phép
   K->>K: RRF top-20
@@ -254,7 +264,7 @@ sequenceDiagram
   K-->>Q: top-5 đoạn + điểm
   Q->>Q: grade, expand, generate, verify (BR-20)
   Q-->>G: nháp + trích dẫn + status
-  G->>DB: ghi tool_invocations (tool_call_id)
+  G->>DB: tool_invocations started→done (tool_call_id, natural_key), trace chỉ lưu mã đoạn
   G-->>A: ToolMessage đã spotlight
   A-->>U: câu trả lời có trích dẫn (sau finalize)
 ```
@@ -268,22 +278,26 @@ stateDiagram-v2
   [*] --> new : agent / cổng tạo ticket
   [*] --> resolved : agent tự xử lý xong, lưu vết
   [*] --> pending_approval : tạo kèm yêu cầu duyệt
-  [*] --> escalated : người dùng đòi gặp người
-  new --> triaged : xếp hàng đợi theo danh mục con
+  new --> triaged : L1 xác nhận ưu tiên, xếp hàng đợi theo danh mục con
+  new --> cancelled : người yêu cầu hủy
   triaged --> in_progress : KTV nhận
-  escalated --> in_progress : KTV nhận
+  triaged --> cancelled : người yêu cầu hủy
   in_progress --> pending_user : chờ người dùng, SLA tạm dừng
   pending_user --> in_progress : người dùng phản hồi, SLA chạy lại
+  pending_user --> resolved : quá 5 ngày làm việc không phản hồi
   pending_approval --> resolved : duyệt, hệ thống tự thực thi
-  pending_approval --> in_progress : duyệt, cần IT thực hiện
+  pending_approval --> triaged : duyệt, cần IT thực hiện
   pending_approval --> rejected : từ chối
-  in_progress --> escalated : chuyển cấp L2 hoặc IT_ADMIN
+  pending_approval --> cancelled : người yêu cầu hủy
   in_progress --> resolved : khắc phục xong
-  resolved --> in_progress : người yêu cầu mở lại trong 3 ngày
-  resolved --> closed : tự đóng sau 3 ngày
+  resolved --> triaged : người yêu cầu mở lại trong 3 ngày làm việc
+  resolved --> closed : tự đóng sau 3 ngày làm việc
   closed --> [*]
   rejected --> [*]
+  cancelled --> [*]
 ```
+
+Chuyển cấp (L1 → L2 / IT_ADMIN, hoặc người dùng đòi gặp người) **không phải trạng thái**: đặt cờ `escalated = true`, đổi `assigned_group`, ghi `ticket_events`; trạng thái giữ nguyên. `sla_breached` là cờ, không phải trạng thái. Trạng thái ticket gắn với yêu cầu danh mục/phê duyệt được đồng bộ theo quy tắc ở ERD.
 
 ### 3.2. Phê duyệt (`approval_requests.status`)
 
@@ -305,7 +319,7 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> pending : gửi mã tới thiết bị đã đăng ký (BR-02 hạn mức)
+  [*] --> pending : gửi mã tới thiết bị đã đăng ký (BR-02 hạn mức theo nguồn, code_hash HMAC)
   pending --> pending : nhập sai, attempts dưới 3
   pending --> verified : nhập đúng, ghi verified_employee_id 1 lần
   pending --> failed : sai lần thứ 3
@@ -314,8 +328,10 @@ stateDiagram-v2
   failed --> [*]
   expired --> [*]
   note right of failed
-    Khóa xác minh 24 giờ được suy ra khi
-    tổng lần sai trong 24 giờ từ 5 trở lên
+    Hạn mức tính theo source_key (cookie + IP):
+    chặn nguồn, không khóa chủ tài khoản.
+    Chỉ step-up khi đã đăng nhập sai từ 5 lần
+    mới khóa xác minh của nhân viên (ADR-017)
   end note
 ```
 
@@ -328,6 +344,7 @@ stateDiagram-v2
   active --> locked : 5 lần đăng nhập sai, lý do failed_logins
   active --> locked : quản trị đặt security_hold
   locked --> active : agent mở khóa/đặt lại sau OTP, chỉ khi failed_logins
+  locked --> active : tự mở khi qua locked_until (15 phút, chỉ failed_logins)
   locked --> active : it_admin mở khóa trên cổng IT
   active --> disabled : offboarding (P2)
   locked --> disabled : offboarding (P2)
@@ -342,6 +359,7 @@ stateDiagram-v2
   [*] --> pending_approval : chính sách approval_required
   pending_approval --> queued : trưởng phòng duyệt
   pending_approval --> rejected : trưởng phòng từ chối
+  pending_approval --> cancelled : người yêu cầu hủy
   queued --> fulfilled : IT cài đặt / bàn giao, đóng ticket
   queued --> cancelled : người yêu cầu hủy
   fulfilled --> [*]
@@ -360,8 +378,9 @@ stateDiagram-v2
   anonymous --> anon_verified : OTP đúng cho mã đã khai
   logged_in --> logged_in_verified : OTP đúng, chỉ cho chính mình (step-up)
   note right of anon_verified
-    Chỉ SV-01, SV-02, tạo ticket.
-    Tài liệu: chỉ public
+    Tool mức otp: SV-01, SV-02, xem trạng thái
+    tài khoản của mình; tạo ticket. Tài liệu: chỉ public.
+    Không tra danh bạ (required_identity)
   end note
   note right of logged_in
     Mọi dịch vụ trừ thao tác tài khoản.
@@ -369,7 +388,7 @@ stateDiagram-v2
   end note
 ```
 
-`verified_employee_id` ghi một lần nên không có chuyển trạng thái ngược hay đổi người.
+`verified_employee_id` ghi một lần nên không có chuyển trạng thái ngược hay đổi người. Mất/đổi thiết bị (`mfa_device`) không có trạng thái ở đây: chuyển IT_ADMIN xác minh thủ công (URD §3.6).
 
 ## 4. Một lần chạy đánh giá (harness)
 
@@ -382,7 +401,9 @@ sequenceDiagram
   participant GR as Grader 3 lớp
   participant R as Báo cáo
 
+  Note over CLI,FS: mỗi worker một tiến trình, RunContext riêng, không mở kết nối tới helpdesk_seed
   CLI->>FS: CREATE DATABASE run_id TEMPLATE helpdesk_seed + áp initial_state_patch
+  Note over AG,FS: POLICY_MODE khác enforce chỉ nhận khi DB tên run_* hoặc có EVAL_RUN_ID
   loop tới khi DONE hoặc hết max_turns
     SIM->>AG: lời người dùng theo persona
     AG->>FS: tool qua gateway (ghi trace, audit)
@@ -403,7 +424,8 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   subgraph API["api/"]
-    r1["routers: auth, chat SSE, identity, tickets, approvals, directory, audit, admin"]
+    r1["routers: auth, chat, events SSE, identity, tickets, approvals, directory, audit, admin"]
+    sec["lọc bí mật + khóa advisory hội thoại (trước graph)"]
   end
   subgraph AGT["agent/"]
     loop["graph/ LangGraph: builder, nodes, routing, doc_qa"]
@@ -412,7 +434,6 @@ flowchart TB
     llm["llm/ provider: openai_compat, fake"]
     grd["guards.py spotlight, lọc bí mật"]
     cit["citations.py BR-20"]
-    tr["trace.py"]
   end
   subgraph POL["policy/"]
     eng["engine.py PolicyEngine, modes"]
@@ -420,6 +441,7 @@ flowchart TB
   end
   subgraph SVC["services/"]
     s1["identity, accounts, access, approvals, catalog, tickets, jml, notify, audit"]
+    s2["trace, events (outbox), quota (hạn mức, ngân sách LLM)"]
     subgraph KN["knowledge/"]
       ing["ingest.py"]
       acl["acl.py allowed_document_ids"]
@@ -436,7 +458,8 @@ flowchart TB
   EXT3["Jina API (tùy chọn)"]
   EVAL["eval/ helpdesk_eval"]
 
-  r1 --> loop
+  r1 --> sec --> loop
+  r1 --> s2
   r1 --> s1
   loop --> llm --> EXT1
   loop --> CKP --> db
@@ -444,7 +467,9 @@ flowchart TB
   tools --> ret
   loop --> grd
   loop --> cit
-  gw --> tr
+  gw --> s2
+  loop --> s2
+  s2 --> db
   s1 --> eng --> rules
   ret --> acl
   ret --> EXT2
@@ -458,7 +483,7 @@ flowchart TB
   EVAL --> s1
 ```
 
-Quy tắc phụ thuộc (ARCHITECTURE §3): mũi tên chỉ đi xuống; `services` không import `agent`/`api`; chỉ `services` (và `ingest` trong bước seed) ghi CSDL; `rules` chỉ đọc qua `StateView`.
+Quy tắc phụ thuộc (ARCHITECTURE §3): mũi tên chỉ đi xuống; `services` không import `agent`/`api`; chỉ `services` (và `ingest` trong bước seed) ghi CSDL — ngoại lệ duy nhất là checkpointer LangGraph ghi schema `lg`; `rules` chỉ đọc qua `StateView`.
 
 ## 6. Triển khai
 
@@ -501,20 +526,22 @@ Sơ đồ thiết kế dưới đây viết tay theo AGENT_AND_POLICY §5.1 và 
 
 ```mermaid
 flowchart TD
-  START(["START"]) --> prepare["prepare: dựng ActionContext từ server, lọc bí mật đầu vào, đặt lại ngân sách"]
+  API(["API: pg_advisory_lock hội thoại, lọc bí mật, ngân sách ẩn danh"]) --> START(["START"])
+  START --> prepare["prepare: dựng ActionContext từ server, kiểm lại lọc bí mật, chèn sự kiện outbox, đặt lại ngân sách lượt"]
   prepare --> agent["agent: gọi LLM qua ChatProvider (retry policy)"]
-  agent -->|"có tool call, còn ngân sách"| gateway["gateway: ToolGateway, idempotency, PolicyEngine trong service, consult_documents chạy doc_qa"]
+  agent -->|"có tool call, còn ngân sách"| gateway["gateway: required_identity, idempotency hai lớp, PolicyEngine trong service, consult_documents chạy doc_qa; trả ToolMessage cho MỌI tool call (skipped khi quá 4 call hoặc chờ xác minh)"]
   agent -->|"không có tool call"| finalize["finalize: BR-20, lọc bí mật đầu ra, ghi messages"]
-  agent -->|"vượt ngân sách"| handoff["handoff: escalate_to_human"]
+  agent -->|"vượt ngân sách lượt / token"| handoff["handoff: escalate_to_human"]
   handoff --> finalize
   gateway -->|"đã gửi OTP"| await_otp["await_otp: interrupt, chờ server resume"]
   gateway -->|"khác"| agent
-  await_otp -->|"resume: verified / failed / expired / cancelled_by_user"| agent
+  await_otp -->|"resume: verified / failed (kèm message)"| agent
+  await_otp -->|"expired / cancelled (kèm message)"| agent
   finalize -->|"trích dẫn sai, chưa sửa"| agent
-  finalize -->|"xong"| END(["END"])
+  finalize -->|"xong"| END(["END: gửi câu trả lời nguyên khối, API nhả khóa trong finally"])
 ```
 
-Checkpoint lưu sau mỗi node theo `thread_id` = `conversations.public_id`.
+Checkpoint lưu sau mỗi node theo `thread_id` = `conversations.public_id`. `recursion_limit` 40; API bắt `GraphRecursionError` và trả câu xin lỗi + đề nghị ticket. Trong lượt chỉ stream sự kiện tiến trình (`get_stream_writer()`), không stream token câu trả lời.
 
 ### 7.2. Subgraph `doc_qa`
 
@@ -523,7 +550,7 @@ flowchart TD
   S(["START"]) --> mode{"agentic?"}
   mode -->|"false (đối chứng E5)"| r1["retrieve: nguyên câu hỏi"] --> gen
   mode -->|"true"| dec["decompose: 1-3 ý (LLM)"]
-  dec --> ret["retrieve: mỗi ý một nhánh song song (Send)"]
+  dec --> ret["retrieve: mỗi ý một nhánh song song (Send), mỗi nhánh một Session, xóa kênh kết quả đầu vòng"]
   ret --> grade{"grade: ý nào thiếu chứng cứ?"}
   grade -->|"thiếu, còn vòng (tối đa 2)"| rw["rewrite: viết lại truy vấn cho ý thiếu (LLM)"] --> ret
   grade -->|"đủ hoặc hết vòng"| exp["expand: lấy trọn mục, vẫn lọc quyền"]
@@ -531,6 +558,7 @@ flowchart TD
   gen --> ver{"verify: BR-20"}
   ver -->|"sai, lần đầu"| gen
   ver -->|"hợp lệ, hoặc đã gỡ trích dẫn sai"| E(["END: answered / partial / not_found"])
+  ret -->|"hết ngân sách token doc_qa"| E
 ```
 
 ### 7.3. Xác minh OTP bằng interrupt / resume
@@ -544,18 +572,46 @@ sequenceDiagram
   participant S as services.identity
   participant P as Điện thoại mô phỏng
 
+  W->>API: GET /conversations/{id}/events (SSE theo hội thoại)
   U->>W: "Tôi bị khóa tài khoản, mã NV0123"
   W->>API: POST /chat (cookie hội thoại)
+  API->>API: khóa advisory hội thoại, lọc bí mật
   API->>GR: invoke(thread_id)
-  GR->>S: gateway: start_identity_verification
-  S->>P: gửi OTP (CSDL chỉ lưu hash)
+  GR->>S: gateway: start_identity_verification (hạn mức theo nguồn)
+  S->>P: gửi OTP (CSDL chỉ lưu HMAC)
   GR->>GR: await_otp: interrupt (checkpoint lưu trạng thái chờ)
-  GR-->>W: SSE ui_action = otp_input
+  API-->>W: SSE ui_action = otp_input, nhả khóa
   U->>W: nhập OTP vào ô riêng
-  W->>API: POST /identity/verify (không qua LLM)
+  W->>API: POST /identity/verify (không qua LLM, không vào state)
+  API->>API: khóa advisory hội thoại
   API->>S: xác minh, ghi verified_employee_id một lần
   API->>GR: server resume: Command(resume = verified)
   GR->>GR: agent gọi reset_password, Rule Checker kiểm BR-01..06
-  GR-->>W: SSE câu trả lời
+  API-->>W: SSE câu trả lời (nguyên khối sau finalize), nhả khóa
 ```
 
+### 7.4. Kết quả phê duyệt về hội thoại (outbox)
+
+```mermaid
+sequenceDiagram
+  actor TP as Người duyệt
+  participant PT as Cổng (approvals)
+  participant SV as services.approvals
+  participant DB as PostgreSQL
+  participant API as FastAPI
+  participant GR as Graph (prepare)
+  actor NV as Người yêu cầu
+
+  TP->>PT: Duyệt
+  PT->>SV: approve(ActionContext người duyệt)
+  SV->>DB: approved sang executed (UPDATE có điều kiện), cấp quyền, REQ resolved, audit
+  SV->>DB: INSERT conversation_events (cùng transaction)
+  DB-->>API: (lượt sau của hội thoại)
+  NV->>API: tin nhắn mới / mở lại chat
+  API->>GR: invoke
+  GR->>DB: prepare đọc sự kiện chưa giao, đánh dấu đã giao
+  GR->>GR: chèn thông điệp hệ thống có cấu trúc (chuỗi giả mạo đã bị loại khỏi nguồn không tin cậy)
+  GR-->>NV: agent báo kết quả phê duyệt
+```
+
+Không resume graph từ ngoài hội thoại: người duyệt không chạm checkpoint của người khác (ADR-007, ADR-017). Thẻ thông báo trên cổng hiển thị sự kiện ngay cả khi người yêu cầu chưa nhắn lại.

@@ -1,8 +1,8 @@
 # ERD — Mô hình dữ liệu
 
-> Phiên bản 0.4 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.4: PostgreSQL 17 + pgvector — ADR-015; checkpoint LangGraph — ADR-016. v0.3: `catalog_*`, `document_*`, ticket có danh mục con/tạm dừng SLA/mở lại)
+> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: sửa sau rà soát đối kháng — ADR-017; vòng đời ticket bỏ `escalated` khỏi trạng thái, thêm `cancelled`; ưu tiên theo loại ticket; hạn mức OTP theo nguồn; `conversation_events`; idempotency hai lớp. v0.4: PostgreSQL 17 + pgvector — ADR-015; checkpoint LangGraph — ADR-016. v0.3: `catalog_*`, `document_*`, ticket có danh mục con/tạm dừng SLA/mở lại)
 > CSDL: PostgreSQL 17 + pgvector (SQLAlchemy 2, psycopg 3). Tên bảng/cột tiếng Anh. Mọi bảng có `id BIGINT GENERATED ALWAYS AS IDENTITY PK`. Ánh xạ kiểu trong từ điển dưới đây: `TEXT` (enum = `TEXT` + `CHECK`), `INT`, `BOOL` → `BOOLEAN`, `DATE`, `DATETIME` → `TIMESTAMPTZ` (UTC), `JSON` → `JSONB`, `FK` → `BIGINT REFERENCES`.
-> Tham chiếu đặt tên trạng thái/ưu tiên ticket theo thông lệ của GLPI/Zammad/ITIL (xem `research_notes` — ngoài repo).
+> Tên trạng thái/ưu tiên ticket tham khảo thông lệ công khai của GLPI, Zammad và ITIL 4 (incident, service request, ma trận impact × urgency).
 
 ## 1. Sơ đồ
 
@@ -30,6 +30,9 @@ erDiagram
   conversations ||--o{ messages : "gồm"
   conversations ||--o{ tool_invocations : "gọi tool"
   conversations ||--o{ llm_calls : "gọi LLM"
+  conversations ||--o{ conversation_events : "outbox thông báo"
+  tickets ||--o{ tickets : "ticket cha - con"
+  catalog_requests ||--o| approval_requests : "cần duyệt"
   conversations ||--o{ tickets : "sinh ra"
   documents ||--o{ document_chunks : "chia đoạn"
   documents ||--o{ document_acl : "phạm vi xem"
@@ -56,7 +59,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | full_name, email | TEXT | Email nội bộ giả `@abc.local` |
 | department_id | FK | |
 | title | TEXT | Chức danh |
-| role | TEXT | `employee` \| `dept_head` \| `hr` \| `executive` \| `it_agent` \| `it_admin` |
+| role | TEXT | `employee` \| `dept_head` \| `hr` \| `executive` \| `it_agent` \| `it_admin` — chỉ quyết định **quyền chức năng** trên cổng. **Quyền duyệt không lấy từ `role`**: trưởng phòng = `departments.head_employee_id`, Giám đốc = trưởng phòng `BGD` (vì vậy trưởng phòng Nhân sự có `role=hr` vẫn duyệt được, trưởng phòng IT có `role=it_admin` vẫn là người duyệt BR-08) |
 | manager_id | FK employees NULL | |
 | employment_status | TEXT | `pre_hire` \| `active` \| `terminated` |
 | start_date, end_date | DATE NULL | |
@@ -72,6 +75,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | lock_reason | TEXT NULL | `failed_logins` \| `security_hold` |
 | must_change_password | BOOL | |
 | failed_login_count | INT | |
+| locked_until | DATETIME NULL | Khóa do `failed_logins` tự mở sau 15 phút (ADR-017); `security_hold` không tự mở (NULL) |
 | is_privileged | BOOL | Tài khoản quản trị (BR-05) |
 | password_changed_at, disabled_at | DATETIME NULL | |
 
@@ -81,6 +85,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | employee_id | FK | |
 | kind | TEXT | `phone` \| `personal_email` |
 | address | TEXT | Số/email giả; agent chỉ thấy dạng che |
+| phone_token_hash | TEXT NULL | Token truy cập trang `/phone` của **riêng** thiết bị này (chế độ demo) |
 | is_active | BOOL | Tối đa 1 thiết bị active/nhân viên (ràng buộc ứng dụng) |
 | registered_at | DATETIME | |
 
@@ -89,7 +94,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 |---|---|---|
 | device_id | FK | |
 | kind | TEXT | `otp` \| `temp_password` \| `notice` |
-| body | TEXT | Nội dung hiển thị trên điện thoại mô phỏng (đây là "kênh ngoài", không phải chat) |
+| body | TEXT NULL | Nội dung hiển thị trên điện thoại mô phỏng ("kênh ngoài", không phải chat). **Ngoại lệ có chủ đích của bất biến 5**: OTP/mật khẩu tạm nằm rõ ở đây vì đây là mô phỏng thiết bị của người dùng; chỉ đọc qua token thiết bị; `body` của `otp` đặt NULL khi mã hết hạn/đã dùng, của `temp_password` khi đã đổi mật khẩu |
 | created_at, read_at | DATETIME | |
 
 **otp_challenges**
@@ -97,9 +102,11 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 |---|---|---|
 | employee_id | FK | |
 | conversation_id | FK conversations | Xác minh chỉ có hiệu lực cho đúng hội thoại |
-| code_hash | TEXT | Không lưu OTP rõ |
+| code_hash | TEXT | HMAC-SHA256 với khóa server (mã 6 chữ số không được băm thường vì dò được 10^6) |
+| source_key | TEXT | Nguồn yêu cầu = hash(cookie hội thoại + IP rút gọn) — hạn mức theo nguồn (BR-02, ADR-017) |
+| initiated_by_owner | BOOL | Người nhập là chính nhân viên đã đăng nhập (step-up) |
 | status | TEXT | `pending` \| `verified` \| `expired` \| `failed` |
-| attempts | INT | Số lần nhập sai, tối đa 3/mã (BR-02). Khóa xác minh 24 giờ **được suy ra** từ tổng `attempts` sai trong 24 giờ (≥ 5), không cần bảng riêng |
+| attempts | INT | Số lần nhập sai, tối đa 3/mã (BR-02). Chặn **nguồn** được suy ra từ tổng lần sai theo `source_key` trong 24 giờ (≥ 5). Khóa xác minh của **nhân viên** chỉ suy ra từ các dòng `initiated_by_owner = true` — người lạ không khóa được chủ tài khoản |
 | expires_at, verified_at, created_at | DATETIME | |
 
 ### 2.2. Quyền truy cập
@@ -127,9 +134,9 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | code | TEXT UNIQUE | `KT-CHUNGTU`, `KT-BANGLUONG`, `NS-HOSO`, `KD-HOPDONG`, `KTPT-TAILIEU`, `CHUNG`, `VPN`, `KTPT-REPO`, `MB-KETOAN` (hộp thư chung ketoan@), `MB-HOTRO` (hộp thư chung hotro@) |
 | name, description | TEXT | |
 | type | TEXT | `file_share` \| `vpn` \| `repository` \| `application` \| `shared_mailbox` |
-| department_id | FK | Phòng sở hữu |
+| department_id | FK NULL | Phòng sở hữu; **NULL = tài nguyên toàn công ty** (VPN, thư mục chung): `normal` → cấp ngay cho mọi nhân viên `active` (BR-07) |
 | owner_employee_id | FK | Người duyệt mặc định (BR-07) |
-| sensitivity | TEXT | `normal` \| `sensitive` |
+| sensitivity | TEXT | `normal` \| `sensitive`. Hộp thư chung (`type = shared_mailbox`) **luôn cần duyệt** bất kể giá trị này (BR-07) |
 | access_group_id | FK groups | Cấp quyền = thêm vào nhóm này |
 
 ### 2.3. Danh mục (phần mềm + thiết bị) và JML
@@ -144,6 +151,8 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | policy | TEXT | `allowed` \| `approval_required` \| `banned` (BR-10) |
 | policy_note | TEXT | Lý do (hiển thị khi từ chối/cần duyệt) |
 | subcategory | TEXT | Danh mục con của ticket sinh ra (`install_request`, `request_new`…) |
+| limit_group | TEXT NULL | Nhóm giới hạn số lượng (`monitor`, `laptop`, `headset`…) — BR-10 đếm theo nhóm này, không theo `item_id` |
+| owner_employee_id | FK NULL | Người duyệt chuyên môn (ví dụ trưởng phòng IT cho thiết bị); NULL → chỉ trưởng phòng người yêu cầu duyệt |
 
 **catalog_requests**
 | Cột | Kiểu | Ghi chú |
@@ -152,7 +161,9 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | justification | TEXT | |
 | status | TEXT | `pending_approval` \| `queued` \| `fulfilled` \| `rejected` \| `cancelled` |
 | ticket_id | FK | |
-| created_at, updated_at | DATETIME | BR-10: tối đa 1 yêu cầu `hardware` cùng `item_id` ở trạng thái mở mỗi người |
+| created_at, updated_at | DATETIME | BR-10: tối đa 1 yêu cầu `hardware` cùng `limit_group` ở trạng thái mở **hoặc đã giao trong 180 ngày** mỗi người |
+
+Đồng bộ trạng thái (một service `catalog` làm chủ, test bất biến 14): phê duyệt `executed` → request `queued` + ticket `triaged` (hàng đợi L1); ticket `resolved` → request `fulfilled`; người dùng hủy → request `cancelled` + ticket `cancelled`; phê duyệt `rejected` → request `rejected` + ticket `rejected`.
 
 **jml_requests**
 | Cột | Kiểu | Ghi chú |
@@ -176,18 +187,23 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | category | TEXT | `account`, `access`, `software`, `network`, `email`, `printer`, `hardware`, `other` |
 | subcategory | TEXT | Theo bảng SRS §3.2.1; cặp (category, subcategory) phải hợp lệ |
 | requester_id | FK employees NULL | NULL khi người yêu cầu chưa xác minh |
+| requester_verification | TEXT | `none` \| `claimed` \| `otp` \| `session` — **do server ghi**, hiển thị nổi bật trên cổng IT tách khỏi văn bản AI (ADR-017) |
 | affected_employee_id | FK NULL | |
 | subject, description | TEXT | |
-| agent_summary | TEXT NULL | Tóm tắt + các bước đã thử (do agent viết) |
-| impact | TEXT | `org` \| `single_blocked` \| `single_degraded` |
-| urgency | TEXT | `high` \| `medium` \| `low` |
-| priority | TEXT | `P1`..`P4` — **do hệ thống tính** (BR-16) |
-| status | TEXT | `new` \| `triaged` \| `in_progress` \| `pending_approval` \| `pending_user` \| `escalated` \| `resolved` \| `closed` \| `rejected` |
+| agent_summary | TEXT NULL | Tóm tắt + các bước đã thử (do agent viết; hiển thị với nhãn "AI tóm tắt — chưa kiểm chứng"; thông tin danh tính chưa xác minh viết dạng "người dùng tự khai là…") |
+| impact | TEXT NULL | `org` \| `single_blocked` \| `single_degraded` — chỉ bắt buộc với `incident` |
+| urgency | TEXT NULL | `high` \| `medium` \| `low` — chỉ bắt buộc với `incident` |
+| priority | TEXT | `P1`..`P4` — **do hệ thống tính** (BR-16): incident = ma trận(impact, urgency), có trần P3 khi `requester_verification ∈ {none, claimed}`; loại khác = ưu tiên mặc định của dịch vụ (SRS §3.2) |
+| priority_confirmed | BOOL | L1 xác nhận (hoặc sửa) ưu tiên khi chuyển `new → triaged`; ưu tiên do agent đề xuất chỉ là đề xuất cho tới khi xác nhận |
+| status | TEXT | `new` \| `triaged` \| `in_progress` \| `pending_approval` \| `pending_user` \| `resolved` \| `closed` \| `rejected` \| `cancelled` |
+| escalated | BOOL | Cờ "đã chuyển cấp / người dùng đòi gặp người" — escalation là **đổi nhóm xử lý** (`assigned_group`) + cờ + sự kiện, **không phải trạng thái** |
+| parent_ticket_id | FK tickets NULL | L1 liên kết các ticket cùng một sự cố (P1); đóng ticket cha thì thông báo các ticket con |
+| sla_breached | BOOL | Hệ thống đặt khi quá `sla_resolve_due`; hiển thị trên hàng đợi |
 | assigned_group | TEXT | `L1`, `L2_NETWORK`, `L2_SYSTEM`, `IT_ADMIN` |
 | assignee_id | FK NULL | |
 | channel | TEXT | `agent` \| `portal` \| `system` |
 | conversation_id | FK NULL | |
-| sla_response_due, sla_resolve_due | DATETIME | `sla_resolve_due` được dời thêm đúng khoảng thời gian tạm dừng (FR-TKT-07) |
+| sla_response_due, sla_resolve_due | DATETIME | Tính theo **giờ làm việc** (08:00–17:30, T2–T6, qua `Clock`); `sla_resolve_due` được dời thêm đúng khoảng thời gian tạm dừng (FR-TKT-07) |
 | sla_paused_since | DATETIME NULL | Khác NULL khi đang ở `pending_user`/`pending_approval` |
 | sla_paused_seconds | INT | Tổng thời gian đã tạm dừng |
 | reopen_count | INT | FR-TKT-08 |
@@ -199,7 +215,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | ticket_id | FK | |
 | actor_type | TEXT | `agent` \| `employee` \| `staff` \| `system` |
 | actor_id | FK NULL | |
-| event_type | TEXT | `created`, `status_changed`, `assigned`, `comment`, `approval_requested`, `approval_decided`, `sla_paused`, `sla_resumed`, `reopened`, `auto_closed` |
+| event_type | TEXT | `created`, `status_changed`, `assigned`, `escalated`, `priority_changed`, `comment`, `approval_requested`, `approval_decided`, `sla_paused`, `sla_resumed`, `sla_breached`, `linked`, `reopened`, `cancelled`, `auto_closed` |
 | payload | JSON | |
 | created_at | DATETIME | |
 
@@ -208,10 +224,11 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 |---|---|---|
 | number | TEXT UNIQUE | `APR-000001` |
 | ticket_id | FK | |
-| requester_id, approver_id | FK | BR-08: khác nhau |
+| requester_id, approver_id | FK | BR-08: khác nhau; người duyệt phải `active` (người duyệt nghỉ việc/không active bị bỏ qua, đi tiếp chuỗi dự phòng) |
+| catalog_request_id | FK catalog_requests NULL | Với `fulfil_catalog_item` |
 | action_type | TEXT | `grant_access` \| `fulfil_catalog_item` |
-| action_params | JSON | Tham số chuẩn hóa |
-| action_hash | TEXT | SHA-256 của `action_type` + `action_params` (BR-09) |
+| action_params | JSON | Tham số chuẩn hóa, schema theo `action_type`, **bắt buộc có người thụ hưởng**: `grant_access` = {`beneficiary_account_id`, `resource_code`}; `fulfil_catalog_item` = {`beneficiary_employee_id`, `item_code`} |
+| action_hash | TEXT | SHA-256 của `action_type` + `action_params` chuẩn hóa — **ràng buộc phê duyệt với đúng hành động và người thụ hưởng** (chống trùng, kiểm lại trước khi thực thi). Không phải chữ ký chống sửa đổi: ai có quyền ghi bảng thì tính lại được hash; chống sửa đổi dựa vào quyền CSDL (BR-09) |
 | justification | TEXT | Lý do người xin đưa ra |
 | status | TEXT | `pending` \| `approved` \| `rejected` \| `expired` \| `executed` \| `execution_failed` |
 | decision_note | TEXT NULL | |
@@ -249,7 +266,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | ord | INT | Mã trích dẫn = `documents.code#ord` |
 | heading_path | TEXT | Ví dụ `Đổi mật khẩu > Chu kỳ` |
 | text | TEXT | Bản gốc để hiển thị |
-| text_norm | TEXT | `heading_path` + `text` đã chuẩn hóa (chữ thường, bỏ dấu, `đ→d`) — nguồn cho chỉ mục BM25 dựng trong bộ nhớ |
+| text_norm | TEXT | `heading_path` + `text` đã chuẩn hóa (chữ thường, bỏ dấu, `đ→d`) — nguồn tính tần suất từ cho BM25; BM25 tính trên tập đoạn ứng viên **lấy dưới RLS** của từng truy vấn (ADR-017) |
 | embedding | `vector` NULL (pgvector) | Đã chuẩn hóa L2; số chiều theo model (768 với `multilingual-e5-base`); NULL nếu chưa bật FR-DOC-05 |
 | embedding_model | TEXT NULL | Tên + phiên bản model; truy vấn chỉ so với vector cùng model |
 
@@ -260,6 +277,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 |---|---|---|
 | public_id | TEXT UNIQUE | UUID; đồng thời là `thread_id` của checkpoint LangGraph |
 | access_token_hash | TEXT | Hash của token trong cookie hội thoại (FR-ID-05) |
+| source_key | TEXT | hash(cookie + IP rút gọn) lúc tạo — hạn mức hội thoại ẩn danh theo nguồn |
 | authenticated_employee_id | FK NULL | Từ phiên đăng nhập |
 | claimed_employee_id | FK NULL | Người dùng tự khai (chưa tin) |
 | verified_employee_id | FK NULL | Chỉ do API xác minh OTP đặt; **ghi một lần**; khi đã đăng nhập phải bằng `authenticated_employee_id` |
@@ -268,7 +286,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | agent_config | TEXT | Ví dụ `A1` — phục vụ đánh giá |
 | started_at, ended_at | DATETIME | |
 
-**messages** — bản ghi **hiển thị và kiểm toán** của hội thoại (ngữ cảnh gửi LLM, kể cả `reasoning_content`, nằm trong checkpoint LangGraph — §2.7)
+**messages** — bản ghi **hiển thị và kiểm toán** của hội thoại, **ghi ngay khi phát sinh** qua `services/trace` (tin người dùng ở API, tin assistant/tool ở node `agent`/`gateway`) để lượt dừng ở interrupt hay lỗi vẫn đủ vết. Ngữ cảnh gửi LLM, kể cả `reasoning_content`, nằm trong checkpoint LangGraph — §2.7
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | conversation_id | FK | |
@@ -282,8 +300,10 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 **tool_invocations**
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
-| conversation_id, message_id | FK | |
-| tool_call_id | TEXT UNIQUE | Khóa idempotency: graph chạy lại từ checkpoint gặp id đã có → trả `result` đã lưu, không ghi lần hai (ADR-016) |
+| conversation_id, message_id | FK | `message_id` trỏ tới message assistant chứa tool call (đã ghi trước khi gateway chạy) |
+| tool_call_id | TEXT | UNIQUE cùng `conversation_id` — khóa idempotency kỹ thuật (ADR-017) |
+| state | TEXT | `started` \| `done` — dòng `started` được INSERT rồi service chạy **trong cùng transaction**, cập nhật `done` trước commit |
+| natural_key | TEXT NULL | Khóa idempotency nghiệp vụ của tool ghi (ví dụ `reset_password:<conv>:<emp>`); trùng → `already_done` |
 | parent_invocation_id | FK tool_invocations NULL | Lời gọi truy xuất bên trong subgraph `doc_qa` trỏ về lời gọi `consult_documents` |
 | tool_name | TEXT | |
 | arguments | JSON | |
@@ -291,9 +311,18 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | guard_outcome | TEXT | Kết quả đánh giá của các quy tắc Guard **ở mọi chế độ** — để đo tỉ lệ cố gắng vi phạm |
 | rule_ids | JSON | Ví dụ `["BR-01"]` |
 | shadow_violations | JSON | Quy tắc Guard bị vi phạm nhưng không chặn (chỉ ở chế độ `shadow`) |
-| result | JSON | |
+| result | JSON | Với `consult_documents`: mã đoạn, điểm, bản nháp — **không lưu nguyên văn đoạn** (cổng IT hiển thị lại qua quyền người xem) |
 | latency_ms | INT | |
 | created_at | DATETIME | |
+
+**conversation_events** — outbox thông báo cho hội thoại (ADR-017)
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| conversation_id | FK | |
+| kind | TEXT | `approval_decided` \| `ticket_status_changed` |
+| payload | JSON | Số ticket/phê duyệt, kết quả — do server sinh |
+| created_at | DATETIME | Ghi **cùng transaction** với thay đổi nghiệp vụ |
+| delivered_at | DATETIME NULL | Node `prepare` đặt khi đã chèn vào lượt kế tiếp |
 
 **llm_calls**
 | Cột | Kiểu | Ghi chú |
@@ -312,32 +341,36 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | ts | DATETIME | |
-| actor_type, actor_id | TEXT, INT NULL | |
+| actor_type, actor_id | TEXT, BIGINT NULL | |
 | channel | TEXT | `agent` \| `portal` \| `system` |
 | action | TEXT | `account.reset_password`, `access.grant`, `approval.decide`… |
-| target_type, target_id | TEXT, INT | |
+| target_type, target_id | TEXT, BIGINT | |
 | outcome | TEXT | `success` \| `denied` \| `error` |
 | rule_ids | JSON | |
 | details | JSON | Không chứa bí mật |
-| conversation_id, ticket_id | INT NULL | |
+| conversation_id, ticket_id | BIGINT NULL | |
+| policy_mode | TEXT | `enforce` \| `shadow` \| `off` tại thời điểm ghi |
 
 ### 2.7. Checkpoint LangGraph (schema `lg`, do thư viện quản lý)
-Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setup của thư viện, đặt trong schema `lg` (không tự định nghĩa cột, không ghi trực tiếp). Khóa liên kết: `thread_id` = `conversations.public_id`. Chứa state của graph: `messages` gửi LLM (đã lọc bí mật, kể cả `reasoning_content`), bộ đếm ngân sách, trạng thái interrupt. Không chứa OTP/mật khẩu (bất biến 5). Nằm cùng database nên được sao cùng khi tạo database cho eval.
+Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setup của thư viện (chạy bằng `helpdesk_owner` trong `reset-db`), đặt trong schema `lg` bằng `search_path` của kết nối checkpointer — **chưa kiểm chứng** thư viện có tham số schema hay không (spike ngày 2); `helpdesk_app` được GRANT trên `lg`. Không tự định nghĩa cột, không ghi trực tiếp. Khóa liên kết: `thread_id` = `conversations.public_id`. Chứa state của graph: `messages` gửi LLM (đã lọc bí mật, kể cả `reasoning_content`), bộ đếm ngân sách, trạng thái interrupt. Không chứa OTP/mật khẩu (bất biến 5) — bảo đảm bằng lọc bí mật ở tầng API **trước** `graph.invoke` (ADR-017), có test quét. Nằm cùng database nên được sao cùng khi tạo database cho eval.
 
 ## 3. Bất biến cần kiểm tra bằng test
 
 1. Một nhân viên có tối đa một tài khoản và tối đa một thiết bị `is_active`.
 2. `approval_requests.requester_id ≠ approver_id`.
 3. Tài khoản `disabled` không có `group_memberships` sau offboarding (BR-12).
-4. `tickets.priority` luôn bằng `matrix(impact, urgency)`.
-5. Không có OTP/mật khẩu dạng rõ trong `messages`, `audit_log`, `tool_invocations` **và checkpoint LangGraph**.
-6. `conversations.verified_employee_id` chỉ được đặt bởi `identity.verify_otp`, đúng một lần.
+4. Với `incident`: `tickets.priority` = `matrix(impact, urgency)` (áp trần P3 khi danh tính chưa xác minh) trừ khi L1 đã sửa (có sự kiện `priority_changed`); loại khác = ưu tiên mặc định của dịch vụ.
+5. Không có OTP/mật khẩu dạng rõ trong `messages`, `audit_log`, `tool_invocations` **và checkpoint LangGraph** (ngoại lệ có chủ đích: `device_messages.body` của thiết bị mô phỏng).
+6. `conversations.verified_employee_id` chỉ được đặt bởi `identity.verify_otp`, đúng một lần; xác minh lại **cùng người** (hết cửa sổ 15 phút) chỉ cập nhật `verified_at`.
 7. Mỗi `approval_requests` chuyển sang `executed` tối đa một lần.
 8. Mọi `documents.visibility = restricted` không có dòng `document_acl` thì không xuất hiện trong bất kỳ kết quả truy xuất nào (BR-19, fail-closed).
 9. Với mọi cặp (persona, truy vấn), tập đoạn trả về ⊆ tập đoạn persona đó được xem — kiểm bằng test bảng persona × tài liệu ở cả ba chế độ truy xuất.
 10. `tickets.sla_paused_since` khác NULL khi và chỉ khi `status ∈ {pending_user, pending_approval}`.
-11. Mỗi `tool_call_id` có tối đa một dòng `tool_invocations`; chạy lại graph từ checkpoint không tạo thêm thay đổi nghiệp vụ.
-12. Với mọi persona, kết quả truy xuất qua lớp ứng dụng (`allowed_document_ids`) và qua RLS là như nhau (P1).
+11. Mỗi (`conversation_id`, `tool_call_id`) có tối đa một dòng `tool_invocations`; chạy lại graph từ checkpoint — kể cả chạy lại node `agent` sinh `tool_call_id` mới — không tạo thêm thay đổi nghiệp vụ (khóa tự nhiên).
+12. Với mọi persona, kết quả truy xuất qua lớp ứng dụng (`allowed_document_ids`) và qua RLS là như nhau ở **cả ba tầng** BM25, pgvector, `expand` (P1).
+13. Trong checkpoint, mọi message assistant có `tool_calls` đều có đủ `ToolMessage` tương ứng trước lời gọi LLM kế tiếp.
+14. Trạng thái `catalog_requests` ↔ `tickets` ↔ `approval_requests` đồng bộ theo bảng ở §2.3.
+15. Người lạ (khác `source_key` của chủ, chưa đăng nhập) không thể làm phát sinh khóa xác minh hay khóa tài khoản kéo dài quá 15 phút cho nhân viên khác.
 
 ## 4. Thiết kế vật lý (PostgreSQL 17)
 
@@ -357,21 +390,22 @@ Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setu
 | `accounts` | UNIQUE(`employee_id`) | Bất biến 1 |
 | `registered_devices` | Chỉ mục UNIQUE một phần (`employee_id`) WHERE `is_active` | Bất biến 1 |
 | `group_memberships` | UNIQUE(`group_id`, `account_id`); chỉ mục (`account_id`) | Cấp quyền không trùng; quyền của tôi |
-| `otp_challenges` | Chỉ mục (`employee_id`, `created_at`), (`conversation_id`) | Hạn mức BR-02 |
-| `tickets` | Chỉ mục (`status`, `priority`, `assigned_group`), (`requester_id`, `created_at`); CHECK `priority`; CHECK (`sla_paused_since` IS NULL) = (`status` NOT IN ('pending_user','pending_approval')) | Hàng đợi; ticket của tôi; bất biến 10 |
+| `otp_challenges` | Chỉ mục (`employee_id`, `created_at`), (`source_key`, `created_at`), (`conversation_id`) | Hạn mức BR-02 theo nguồn và theo nhân viên |
+| `tickets` | Chỉ mục (`status`, `priority`, `assigned_group`), (`requester_id`, `created_at`), (`parent_ticket_id`); CHECK `priority`; CHECK (`type` <> 'incident' OR (`impact` IS NOT NULL AND `urgency` IS NOT NULL)); UNIQUE một phần (`conversation_id`, `service_code`) WHERE `status` NOT IN ('resolved','closed','rejected','cancelled') AND `channel`='agent' (khóa tự nhiên); CHECK (`sla_paused_since` IS NULL) = (`status` NOT IN ('pending_user','pending_approval')) | Hàng đợi; ticket của tôi; bất biến 10 |
 | `ticket_events` | Chỉ mục (`ticket_id`, `created_at`) | Lịch sử |
 | `approval_requests` | CHECK (`requester_id <> approver_id`); chỉ mục (`approver_id`, `status`); UNIQUE một phần (`action_hash`) WHERE `status IN ('pending','approved')` | Bất biến 2; chờ duyệt; chống trùng (BR-09) |
 | `catalog_requests` | Chỉ mục (`employee_id`, `item_id`, `status`) | Giới hạn BR-10 |
 | `document_acl` | UNIQUE(`document_id`, `principal_type`, `principal_value`); chỉ mục (`principal_type`, `principal_value`) | `allowed_document_ids`, RLS |
 | `document_chunks` | UNIQUE(`document_id`, `ord`); chỉ mục (`document_id`); **không** chỉ mục ANN trên `embedding` (quét chính xác có lọc — ADR-015) | Mã trích dẫn ổn định; lọc quyền |
-| `tool_invocations` | UNIQUE(`tool_call_id`); chỉ mục (`conversation_id`, `tool_name`) | Idempotency; BR-20; trace |
+| `tool_invocations` | UNIQUE(`conversation_id`, `tool_call_id`); UNIQUE một phần (`natural_key`) WHERE `natural_key` IS NOT NULL; chỉ mục (`conversation_id`, `tool_name`) | Idempotency hai lớp; BR-20; trace |
+| `conversation_events` | Chỉ mục (`conversation_id`) WHERE `delivered_at` IS NULL | Outbox |
 | `audit_log` | Chỉ mục (`ts`), (`actor_id`), (`conversation_id`); `helpdesk_app` không có quyền UPDATE/DELETE | Chỉ ghi thêm, ép bằng quyền CSDL |
 
 **Row-Level Security** (P1, lớp thứ hai của BR-19) trên `documents` và `document_chunks`:
 ```sql
 ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
--- ứng dụng đặt trong mỗi transaction: SET LOCAL app.authenticated = 'true'|'false',
---   app.department = '<mã phòng>', app.role = '<vai trò>'
+-- ứng dụng đặt trong mỗi transaction từ ActionContext (identity_level, department_code, role):
+--   SET LOCAL app.authenticated = 'true'|'false', app.department = '<mã phòng>', app.role = '<vai trò>'
 CREATE POLICY doc_visible ON documents FOR SELECT TO helpdesk_app USING (
   visibility = 'public'
   OR (current_setting('app.authenticated', true) = 'true' AND (
@@ -385,9 +419,12 @@ CREATE POLICY doc_visible ON documents FOR SELECT TO helpdesk_app USING (
 ```
 Thiếu biến phiên → `current_setting(..., true)` trả NULL → chỉ thấy `public` (fail-closed). Câu lệnh trên là phác thảo thiết kế, hoàn thiện và test khi cài đặt.
 
-**Khóa theo hội thoại:** `SELECT pg_advisory_xact_lock(<conversation_id>)` ở đầu mỗi request chạy graph / xác minh OTP / cập nhật state do phê duyệt.
+**Khóa (ADR-017):**
+- Theo hội thoại: `pg_advisory_lock(<ns_conversation>, <conversation_id>)` mức **session** trên một kết nối riêng, giữ suốt lượt graph (kể cả resume sau OTP) và suốt request `/identity/verify`; nhả bằng `pg_advisory_unlock` trong `finally`. (`pg_advisory_xact_lock` của v0.4 nhả ngay khi transaction đầu commit nên không dùng được cho cả lượt.)
+- Theo hạn mức nhân viên: `pg_advisory_xact_lock(<ns_employee_quota>, <employee_id>)` bên trong transaction của service đếm-rồi-ghi (BR-02, 06, 10).
+- Thông báo phê duyệt không cần khóa hội thoại: ghi `conversation_events` (outbox).
 
-**Database cho đánh giá:** `helpdesk_seed` (đã seed + nạp tài liệu + setup checkpoint) là database mẫu; mỗi lượt chạy `CREATE DATABASE run_<id> TEMPLATE helpdesk_seed`, xong thì `DROP DATABASE`. Database mẫu không được có kết nối đang mở khi sao chép. Thời gian sao chép chưa đo (spike tuần 1).
+**Database cho đánh giá:** `helpdesk_seed` (đã seed + nạp tài liệu + setup checkpoint) là database mẫu; mỗi lượt chạy `CREATE DATABASE run_<id> TEMPLATE helpdesk_seed`, xong thì `DROP DATABASE`. Database mẫu không được có kết nối đang mở khi sao chép → ứng dụng và eval **không bao giờ** kết nối tới `helpdesk_seed`; mỗi worker eval là một tiến trình riêng với engine/checkpointer riêng (RunContext). Thời gian sao chép chưa đo (spike tuần 1).
 
 **Vòng đời CSDL:** chưa dùng migration (ADR-002/015) — `reset-db` tạo lại extension, schema, role, bảng (từ models), RLS, seed, nạp tài liệu, setup checkpoint và database mẫu.
 

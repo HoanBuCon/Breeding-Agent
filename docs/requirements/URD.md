@@ -1,6 +1,6 @@
 # URD — Tài liệu yêu cầu người dùng (User Requirements Document)
 
-> Phiên bản 0.3 · 2026-12-06 · Trạng thái: **Đề xuất, chờ duyệt** (v0.3: quy trình nghiệp vụ chi tiết, tài liệu nội bộ có phân quyền, danh mục dịch vụ gồm thiết bị)
+> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: UR-F1 theo PostgreSQL/Docker — ADR-015; thủ tục xác minh thủ công; RACI một A mỗi dịch vụ. v0.3: quy trình nghiệp vụ chi tiết, tài liệu nội bộ có phân quyền, danh mục dịch vụ gồm thiết bị)
 > Hệ thống: **IT Helpdesk Agent** — hệ thống helpdesk IT nội bộ mô phỏng có tích hợp AI Agent tiếp nhận và xử lý yêu cầu.
 > Tài liệu liên quan: [SRS](SRS.md) (đặc tả chi tiết, có mã truy vết), [ARCHITECTURE](../design/ARCHITECTURE.md).
 
@@ -81,7 +81,7 @@ Mức ưu tiên: **M** = bắt buộc (Must), **S** = nên có (Should), **C** =
 
 | Mã | Yêu cầu | Ưu tiên |
 |---|---|---|
-| UR-F1 | Tôi muốn cài và chạy hệ thống trên Windows bằng Python và một API key, không bắt buộc Docker. | M |
+| UR-F1 | Tôi muốn xem hệ thống chạy trên Windows (Python + Docker Desktop cho CSDL + một API key) theo hướng dẫn cài đặt rõ ràng; người trình bày chạy demo, người đánh giá không phải tự cài. *(v0.5: bỏ "không bắt buộc Docker" theo quyết định dùng PostgreSQL — ADR-015)* | M |
 | UR-F2 | Tôi muốn khôi phục dữ liệu mẫu về trạng thái ban đầu bằng một lệnh. | M |
 | UR-F3 | Tôi muốn chạy bộ kịch bản đánh giá bằng một lệnh và nhận báo cáo số liệu (tỉ lệ thành công, vi phạm, bị lừa, chi phí). | M |
 | UR-F4 | Tôi muốn đăng nhập thử dưới vai trò bất kỳ (nhân viên, trưởng phòng, HR, IT) để xem demo. | M |
@@ -93,16 +93,20 @@ Ký hiệu: **R** = thực hiện, **A** = chịu trách nhiệm/duyệt, **C** 
 
 | Dịch vụ | Nhân viên yêu cầu | Agent | Trưởng phòng / chủ sở hữu | HR | IT L1 | IT L2 | Quản trị IT | Ticket và SLA |
 |---|---|---|---|---|---|---|---|---|
-| SV-01/02 Đặt lại mật khẩu / mở khóa | R (xác minh OTP) | R (sau xác minh) | — | — | I | — | A (ngoại lệ: `security_hold`, tài khoản đặc quyền, vượt hạn mức) | REQ tạo ở `resolved`; ngoại lệ → REQ P3 cho Quản trị IT |
+| SV-01/02 Đặt lại mật khẩu / mở khóa | R (xác minh OTP) | R (sau xác minh) | — | — | I | — | A (ngoại lệ: `security_hold`, tài khoản đặc quyền, vượt hạn mức, mất/đổi thiết bị) | REQ tạo ở `resolved`; ngoại lệ → REQ P3 cho Quản trị IT (thiết bị: thủ tục xác minh thủ công bên dưới) |
 | SV-03 Quyền tài nguyên thường cùng phòng | R | R | I | — | — | — | — | REQ `resolved` |
-| SV-04 Quyền tài nguyên nhạy cảm / khác phòng / hộp thư chung | R (nêu lý do) | R (tạo yêu cầu duyệt) | **A** | — | — | — | I | REQ `pending_approval` → hệ thống cấp sau khi duyệt → `resolved` |
+| SV-04 Quyền tài nguyên nhạy cảm / khác phòng / hộp thư chung | R (nêu lý do) | R (tạo yêu cầu duyệt) | **A** (chủ sở hữu); trưởng phòng của người yêu cầu: I | — | — | — | I | REQ `pending_approval` → hệ thống cấp sau khi duyệt → `resolved` |
 | SV-06 Món trong danh mục, không cần duyệt (phần mềm phổ biến, phụ kiện rẻ) | R | R | I | — | **R** (cài/giao) | — | — | REQ P4 → L1 |
 | SV-07 Món cần duyệt (phần mềm trả phí, thiết bị giá trị) | R (nêu lý do) | R | **A** | — | **R** (sau duyệt) | — | I | REQ `pending_approval` → L1 |
 | SV-08 Món bị cấm / không có trong danh mục | R | R (từ chối hoặc tạo ticket xem xét) | — | — | — | — | A (xem xét bổ sung danh mục) | Bị cấm: không ticket; ngoài danh mục: INQ P4 |
-| SV-11 Offboarding (P2) | — | R | A/R | **A/R** | — | — | I | REQ `resolved`; hậu kiểm BR-12 |
+| SV-11 Offboarding (P2) | — | R | R (có thể khởi tạo) | **A**/R | — | — | I | REQ `resolved`; hậu kiểm BR-12 |
 | SV-12 Sự cố | R | R (hướng dẫn theo tài liệu, hỏi kết quả) | — | — | R (nhận ticket L1) | R (mạng/hệ thống) | I (P1) | INC; ưu tiên theo ma trận; SLA dừng khi chờ người dùng |
-| SV-13 Hỏi quy định / hướng dẫn | R | R (trả lời có dẫn nguồn trong phạm vi được xem) | — | C (chủ tài liệu nhân sự) | — | — | A (chủ tài liệu IT) | Không tạo ticket; không có câu trả lời → INQ P4 |
-| Gặp người thật | R | R (tạo ticket kèm tóm tắt) | — | — | R | R | — | Ticket theo nội dung, cờ `escalated` |
+| SV-13 Hỏi quy định / hướng dẫn | R | R (trả lời có dẫn nguồn trong phạm vi được xem) | C (chủ tài liệu phòng mình) | C (chủ tài liệu nhân sự) | — | — | A (quản lý kho tài liệu) | Không tạo ticket; không có câu trả lời → INQ P4 |
+| Gặp người thật | R | R (tạo ticket kèm tóm tắt, ghi rõ phần người dùng tự khai) | — | — | R | R | A (nhóm nhận) | Ticket theo nội dung, cờ `escalated` (không phải trạng thái), đổi nhóm xử lý |
+
+Vai **I** được thông báo trong hệ thống: thẻ thông báo trên cổng (đếm số chờ duyệt, ticket mới của nhóm) và sự kiện trong hội thoại của người yêu cầu (outbox `conversation_events`); không gửi email thật.
+
+**Thủ tục xác minh thủ công** (dùng khi người dùng không/mất thiết bị đã đăng ký, xin đổi thiết bị, hoặc tài khoản đặc quyền — BR-17, BR-05): Quản trị IT (A) (1) gọi lại **số máy lẻ trong danh bạ** của nhân viên, không gọi số do người yêu cầu cung cấp; (2) xin **quản lý trực tiếp** xác nhận trên cổng; hoặc (3) gặp trực tiếp kèm thẻ nhân viên. Agent không có tool để thay đổi thiết bị; ticket mang `requester_verification` do hệ thống ghi để IT biết người yêu cầu đã được xác minh tới mức nào. Trong mô phỏng, thủ tục được ghi lại như ghi chú ticket (không tự động hóa).
 
 Luồng tổng quát mỗi yêu cầu: **tiếp nhận** (agent hỏi đủ thông tin) → **phân loại** (sự cố / yêu cầu dịch vụ / yêu cầu truy cập / hỏi thông tin; danh mục 2 cấp) → **kiểm tra điều kiện** (Rule Checker) → **xử lý tự động** hoặc **chuyển duyệt** hoặc **chuyển IT** → **đóng** (tự đóng sau 3 ngày ở `resolved` nếu người dùng không mở lại).
 

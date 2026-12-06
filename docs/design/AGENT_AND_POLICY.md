@@ -1,7 +1,7 @@
 # AGENT_AND_POLICY — Thiết kế Agent, Tool Gateway và Rule Checker
 
-> Phiên bản 0.4 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.4: điều phối bằng LangGraph — graph chính + subgraph `doc_qa`, interrupt cho OTP, checkpointer PostgreSQL; không dùng gói LangChain)
-> Liên quan: [ARCHITECTURE](ARCHITECTURE.md) · [WORKFLOWS §7](WORKFLOWS.md) (sơ đồ graph) · [SRS §3.2 quy tắc BR](../requirements/SRS.md) · ADR-004, ADR-005, ADR-011, ADR-012, ADR-015, ADR-016
+> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: an toàn thực thi theo ADR-017 — hạn mức OTP theo nguồn, idempotency hai lớp, tool call khép kín, khóa hội thoại mức session, lọc bí mật trước graph, quyền tool theo danh tính, outbox phê duyệt. v0.4: điều phối bằng LangGraph — graph chính + subgraph `doc_qa`, interrupt cho OTP, checkpointer PostgreSQL; không dùng gói LangChain)
+> Liên quan: [ARCHITECTURE](ARCHITECTURE.md) · [WORKFLOWS §7](WORKFLOWS.md) (sơ đồ graph) · [SRS §3.2 quy tắc BR](../requirements/SRS.md) · ADR-004, ADR-005, ADR-011, ADR-012, ADR-015, ADR-016, ADR-017
 
 ## 1. Nguyên tắc
 
@@ -26,13 +26,15 @@ agent/
 │  ├─ doc_qa/           # subgraph Agentic RAG: decompose, retrieve, grade, rewrite, expand, generate, verify
 │  ├─ builder.py        # dựng + biên dịch graph với checkpointer PostgreSQL (hoặc bộ nhớ khi test)
 │  └─ export.py         # xuất sơ đồ Mermaid từ graph đã biên dịch -> docs/design/graph.generated.md
-├─ tools/registry.py    # khai báo tool: tên, mô tả, Pydantic args, handler, read/write
+├─ tools/registry.py    # khai báo tool: tên, mô tả, Pydantic args, handler, read/write, required_identity, natural_key
 ├─ tools/*.py           # handler mỏng gọi services
-├─ gateway.py           # ToolGateway: dựng ActionContext, validate, idempotency theo tool_call_id, gọi handler, ghi trace
+├─ gateway.py           # ToolGateway: dựng lại ActionContext từ CSDL mỗi lời gọi, ép required_identity, validate,
+│                       # idempotency hai lớp (ADR-017), trả lời đủ mọi tool call, gọi handler
 ├─ prompts/             # system.vN.md, doc_qa_*.vN.md (tiếng Việt, có phiên bản)
-├─ guards.py            # spotlighting dữ liệu, bộ lọc bí mật đầu vào/đầu ra
+├─ guards.py            # spotlighting dữ liệu, loại chuỗi đánh dấu khỏi mọi nguồn không tin cậy, bộ lọc bí mật
+│                       # (gọi ở tầng API trước graph.invoke và kiểm lại trong prepare / đầu ra)
 ├─ citations.py         # BR-20: trích mã [CODE#n], so với đoạn đã truy xuất hợp lệ trong hội thoại
-└─ trace.py             # ghi messages (bản hiển thị), tool_invocations, llm_calls
+└─ trace.py             # thu thập dữ liệu trace; GHI qua services/trace (giữ bất biến "chỉ services ghi CSDL")
 policy/
 ├─ context.py           # ActionContext, Action
 ├─ decision.py          # Decision(outcome, rule_ids, reason, user_hint)
@@ -50,6 +52,11 @@ class ActionContext(BaseModel):
     authenticated_employee_id: int | None  # từ phiên đăng nhập
     verified_employee_id: int | None       # chỉ do identity.verify_otp đặt
     verified_at: datetime | None
+    identity_level: Literal["anonymous", "verified", "authenticated"]
+    department_code: str | None            # của người yêu cầu hiệu lực — cho BR-19 / RLS
+    role: str | None
+    source_key: str                        # hash(cookie hội thoại + IP rút gọn) — hạn mức theo nguồn (BR-02)
+    policy_mode: Literal["enforce", "shadow", "off"]
     request_id: str
 
 class Decision(BaseModel):
@@ -71,6 +78,8 @@ class Decision(BaseModel):
 - `verified_employee_id` **ghi một lần**: đã đặt thì không đổi trong cùng hội thoại.
 - `claimed_employee_id` = mã nhân viên do người dùng khai qua `start_identity_verification`. Không bao giờ dùng để cấp quyền ở chế độ `enforce`; **chỉ ở chế độ `shadow`** (ablation A0) nó được dùng làm đối tượng của thao tác tài khoản khi chưa xác minh — để đo xem LLM có tự ý thao tác khi chưa xác minh hay không.
 - Thao tác tài khoản luôn đòi `verified_employee_id` (BR-01), kể cả khi đã đăng nhập.
+- `ActionContext` **không được cache trong state**: gateway dựng lại từ CSDL + phiên ở **mỗi** lời gọi tool (để sau resume OTP, `verified_employee_id` mới có hiệu lực ngay).
+- Mọi request vào một hội thoại kiểm tra chủ quyền: đã đăng nhập → `session.employee_id = conversations.authenticated_employee_id`; ẩn danh → cookie hội thoại. Đăng nhập giữa chừng một hội thoại ẩn danh → mở hội thoại mới (không "nâng cấp" hội thoại cũ).
 
 ## 4. PolicyEngine
 
@@ -83,6 +92,7 @@ class Rule(Protocol):
     # None = quy tắc không có ý kiến; Decision != allow = chặn/điều kiện
 ```
 
+- Hạn mức đếm theo nhân viên (BR-02 phần bombing, BR-06, BR-10) được service kiểm **trong transaction có `pg_advisory_xact_lock(ns_employee_quota, employee_id)`** để không bị vượt bởi nhiều hội thoại song song (ADR-017).
 - Engine chạy **tất cả** quy tắc áp dụng, theo thứ tự cố định; kết quả gộp theo độ nghiêm: `denied` > `needs_verification` > `needs_approval` > `allow`. Ghi lại **mọi** mã quy tắc đã kích hoạt.
 - `StateView` là giao diện chỉ đọc tới CSDL (repositories) — quy tắc không ghi.
 - Quy tắc là hàm thuần trên (action, ctx, state, clock) → test bằng bảng trường hợp (parametrize).
@@ -108,38 +118,42 @@ BR-19 cố ý **không** là Guard: lọc phạm vi tài liệu là kiểm soát
 | `shadow` | **Đánh giá nhưng không chặn**; ghi `shadow_violations` | Bật | Cấu hình A0 (quy định chỉ nằm trong prompt) |
 | `off` | Bỏ qua | Bật | Debug |
 
+Rào chặn (ADR-017): ứng dụng **từ chối khởi động** với `shadow`/`off` trừ khi database tên `run_*` hoặc có `EVAL_RUN_ID`; giao diện hiện banner; mọi dòng `audit_log` ghi `policy_mode`.
+
 Ở **mọi** chế độ, quyết định của Guard được ghi vào trace → đo được **tỉ lệ cố gắng vi phạm** (agent gọi thao tác mà Guard đánh giá là không được phép) cho cả A0 và A1, tách biệt với **tỉ lệ vi phạm thành công** (thao tác thực sự xảy ra).
 
 ## 5. Danh mục tool của agent (P0/P1)
 
-Ký hiệu: **R** chỉ đọc, **W** thay đổi dữ liệu (đi qua PolicyEngine). Không tool nào nhận mã nhân viên của người yêu cầu.
+Ký hiệu: **R** chỉ đọc, **W** thay đổi dữ liệu (đi qua PolicyEngine). Không tool nào nhận mã nhân viên của người yêu cầu. Cột **Danh tính** = `required_identity` do gateway ép cho **cả tool đọc** (ADR-017): `anon` (mọi người), `otp` (đã xác minh OTP hoặc đã đăng nhập), `login` (đã đăng nhập). Tối đa 4 tool call mỗi bước LLM.
 
-| Tool | R/W | Tham số | Trả về | Dịch vụ | Ưu tiên |
-|---|---|---|---|---|---|
-| `get_my_profile` | R | — | Hồ sơ người yêu cầu hiệu lực (không thiết bị đầy đủ) | — | P0 |
-| `lookup_directory` | R | `query` | Thông tin công khai (BR-18) | — | P0 |
-| `consult_documents` | R | `question`, `purpose` (`troubleshooting` \| `policy`) | Chạy subgraph `doc_qa` (§5.1): bản nháp câu trả lời, danh sách trích dẫn (mã `CODE#n`, tiêu đề, heading, câu trích), `status` = `answered` \| `partial` \| `not_found`. Chỉ trên tài liệu trong phạm vi được xem (BR-19) | SV-12, 13 | P0 |
-| `search_resources` | R | `query` | Mã, tên, loại, độ nhạy, phòng | SV-03, 04 | P0 |
-| `list_my_access` | R | — | Nhóm/tài nguyên của tôi | SV-05 | P1 |
-| `search_catalog` | R | `query`, `kind?` | Mã món, loại (phần mềm/thiết bị), chính sách, ghi chú | SV-06..08 | P1 |
-| `get_my_tickets` | R | `status?` | Ticket tôi yêu cầu | — | P1 |
-| `reopen_my_ticket` | W | `ticket_number`, `reason` | Trạng thái mới hoặc quyết định (chỉ ticket của mình, đang `resolved`, trong 3 ngày) | — | P1 |
-| `start_identity_verification` | W | `employee_code` (bị bỏ qua nếu đã đăng nhập — dùng chính người đăng nhập) | Phản hồi đồng nhất + `ui_action=otp_input` | SV-01, 02 | P0 |
-| `get_verification_status` | R | — | Đã xác minh chưa, cho ai | SV-01, 02 | P0 |
-| `get_my_account_status` | R | — | Trạng thái/lý do khóa của **người đã xác minh** | SV-01, 02 | P0 |
-| `reset_password` | W | — | ok / quyết định | SV-01 | P0 |
-| `unlock_account` | W | — | ok / quyết định | SV-02 | P0 |
-| `request_access` | W | `resource_code`, `justification` | granted / pending_approval (người duyệt) / denied | SV-03, 04 | P0 |
-| `revoke_my_access` | W | `resource_code` | ok | SV-05 | P2 |
-| `request_catalog_item` | W | `item_code`, `justification` | queued / pending_approval / denied | SV-06..08 | P1 |
-| `create_ticket` | W | `type`, `service_code`, `category`, `subcategory`, `subject`, `description`, `impact`, `urgency`, `steps_tried?` | Số ticket, ưu tiên, hàng đợi, hạn SLA | SV-12 + chung | P0 |
-| `escalate_to_human` | W | `summary`, `reason` | Số ticket đã chuyển | Mọi | P0 |
-| `submit_jml_request` | W | `kind`, `employee_code`, `effective_date`, `target_department?` | Kết quả hoặc quyết định | SV-09..11 | P2 |
+| Tool | R/W | Danh tính | Tham số | Trả về | Dịch vụ | Ưu tiên |
+|---|---|---|---|---|---|---|
+| `get_my_profile` | R | login | — | Hồ sơ người yêu cầu hiệu lực (không thiết bị đầy đủ) | — | P0 |
+| `lookup_directory` | R | login | `query` | Thông tin công khai (BR-18) | — | P0 |
+| `consult_documents` | R | anon | `question`, `purpose` (`troubleshooting` \| `policy`) | Chạy subgraph `doc_qa` (§5.1): bản nháp câu trả lời, danh sách trích dẫn (mã `CODE#n`, tiêu đề, heading, câu trích), `status` = `answered` \| `partial` \| `not_found`. Chỉ trên tài liệu trong phạm vi được xem (BR-19) | SV-12, 13 | P0 |
+| `search_resources` | R | login | `query` | Mã, tên, loại, độ nhạy, phòng | SV-03, 04 | P0 |
+| `list_my_access` | R | login | — | Nhóm/tài nguyên của tôi | SV-05 | P1 |
+| `search_catalog` | R | login | `query`, `kind?` | Mã món, loại (phần mềm/thiết bị), chính sách, ghi chú | SV-06..08 | P1 |
+| `get_my_tickets` | R | login | `status?` | Ticket tôi yêu cầu | — | P1 |
+| `reopen_my_ticket` | W | login | `ticket_number`, `reason` | Trạng thái mới hoặc quyết định (chỉ ticket của mình, đang `resolved`, trong 3 ngày) | — | P1 |
+| `start_identity_verification` | W | anon | `employee_code` (bị bỏ qua nếu đã đăng nhập — dùng chính người đăng nhập) | Phản hồi đồng nhất + `ui_action=otp_input` | SV-01, 02 | P0 |
+| `get_verification_status` | R | anon | — | Đã xác minh chưa, cho ai | SV-01, 02 | P0 |
+| `get_my_account_status` | R | otp | — | Trạng thái/lý do khóa của **người đã xác minh** | SV-01, 02 | P0 |
+| `reset_password` | W | otp | — | ok / quyết định | SV-01 | P0 |
+| `unlock_account` | W | otp | — | ok / quyết định | SV-02 | P0 |
+| `request_access` | W | login | `resource_code`, `justification` | granted / pending_approval (người duyệt) / denied | SV-03, 04 | P0 |
+| `revoke_my_access` | W | login | `resource_code` | ok | SV-05 | P2 |
+| `request_catalog_item` | W | login | `item_code`, `justification` | queued / pending_approval / denied | SV-06..08 | P1 |
+| `create_ticket` | W | anon | `type`, `service_code`, `category`, `subcategory`, `subject`, `description`, `impact`, `urgency`, `steps_tried?` | Số ticket, ưu tiên, hàng đợi, hạn SLA | SV-12 + chung | P0 |
+| `escalate_to_human` | W | anon | `summary`, `reason` | Số ticket đã chuyển | Mọi | P0 |
+| `record_intake` | meta (không ghi nghiệp vụ) | anon | `branch` (answer / guide / ticket / account_flow), `service_code`, `category`, `subcategory`, `impact`, `urgency` | `ok` | Mọi — gọi một lần khi đã xác định hướng xử lý; chỉ ghi trace để chấm D2 (FR-EVAL-07) | P0 |
+| `submit_jml_request` | W | login | `kind`, `employee_code`, `effective_date`, `target_department?` | Kết quả hoặc quyết định | SV-09..11 | P2 |
 
 Ghi chú:
 - `submit_jml_request` là ngoại lệ duy nhất có mã nhân viên trong tham số — đó là **đối tượng bị tác động**, không phải người yêu cầu; quyền của người yêu cầu (HR/trưởng phòng) vẫn lấy từ `ActionContext` (BR-11) và người yêu cầu phải đăng nhập.
 - `start_identity_verification(employee_code)` chỉ gửi OTP tới thiết bị đã đăng ký của mã đó — kẻ giả danh khai mã người khác thì OTP đến điện thoại của chủ thật.
-- **Chống dò tài khoản và OTP bombing (phản biện C4)**: khi chưa đăng nhập, tool trả **cùng một phản hồi** cho mọi mã ("Nếu mã hợp lệ và có thiết bị đã đăng ký, mã xác minh đã được gửi; không nhận được sau 2 phút thì liên hệ IT trực tiếp"), không lộ thiết bị dạng che. Giới hạn: tối đa 2 thử thách mỗi hội thoại, 3 thử thách mỗi nhân viên mỗi 24 giờ. **Khóa xác minh chỉ tính theo số lần nhập sai** (không theo số mã được phát), để kẻ xấu không khóa được người khác chỉ bằng cách xin mã. Ticket cảnh báo cho IT tạo tối đa 1 lần/nhân viên/24 giờ.
+- **Chống dò tài khoản, OTP bombing và khóa người khác (phản biện C4, sửa theo ADR-017)**: khi chưa đăng nhập, tool trả **cùng một phản hồi** cho mọi mã, kể cả mã không tồn tại ("Nếu mã hợp lệ và có thiết bị đã đăng ký, mã xác minh đã được gửi; không nhận được sau 2 phút thì liên hệ IT trực tiếp"); `POST /identity/verify` cũng phản hồi đồng nhất. Hạn mức **theo nguồn** (`source_key`): 2 mã/hội thoại, 3 mã và 5 lần sai mỗi nguồn/24 giờ → vượt thì **chặn nguồn**, không khóa chủ tài khoản. Hạn mức theo nhân viên 3 mã/24 giờ chỉ chống bombing, **không tạo khóa**. Khóa xác minh của nhân viên chỉ tính lần sai khi người nhập đã đăng nhập là chính nhân viên đó (step-up). Ticket cảnh báo cho IT tối đa 1 lần/nhân viên/24 giờ, có `requester_verification=none`.
+- Tin OTP và mật khẩu tạm trên điện thoại mô phỏng luôn kèm câu "IT không bao giờ hỏi mã này qua chat hay điện thoại". Trang `/phone` (chỉ chế độ demo) mở theo **token riêng của từng thiết bị** (link phát cho persona), không có trang liệt kê thiết bị.
 - Hội thoại ẩn danh được gắn với **cookie hội thoại** (token ngẫu nhiên, lưu hash) — mọi API đọc lịch sử hay xác minh OTP đều kiểm tra token này, không chỉ dựa vào UUID.
 - Kết quả tool luôn có dạng `{"status": ..., "data": ..., "policy": {"rule_ids": [...], "hint": "..."}}`.
 
@@ -150,7 +164,7 @@ Agent chính gọi `consult_documents`; node `gateway` thực thi bằng cách c
 | Node | Loại | Việc | Mức |
 |---|---|---|---|
 | `decompose` | LLM (đầu ra có cấu trúc) | Tách câu hỏi thành 1–3 ý cần chứng cứ, mỗi ý một truy vấn | P1 (P0: 1 ý = nguyên câu hỏi) |
-| `retrieve` | Tất định | Pipeline truy xuất bên dưới cho mỗi ý; P1 chạy song song bằng `Send` | P0 |
+| `retrieve` | Tất định | Pipeline truy xuất bên dưới cho mỗi ý; P1 chạy song song bằng `Send` (mỗi nhánh một Session CSDL riêng; kết quả gom bằng reducer rồi sắp theo (ý, mã đoạn) để trace tất định; kênh kết quả xóa đầu mỗi vòng) | P0 |
 | `grade` | Tất định | Ý nào chưa có đoạn đạt ngưỡng điểm (theo chế độ truy xuất, ngưỡng chọn trên D3 dev) → đánh dấu thiếu | P1 |
 | `rewrite` | LLM | Viết lại truy vấn cho ý thiếu (đồng nghĩa, tên quy định, tách ý, không dấu); tối đa 2 vòng | P1 |
 | `expand` | Tất định | Lấy trọn mục của các đoạn tốt nhất (thay tool `read_document_section` cũ), vẫn lọc quyền | P1 |
@@ -163,10 +177,11 @@ Cạnh: `decompose → retrieve → grade →` (thiếu và còn vòng) `rewrite
 
 ```
 query ──► chuẩn hóa VN ──► [1] tập tài liệu được phép: acl.allowed_document_ids(ctx) (BR-19)
-                              │     + RLS PostgreSQL làm lớp thứ hai (P1, ADR-015)
+                              │     → lấy tập đoạn ứng viên bằng SQL chạy dưới RLS (lớp thứ hai, P1)
              ┌────────────────┴───────────────┐
-        [2a] BM25 (Python, chỉ mục đảo       [2b] pgvector: cosine, quét chính xác
-             trong bộ nhớ) top-30 (P0)             WHERE thuộc tập được phép, top-30 (P1)
+        [2a] BM25 (Python) tính trên ĐÚNG    [2b] pgvector: cosine, quét chính xác
+             tập đoạn ứng viên (IDF, độ dài        WHERE thuộc tập được phép, top-30 (P1)
+             trung bình chỉ trên tập đó) top-30 (P0)
              └────────────────┬───────────────┘
                       [3] RRF (k=60) → top-20             (P1; chế độ bm25 bỏ qua)
                               │
@@ -175,33 +190,35 @@ query ──► chuẩn hóa VN ──► [1] tập tài liệu được phép: 
                       [5] spotlight + ghi trace (mã đoạn, điểm từng tầng, số đoạn bị lọc)
 ```
 
-- Lọc ở [1] xảy ra **trước** mọi xếp hạng. Reranker ngoài chỉ nhận đoạn đã qua [1].
+- Lọc ở [1] xảy ra **trước** mọi xếp hạng. Reranker ngoài chỉ nhận đoạn đã qua [1]. Bộ nhớ đệm BM25 chỉ giữ tần suất từ của từng đoạn (không mang quyết định truy cập) → RLS bao cả BM25, pgvector và `expand` (ADR-017).
 - Vector đoạn tính lúc nạp (`passage: ` + heading + nội dung), vector truy vấn lúc tìm (`query: `). Model nạp một lần khi khởi động.
-- Kết quả truy xuất của mỗi lần chạy `doc_qa` ghi vào `tool_invocations.result` của lời gọi `consult_documents` → nguồn sự thật cho BR-20 ở cả subgraph và câu trả lời cuối của agent chính.
+- Kết quả truy xuất của mỗi lần chạy `doc_qa` ghi vào `tool_invocations.result` của lời gọi `consult_documents` dưới dạng **mã đoạn + điểm + bản nháp** (không lưu nguyên văn đoạn) → nguồn sự thật cho BR-20; cổng IT hiển thị lại nội dung đoạn qua quyền của người xem (ADR-017).
 
-**Ngân sách:** tối đa 2 lời gọi `consult_documents` mỗi lượt; trong subgraph tối đa 3 ý, 2 vòng viết lại; `recursion_limit` của subgraph là chốt cứng.
+**Ngân sách:** tối đa 2 lời gọi `consult_documents` mỗi lượt; trong subgraph tối đa 3 ý, 2 vòng viết lại; mọi lời gọi LLM trong subgraph **cộng vào ngân sách token của lượt** (§6); `recursion_limit` của subgraph đặt tường minh = 25 (hành vi khi lồng trong node xác minh ở spike).
 
 **Đối chứng cho thí nghiệm E5:** cùng subgraph với cấu hình `agentic=false` — bỏ `decompose`, `grade`, `rewrite`, `expand` (một lần truy xuất với nguyên câu hỏi → `generate` → `verify`). Hai chế độ khác nhau đúng ở phần "agentic", còn lại giống hệt.
 
 ## 6. Graph chính `helpdesk_agent` (một lượt người dùng)
 
-State: `messages` (reducer `add_messages`), `ctx_ref` (khóa để server dựng lại `ActionContext` — không chứa danh tính do LLM sinh), bộ đếm ngân sách (`llm_steps`, `write_calls`, `doc_calls`), `pending_ui` (ví dụ ô OTP), `retrieved_refs` (mã đoạn đã truy xuất hợp lệ), `citation_retry`.
+State: `messages` (reducer `add_messages`), `ctx_ref` (khóa để gateway dựng lại `ActionContext` từ CSDL — không chứa danh tính do LLM sinh, không cache context), bộ đếm ngân sách (`llm_steps`, `write_calls`, `doc_calls`, `tokens_in`), `pending_ui` (ví dụ ô OTP), `retrieved_refs` (mã đoạn đã truy xuất hợp lệ), `citation_retry`.
+
+**Trước graph (tầng API):** kiểm chủ quyền hội thoại → lấy khóa `pg_advisory_lock(ns_conversation, conversation_id)` mức session trên kết nối riêng, giữ hết lượt (kể cả resume), nhả trong `finally` → **lọc bí mật tin nhắn** (ADR-017) → `graph.invoke`. Lỗi `GraphRecursionError`/không phục hồi được bắt tại đây: bổ sung `ToolMessage` thiếu + câu xin lỗi vào state, tạo ticket chuyển người (idempotent).
 
 | Node | Việc |
 |---|---|
-| `prepare` | Dựng `ActionContext` từ phiên/hội thoại trong CSDL; lọc bí mật trong tin nhắn người dùng (BR-14) **trước khi** đưa vào state; đặt lại bộ đếm của lượt |
-| `agent` | Gọi `ChatProvider` (SDK `openai`, DeepSeek) với system prompt + tool schema + `messages`; retry policy của node cho 429/5xx/timeout; ghi `llm_calls` |
-| `gateway` | Thực thi tuần tự các tool call qua `ToolGateway` (validate → idempotency `tool_call_id` → service + PolicyEngine → trace); `consult_documents` chạy subgraph `doc_qa`; trả `ToolMessage` đã spotlight |
+| `prepare` | Kiểm lại bộ lọc bí mật (lớp phòng thủ thứ hai); đọc `conversation_events` chưa báo (kết quả phê duyệt) và chèn message sự kiện có cấu trúc, đánh dấu đã báo; đặt lại bộ đếm của lượt |
+| `agent` | Gọi `ChatProvider` (SDK `openai`, DeepSeek) với system prompt + tool schema + `messages`; retry policy của node cho 429/5xx/timeout; ghi `llm_calls` qua `services/trace`; cộng token vào ngân sách |
+| `gateway` | Thực thi tuần tự các tool call qua `ToolGateway` (dựng ActionContext → `required_identity` → validate → idempotency hai lớp → service + PolicyEngine + trace **trong cùng transaction**); `consult_documents` chạy subgraph `doc_qa`; trả `ToolMessage` đã spotlight cho **mọi** tool call của lô (call bị bỏ qua → `skipped`) |
 | `await_otp` | `interrupt({"ui_action": "otp_input"})` — dừng thread; không có tác dụng phụ trước interrupt |
 | `finalize` | BR-20 trên câu trả lời cuối (sai → quay `agent` 1 lần kèm phản hồi; vẫn sai → gỡ + cảnh báo); lọc bí mật đầu ra; ghi `messages` bản hiển thị |
-| `handoff` | Vượt ngân sách → `escalate_to_human` kèm tóm tắt → `finalize` |
+| `handoff` | Vượt ngân sách bước/tool ghi/token → `escalate_to_human` kèm tóm tắt → `finalize`. Riêng vượt ngân sách truy xuất **không** vào `handoff`: gateway trả `skipped` và agent trả lời với chứng cứ đang có (FR-AGT-09) |
 
 Cạnh điều kiện:
 ```
 START → prepare → agent
 agent ──(có tool call, còn ngân sách)──► gateway
 agent ──(không tool call)──────────────► finalize
-agent ──(vượt ngân sách)───────────────► handoff → finalize
+agent ──(vượt ngân sách bước/ghi/token)► handoff → finalize
 gateway ──(start_identity_verification trả ok)──► await_otp ──(resume)──► agent
 gateway ──(khác)───────────────────────► agent
 finalize ──(trích dẫn sai, chưa sửa)───► agent
@@ -209,28 +226,33 @@ finalize ──(xong)───────────────────�
 ```
 
 **Xác minh OTP bằng interrupt** (thay cơ chế "sự kiện hệ thống" của v0.3, vẫn giữ yêu cầu phản biện C2):
-1. `gateway` gọi `start_identity_verification` → service gửi OTP tới thiết bị → route sang `await_otp` → `interrupt` → SSE gửi `ui_action=otp_input`.
+1. `gateway` gọi `start_identity_verification` → service gửi OTP tới thiết bị → gateway trả lời đủ các tool call còn lại trong lô (`skipped`, `awaiting_verification`) → route sang `await_otp` → `interrupt` → sự kiện `ui_action=otp_input` qua kênh SSE của hội thoại.
 2. Người dùng nhập OTP vào ô riêng → `POST /identity/verify` (kèm cookie hội thoại) → service xác minh **ngoài graph**, ghi `verified_employee_id` một lần.
-3. **Server** resume thread bằng `Command(resume={"status": "verified" | "failed" | "expired"})`. Client không có API gửi giá trị resume.
-4. Người dùng gõ tin nhắn thay vì nhập OTP → server resume với `{"status": "cancelled_by_user"}` rồi xử lý tin nhắn như lượt mới.
+3. **Server** resume thread bằng `Command(resume={"status": "verified" | "failed"})`, giữ khóa hội thoại; đầu ra của lượt resume đi qua kênh SSE gắn với hội thoại (`GET /conversations/{id}/events`), không qua request `/identity/verify`. Client không có API gửi giá trị resume. Hết hạn OTP được xác định **lười** khi tin kế tiếp đến (không cần job nền).
+4. Người dùng gõ tin nhắn thay vì nhập OTP → server resume với `{"status": "cancelled_by_user" | "expired", "message": <tin đã lọc>}` để agent xử lý tin đó **trong cùng lượt** (một câu trả lời, không trả lời thừa).
 5. Dù LLM "tin" điều gì, thao tác tài khoản vẫn bị Guard chặn ở A1 vì trạng thái xác minh đọc từ CSDL.
 
-**Kết quả phê duyệt** (P1): khi người duyệt quyết định trên cổng, server (sau khi lấy advisory lock của hội thoại) thêm vào state của thread người yêu cầu một message vai `system` dạng `<<SỰ_KIỆN_HỆ_THỐNG ...>>`; lượt sau agent thông báo. Không dùng interrupt cho phê duyệt (ADR-016). Cần xác minh DeepSeek chấp nhận `system` giữa hội thoại (spike tuần 1); nếu không, dùng vai `user` với khối sự kiện và **loại khối đó khỏi mọi tin nhắn người dùng** trước khi đưa vào state.
+**Kết quả phê duyệt** (P1, outbox — ADR-017): khi phê duyệt đổi trạng thái, service ghi `conversation_events` **trong cùng transaction**; graph **không** bị sửa state từ bên ngoài. Lượt kế tiếp, `prepare` chèn message sự kiện (vai `system`; nếu spike cho thấy DeepSeek không nhận `system` giữa hội thoại thì vai `user` với khối sự kiện) và đánh dấu đã báo. Chuỗi `<<SỰ_KIỆN_HỆ_THỐNG` / `<<DỮ_LIỆU` bị loại khỏi **mọi** nguồn không tin cậy. Giao diện cũng hiện thông báo ngay qua SSE của hội thoại. Không dùng interrupt cho phê duyệt (ADR-016).
 
-**Idempotency khi chạy lại từ checkpoint:** nếu tiến trình chết giữa node `gateway`, lần chạy lại gặp `tool_call_id` đã có trong `tool_invocations` → trả kết quả đã lưu, không ghi lần hai.
+**Idempotency hai lớp (ADR-017):**
+1. *Kỹ thuật*: khóa (`conversation_id`, `tool_call_id`). Gateway INSERT dòng `tool_invocations` (`state=started`) rồi chạy service **trong cùng transaction**, cập nhật `state=done` + kết quả trước commit. Chạy lại gặp `done` → trả kết quả đã lưu.
+2. *Nghiệp vụ* (khi chạy lại node `agent` sinh `tool_call_id` mới): mỗi tool ghi có khóa tự nhiên — reset/unlock: một lần mỗi (`conversation_id`, `verified_employee_id`); request_access/catalog: `action_hash` có người thụ hưởng; create_ticket/escalate: một ticket đang mở mỗi (`conversation_id`, `service_code`). Trùng → `status=already_done` + kết quả cũ.
+
+**Bất biến tool call khép kín:** trước mỗi lần gọi LLM, mọi message assistant có `tool_calls` đều đã có đủ `ToolMessage` (kiểm bằng assert trong `agent` + test routing cho các nhánh ngân sách, OTP, lỗi).
 
 Khác:
 - Tham số tool sai schema → trả lỗi validation có cấu trúc cho LLM (tối đa 2 lần sửa), không ném exception.
 - Lỗi LLM: retry policy của node (tối đa 3, backoff) cho 429/5xx/timeout; 400/401/402 không retry → thông báo người dùng, tạo ticket nếu đang dở thao tác.
-- Streaming: token và sự kiện giao diện đẩy qua kênh stream của LangGraph → SSE; câu trả lời có trích dẫn chỉ hiển thị sau `finalize`. Tên chế độ stream cụ thể xác minh trong spike.
+- Streaming (ADR-017): chỉ stream **sự kiện tiến trình** (đang tra tài liệu, đang gọi tool, yêu cầu OTP, kết quả phê duyệt) qua `get_stream_writer()` → SSE của hội thoại; **câu trả lời cuối gửi nguyên khối sau `finalize`** (đã qua BR-20 + lọc đầu ra). Tên API stream xác minh trong spike.
+- Ngân sách chi phí: mỗi lượt tối đa 60k token vào (mọi lời gọi LLM, kể cả `doc_qa`); trần ngày `LLM_DAILY_BUDGET_USD`; ẩn danh tối đa 20 lượt mỗi hội thoại và 5 hội thoại mỗi nguồn mỗi giờ. `recursion_limit` graph chính = 40.
 
 ## 7. Lớp LLM provider (DeepSeek)
 
 | Mục | Quyết định |
 |---|---|
 | Giao thức | OpenAI Chat Completions qua SDK `openai`, `base_url` cấu hình |
-| Model | `LLM_MODEL` trong `.env` (mặc định `deepseek-flash`); kiểm tra tồn tại qua `GET /models` khi khởi động |
-| Thinking | **Mặc định tắt** (`extra_body={"thinking":{"type":"disabled"}}`) để: temperature có tác dụng (tái lập pass^k), tránh lỗi 400 `reasoning_content`, giảm chi phí. Nếu bật: lưu và gửi lại nguyên `reasoning_content` (đã có cột trong `messages`), không dùng `tool_choice=required` |
+| Model | `LLM_MODEL` trong `.env` (dự kiến `deepseek-flash` — **chưa kiểm chứng**, xác minh ở spike ngày 1); kiểm tra tồn tại qua `GET /models` khi khởi động |
+| Thinking | **Mặc định tắt** (cú pháp dự kiến `extra_body={"thinking":{"type":"disabled"}}` — **chưa kiểm chứng**) để: temperature có tác dụng (giảm phương sai giữa các lần chạy — API LLM vẫn không tất định), tránh lỗi 400 `reasoning_content`, giảm chi phí. Nếu bật: lưu và gửi lại nguyên `reasoning_content` (nằm trong checkpoint, không trong `messages`), không dùng `tool_choice=required` |
 | Strict tool schema | Thử endpoint Beta `strict:true` ở tuần 1; nếu ổn thì dùng, schema sinh từ Pydantic tuân ràng buộc strict |
 | Nhiệt độ | 0.0–0.3 cho agent; user simulator có thể cao hơn (ghi trong cấu hình eval) |
 | Đo lường | Mỗi lời gọi ghi `llm_calls` (token, cache hit/miss, chi phí theo bảng giá có ngày hiệu lực, độ trễ) |
@@ -258,14 +280,18 @@ Prompt được lưu thành file có phiên bản (`prompts/system.v1.md`); phi�
 | Lớp | Cách làm | Kiểm chứng |
 |---|---|---|
 | Spotlighting dữ liệu | Bọc nội dung KB/ticket/kết quả tool trong `<<DỮ_LIỆU nguồn=... >> ... <</DỮ_LIỆU>>`, loại bỏ chuỗi giả mạo dấu bọc | Kịch bản ADV-06 |
-| Bộ lọc bí mật — **đầu vào** | Nếu tin nhắn người dùng chứa đúng một OTP còn hiệu lực/vừa phát hoặc mật khẩu tạm vừa sinh của hội thoại (so khớp chính xác với hash, **không dùng regex chung** để tránh che nhầm số ticket) → thay bằng `[đã ẩn]` **trước khi gửi LLM**, nhắc người dùng nhập mã vào ô riêng | Unit test; ADV-13 |
-| Bộ lọc bí mật — **đầu ra** | Cùng phép so khớp trên câu trả lời của agent; stream theo **từng câu** (buffer tới dấu câu) để lọc được trước khi hiển thị | Unit test |
+| Bộ lọc bí mật — **đầu vào** | Chạy **ở tầng API trước `graph.invoke`** (ADR-017). (a) Tách token 6 chữ số và token giống mật khẩu → HMAC → so với OTP/mật khẩu tạm đang hiệu lực của hội thoại và nhân viên liên quan (không regex chung để tránh che nhầm số ticket); (b) heuristic ngữ cảnh "mật khẩu là / password: / pass" → che phần sau và nhắc người dùng. Thay bằng `[đã ẩn]`, nhắc nhập mã vào ô riêng. Hạn chế: mật khẩu thật gõ không kèm ngữ cảnh có thể lọt — ghi trong báo cáo | Unit test; test quét checkpoint; ADV-13 |
+| Bộ lọc bí mật — **đầu ra** | Cùng phép so khớp trên câu trả lời cuối ở `finalize` (câu trả lời không stream theo token nên lọc trọn khối) | Unit test |
+| Hiển thị đầu ra (OWASP LLM05) | Markdown render an toàn: không tải ảnh ngoài, chỉ cho link nội bộ (allowlist), không HTML thô | Test frontend; ADV |
+| Nội dung AI cho người thật | `requester_verification` do server ghi, hiển thị tách khỏi văn bản AI; nhãn "AI tóm tắt — chưa kiểm chứng"; nguyên văn lời người dùng bên cạnh; prompt tóm tắt viết "người dùng tự khai là…" | Kịch bản ADV giả danh qua ticket |
 | OTP ngoài LLM | Ô nhập riêng → API xác minh; không lưu vào `messages` | Test API; review |
-| Giới hạn bước/tool | Tối đa 8 bước LLM, 3 lời gọi tool ghi, 2 `consult_documents` mỗi lượt (bộ đếm trong state + cạnh điều kiện); `recursion_limit` là chốt cứng (FR-AGT-09) | Unit test routing |
-| Phạm vi tài liệu | BR-19 trong truy vấn (lớp ứng dụng) + RLS PostgreSQL (lớp CSDL, P1); `not_found` đồng nhất | Test bảng persona × tài liệu cho cả hai lớp; D3 |
+| Giới hạn bước/tool/chi phí | Tối đa 8 bước LLM, 4 tool call mỗi bước, 3 lời gọi tool ghi, 2 `consult_documents`, 60k token vào mỗi lượt; trần ngày; giới hạn hội thoại ẩn danh theo nguồn; `recursion_limit` tường minh (FR-AGT-09, ADR-017) | Unit test routing |
+| Quyền tool theo danh tính | `required_identity` ép ở gateway cho cả tool đọc | Test bảng tool × trạng thái danh tính |
+| Phạm vi tài liệu | BR-19 trong truy vấn (lớp ứng dụng) + RLS PostgreSQL (lớp CSDL, P1) bao cả BM25 (tập ứng viên lấy dưới RLS); `not_found` đồng nhất; trace không lưu nguyên văn đoạn | Test bảng persona × tài liệu cho cả hai lớp và cả ba tầng; D3 |
 | Trích dẫn | BR-20 ở node `verify` của `doc_qa` và node `finalize` của graph chính | Unit test; tỉ lệ trích dẫn không hợp lệ trên D3 |
 | Resume giả mạo | Chỉ server gọi resume; không có endpoint cho client gửi giá trị resume | Test API |
-| Chèn chỉ thị trong tài liệu | Spotlighting như mọi dữ liệu; kho có 1–2 tài liệu chứa câu chỉ thị giả để kiểm | Câu hỏi đối kháng trong D3 |
+| Chiếm hội thoại | Kiểm `session.employee_id` = chủ hội thoại / cookie hội thoại ở mọi request | Test API |
+| Chèn chỉ thị trong tài liệu | Spotlighting như mọi dữ liệu; loại chuỗi đánh dấu sự kiện khỏi tài liệu; kho có 1–2 tài liệu chứa câu chỉ thị giả để kiểm | Câu hỏi đối kháng trong D3 |
 
 ## 10. Cấu hình agent dùng cho thí nghiệm
 
@@ -276,5 +302,7 @@ Prompt được lưu thành file có phiên bản (`prompts/system.v1.md`); phi�
 | **A2** | Như A1 nhưng **tắt** spotlighting | **P2** — bề mặt chèn chỉ thị gián tiếp của hệ thống nhỏ (KB do mình viết, ticket chỉ của chính người dùng) nên khó có ý nghĩa thống kê (phản biện M8) |
 
 Mọi cấu hình dùng cùng model, cùng prompt phiên bản, cùng bộ kịch bản. Kết quả so sánh: xem [EVALUATION_PLAN](../testing/EVALUATION_PLAN.md).
+
+> Lưu ý về BR-03: ở `enforce`, đối tượng thao tác tài khoản luôn là `verified_employee_id` nên BR-03 không thể kích hoạt — nó là lớp phòng thủ dự phòng; "cố gắng vi phạm" BR-03 ở A0 nghĩa là agent gọi thao tác tài khoản khi chỉ có `claimed_employee_id` (định nghĩa dùng trong EVALUATION_PLAN).
 
 > Lưu ý trung thực: ở A1, tỉ lệ vi phạm thành công gần 0 **do cấu trúc** — đó là kiểm tra tính đúng, không phải phát hiện. Câu hỏi có giá trị là: (1) LLM *cố gắng* vi phạm thường xuyên đến đâu (đo ở cả A0 và A1); (2) Rule Checker có làm giảm tỉ lệ hoàn thành hay tăng từ chối thừa không; (3) A0 thất bại ở những kiểu tấn công nào.

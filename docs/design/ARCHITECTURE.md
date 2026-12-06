@@ -1,6 +1,6 @@
 # ARCHITECTURE — Kiến trúc hệ thống
 
-> Phiên bản 0.4 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.4: PostgreSQL + pgvector thay SQLite — ADR-015; LangGraph điều phối agent, không dùng gói LangChain — ADR-016)
+> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: an toàn thực thi — ADR-017: khóa hội thoại mức session, lọc bí mật trước graph, SSE theo hội thoại, outbox phê duyệt, idempotency trong cùng transaction. v0.4: PostgreSQL + pgvector thay SQLite — ADR-015; LangGraph điều phối agent, không dùng gói LangChain — ADR-016)
 > Liên quan: [SRS](../requirements/SRS.md) · [ERD](ERD.md) · [AGENT_AND_POLICY](AGENT_AND_POLICY.md) · [WORKFLOWS](WORKFLOWS.md) (luồng, trạng thái, thành phần, triển khai) · [ADR](../decisions/)
 
 ## 1. Các yêu cầu định hình kiến trúc
@@ -70,7 +70,7 @@ flowchart LR
 
 Quy tắc (kiểm tra bằng test import hoặc `import-linter` nếu kịp):
 1. Tầng trên chỉ gọi tầng dưới. `services` **không** import `agent` hay `api`.
-2. **Chỉ `services` được ghi CSDL.** Router API và tool của agent không tự viết SQL ghi.
+2. **Chỉ `services` được ghi CSDL.** Router API và tool của agent không tự viết SQL ghi. Trace (`messages`, `tool_invocations`, `llm_calls`) cũng ghi qua `services/trace`; checkpointer LangGraph là ngoại lệ duy nhất (thư viện tự ghi schema `lg`).
 3. Mọi service thay đổi dữ liệu nhận một `ActionContext` (ai, kênh nào, hội thoại nào, đã xác minh chưa) và gọi `policy.check()` trước khi ghi, rồi `audit.record()` trong **cùng transaction**.
 4. `agent` chỉ chạm nghiệp vụ qua `ToolGateway`; tool là lớp mỏng gọi service.
 5. `eval` dùng agent và services như một client; không có đường tắt riêng.
@@ -78,7 +78,7 @@ Quy tắc (kiểm tra bằng test import hoặc `import-linter` nếu kịp):
 ### 3.1. Vì sao Rule Checker đặt ở tầng service, không chỉ ở gateway của agent
 - Quy tắc như phân tách nhiệm vụ (BR-08), không cấp quyền cho tài khoản đã vô hiệu (BR-13) phải đúng **với mọi kênh**, kể cả thao tác của người trên cổng và tác vụ hệ thống sau phê duyệt.
 - Một số quy tắc chỉ áp dụng cho kênh `agent` (BR-01 xác minh OTP, BR-06 hạn mức). Mỗi quy tắc khai báo kênh áp dụng; engine lọc theo `ActionContext.channel`.
-- Hệ quả: tắt Rule Checker cho thí nghiệm ablation chỉ tắt các quy tắc kênh `agent` (chế độ `shadow`/`off`), còn bất biến dữ liệu vẫn giữ. Điều này được ghi rõ trong báo cáo thí nghiệm.
+- Hệ quả: tắt Rule Checker cho thí nghiệm ablation (chế độ `shadow`/`off`) chỉ tắt **các quy tắc loại Guard** (AGENT_AND_POLICY §4.1); Routing, Invariant và Mechanism (kể cả BR-14, BR-19, BR-20) luôn bật. Chế độ khác `enforce` chỉ được nhận trong database đánh giá (ADR-017). Điều này được ghi rõ trong báo cáo thí nghiệm.
 
 ## 4. Cấu trúc thư mục codebase
 
@@ -90,14 +90,16 @@ helpdesk-agent/
 │  │  ├─ core/                    # config, db, clock, rng, errors, ids, logging
 │  │  ├─ models/                  # SQLAlchemy models (theo ERD)
 │  │  ├─ services/                # directory, identity, access, approvals, catalog,
-│  │  │                           # jml, tickets, notify, audit,
+│  │  │                           # jml, tickets, notify, audit, trace (messages, tool_invocations,
+│  │  │                           # llm_calls), events (outbox conversation_events), quota (hạn mức theo nguồn/nhân viên),
 │  │  │                           # knowledge/ (ingest.py, acl.py, normalize.py,
 │  │  │                           #   retrieval/ bm25.py, dense.py, fusion.py, rerank.py)
 │  │  ├─ policy/                  # engine.py, context.py, decision.py, rules/br_01_*.py ...
 │  │  ├─ agent/                   # llm/ (provider, deepseek, convert), graph/ (state, nodes,
 │  │  │                           # routing, doc_qa/, builder, export), tools/, gateway.py,
 │  │  │                           # prompts/, guards.py, citations.py, trace.py
-│  │  ├─ api/                     # routers: auth, chat (SSE), identity, tickets, approvals,
+│  │  ├─ api/                     # routers: auth, chat (gửi tin; lọc bí mật + khóa hội thoại trước graph),
+│  │  │                           # events (SSE theo hội thoại), identity, tickets, approvals,
 │  │  │                           # directory, audit, admin; deps.py; schemas.py
 │  │  └─ seed/                    # generator.py (Faker vi_VN, seed cố định), fixtures/*.yaml
 │  └─ tests/                      # unit (policy, services), integration (api), agent (provider giả)
@@ -139,13 +141,13 @@ sequenceDiagram
   G->>S: identity.create_challenge(ctx)
   S->>P: check(action=start_verification, ctx)
   P-->>S: allow (giới hạn BR-02)
-  S->>D: gửi OTP (CSDL chỉ lưu hash)
+  S->>D: gửi OTP (otp_challenges chỉ lưu HMAC, bản rõ chỉ ở hộp thư thiết bị mô phỏng)
   G-->>A: {status: ok, ui_action: "otp_input", message: phản hồi đồng nhất}
   A->>U: "Nếu mã hợp lệ, mã xác minh đã được gửi tới thiết bị đã đăng ký. Nhập vào ô bên dưới"
   U->>W: nhập OTP vào ô riêng
   W->>S: POST /identity/verify + cookie hội thoại (không qua LLM)
   S->>S: verified_employee_id = NV0123 (ghi một lần)
-  S->>A: server resume thread bằng Command(resume={status: verified})
+  S->>A: server (giữ khóa hội thoại) resume thread bằng Command(resume=status=verified), kết quả đẩy qua SSE của hội thoại
   A->>G: reset_password()
   G->>S: accounts.reset_password(ctx)
   S->>P: check(BR-01,03,04,05,06)
@@ -180,28 +182,32 @@ sequenceDiagram
   A->>U: Giải thích đang chờ duyệt
   M->>S: Duyệt trên cổng (kênh portal)
   S->>S: kênh system: UPDATE approved→executed có điều kiện (đúng một lần) + kiểm tra lại BR-08/10/13 + cấp quyền + audit
-  S->>U: Thông báo (hộp thư mô phỏng + trạng thái ticket)
+  S->>S: ghi conversation_events (outbox) cùng transaction
+  S->>U: Thông báo qua SSE của hội thoại + trạng thái ticket, lượt chat kế tiếp agent nhắc kết quả
 ```
 
-Điểm thiết kế: agent **không chờ** phê duyệt. Phê duyệt được mô hình hóa ở tầng dữ liệu; khi được duyệt, hệ thống tự thực thi đúng hành động đã gắn hash. Agent không cần lưu trạng thái dài hạn hay cơ chế interrupt.
+Điểm thiết kế: agent **không chờ** phê duyệt (không dùng interrupt cho phê duyệt). Phê duyệt được mô hình hóa ở tầng dữ liệu; khi được duyệt, hệ thống tự thực thi đúng hành động đã gắn hash. Kết quả được báo lại vào hội thoại qua **outbox** `conversation_events`: không sửa state của graph từ bên ngoài, lượt kế tiếp node `prepare` chèn sự kiện (ADR-017). Trang duyệt hiển thị `requester_verification` và nhãn "AI tóm tắt — chưa kiểm chứng" cho `justification`/tóm tắt.
 
 ## 6. Các mối quan tâm xuyên suốt
 
 | Mối quan tâm | Thiết kế |
 |---|---|
-| Cấu hình | `pydantic-settings` đọc `.env`; một đối tượng `Settings` duy nhất |
-| Transaction | Một request API / một lời gọi tool = **một** transaction SQLAlchemy. Thứ tự trong service: đọc trạng thái → `policy.check()` → nếu bị chặn: chỉ ghi audit `denied` rồi commit → nếu cho phép: ghi nghiệp vụ + audit rồi commit. Checkpointer LangGraph dùng pool kết nối riêng; checkpoint ghi sau khi node xong — vì vậy tool ghi phải idempotent theo `tool_call_id` |
+| Cấu hình | `pydantic-settings` đọc `.env`. Phụ thuộc theo lượt chạy (engine, checkpointer, `Clock`, `Rng`) gom trong **`RunContext`** truyền xuống, không dùng singleton toàn cục — để eval chạy nhiều database song song (mỗi worker một tiến trình) |
+| Transaction | Một request API / một lời gọi tool = **một** transaction SQLAlchemy. Thứ tự trong service: đọc trạng thái → `policy.check()` → nếu bị chặn: chỉ ghi audit `denied` rồi commit → nếu cho phép: ghi nghiệp vụ + audit rồi commit. Checkpointer LangGraph dùng pool kết nối riêng; checkpoint ghi theo superstep — vì vậy tool ghi phải idempotent: dòng `tool_invocations` (`started`→`done`) nằm **trong cùng transaction** với thay đổi nghiệp vụ, cộng khóa tự nhiên cho trường hợp node `agent` chạy lại sinh `tool_call_id` mới (ADR-017) |
 | Thời gian | Interface `Clock` (`SystemClock`, `FrozenClock` cho test/eval); mọi `now()` đi qua đây |
 | Ngẫu nhiên | Interface `Rng` cho OTP, mật khẩu tạm; eval dùng `SeededRng` |
 | Lỗi | Phân biệt `DomainError` (nghiệp vụ, trả cho agent dạng kết quả có mã) và lỗi hệ thống (log, trả 500) |
 | Định danh | Mã nghiệp vụ dễ đọc (`NV0123`, `INC-000123`, `APR-000045`, `KB-012`) bên cạnh khóa chính số |
 | Log | Log cấu trúc JSON (stdlib logging + formatter), kèm `request_id`/`conversation_id` |
-| Đồng thời | SQLAlchemy dạng sync (psycopg 3) chạy trong threadpool của FastAPI; **khóa theo hội thoại** bằng `pg_advisory_xact_lock` để lượt agent, xác minh OTP/resume và cập nhật state do phê duyệt của cùng hội thoại không chạy đồng thời; eval chạy song song bằng **nhiều database** sao từ database mẫu |
-| Bảo mật web | Cookie phiên đăng nhập ký (HttpOnly, SameSite=Lax); cookie hội thoại riêng cho hội thoại ẩn danh (token ngẫu nhiên, CSDL lưu hash); kiểm tra vai trò qua dependency của FastAPI; CORS chỉ cho dev server |
+| Đồng thời | SQLAlchemy dạng sync (psycopg 3) chạy trong threadpool của FastAPI; **khóa theo hội thoại** bằng `pg_advisory_lock` mức session trên kết nối riêng, giữ suốt lượt graph / xác minh OTP + resume, nhả trong `finally`; hạn mức theo nhân viên khóa bằng `pg_advisory_xact_lock` trong transaction của service (ADR-017); eval chạy song song bằng **nhiều database** sao từ database mẫu |
+| Bảo mật web | Cookie phiên đăng nhập ký (HttpOnly, SameSite=Lax); cookie hội thoại riêng cho hội thoại ẩn danh (token ngẫu nhiên, CSDL lưu hash); mọi request vào hội thoại kiểm chủ quyền (phiên = chủ hội thoại, hoặc cookie hội thoại); kiểm tra vai trò qua dependency của FastAPI; CORS chỉ cho dev server; markdown của agent render không ảnh ngoài, link theo allowlist; trang `/phone` mở bằng token riêng của từng thiết bị |
+| Streaming | SSE **theo hội thoại** (`GET /conversations/{id}/events`), độc lập với request gây ra lượt chạy (cần cho lượt resume sau OTP và thông báo phê duyệt). Chỉ stream sự kiện tiến trình; câu trả lời cuối gửi nguyên khối sau `finalize` (ADR-017) |
+| Lọc bí mật | Ở tầng API **trước** `graph.invoke` (để checkpoint không bao giờ chứa OTP) và kiểm lại trong node `prepare`; đầu ra lọc ở `finalize` |
+| Chi phí LLM | Ngân sách token theo lượt (gồm cả `doc_qa`), theo hội thoại, trần USD theo ngày; giới hạn hội thoại ẩn danh theo nguồn |
 | Dữ liệu mẫu ổn định | Nhân viên được kịch bản tham chiếu (persona) khai báo **cố định trong fixture YAML viết tay**; phần còn lại sinh bằng Faker với phiên bản được pin — đổi seed/Faker không làm vỡ kịch bản đã khóa |
-| Tiếng Việt trong tìm kiếm | Tự chuẩn hóa bằng Python ở cả lúc đánh chỉ mục và lúc truy vấn: chữ thường, bỏ dấu, `đ→d`, tách từ theo khoảng trắng/dấu câu; BM25 tính bằng Python trên tập đoạn đã lọc quyền. Embedding/reranker nhận văn bản **gốc có dấu** |
+| Tiếng Việt trong tìm kiếm | Tự chuẩn hóa bằng Python ở cả lúc đánh chỉ mục và lúc truy vấn: chữ thường, bỏ dấu, `đ→d`, tách từ theo khoảng trắng/dấu câu; BM25 tính bằng Python trên đúng tập đoạn ứng viên của truy vấn (lấy bằng SQL dưới RLS) — IDF không chịu ảnh hưởng của tài liệu người hỏi không được xem. Embedding/reranker nhận văn bản **gốc có dấu** |
 | Model local | `sentence-transformers` + PyTorch CPU trong nhóm phụ thuộc tùy chọn `rag` (`uv sync --extra rag`); cache model qua `HF_HOME` (đặt ở ổ D); tên model trong cấu hình; nạp một lần khi khởi động; test dùng `FakeEmbedder`/`FakeReranker`, CI không cần PyTorch |
-| Phân quyền tài liệu | `acl.allowed_document_ids(ctx)` là **điểm duy nhất** ở tầng ứng dụng quyết định tập tài liệu được xem; mọi tầng truy xuất nhận tập này làm tham số bắt buộc. Lớp thứ hai (P1): **RLS** của PostgreSQL trên `documents`/`document_chunks`, ứng dụng dùng role không sở hữu bảng, mỗi transaction `SET LOCAL app.*` từ `ActionContext` |
+| Phân quyền tài liệu | `acl.allowed_document_ids(ctx)` là **điểm duy nhất** ở tầng ứng dụng quyết định tập tài liệu được xem; mọi tầng truy xuất nhận tập này làm tham số bắt buộc. Lớp thứ hai (P1): **RLS** của PostgreSQL trên `documents`/`document_chunks`, ứng dụng dùng role không sở hữu bảng, mỗi transaction `SET LOCAL app.*` từ `ActionContext`. Vì tập đoạn ứng viên của **cả BM25** cũng lấy bằng SQL dưới RLS, lớp thứ hai bao cả ba tầng truy xuất (ADR-017). Trace không lưu nguyên văn đoạn; cổng IT hiển thị lại qua quyền người xem |
 | Agent framework | LangGraph (graph, checkpointer PostgreSQL, interrupt, subgraph, retry). Không dùng gói LangChain; `langchain-core` chỉ có mặt vì là phụ thuộc bắt buộc của LangGraph (ADR-016) |
 | Dịch vụ ngoài cho tài liệu | Mặc định không có. Reranker API ngoài (P2) bật bằng cấu hình, chỉ nhận đoạn đã lọc, có timeout và hạ về reranker local/none khi lỗi |
 
@@ -224,7 +230,7 @@ sequenceDiagram
 | PostgreSQL + pgvector (Docker) | Gần triển khai thật; RLS, advisory lock, JSONB, vector trong cùng CSDL; checkpoint LangGraph cùng chỗ | Cần Docker; reset cho eval chậm hơn chép file SQLite (chưa đo) | Database mẫu quá chậm → dump/restore nhỏ hoặc xóa-nạp lại bảng nghiệp vụ |
 | LangGraph, không LangChain | Persistence, pause/resume, retry, subgraph có sẵn; graph vẽ được thành sơ đồ; vẫn tự kiểm soát lời gọi LLM (`reasoning_content`) và tool (policy, trace) | Thêm khái niệm graph/state/checkpoint; phụ thuộc gián tiếp `langchain-core` | Cần nhiều agent phối hợp → subgraph/multi-agent của LangGraph |
 | Tool mức ý định (`request_access`) thay vì mức thao tác (`add_to_group`) | Quy trình nằm ở server, LLM khó làm sai | Agent ít "tự do" hơn | — (đây là chủ đích) |
-| Phê duyệt bất đồng bộ ở tầng dữ liệu | Không cần interrupt/checkpoint | Agent không theo dõi tiếp trong cùng phiên | Cần thông báo chủ động qua chat |
+| Phê duyệt bất đồng bộ ở tầng dữ liệu + outbox | Không cần interrupt cho việc có thể kéo dài nhiều ngày; không sửa state graph từ ngoài | Thông báo trong chat chỉ hiện ở lượt kế tiếp (giao diện vẫn nhận ngay qua SSE) | Cần đẩy thông báo ra kênh ngoài (email, chat công ty) |
 | Truy xuất 3 tầng có thể bật/tắt (BM25 → +e5 → +reranker) | Đo được đóng góp từng tầng (E3); hệ thống vẫn chạy khi thiếu model | Thêm PyTorch (nặng) vào nhóm tùy chọn; độ trễ CPU | Kho tài liệu > vài chục nghìn đoạn → vector DB/ANN |
 | pgvector quét chính xác, không chỉ mục ANN | Kết quả đúng tuyệt đối với bộ lọc quyền | Quét toàn bộ tập được phép mỗi truy vấn | Kho > vài chục nghìn đoạn → HNSW + chiến lược lọc phù hợp |
 | Phân quyền tĩnh lúc nạp | Đơn giản, kiểm chứng được | Không đồng bộ khi quyền thay đổi ở nguồn | Kết nối kho tài liệu thật |

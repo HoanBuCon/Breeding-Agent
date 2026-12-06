@@ -1,7 +1,7 @@
 # ADR-001: Tự xây hệ thống helpdesk mô phỏng dạng modular monolith
 
 ## Status
-Proposed
+Proposed — **phần nền tảng lưu trữ bị thay bởi ADR-015** (PostgreSQL qua Docker thay SQLite một file; tiêu chí "hội đồng tự cài được" không còn là ràng buộc vì hội đồng không tự cài đặt, chủ dự án chạy demo). Phần còn lại (tự xây helpdesk mô phỏng thay vì tích hợp sản phẩm có sẵn) giữ nguyên
 
 ## Date
 2026-12-06

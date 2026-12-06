@@ -27,9 +27,13 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - Mọi hàm truy xuất tài liệu nhận tập tài liệu được phép từ `acl.allowed_document_ids(ctx)` làm tham số bắt buộc; lọc trước khi xếp hạng; reranker ngoài chỉ nhận đoạn đã lọc (BR-19).
 - `now()` và số ngẫu nhiên chỉ lấy qua `Clock` / `Rng` (để test và đánh giá tái lập được).
 - Tên model, base_url, giá token đọc từ cấu hình — không hardcode.
-- **Graph LangGraph** (ADR-016):
+- **Graph LangGraph** (ADR-016, ADR-017):
   - Node có `interrupt()` không được gây tác dụng phụ (ghi CSDL, gửi OTP) **trước** điểm interrupt, vì node chạy lại từ đầu khi resume.
-  - Tool ghi idempotent theo `tool_call_id` (cột UNIQUE trong `tool_invocations`): chạy lại từ checkpoint không được ghi trùng.
+  - Idempotency hai lớp (ADR-017): UNIQUE(`conversation_id`, `tool_call_id`) + `tool_invocations.state` (`started`→`done` trong cùng transaction với service); và `natural_key` nghiệp vụ (trùng → `already_done`). Chạy lại từ checkpoint không được ghi trùng.
+  - Mọi tool call trong một AIMessage phải có ToolMessage tương ứng (bị bỏ qua thì `skipped`). Mọi tool, kể cả tool đọc, khai báo `required_identity`.
+  - API giữ `pg_advisory_lock` theo hội thoại suốt một lượt và nhả trong `finally`; lọc chuỗi giống OTP/mật khẩu **trước** khi gọi graph.
+  - Kết quả phê duyệt về hội thoại qua outbox `conversation_events`, không resume graph từ ngoài hội thoại.
+  - `POLICY_MODE` khác `enforce` chỉ được nhận khi database tên `run_*` hoặc có `EVAL_RUN_ID`.
   - Chỉ server được resume graph (`Command(resume=...)`) sau khi tự xác minh; không có endpoint nào cho client gửi giá trị resume tùy ý.
   - State/checkpoint không chứa OTP, mật khẩu, khóa API.
   - Node gọi LLM qua `ChatProvider` của dự án (SDK `openai`), không qua lớp chat model của LangChain.

@@ -10,11 +10,19 @@
 | [design/WORKFLOWS.md](design/WORKFLOWS.md) | Danh mục toàn bộ sơ đồ; use case, luồng nghiệp vụ (activity/swimlane), máy trạng thái, sequence RAG và eval, thành phần, triển khai |
 | [handover/](handover/README.md) | Tài liệu bàn giao theo từng tính năng (bắt buộc khi xong tính năng) |
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
-| [decisions/](decisions/) | ADR-001..016: các quyết định kiến trúc và phương án đã loại |
+| [decisions/](decisions/) | ADR-001..017: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.4 — Đề xuất, chờ duyệt** (2026-12-07).
+Trạng thái chung: **v0.5 — Đề xuất, chờ duyệt** (2026-12-07).
 
 ## Nhật ký thay đổi
+
+### v0.5 — 2026-12-07
+Sửa theo một vòng rà soát đối kháng toàn bộ tài liệu (nghiệp vụ ITSM, kiến trúc agent + bảo mật, đánh giá + tiến độ). Nguyên tắc của chủ dự án: **giữ đủ tính năng**, sửa thiết kế thay vì cắt.
+- **ADR-017 an toàn thực thi graph** (sửa một phần ADR-016): hạn mức OTP theo nguồn (chặn nguồn, không khóa chủ tài khoản), mở khóa đăng nhập tự động sau 15 phút; idempotency hai lớp (`tool_call_id` + `natural_key` nghiệp vụ, `tool_invocations.state`); mọi tool call đều có ToolMessage (`skipped`); `pg_advisory_lock` mức session suốt lượt; lọc bí mật ở tầng API trước graph; `required_identity` cho mọi tool kể cả tool đọc; `requester_verification` trên ticket; RLS bao cả BM25; outbox `conversation_events` cho kết quả phê duyệt; ngân sách token/USD; trace không lưu nguyên văn tài liệu; rào chặn `POLICY_MODE`; stream chỉ sự kiện tiến trình; `RunContext`.
+- **Nghiệp vụ** (SRS, URD, ERD, WORKFLOWS): ưu tiên theo ma trận cho incident, trần P3 khi chưa xác minh, L1 xác nhận ưu tiên; `escalated` thành cờ, thêm `cancelled`, mở lại → `triaged`, `pending_user` quá 5 ngày làm việc → `resolved`; SLA theo giờ làm việc; người duyệt suy từ trưởng phòng và phải còn active; tài nguyên toàn công ty; `limit_group`; `parent_ticket_id`; mất thiết bị → IT_ADMIN xác minh thủ công (URD §3.6); UR-F1 theo Docker. FR-AUTH-05, FR-ACC-03, FR-TKT-07 lên P0; thêm FR-AGT-12/13, FR-TKT-09, NFR-SEC-06/07, tool meta `record_intake`.
+- **Đánh giá**: bảng ADV-01..19 tự viết (thêm khóa người khác, lừa người thật qua nội dung ticket, exfiltration qua link/ảnh, do thám khi ẩn danh); D2 chấm qua `record_intake`, chấm impact/urgency; kiểm định cặp; judge khác họ model + kiểm tay ca bất đồng/thất bại/ADV; E5 thêm biến thể "một lượt + expand", k≥3; định nghĩa "cố gắng vi phạm"; ước tính ngân sách lời gọi LLM.
+- Sửa mâu thuẫn: ADR-001/007/012/016 ghi trạng thái; ARCHITECTURE quy tắc ghi CSDL có ngoại lệ checkpointer; bỏ tham chiếu tài liệu khảo sát nội bộ.
+- Chưa kiểm chứng (spike tuần 1): lưu input vào checkpoint, tham số schema của PostgresSaver, `recursion_limit` subgraph, `get_stream_writer`, tên model/tham số DeepSeek, đơn giá token.
 
 ### v0.4 — 2026-12-07
 Đổi nền tảng theo quyết định của chủ dự án (hội đồng không tự cài đặt hệ thống nên không cần tối ưu cho cài đặt một file):

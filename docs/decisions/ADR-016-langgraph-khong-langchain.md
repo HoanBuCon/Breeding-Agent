@@ -1,7 +1,7 @@
 # ADR-016: Điều phối agent bằng LangGraph, không dùng các gói LangChain
 
 ## Status
-Proposed — thay thế ADR-003
+Proposed — thay thế ADR-003; cách thực hiện an toàn (idempotency, khóa, lọc trước graph, outbox thay cập nhật state từ ngoài, streaming chỉ sự kiện) được sửa bởi ADR-017
 
 ## Date
 2026-12-07

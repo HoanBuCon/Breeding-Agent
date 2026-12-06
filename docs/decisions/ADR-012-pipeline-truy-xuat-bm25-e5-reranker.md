@@ -35,7 +35,7 @@ Proposed — thay thế một phần ADR-008; phần lưu trữ được cập n
 - Rejected cho mặc định; có thể thêm làm một dòng trong E3 nếu dư thời gian (P2).
 ### Jina API làm mặc định
 - Pros: không cần PyTorch, chất lượng tốt.
-- Cons: gửi nội dung tài liệu nội bộ ra ngoài (mâu thuẫn với bối cảnh "tài liệu nội bộ", dù tài liệu là giả lập); phụ thuộc mạng và khóa API; model phía API có thể đổi → khó tái lập.
+- Cons: phụ thuộc mạng và khóa API; model phía API có thể đổi → khó tái lập kết quả E3; giấy phép trọng số không cho dùng thương mại ngoài API. (Ghi chú trung thực: "không gửi tài liệu ra ngoài" **không** phải lý do, vì đoạn tài liệu đã được gửi tới nhà cung cấp LLM ở bước sinh câu trả lời — đây là hạn chế chung của hệ thống, ghi trong báo cáo: triển khai thật cần LLM nội bộ hoặc thỏa thuận xử lý dữ liệu.)
 - Rejected cho mặc định; giữ làm tùy chọn P2 để so sánh trong E3.
 ### Vector DB (Chroma, Qdrant, LanceDB) hoặc sqlite-vec
 - Cons: kho chỉ vài nghìn đoạn; thêm phụ thuộc; lọc phân quyền phải làm lại ở hệ khác.
