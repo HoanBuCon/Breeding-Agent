@@ -1,0 +1,36 @@
+# Bí mật — repo này PUBLIC
+.env
+.env.*
+!.env.example
+
+# Cấu hình Claude Code cá nhân
+.claude/settings.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Dữ liệu chạy
+*.db
+*.db-wal
+*.db-shm
+eval/results/
+
+# Frontend
+node_modules/
+web/dist/
+
+# Hệ điều hành / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# GitNexus
+.gitnexus/
