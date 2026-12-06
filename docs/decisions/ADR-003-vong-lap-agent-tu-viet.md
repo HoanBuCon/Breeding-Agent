@@ -1,7 +1,7 @@
 # ADR-003: Vòng lặp agent tự viết trên OpenAI SDK, không dùng framework agent
 
 ## Status
-Proposed
+Superseded by ADR-016 (LangGraph, không dùng LangChain — 2026-12-07)
 
 ## Date
 2026-12-06

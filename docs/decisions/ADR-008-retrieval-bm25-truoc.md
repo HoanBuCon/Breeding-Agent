@@ -1,7 +1,7 @@
 # ADR-008: Truy xuất KB bằng SQLite FTS5 (BM25) trước, embedding sau nếu đo thấy cần
 
 ## Status
-Proposed
+Superseded by ADR-012 và ADR-015. Giữ lại: chuẩn hóa tiếng Việt (chữ thường, bỏ dấu, `đ→d`). Thay đổi: BM25 không còn dùng SQLite FTS5 mà tính bằng Python trên tập đoạn đã lọc quyền (ADR-015); embedding theo ADR-012.
 
 ## Date
 2026-12-06

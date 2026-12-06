@@ -1,0 +1,12 @@
+# Tài liệu bàn giao theo tính năng
+
+Mỗi khi hoàn thành một tính năng, coding agent (hoặc người) viết một bản bàn giao theo [mẫu](_TEMPLATE.md) — xem "Định nghĩa xong" trong `CLAUDE.md` của repo. Mục đích: phiên làm việc sau (hoặc người khác) tiếp tục được mà không phải đọc lại toàn bộ lịch sử, và báo cáo đồ án có bằng chứng về những gì đã làm và đã kiểm chứng.
+
+Quy ước:
+- Tên file `HO-<số 3 chữ số>-<tên-ngắn>.md`, đánh số tăng dần, không sửa số cũ.
+- Bản bàn giao là ảnh chụp tại thời điểm xong; khi tính năng được sửa lớn về sau, viết bản mới và ghi "thay thế HO-xxx" thay vì viết đè.
+- Repo public: không ghi thông tin cá nhân, khóa API, nội dung khảo sát.
+
+| Mã | Tính năng | Ngày | Mốc | Trạng thái |
+|---|---|---|---|---|
+| — | (chưa có) | | | |

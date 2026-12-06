@@ -7,12 +7,33 @@
 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) | Kiến trúc, phân tầng, cấu trúc thư mục, luồng chính, triển khai, đánh đổi |
 | [design/ERD.md](design/ERD.md) | Mô hình dữ liệu và từ điển dữ liệu |
 | [design/AGENT_AND_POLICY.md](design/AGENT_AND_POLICY.md) | Agent, Tool Gateway, Rule Checker, danh mục tool, lớp LLM provider |
+| [design/WORKFLOWS.md](design/WORKFLOWS.md) | Danh mục toàn bộ sơ đồ; use case, luồng nghiệp vụ (activity/swimlane), máy trạng thái, sequence RAG và eval, thành phần, triển khai |
+| [handover/](handover/README.md) | Tài liệu bàn giao theo từng tính năng (bắt buộc khi xong tính năng) |
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
-| [decisions/](decisions/) | ADR-001..010: các quyết định kiến trúc và phương án đã loại |
+| [decisions/](decisions/) | ADR-001..016: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.2 — Đề xuất, chờ duyệt** (2026-12-06).
+Trạng thái chung: **v0.4 — Đề xuất, chờ duyệt** (2026-12-07).
 
 ## Nhật ký thay đổi
+
+### v0.4 — 2026-12-07
+Đổi nền tảng theo quyết định của chủ dự án (hội đồng không tự cài đặt hệ thống nên không cần tối ưu cho cài đặt một file):
+- **PostgreSQL 17 + pgvector qua Docker** thay SQLite (ADR-015; ADR-002 bị thay một phần, ADR-008 bị thay): BM25 tính bằng Python trên `text_norm` (không dùng `ts_rank` vì không phải BM25), vector trong pgvector quét chính xác (bộ lọc phân quyền + chỉ mục ANN có thể trả thiếu kết quả); BR-19 hai lớp: lọc ở ứng dụng (P0) + Row-Level Security (P1); `pg_advisory_xact_lock` theo hội thoại; mỗi lần chạy đánh giá một database tạo từ `helpdesk_seed`. ERD §4 viết lại cho PostgreSQL.
+- **LangGraph, không dùng LangChain** (ADR-016, thay ADR-003): graph `helpdesk_agent` (prepare, agent, gateway, await_otp, finalize, handoff), checkpointer PostgreSQL (`thread_id` = `conversations.public_id`), OTP bằng `interrupt`/resume chỉ do server thực hiện (thay cơ chế "sự kiện hệ thống" của v0.2), retry policy, stream qua SSE. LLM vẫn gọi qua `ChatProvider` riêng (SDK `openai`) để giữ `reasoning_content` của DeepSeek.
+- **Agentic RAG thành subgraph `doc_qa`** (thay điểm 3 của ADR-011): một tool `consult_documents` thay `search_documents` + `read_document_section`; node decompose, retrieve (song song bằng `Send`, P1), grade, rewrite (≤2 vòng), expand, generate, verify (BR-20); `agentic=false` làm đối chứng cho E5.
+- ERD: `tool_invocations.tool_call_id` UNIQUE (idempotency khi chạy lại từ checkpoint), `llm_calls.graph_node`, `messages` chỉ để hiển thị; bất biến 11–12.
+- WORKFLOWS thêm §7 (graph chính, `doc_qa`, sequence OTP interrupt/resume); `CLAUDE.md` thêm bất biến cho graph và cấm các gói LangChain.
+- Chưa kiểm chứng (spike tuần 1): tên API retry/stream của LangGraph, tốc độ tạo database từ mẫu, Docker Desktop trên máy phát triển.
+
+### v0.3 — 2026-12-06
+Áp ba đề xuất mở rộng sau khi đánh giá khả thi:
+- **Quy trình sát thực tế hơn mà không thêm module** (ADR-013): bảng RACI và luồng tổng quát (URD §3.6); phòng IT 3 người; phần mềm + thiết bị gộp thành một danh mục (`catalog_items`), hộp thư chung là tài nguyên; phân loại ticket 2 cấp quyết định hàng đợi; tạm dừng SLA khi chờ, tự đóng sau 3 ngày, mở lại.
+- **Agentic RAG trên tài liệu nội bộ có phân quyền** (ADR-011): kho 35–50 tài liệu ba mức phạm vi; BR-19 lọc phạm vi trong truy vấn, fail-closed; BR-20 kiểm tra trích dẫn tất định; tool `search_documents`, `read_document_section`; ngân sách tìm/đọc mỗi lượt.
+- **Pipeline truy xuất 3 tầng** (ADR-012, thay một phần ADR-008): BM25 → `multilingual-e5` local → reranker (cross-encoder đa ngôn ngữ L12 local; Jina API là tùy chọn P2). Không dùng `ms-marco-MiniLM-L12-v2` vì chỉ tiếng Anh.
+- **Bộ dữ liệu đánh giá** (ADR-014): D2 tiếp nhận, D3 hỏi đáp tài liệu, datasheet; thí nghiệm E3 (các tầng truy xuất) và E5 (một lượt vs agentic); quy tắc dùng dữ liệu công khai.
+- Bù thời gian: SV-11 offboarding xuống P2.
+- **Sơ đồ** (`design/WORKFLOWS.md`): use case, 5 luồng nghiệp vụ, 6 máy trạng thái, sequence UC-10 và một lần chạy đánh giá, sơ đồ thành phần backend, sơ đồ triển khai; ERD thêm §4 thiết kế vật lý (PRAGMA, ràng buộc, chỉ mục, DDL FTS5). Toàn bộ 20 khối Mermaid đã render thử thành công bằng Mermaid 11.
+- **Bàn giao theo tính năng**: "Định nghĩa xong" trong `CLAUDE.md`, mẫu `handover/_TEMPLATE.md`.
 
 ### v0.2 — 2026-12-06
 Áp kết quả phản biện độc lập bản v0.1:
