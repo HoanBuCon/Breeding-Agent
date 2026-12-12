@@ -56,3 +56,16 @@ Yêu cầu của chủ dự án: **giữ đủ tính năng** (RLS, `Send`, thôn
 - Bất biến mới có test: tool call khép kín; checkpoint không chứa OTP; kết quả BR-19 qua lớp ứng dụng = qua RLS cho cả BM25.
 - Thêm việc ước tính ~1,5 ngày công, phần lớn là test; bù bằng cách làm song song nội dung (ROADMAP v0.5), không cắt tính năng.
 - Các nhận định về LangGraph (input lưu vào checkpoint, subgraph trong node, `recursion_limit` của subgraph, `get_stream_writer`) vẫn là **chưa kiểm chứng** — kiểm trong spike ngày 2; nếu khác, sửa ADR này.
+
+## Kết quả spike (2026-12-13)
+Bằng chứng: `scripts/spikes/langgraph_pg_spike.py`.
+- **Mục 5 xác nhận**: input của graph nằm trong checkpoint kể cả khi node đầu lỗi hoặc thay nội dung. Lọc bí mật phải xảy ra trước `graph.invoke`.
+- **Mục 3**: LangGraph không kiểm tra tool call thiếu kết quả; bất biến này hoàn toàn do mã dự án giữ. Đóng lượt sau `GraphRecursionError` bằng `update_state(cfg, {...}, as_node="finalize")`; thiếu `as_node` thì thread vẫn dở dang.
+- **Mục 10**: giới hạn của graph chính và `doc_qa` đếm riêng, nhưng graph con **thừa hưởng** giới hạn của graph cha nếu không truyền `recursion_limit` tường minh.
+- **Mục 11**: cần thêm `compile(checkpointer=False)` cho `doc_qa` (ADR-016). Câu trả lời nháp trả về cho agent vẫn nằm trong checkpoint của hội thoại vì nó là nội dung hội thoại.
+- **Mục 12**: sự kiện phát từ trong `doc_qa` chỉ tới được luồng ngoài khi gọi `stream(..., stream_mode=["custom","updates"], subgraphs=True)`; mỗi phần tử là `(namespace, mode, data)`.
+- **Mục 13**: xóa kênh kết quả giữa hai vòng bằng `Overwrite(value=[])`.
+
+## Làm rõ khi cài đặt (2026-12-13)
+- `otp_challenges.employee_id` cho phép NULL = thử thách **giả** cho mã nhân viên không tồn tại hoặc không có thiết bị. Nhờ vậy hạn mức nguồn vẫn bị tiêu và phản hồi đồng nhất (mục 1).
+- `natural_key` chỉ được ghi khi thao tác **có hiệu lực** (`allow`/`needs_approval`). Lần bị từ chối không chiếm khóa, nếu không người dùng xác minh OTP xong sẽ không làm lại được.

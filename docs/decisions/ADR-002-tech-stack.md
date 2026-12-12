@@ -1,7 +1,7 @@
 # ADR-002: Tech stack — Python/FastAPI/SQLite + React/Vite
 
 ## Status
-Superseded một phần by ADR-015 (CSDL: PostgreSQL thay SQLite, 2026-12-07). Phần frontend và các thư viện backend còn lại giữ nguyên.
+Superseded một phần by ADR-015 (CSDL: PostgreSQL thay SQLite, 2026-12-07). Phần frontend và các thư viện backend còn lại giữ nguyên. Bảng công nghệ đầy đủ và phiên bản hiện hành: `docs/design/TECH_STACK.md`.
 
 ## Date
 2026-12-06

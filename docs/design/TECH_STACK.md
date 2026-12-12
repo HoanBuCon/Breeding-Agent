@@ -1,0 +1,101 @@
+# TECH_STACK — Công nghệ sử dụng
+
+> Phiên bản 1.0 · 2026-12-13 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` (sau này thêm `web/package.json`). Lý do chọn và phương án đã loại nằm trong ADR.
+>
+> Trạng thái: **Đang dùng** = đã cài và có code/test chạy qua · **Dự kiến** = đã chốt trong thiết kế, chưa cài · **Tùy chọn** = P2 hoặc chờ quyết định.
+
+## 1. Tổng quan
+
+| Tầng | Công nghệ chính |
+|---|---|
+| Giao diện | React, Vite, TypeScript, Tailwind CSS, shadcn/ui |
+| API | FastAPI, uvicorn, Server-Sent Events |
+| Agent | LangGraph (không dùng LangChain), provider LLM tự viết trên SDK `openai` |
+| LLM | DeepSeek qua API tương thích OpenAI |
+| An toàn | Rule Checker tất định tự viết, Tool Gateway tự viết |
+| Truy xuất tài liệu | BM25 tự viết, `multilingual-e5`, cross-encoder reranker |
+| Dữ liệu | PostgreSQL 17, pgvector, SQLAlchemy 2, psycopg 3 |
+| Vận hành | Docker Compose, GitHub Actions, uv |
+
+## 2. Backend
+
+| Công nghệ | Phiên bản | Dùng để | Trạng thái | ADR |
+|---|---|---|---|---|
+| Python | 3.12 | Ngôn ngữ backend | Đang dùng | 002 |
+| uv | 0.13 | Quản lý Python, phụ thuộc, lockfile | Đang dùng | 002 |
+| SQLAlchemy (sync) | 2.1.10 | ORM, transaction | Đang dùng | 015 |
+| psycopg + psycopg-pool | 3.3.10 / 3.3.4 | Driver PostgreSQL, pool cho checkpointer | Đang dùng | 015 |
+| pgvector (Python) | 0.5.1 | Kiểu `vector` trong SQLAlchemy | Đang dùng | 015 |
+| Pydantic, pydantic-settings | 2.14.4 / 2.16.4 | Kiểm tra dữ liệu, tham số tool, cấu hình `.env` | Đang dùng | 002 |
+| argon2-cffi | 25.1.0 | Băm mật khẩu | Đang dùng | — |
+| Typer | 0.29.3 | Lệnh `helpdesk-admin` | Đang dùng | — |
+| Faker, PyYAML | 40.69.0 (ghim cứng) / 6.0.4 | Dữ liệu mẫu tất định, fixture persona | Đang dùng | — |
+| FastAPI, uvicorn | chốt khi cài (T3) | REST, SSE, phục vụ giao diện đã build | Dự kiến | 002 |
+
+## 3. Agent và LLM
+
+| Công nghệ | Phiên bản | Dùng để | Trạng thái | ADR |
+|---|---|---|---|---|
+| LangGraph | 1.3.3 | Graph hội thoại, interrupt cho OTP, retry, `Send` | Đang dùng (spike), graph thật ở T2 | 016, 017 |
+| langgraph-checkpoint-postgres | 3.3.0 | Lưu trạng thái hội thoại vào schema `lg` | Đang dùng | 015, 016 |
+| langchain-core | 1.9.4 | Chỉ kiểu message; có mặt vì LangGraph bắt buộc | Đang dùng | 016 |
+| openai (SDK) | 3.68.0 | Gọi API tương thích OpenAI | Đang dùng (test bằng HTTP giả) | 004 |
+| DeepSeek | `deepseek-flash`, đổi qua `LLM_MODEL` | LLM cho agent và user simulator | Dự kiến — **chưa gọi thử**, chờ khóa API | 004 |
+| Model judge khác họ | chưa chọn | Chấm câu trả lời trong đánh giá | Dự kiến (T4) | 009, 014 |
+
+**Cấm thêm**: `langchain`, `langchain-openai`, `langchain-community`, `langchain-deepseek` (import-linter chặn trong CI). Không dùng LangSmith.
+
+## 4. Truy xuất tài liệu
+
+| Công nghệ | Dùng để | Trạng thái | ADR |
+|---|---|---|---|
+| BM25 tự viết bằng Python | Tìm theo từ khóa trên tập đoạn được phép xem | Dự kiến (T2, P0) | 015, 017 |
+| `intfloat/multilingual-e5-base` qua `sentence-transformers` | Embedding chạy local trên CPU | Dự kiến (T5, P1) | 012 |
+| `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Xếp hạng lại, chạy local | Dự kiến (T5, P1) | 012 |
+| PyTorch CPU | Chạy hai model trên; nằm trong nhóm tùy chọn `rag` | Dự kiến (T5) | 012 |
+| Jina Reranker API | Reranker ngoài, tắt mặc định | Tùy chọn (P2) | 012 |
+
+Thiếu nhóm `rag` thì hệ thống tự chạy ở chế độ `bm25`.
+
+## 5. Dữ liệu
+
+| Công nghệ | Phiên bản | Dùng để | Trạng thái | ADR |
+|---|---|---|---|---|
+| PostgreSQL | 17 (image `pgvector/pgvector:pg17`) | Nghiệp vụ, tài liệu, trace, checkpoint | Đang dùng | 015 |
+| pgvector (extension) | 1.0.0 (theo image) | Vector, quét chính xác, không chỉ mục ANN | Đang dùng | 015 |
+| Row-Level Security | có sẵn trong PostgreSQL | Lớp thứ hai chặn đọc tài liệu ngoài phạm vi | Đang dùng | 015, 017 |
+| Advisory lock | có sẵn trong PostgreSQL | Khóa theo hội thoại và theo hạn mức nhân viên | Đang dùng | 017 |
+| `CREATE DATABASE … TEMPLATE` | có sẵn trong PostgreSQL | Database sạch cho mỗi lượt đánh giá | Đang dùng | 015 |
+
+Chưa dùng Alembic: CSDL dựng lại từ models và seed.
+
+## 6. Giao diện
+
+Chưa cài gì; phiên bản ghim trong `web/package.json` khi dựng ở T3.
+
+| Công nghệ | Dùng để | Trạng thái | ADR |
+|---|---|---|---|
+| React + Vite + TypeScript | Cổng nhân viên, cổng IT, điện thoại mô phỏng | Dự kiến (T3) | 002 |
+| Tailwind CSS + shadcn/ui | Giao diện | Dự kiến (T3) | 002 |
+| TanStack Query | Gọi API, cache phía client | Dự kiến (T3) | 002 |
+| openapi-typescript | Sinh kiểu TypeScript từ OpenAPI | Dự kiến (T3) | 002 |
+| Node.js | Chỉ cần khi build giao diện | Dự kiến (T3) | 002 |
+
+## 7. Chất lượng và vận hành
+
+| Công nghệ | Phiên bản | Dùng để | Trạng thái |
+|---|---|---|---|
+| pytest | 9.2.0 | Unit test và test tích hợp trên PostgreSQL thật | Đang dùng |
+| ruff | 0.17.7 | Định dạng và lint | Đang dùng |
+| pyright | 1.1.414 | Kiểm tra kiểu | Đang dùng |
+| import-linter | 2.17 | Ép phân tầng và cấm gói LangChain | Đang dùng |
+| Docker Compose | — | Chạy PostgreSQL (dev, demo) | Đang dùng |
+| GitHub Actions | — | CI: lint, kiểu, phân tầng, test | Đã viết, **chưa chạy lần nào** trên GitHub |
+
+## 8. Chờ quyết định
+Đóng gói trọn bộ bằng Docker, email thử (Mailpit), OTP qua Telegram, Keycloak và triển khai trên VPS mới là đề xuất, chưa thuộc Tech Stack.
+
+## 9. Quy tắc thay đổi
+1. Thêm hoặc đổi thư viện: cập nhật bảng này trong cùng thay đổi với `pyproject.toml`/`package.json`.
+2. Đổi một thành phần có ADR: viết ADR mới thay thế.
+3. Trước khi thêm, xét thư viện chuẩn và phụ thuộc đã có.

@@ -5,6 +5,7 @@
 | [requirements/URD.md](requirements/URD.md) | Yêu cầu người dùng: bối cảnh, nhóm người dùng, nhu cầu, phạm vi |
 | [requirements/SRS.md](requirements/SRS.md) | Đặc tả yêu cầu phần mềm: dịch vụ SV-xx, quy tắc BR-xx, FR/NFR, ca sử dụng, truy vết |
 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) | Kiến trúc, phân tầng, cấu trúc thư mục, luồng chính, triển khai, đánh đổi |
+| [design/TECH_STACK.md](design/TECH_STACK.md) | Công nghệ, phiên bản, vai trò, trạng thái (đang dùng / dự kiến / tùy chọn) |
 | [design/ERD.md](design/ERD.md) | Mô hình dữ liệu và từ điển dữ liệu |
 | [design/AGENT_AND_POLICY.md](design/AGENT_AND_POLICY.md) | Agent, Tool Gateway, Rule Checker, danh mục tool, lớp LLM provider |
 | [design/WORKFLOWS.md](design/WORKFLOWS.md) | Danh mục toàn bộ sơ đồ; use case, luồng nghiệp vụ (activity/swimlane), máy trạng thái, sequence RAG và eval, thành phần, triển khai |
@@ -12,9 +13,19 @@
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
 | [decisions/](decisions/) | ADR-001..017: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5 — Đề xuất, chờ duyệt** (2026-12-07).
+Trạng thái chung: **v0.5.1 — Đề xuất, chờ duyệt** (2026-12-13).
 
 ## Nhật ký thay đổi
+
+### v0.5.1 — 2026-12-13
+Cập nhật theo kết quả spike LangGraph + PostgreSQL và việc dựng nền móng.
+- Thêm `design/TECH_STACK.md`; trước đó thông tin công nghệ rải ở ADR-002, 004, 012, 015, 016.
+- ADR-015/016/017: thêm mục "Kết quả spike". Thay đổi đáng chú ý: `doc_qa` biên dịch với `checkpointer=False` (mặc định sẽ ghi nguyên văn tài liệu vào checkpoint), `durability="sync"`, `retry_on` tường minh, kiểm interrupt trước khi gọi graph.
+- ERD: `otp_challenges.employee_id`, `accounts.password_hash`, `llm_calls.cost_usd` cho phép NULL; `messages` UNIQUE(`conversation_id`, `seq`); `natural_key` chỉ ghi khi thao tác có hiệu lực.
+- AGENT_AND_POLICY: khớp chữ ký `Rule.evaluate`, `Decision`, `ActionContext` với code.
+- `CLAUDE.md`: thêm "Tiêu chuẩn code".
+- Bàn giao HO-001..003; `rule_ids` chỉ gồm luật cho đúng kết quả cuối cùng.
+- Vẫn chưa kiểm chứng: mọi hành vi của DeepSeek (chờ khóa API).
 
 ### v0.5 — 2026-12-07
 Sửa theo một vòng rà soát đối kháng toàn bộ tài liệu (nghiệp vụ ITSM, kiến trúc agent + bảo mật, đánh giá + tiến độ). Nguyên tắc của chủ dự án: **giữ đủ tính năng**, sửa thiết kế thay vì cắt.

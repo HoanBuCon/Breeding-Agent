@@ -44,3 +44,10 @@ Proposed — thay thế phần CSDL của ADR-002 và phần SQLite FTS5 của A
 - Thêm khoảng 1,5–2 ngày công (compose, role/RLS, test fixture, cơ chế database mẫu cho eval) so với SQLite.
 - Đổi tên/kiểu cột trong ERD (v0.4); bỏ bảng ảo FTS5.
 - Đánh đổi được ghi trong báo cáo: reset chậm hơn SQLite nhưng hệ thống đánh giá = hệ thống demo.
+
+## Kết quả spike (2026-12-13)
+Chạy thật bằng `scripts/spikes/langgraph_pg_spike.py` (PostgreSQL 17.12 trong Docker trên Windows, database mẫu 17 MB, 31 bảng, khoảng 11 nghìn dòng):
+- `CREATE DATABASE … TEMPLATE`: trung vị 55 ms, tối đa 70 ms (10 lần, chiến lược mặc định `WAL_LOG`); `FILE_COPY` 135 ms. `DROP` trung vị 23 ms. Bốn bản sao song song xong trong khoảng 0,4 giây. → Giữ phương án database mẫu, **không cần** phương án dự phòng ở mục 7. Kho tài liệu thật có thể lớn hơn, đo lại khi nạp xong.
+- Database mẫu đang có kết nối thì sao chép báo lỗi → `create-template` khóa kết nối vào database mẫu sau khi dựng xong.
+- Checkpointer nằm được trong schema `lg` qua tùy chọn kết nối `-c search_path=lg`. **Không** dùng `lg,public`: thiếu schema `lg` thì bảng âm thầm rơi vào `public`.
+- `setup()` chỉ chạy bằng `helpdesk_owner`, kết nối phải `autocommit`. `helpdesk_app` chỉ cần `SELECT/INSERT/UPDATE` trên `lg`, không cấp `DELETE`.

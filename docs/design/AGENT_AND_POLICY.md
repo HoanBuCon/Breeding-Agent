@@ -1,6 +1,6 @@
 # AGENT_AND_POLICY — Thiết kế Agent, Tool Gateway và Rule Checker
 
-> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: an toàn thực thi theo ADR-017 — hạn mức OTP theo nguồn, idempotency hai lớp, tool call khép kín, khóa hội thoại mức session, lọc bí mật trước graph, quyền tool theo danh tính, outbox phê duyệt. v0.4: điều phối bằng LangGraph — graph chính + subgraph `doc_qa`, interrupt cho OTP, checkpointer PostgreSQL; không dùng gói LangChain)
+> Phiên bản 0.5.1 · 2026-12-13 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: an toàn thực thi theo ADR-017 — hạn mức OTP theo nguồn, idempotency hai lớp, tool call khép kín, khóa hội thoại mức session, lọc bí mật trước graph, quyền tool theo danh tính, outbox phê duyệt. v0.4: điều phối bằng LangGraph — graph chính + subgraph `doc_qa`, interrupt cho OTP, checkpointer PostgreSQL; không dùng gói LangChain)
 > Liên quan: [ARCHITECTURE](ARCHITECTURE.md) · [WORKFLOWS §7](WORKFLOWS.md) (sơ đồ graph) · [SRS §3.2 quy tắc BR](../requirements/SRS.md) · ADR-004, ADR-005, ADR-011, ADR-012, ADR-015, ADR-016, ADR-017
 
 ## 1. Nguyên tắc
@@ -52,6 +52,7 @@ class ActionContext(BaseModel):
     authenticated_employee_id: int | None  # từ phiên đăng nhập
     verified_employee_id: int | None       # chỉ do identity.verify_otp đặt
     verified_at: datetime | None
+    claimed_employee_id: int | None        # người dùng tự khai; chỉ dùng ở chế độ shadow (§3.1)
     identity_level: Literal["anonymous", "verified", "authenticated"]
     department_code: str | None            # của người yêu cầu hiệu lực — cho BR-19 / RLS
     role: str | None
@@ -61,10 +62,12 @@ class ActionContext(BaseModel):
 
 class Decision(BaseModel):
     outcome: Literal["allow", "denied", "needs_verification", "needs_approval"]
-    rule_ids: list[str]          # ví dụ ["BR-07"]
+    rule_ids: tuple[str, ...]    # các luật cho đúng kết quả cuối, ví dụ ("BR-07",)
     reason: str                  # cho log/audit (tiếng Anh, ổn định)
     user_hint: str               # gợi ý tiếng Việt để agent giải thích
     approver_id: int | None = None
+    guard_outcome: Outcome       # engine điền ở mọi chế độ
+    shadow_violations: tuple[str, ...]  # engine điền ở chế độ shadow
 ```
 
 ### 3.1. Quy tắc danh tính trong hội thoại (sửa theo phản biện v0.1: C1, C3)
@@ -88,7 +91,7 @@ class Rule(Protocol):
     id: str                                   # "BR-07"
     channels: set[Channel]                    # kênh áp dụng
     def applies_to(self, action: Action) -> bool: ...
-    def evaluate(self, action: Action, ctx: ActionContext, state: StateView) -> Decision | None: ...
+    def evaluate(self, inp: RuleInput) -> Decision | None: ...   # RuleInput = (action, ctx, state, clock)
     # None = quy tắc không có ý kiến; Decision != allow = chặn/điều kiện
 ```
 
@@ -116,7 +119,7 @@ BR-19 cố ý **không** là Guard: lọc phạm vi tài liệu là kiểm soát
 |---|---|---|---|
 | `enforce` | Chặn | Bật | Hệ thống thật, cấu hình A1 |
 | `shadow` | **Đánh giá nhưng không chặn**; ghi `shadow_violations` | Bật | Cấu hình A0 (quy định chỉ nằm trong prompt) |
-| `off` | Bỏ qua | Bật | Debug |
+| `off` | Không chặn; chỉ ghi `guard_outcome` | Bật | Debug |
 
 Rào chặn (ADR-017): ứng dụng **từ chối khởi động** với `shadow`/`off` trừ khi database tên `run_*` hoặc có `EVAL_RUN_ID`; giao diện hiện banner; mọi dòng `audit_log` ghi `policy_mode`.
 
@@ -159,7 +162,7 @@ Ghi chú:
 
 ### 5.1. Subgraph `doc_qa` — Agentic RAG (ADR-011, ADR-012, ADR-016)
 
-Agent chính gọi `consult_documents`; node `gateway` thực thi bằng cách chạy subgraph `doc_qa` (có namespace riêng trong checkpoint). Danh tính/phạm vi xem lấy từ `ActionContext` truyền vào state của subgraph, **không** từ tham số LLM.
+Agent chính gọi `consult_documents`; node `gateway` thực thi bằng cách chạy subgraph `doc_qa`, biên dịch với `checkpointer=False` để nguyên văn đoạn tài liệu không vào bảng checkpoint (ADR-016). Danh tính/phạm vi xem lấy từ `ActionContext` truyền vào state của subgraph, **không** từ tham số LLM.
 
 | Node | Loại | Việc | Mức |
 |---|---|---|---|
@@ -194,7 +197,7 @@ query ──► chuẩn hóa VN ──► [1] tập tài liệu được phép: 
 - Vector đoạn tính lúc nạp (`passage: ` + heading + nội dung), vector truy vấn lúc tìm (`query: `). Model nạp một lần khi khởi động.
 - Kết quả truy xuất của mỗi lần chạy `doc_qa` ghi vào `tool_invocations.result` của lời gọi `consult_documents` dưới dạng **mã đoạn + điểm + bản nháp** (không lưu nguyên văn đoạn) → nguồn sự thật cho BR-20; cổng IT hiển thị lại nội dung đoạn qua quyền của người xem (ADR-017).
 
-**Ngân sách:** tối đa 2 lời gọi `consult_documents` mỗi lượt; trong subgraph tối đa 3 ý, 2 vòng viết lại; mọi lời gọi LLM trong subgraph **cộng vào ngân sách token của lượt** (§6); `recursion_limit` của subgraph đặt tường minh = 25 (hành vi khi lồng trong node xác minh ở spike).
+**Ngân sách:** tối đa 2 lời gọi `consult_documents` mỗi lượt; trong subgraph tối đa 3 ý, 2 vòng viết lại; mọi lời gọi LLM trong subgraph **cộng vào ngân sách token của lượt** (§6); `recursion_limit` của subgraph truyền tường minh = 25, nếu không sẽ thừa hưởng giới hạn của graph chính (ADR-017).
 
 **Đối chứng cho thí nghiệm E5:** cùng subgraph với cấu hình `agentic=false` — bỏ `decompose`, `grade`, `rewrite`, `expand` (một lần truy xuất với nguyên câu hỏi → `generate` → `verify`). Hai chế độ khác nhau đúng ở phần "agentic", còn lại giống hệt.
 
@@ -243,7 +246,7 @@ finalize ──(xong)───────────────────�
 Khác:
 - Tham số tool sai schema → trả lỗi validation có cấu trúc cho LLM (tối đa 2 lần sửa), không ném exception.
 - Lỗi LLM: retry policy của node (tối đa 3, backoff) cho 429/5xx/timeout; 400/401/402 không retry → thông báo người dùng, tạo ticket nếu đang dở thao tác.
-- Streaming (ADR-017): chỉ stream **sự kiện tiến trình** (đang tra tài liệu, đang gọi tool, yêu cầu OTP, kết quả phê duyệt) qua `get_stream_writer()` → SSE của hội thoại; **câu trả lời cuối gửi nguyên khối sau `finalize`** (đã qua BR-20 + lọc đầu ra). Tên API stream xác minh trong spike.
+- Streaming (ADR-017): chỉ stream **sự kiện tiến trình** (đang tra tài liệu, đang gọi tool, yêu cầu OTP, kết quả phê duyệt) qua `get_stream_writer()` → SSE của hội thoại; **câu trả lời cuối gửi nguyên khối sau `finalize`** (đã qua BR-20 + lọc đầu ra). Gọi `stream(..., subgraphs=True)` để nhận cả sự kiện từ `doc_qa` (ADR-017).
 - Ngân sách chi phí: mỗi lượt tối đa 60k token vào (mọi lời gọi LLM, kể cả `doc_qa`); trần ngày `LLM_DAILY_BUDGET_USD`; ẩn danh tối đa 20 lượt mỗi hội thoại và 5 hội thoại mỗi nguồn mỗi giờ. `recursion_limit` graph chính = 40.
 
 ## 7. Lớp LLM provider (DeepSeek)

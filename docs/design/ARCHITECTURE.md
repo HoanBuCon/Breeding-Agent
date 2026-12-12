@@ -101,7 +101,8 @@ helpdesk-agent/
 │  │  ├─ api/                     # routers: auth, chat (gửi tin; lọc bí mật + khóa hội thoại trước graph),
 │  │  │                           # events (SSE theo hội thoại), identity, tickets, approvals,
 │  │  │                           # directory, audit, admin; deps.py; schemas.py
-│  │  └─ seed/                    # generator.py (Faker vi_VN, seed cố định), fixtures/*.yaml
+│  │  ├─ seed/                    # spec, people (Faker vi_VN, seed cố định), populate, fixtures/*.yaml
+│  │  └─ cli.py                   # lệnh helpdesk-admin
 │  └─ tests/                      # unit (policy, services), integration (api), agent (provider giả)
 ├─ eval/
 │  ├─ src/helpdesk_eval/          # runner, user_simulator, graders, retrieval_eval, report

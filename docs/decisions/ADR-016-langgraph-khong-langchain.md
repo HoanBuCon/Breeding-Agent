@@ -64,3 +64,13 @@ Proposed — thay thế ADR-003; cách thực hiện an toàn (idempotency, khó
 - Thêm khoảng 1,5–2 ngày công học và tích hợp (graph, interrupt, checkpointer Postgres, streaming) so với vòng lặp tự viết; bù một phần vì không tự viết persistence/retry.
 - Bảng `messages` chỉ còn là bản ghi hiển thị/kiểm toán (đã lọc); ngữ cảnh gửi LLM (kể cả `reasoning_content`) nằm trong checkpoint.
 - Tên API cụ thể (tham số retry, chế độ stream) xác minh bằng tài liệu chính thức trong spike tuần 1, ghi vào bản bàn giao đầu tiên.
+
+## Kết quả spike (2026-12-13)
+LangGraph 1.3.3, `langgraph-checkpoint-postgres` 3.3.0; bằng chứng: `scripts/spikes/langgraph_pg_spike.py`. Đúng như giả định: node chạy lại từ đầu khi resume; node lỗi giữa chừng chạy lại và lặp tác dụng phụ (nên idempotency là bắt buộc); `Send` chạy mỗi nhánh một luồng, thứ tự gom tất định; `reasoning_content` còn nguyên sau khi qua checkpoint. Các quy tắc bổ sung:
+1. `doc_qa` biên dịch bằng `compile(checkpointer=False)`. Mặc định (`None`) ghi **nguyên văn đoạn tài liệu** vào bảng checkpoint; `True` còn giữ state qua các lượt.
+2. Mọi `invoke`/`stream`/resume đặt `durability="sync"`. Mặc định của thư viện là `"async"`; `"exit"` mất toàn bộ lượt khi tiến trình bị tắt đột ngột.
+3. `RetryPolicy` phải có `retry_on=lambda e: isinstance(e, LLMError) and e.retryable`; mặc định thử lại cả lỗi 400/401. `max_attempts` tính cả lần đầu.
+4. `RunContext` truyền bằng `context_schema` + `Runtime`, ở **mọi** lần gọi kể cả resume; không lọt vào checkpoint. `config["configurable"]` chỉ chứa `thread_id` vì các khóa khác bị ghi vào `checkpoints.metadata`.
+5. State chỉ gồm kiểu nguyên thủy, dict, list và message; dataclass tự định nghĩa sẽ bị chặn ở bản sau.
+6. Gửi input mới vào thread đang chờ interrupt **âm thầm hủy** interrupt đó; resume một thread không chờ gì thì không làm gì và không báo lỗi. Tầng API luôn đọc `get_state(cfg).interrupts` trước khi chọn `invoke` hay `Command(resume=...)`.
+7. LangGraph không gửi dữ liệu ra ngoài mặc định; tracing LangSmith chỉ bật khi có cờ và khóa. `.env.example` đặt cờ về `false`.

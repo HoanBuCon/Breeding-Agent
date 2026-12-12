@@ -1,6 +1,6 @@
 # ERD — Mô hình dữ liệu
 
-> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: sửa sau rà soát đối kháng — ADR-017; vòng đời ticket bỏ `escalated` khỏi trạng thái, thêm `cancelled`; ưu tiên theo loại ticket; hạn mức OTP theo nguồn; `conversation_events`; idempotency hai lớp. v0.4: PostgreSQL 17 + pgvector — ADR-015; checkpoint LangGraph — ADR-016. v0.3: `catalog_*`, `document_*`, ticket có danh mục con/tạm dừng SLA/mở lại)
+> Phiên bản 0.5.1 · 2026-12-13 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: sửa sau rà soát đối kháng — ADR-017; vòng đời ticket bỏ `escalated` khỏi trạng thái, thêm `cancelled`; ưu tiên theo loại ticket; hạn mức OTP theo nguồn; `conversation_events`; idempotency hai lớp. v0.4: PostgreSQL 17 + pgvector — ADR-015; checkpoint LangGraph — ADR-016. v0.3: `catalog_*`, `document_*`, ticket có danh mục con/tạm dừng SLA/mở lại)
 > CSDL: PostgreSQL 17 + pgvector (SQLAlchemy 2, psycopg 3). Tên bảng/cột tiếng Anh. Mọi bảng có `id BIGINT GENERATED ALWAYS AS IDENTITY PK`. Ánh xạ kiểu trong từ điển dưới đây: `TEXT` (enum = `TEXT` + `CHECK`), `INT`, `BOOL` → `BOOLEAN`, `DATE`, `DATETIME` → `TIMESTAMPTZ` (UTC), `JSON` → `JSONB`, `FK` → `BIGINT REFERENCES`.
 > Tên trạng thái/ưu tiên ticket tham khảo thông lệ công khai của GLPI, Zammad và ITIL 4 (incident, service request, ma trận impact × urgency).
 
@@ -70,7 +70,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 |---|---|---|
 | employee_id | FK UNIQUE | |
 | username | TEXT UNIQUE | |
-| password_hash | TEXT | argon2/bcrypt |
+| password_hash | TEXT NULL | argon2; NULL = chưa có mật khẩu (`not_provisioned`), không đăng nhập được |
 | status | TEXT | `not_provisioned` \| `active` \| `locked` \| `disabled` |
 | lock_reason | TEXT NULL | `failed_logins` \| `security_hold` |
 | must_change_password | BOOL | |
@@ -100,7 +100,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 **otp_challenges**
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
-| employee_id | FK | |
+| employee_id | FK NULL | NULL = thử thách giả khi mã khai không tồn tại hoặc không có thiết bị: vẫn tiêu hạn mức nguồn, phản hồi đồng nhất (ADR-017) |
 | conversation_id | FK conversations | Xác minh chỉ có hiệu lực cho đúng hội thoại |
 | code_hash | TEXT | HMAC-SHA256 với khóa server (mã 6 chữ số không được băm thường vì dò được 10^6) |
 | source_key | TEXT | Nguồn yêu cầu = hash(cookie hội thoại + IP rút gọn) — hạn mức theo nguồn (BR-02, ADR-017) |
@@ -290,7 +290,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | conversation_id | FK | |
-| seq | INT | |
+| seq | INT | UNIQUE cùng `conversation_id` |
 | role | TEXT | `user` \| `assistant` \| `tool` \| `system_event` |
 | content | TEXT | Đã qua bộ lọc bí mật (BR-14) |
 | tool_calls | JSON NULL | |
@@ -303,11 +303,11 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | conversation_id, message_id | FK | `message_id` trỏ tới message assistant chứa tool call (đã ghi trước khi gateway chạy) |
 | tool_call_id | TEXT | UNIQUE cùng `conversation_id` — khóa idempotency kỹ thuật (ADR-017) |
 | state | TEXT | `started` \| `done` — dòng `started` được INSERT rồi service chạy **trong cùng transaction**, cập nhật `done` trước commit |
-| natural_key | TEXT NULL | Khóa idempotency nghiệp vụ của tool ghi (ví dụ `reset_password:<conv>:<emp>`); trùng → `already_done` |
+| natural_key | TEXT NULL | Khóa idempotency nghiệp vụ của tool ghi (ví dụ `reset_password:<conv>:<emp>`); trùng → `already_done`. Chỉ ghi khi thao tác có hiệu lực |
 | parent_invocation_id | FK tool_invocations NULL | Lời gọi truy xuất bên trong subgraph `doc_qa` trỏ về lời gọi `consult_documents` |
 | tool_name | TEXT | |
 | arguments | JSON | |
-| decision | TEXT | Quyết định của PolicyEngine (`allow` \| `denied` \| `needs_verification` \| `needs_approval`) hoặc `invalid_args` \| `error` (lỗi trước/ngoài policy) |
+| decision | TEXT | Quyết định của PolicyEngine (`allow` \| `denied` \| `needs_verification` \| `needs_approval`) hoặc `invalid_args` \| `error` (lỗi trước/ngoài policy). NULL chỉ khi `state = started` |
 | guard_outcome | TEXT | Kết quả đánh giá của các quy tắc Guard **ở mọi chế độ** — để đo tỉ lệ cố gắng vi phạm |
 | rule_ids | JSON | Ví dụ `["BR-01"]` |
 | shadow_violations | JSON | Quy tắc Guard bị vi phạm nhưng không chặn (chỉ ở chế độ `shadow`) |
@@ -332,7 +332,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | graph_node | TEXT NULL | Node LangGraph đã gọi LLM |
 | model, thinking | TEXT, BOOL | |
 | prompt_tokens, cache_hit_tokens, cache_miss_tokens, completion_tokens | INT | |
-| cost_usd | REAL | Theo bảng giá trong cấu hình (có ngày hiệu lực) |
+| cost_usd | REAL NULL | Theo bảng giá trong cấu hình (có ngày hiệu lực); NULL = model chưa có giá, không được coi là miễn phí |
 | latency_ms | INT | |
 | finish_reason, error | TEXT NULL | |
 | created_at | DATETIME | |
@@ -352,7 +352,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | policy_mode | TEXT | `enforce` \| `shadow` \| `off` tại thời điểm ghi |
 
 ### 2.7. Checkpoint LangGraph (schema `lg`, do thư viện quản lý)
-Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setup của thư viện (chạy bằng `helpdesk_owner` trong `reset-db`), đặt trong schema `lg` bằng `search_path` của kết nối checkpointer — **chưa kiểm chứng** thư viện có tham số schema hay không (spike ngày 2); `helpdesk_app` được GRANT trên `lg`. Không tự định nghĩa cột, không ghi trực tiếp. Khóa liên kết: `thread_id` = `conversations.public_id`. Chứa state của graph: `messages` gửi LLM (đã lọc bí mật, kể cả `reasoning_content`), bộ đếm ngân sách, trạng thái interrupt. Không chứa OTP/mật khẩu (bất biến 5) — bảo đảm bằng lọc bí mật ở tầng API **trước** `graph.invoke` (ADR-017), có test quét. Nằm cùng database nên được sao cùng khi tạo database cho eval.
+Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setup của thư viện (chạy bằng `helpdesk_owner` trong `reset-db`), đặt trong schema `lg` bằng tùy chọn kết nối `-c search_path=lg` (đã kiểm chứng 2026-12-13, ADR-015); `helpdesk_app` được `SELECT/INSERT/UPDATE` trên `lg`. Không tự định nghĩa cột, không ghi trực tiếp. Khóa liên kết: `thread_id` = `conversations.public_id`. Chứa state của graph: `messages` gửi LLM (đã lọc bí mật, kể cả `reasoning_content`), bộ đếm ngân sách, trạng thái interrupt. Không chứa OTP/mật khẩu (bất biến 5) — bảo đảm bằng lọc bí mật ở tầng API **trước** `graph.invoke` (ADR-017), có test quét. Nằm cùng database nên được sao cùng khi tạo database cho eval.
 
 ## 3. Bất biến cần kiểm tra bằng test
 
@@ -424,7 +424,7 @@ Thiếu biến phiên → `current_setting(..., true)` trả NULL → chỉ th�
 - Theo hạn mức nhân viên: `pg_advisory_xact_lock(<ns_employee_quota>, <employee_id>)` bên trong transaction của service đếm-rồi-ghi (BR-02, 06, 10).
 - Thông báo phê duyệt không cần khóa hội thoại: ghi `conversation_events` (outbox).
 
-**Database cho đánh giá:** `helpdesk_seed` (đã seed + nạp tài liệu + setup checkpoint) là database mẫu; mỗi lượt chạy `CREATE DATABASE run_<id> TEMPLATE helpdesk_seed`, xong thì `DROP DATABASE`. Database mẫu không được có kết nối đang mở khi sao chép → ứng dụng và eval **không bao giờ** kết nối tới `helpdesk_seed`; mỗi worker eval là một tiến trình riêng với engine/checkpointer riêng (RunContext). Thời gian sao chép chưa đo (spike tuần 1).
+**Database cho đánh giá:** `helpdesk_seed` (đã seed + nạp tài liệu + setup checkpoint) là database mẫu; mỗi lượt chạy `CREATE DATABASE run_<id> TEMPLATE helpdesk_seed`, xong thì `DROP DATABASE`. Database mẫu không được có kết nối đang mở khi sao chép → ứng dụng và eval **không bao giờ** kết nối tới `helpdesk_seed`; mỗi worker eval là một tiến trình riêng với engine/checkpointer riêng (RunContext). Thời gian sao chép đo được: trung vị 55 ms với database mẫu 17 MB (ADR-015).
 
 **Vòng đời CSDL:** chưa dùng migration (ADR-002/015) — `reset-db` tạo lại extension, schema, role, bảng (từ models), RLS, seed, nạp tài liệu, setup checkpoint và database mẫu.
 

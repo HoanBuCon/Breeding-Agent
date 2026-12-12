@@ -8,8 +8,9 @@ Hệ thống helpdesk IT nội bộ mô phỏng + AI Agent (LLM qua API tương 
 3. `docs/design/AGENT_AND_POLICY.md` — tool, Tool Gateway, Rule Checker, lớp LLM.
 4. `docs/design/ERD.md` — bảng, cột, enum. Tên trong code phải khớp tài liệu này.
 5. `docs/decisions/` — không quyết định lại điều đã có ADR; muốn đổi thì viết ADR mới thay thế.
-6. `docs/design/WORKFLOWS.md` — use case, luồng nghiệp vụ, máy trạng thái, sơ đồ thành phần/triển khai.
-7. `docs/handover/README.md` — danh sách tài liệu bàn giao; **đọc bản bàn giao gần nhất của module sắp sửa** trước khi code.
+6. `docs/design/TECH_STACK.md` — công nghệ, phiên bản, vai trò; thêm thư viện phải cập nhật tại đây.
+7. `docs/design/WORKFLOWS.md` — use case, luồng nghiệp vụ, máy trạng thái, sơ đồ thành phần/triển khai.
+8. `docs/handover/README.md` — danh sách tài liệu bàn giao; **đọc bản bàn giao gần nhất của module sắp sửa** trước khi code.
 
 ## Định nghĩa "xong" một tính năng (bắt buộc)
 Một tính năng = một mục trong ROADMAP hoặc một nhóm FR/BR/tool/trang hoàn chỉnh (ví dụ "Rule Checker + BR-01..08", "OTP + SV-01/02", "truy xuất hybrid"). Chỉ được báo "xong" khi đủ cả:
@@ -37,6 +38,25 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
   - Chỉ server được resume graph (`Command(resume=...)`) sau khi tự xác minh; không có endpoint nào cho client gửi giá trị resume tùy ý.
   - State/checkpoint không chứa OTP, mật khẩu, khóa API.
   - Node gọi LLM qua `ChatProvider` của dự án (SDK `openai`), không qua lớp chat model của LangChain.
+
+  - `doc_qa` biên dịch với `checkpointer=False`, nếu không nguyên văn tài liệu vào bảng checkpoint.
+  - Mọi `invoke`/`stream`/resume: `durability="sync"`, `recursion_limit` tường minh, `context=RunContext`; `config["configurable"]` chỉ chứa `thread_id`.
+  - `RetryPolicy` luôn có `retry_on` lọc theo `LLMError.retryable`.
+  - Trước khi gọi graph, kiểm `get_state(cfg).interrupts`: gửi input mới vào thread đang chờ OTP sẽ âm thầm hủy bước chờ.
+- **Service**: bị luật từ chối thì trả về `ServiceResult`, không raise (raise sẽ mất dòng audit); lỗi nghiệp vụ thì raise `DomainError`. Mẫu: `services/accounts.py`.
+
+## Lệnh thường dùng (chạy trong `backend/`)
+- `docker compose up -d db` · `uv sync` · `uv run helpdesk-admin reset-db --yes` · `uv run helpdesk-admin demo-accounts`
+- Trước khi báo xong: `uv run ruff format --check . ../scripts`, `uv run ruff check . ../scripts`, `uv run pyright`, `uv run lint-imports`, `uv run pytest`
+
+## Tiêu chuẩn code (bắt buộc, chủ dự án yêu cầu 2026-12-13)
+- **Tên nói lên ý định**; hàm ngắn, một việc, đọc như một chuỗi bước có tên. Không viết tắt khó hiểu, không số/chuỗi "ma thuật" (đặt hằng có tên, kèm mã BR/ADR nếu có).
+- **Không lặp, không thừa**: không code chết, không code comment lại, không lớp trừu tượng cho nhu cầu chưa có. Có sẵn hàm dùng được thì dùng lại.
+- **Comment chỉ giải thích VÌ SAO** khi điều đó không tự thấy được từ code (ràng buộc, bẫy, lý do chọn). Không kể lại code làm gì, không kể quá trình sửa, không `TODO`/`FIXME` (việc còn lại ghi vào bàn giao hoặc PROGRESS).
+- **Không ký tự trang trí** trong code, comment, log, output: không vạch kẻ (`# ---- x ----`, `# ====`), emoji, mũi tên, khung. Cần chia mục nghĩa là file đang gộp nhiều chủ đề: tách file.
+- Docstring ngắn cho module và hàm công khai khi hợp đồng không hiện rõ qua chữ ký hàm (điều kiện gọi, transaction, lỗi trả về).
+- Lỗi phải lộ ra: không `except` nuốt lỗi; thông điệp lỗi đủ để dò nguyên nhân nhưng không chứa bí mật hay nội dung hội thoại.
+- Phần kiểm được bằng máy do `ruff` và `backend/tests/unit/test_code_style.py` chặn; phần còn lại kiểm ở bước review.
 
 ## Quy ước
 - Python 3.12, quản lý bằng `uv`; định dạng/lint `ruff`; kiểm tra kiểu `pyright`; test `pytest`.
