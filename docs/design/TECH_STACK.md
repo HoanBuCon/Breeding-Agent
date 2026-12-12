@@ -39,8 +39,8 @@
 | LangGraph | 1.3.3 | Graph hội thoại, interrupt cho OTP, retry, `Send` | Đang dùng (spike), graph thật ở T2 | 016, 017 |
 | langgraph-checkpoint-postgres | 3.3.0 | Lưu trạng thái hội thoại vào schema `lg` | Đang dùng | 015, 016 |
 | langchain-core | 1.9.4 | Chỉ kiểu message; có mặt vì LangGraph bắt buộc | Đang dùng | 016 |
-| openai (SDK) | 3.68.0 | Gọi API tương thích OpenAI | Đang dùng (test bằng HTTP giả) | 004 |
-| DeepSeek | `deepseek-flash`, đổi qua `LLM_MODEL` | LLM cho agent và user simulator | Dự kiến — **chưa gọi thử**, chờ khóa API | 004 |
+| openai (SDK) | 3.68.0 | Gọi API tương thích OpenAI | Đang dùng | 004 |
+| DeepSeek | `deepseek-flash`, đổi qua `LLM_MODEL` | LLM cho agent và user simulator | Đang dùng (đã gọi thật 2026-12-13) | 004 |
 | Model judge khác họ | chưa chọn | Chấm câu trả lời trong đánh giá | Dự kiến (T4) | 009, 014 |
 
 **Cấm thêm**: `langchain`, `langchain-openai`, `langchain-community`, `langchain-deepseek` (import-linter chặn trong CI). Không dùng LangSmith.
@@ -90,7 +90,7 @@ Chưa cài gì; phiên bản ghim trong `web/package.json` khi dựng ở T3.
 | pyright | 1.1.414 | Kiểm tra kiểu | Đang dùng |
 | import-linter | 2.17 | Ép phân tầng và cấm gói LangChain | Đang dùng |
 | Docker Compose | — | Chạy PostgreSQL (dev, demo) | Đang dùng |
-| GitHub Actions | — | CI: lint, kiểu, phân tầng, test | Đã viết, **chưa chạy lần nào** trên GitHub |
+| GitHub Actions | — | CI: lint, kiểu, phân tầng, test | Đang dùng |
 
 ## 8. Chờ quyết định
 Đóng gói trọn bộ bằng Docker, email thử (Mailpit), OTP qua Telegram, Keycloak và triển khai trên VPS mới là đề xuất, chưa thuộc Tech Stack.

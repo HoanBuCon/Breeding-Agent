@@ -32,8 +32,9 @@ uv run helpdesk-admin demo-accounts
 uv run pytest
 ```
 - Kết quả toàn repo ngày 2026-12-13: `638 passed`; ruff, pyright, import-linter sạch.
+- CI trên GitHub đã chạy qua (PostgreSQL 17 trong service container).
 - `reset-db` chạy hai lần liên tiếp ra cùng số dòng; test tất định so toàn bộ bảng.
-- **Chưa kiểm chứng**: CI chưa chạy lần nào trên GitHub; sao chép từ database mẫu đã có dữ liệu thật (spike đo trên dữ liệu giả lập cùng cỡ).
+- **Chưa kiểm chứng**: sao chép từ database mẫu đã có dữ liệu thật (spike đo trên dữ liệu giả lập cùng cỡ).
 
 ## 5. Chưa làm, hạn chế
 - Chưa có ticket, phê duyệt, yêu cầu JML hay tài liệu nội bộ mẫu.

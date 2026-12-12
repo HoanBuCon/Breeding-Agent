@@ -51,6 +51,17 @@ STRICT_TOOL = {
     },
 }
 ASK = [{"role": "user", "content": "What is the weather in Hanoi? Use the tool."}]
+# An easy question gets no reasoning_content even with thinking on, which proves nothing.
+ASK_REASONING = [
+    {
+        "role": "user",
+        "content": (
+            "Among Hue, Hanoi and Haiphong, An lives in the city with the longest name and Binh in "
+            "the one with the shortest. Only An is travelling. Work out step by step whose city "
+            "matters, then check the weather of that city with the tool."
+        ),
+    }
+]
 
 
 @dataclass
@@ -158,7 +169,7 @@ def check_tool_off(r: Runner, ctx: dict[str, Any]) -> tuple[str, str]:
 
 
 def check_tool_on(r: Runner, ctx: dict[str, Any]) -> tuple[str, str]:
-    resp = r.chat(ASK, thinking=True, tools=[TOOL])
+    resp = r.chat(ASK_REASONING, thinking=True, tools=[TOOL])
     msg = resp.choices[0].message
     calls = msg.tool_calls or []
     reasoning = getattr(msg, "reasoning_content", None)
@@ -175,13 +186,14 @@ def _followup(msg: Any, *, keep_reasoning: bool) -> list[dict[str, Any]]:
     if not keep_reasoning:
         assistant.pop("reasoning_content", None)
     call_id = msg.tool_calls[0].id
-    return [*ASK, assistant, {"role": "tool", "tool_call_id": call_id, "content": "31C, sunny"}]
+    tool_message = {"role": "tool", "tool_call_id": call_id, "content": "31C, sunny"}
+    return [*ASK_REASONING, assistant, tool_message]
 
 
 def check_reasoning_omitted(r: Runner, ctx: dict[str, Any]) -> tuple[str, str]:
     msg = ctx.get("on_reply")
-    if msg is None or not msg.tool_calls:
-        return "SKIP", "needs a thinking-on tool call from check 'tool_on'"
+    if msg is None or not msg.tool_calls or not getattr(msg, "reasoning_content", None):
+        return "SKIP", "needs a thinking-on tool call with reasoning_content"
     outcomes: list[str] = []
     for keep in (True, False):
         try:
@@ -189,10 +201,20 @@ def check_reasoning_omitted(r: Runner, ctx: dict[str, Any]) -> tuple[str, str]:
             outcomes.append(f"keep_reasoning={keep}: 200")
         except openai.APIStatusError as exc:
             outcomes.append(f"keep_reasoning={keep}: {_http_evidence(r, exc)}")
-    omit_400 = outcomes[1].split(": ", 1)[1].startswith("HTTP 400")
-    kept_ok = outcomes[0].endswith(": 200")
-    # PASS = the ADR's claim holds (echo works, omitting breaks); FAIL = the claim is wrong.
-    return ("PASS" if (kept_ok and omit_400) else "FAIL"), r.redact("; ".join(outcomes))
+    # The project always echoes it; whether omitting is tolerated is only recorded.
+    return ("PASS" if outcomes[0].endswith(": 200") else "FAIL"), r.redact("; ".join(outcomes))
+
+
+def check_missing_tool_message(r: Runner, ctx: dict[str, Any]) -> tuple[str, str]:
+    msg = ctx.get("off_reply")
+    if msg is None or not msg.tool_calls:
+        return "SKIP", "needs a tool call from check 'tool_calling_thinking_off'"
+    messages = [*ASK, _msg_dict(msg), {"role": "user", "content": "Never mind."}]
+    try:
+        r.chat(messages, thinking=False, tools=[TOOL])
+    except openai.APIStatusError as exc:
+        return ("PASS" if exc.status_code == 400 else "FAIL"), _http_evidence(r, exc)
+    return "FAIL", "accepted a tool call without its tool message"
 
 
 def check_system_mid(r: Runner, ctx: dict[str, Any]) -> tuple[str, str]:
@@ -241,6 +263,7 @@ CHECKS: list[tuple[str, Callable[[Runner, dict[str, Any]], tuple[str, str]], int
     ("tool_calling_thinking_off", check_tool_off, 1),
     ("tool_calling_thinking_on", check_tool_on, 1),
     ("reasoning_content_omitted", check_reasoning_omitted, 2),
+    ("missing_tool_message_rejected", check_missing_tool_message, 1),
     ("system_role_mid_conversation", check_system_mid, 1),
     ("strict_tool_schema_beta", check_strict, 1),
     ("thinking_field_honoured", check_thinking_honoured, 2),
@@ -315,7 +338,7 @@ def main(argv: list[str] | None = None, client: openai.OpenAI | None = None) -> 
     )
     parser.add_argument("--yes", action="store_true", help="skip the cost confirmation")
     parser.add_argument(
-        "--max-tokens", type=int, default=400, help="max_tokens per call (default 400)"
+        "--max-tokens", type=int, default=1500, help="max_tokens per call (default 1500)"
     )
     parser.add_argument("--model", help="override LLM_MODEL")
     parser.add_argument("--base-url", help="override LLM_BASE_URL")

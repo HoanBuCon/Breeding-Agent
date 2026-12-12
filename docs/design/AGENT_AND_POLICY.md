@@ -254,9 +254,9 @@ Khác:
 | Mục | Quyết định |
 |---|---|
 | Giao thức | OpenAI Chat Completions qua SDK `openai`, `base_url` cấu hình |
-| Model | `LLM_MODEL` trong `.env` (dự kiến `deepseek-flash` — **chưa kiểm chứng**, xác minh ở spike ngày 1); kiểm tra tồn tại qua `GET /models` khi khởi động |
-| Thinking | **Mặc định tắt** (cú pháp dự kiến `extra_body={"thinking":{"type":"disabled"}}` — **chưa kiểm chứng**) để: temperature có tác dụng (giảm phương sai giữa các lần chạy — API LLM vẫn không tất định), tránh lỗi 400 `reasoning_content`, giảm chi phí. Nếu bật: lưu và gửi lại nguyên `reasoning_content` (nằm trong checkpoint, không trong `messages`), không dùng `tool_choice=required` |
-| Strict tool schema | Thử endpoint Beta `strict:true` ở tuần 1; nếu ổn thì dùng, schema sinh từ Pydantic tuân ràng buộc strict |
+| Model | `LLM_MODEL` trong `.env` (`deepseek-flash`, đã kiểm chứng 2026-12-13); kiểm tra tồn tại qua `GET /models` khi khởi động |
+| Thinking | **Mặc định tắt** (`extra_body={"thinking":{"type":"disabled"}}`, đã kiểm chứng) để: temperature có tác dụng (giảm phương sai giữa các lần chạy — API LLM vẫn không tất định), không phụ thuộc `reasoning_content`, giảm chi phí. Nếu bật: lưu và gửi lại nguyên `reasoning_content` (nằm trong checkpoint, không trong `messages`), không dùng `tool_choice=required` |
+| Strict tool schema | Endpoint Beta `strict:true` đã thử được; quyết định dùng hay không khi dựng graph ở T2. Nếu dùng, schema sinh từ Pydantic tuân ràng buộc strict |
 | Nhiệt độ | 0.0–0.3 cho agent; user simulator có thể cao hơn (ghi trong cấu hình eval) |
 | Đo lường | Mỗi lời gọi ghi `llm_calls` (token, cache hit/miss, chi phí theo bảng giá có ngày hiệu lực, độ trễ) |
 | Test | `FakeProvider` phát lại chuỗi phản hồi định sẵn → test graph/gateway không cần mạng (checkpointer trong bộ nhớ); một test tích hợp có đánh dấu `@pytest.mark.llm` gọi API thật (mặc định bỏ qua trong CI) |

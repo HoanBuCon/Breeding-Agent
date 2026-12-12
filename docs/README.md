@@ -25,7 +25,7 @@ Cập nhật theo kết quả spike LangGraph + PostgreSQL và việc dựng n�
 - AGENT_AND_POLICY: khớp chữ ký `Rule.evaluate`, `Decision`, `ActionContext` với code.
 - `CLAUDE.md`: thêm "Tiêu chuẩn code".
 - Bàn giao HO-001..003; `rule_ids` chỉ gồm luật cho đúng kết quả cuối cùng.
-- Vẫn chưa kiểm chứng: mọi hành vi của DeepSeek (chờ khóa API).
+- ADR-004 chuyển sang Accepted: đã kiểm chứng DeepSeek bằng API thật, ghi đơn giá và giờ cao điểm.
 
 ### v0.5 — 2026-12-07
 Sửa theo một vòng rà soát đối kháng toàn bộ tài liệu (nghiệp vụ ITSM, kiến trúc agent + bảo mật, đánh giá + tiến độ). Nguyên tắc của chủ dự án: **giữ đủ tính năng**, sửa thiết kế thay vì cắt.

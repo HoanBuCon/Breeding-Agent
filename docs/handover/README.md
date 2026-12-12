@@ -11,4 +11,4 @@ Quy ước:
 |---|---|---|---|---|
 | [HO-001](HO-001-nen-csdl-seed.md) | Nền CSDL, dữ liệu mẫu, lệnh quản trị | 2026-12-13 | M1 | Xong |
 | [HO-002](HO-002-rule-checker-tool-gateway.md) | Rule Checker và Tool Gateway | 2026-12-13 | M1 | Xong một phần |
-| [HO-003](HO-003-llm-provider-spike-graph.md) | Lớp gọi LLM và spike LangGraph | 2026-12-13 | M1 | Xong một phần |
+| [HO-003](HO-003-llm-provider-spike-graph.md) | Lớp gọi LLM và spike LangGraph, DeepSeek | 2026-12-13 | M1 | Xong |
