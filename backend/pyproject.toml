@@ -1,0 +1,78 @@
+[project]
+name = "helpdesk"
+version = "0.1.0"
+description = "Simulated IT helpdesk with an AI agent guarded by a deterministic rule checker"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "sqlalchemy>=2.1,<2.2",
+  "psycopg[binary,pool]>=3.3,<3.4",
+  "pgvector>=0.5,<0.6",
+  "pydantic>=2.14,<3",
+  "pydantic-settings>=2.16,<3",
+  "argon2-cffi>=25.1",
+  "typer>=0.29",
+  "pyyaml>=6.0.4",
+  "faker==40.69.0", # pinned: seed data must not change when Faker changes
+  "openai>=3.68,<4",
+  "langgraph>=1.3,<1.4",
+  "langgraph-checkpoint-postgres>=3.3,<3.4",
+]
+
+[project.scripts]
+helpdesk-admin = "helpdesk.cli:app"
+
+[dependency-groups]
+dev = ["pytest>=9.2", "ruff>=0.17", "pyright>=1.1.414", "import-linter>=2.17", "types-pyyaml"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/helpdesk"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# DTZ bans naive datetime.now()/utcnow(): time must come from core.clock.Clock
+select = ["E", "F", "I", "UP", "B", "DTZ", "S", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"] # Vietnamese text triggers the ambiguous-character rules
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.pyright]
+include = ["src", "tests"]
+extraPaths = ["tests/support"]
+pythonVersion = "3.12"
+typeCheckingMode = "standard"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests/support"]
+addopts = "-ra --strict-markers -m 'not llm'"
+markers = [
+  "db: needs the PostgreSQL container (docker compose up -d db)",
+  "llm: calls a real LLM API and costs money; excluded by default",
+]
+
+# Layering from docs/design/ARCHITECTURE.md section 3
+[tool.importlinter]
+include_external_packages = true
+root_package = "helpdesk"
+
+[[tool.importlinter.contracts]]
+name = "Layers: cli > agent > seed > services > policy > models > core"
+type = "layers"
+layers = ["helpdesk.cli", "helpdesk.agent", "helpdesk.seed", "helpdesk.services", "helpdesk.policy", "helpdesk.models", "helpdesk.core"]
+
+[[tool.importlinter.contracts]]
+name = "No LangChain packages (ADR-016)"
+type = "forbidden"
+source_modules = ["helpdesk"]
+forbidden_modules = ["langchain", "langchain_openai", "langchain_community", "langchain_deepseek"]
+allow_indirect_imports = true

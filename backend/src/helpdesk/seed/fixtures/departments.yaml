@@ -1,0 +1,48 @@
+# 6 phòng ban (ERD 2.1). Toàn bộ dữ liệu là giả lập; công ty "ABC" không tồn tại.
+#
+# head        mã nhân viên trưởng phòng (departments.head_employee_id). Quyền duyệt (BR-08) suy ra từ đây.
+# baseline    nhóm quyền tài nguyên mà MỌI nhân viên của phòng có sẵn (ngoài nhóm mặc định của phòng
+#             GRP-<phòng>-ALL và thư mục chung GRP-RES-CHUNG, hai nhóm này ai cũng có).
+# generated   số nhân viên sinh bằng Faker, thêm vào sau các persona viết tay.
+# titles      chức danh cho nhân viên sinh tự động.
+- code: BGD
+  name: Ban Giám đốc
+  head: NV0001
+  baseline: []
+  generated: 0
+  titles: [Trợ lý]
+
+- code: KT
+  name: Phòng Kế toán
+  head: NV0010
+  baseline: [GRP-RES-KT-CHUNGTU]
+  generated: 4
+  titles: [Kế toán viên, Kế toán thanh toán, Kế toán tổng hợp, Thủ quỹ]
+
+- code: NS
+  name: Phòng Nhân sự
+  head: NV0007
+  baseline: [GRP-RES-NS-HOSO]
+  generated: 2
+  titles: [Chuyên viên nhân sự, Chuyên viên tuyển dụng, Chuyên viên C&B]
+
+- code: KD
+  name: Phòng Kinh doanh
+  head: NV0015
+  baseline: [GRP-RES-KD-HOPDONG]
+  generated: 9
+  titles: [Nhân viên kinh doanh, Chuyên viên chăm sóc khách hàng, Nhân viên bán hàng, Chuyên viên tư vấn]
+
+- code: KTPT
+  name: Phòng Kỹ thuật và Phát triển sản phẩm
+  head: NV0020
+  baseline: [GRP-RES-KTPT-TAILIEU, GRP-RES-VPN]
+  generated: 9
+  titles: [Lập trình viên, Kỹ sư kiểm thử, Kỹ sư phần mềm, Chuyên viên phân tích nghiệp vụ, Kỹ sư dữ liệu]
+
+- code: IT
+  name: Phòng Công nghệ thông tin
+  head: NV0004
+  baseline: [GRP-RES-VPN]
+  generated: 0
+  titles: [Kỹ thuật viên]

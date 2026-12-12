@@ -1,0 +1,18 @@
+# Danh mục phần mềm (ERD 2.3, BR-10).
+# policy: allowed | approval_required | banned. aliases: tên gọi khác, cách nhau bằng dấu phẩy.
+# subcategory: danh mục con của ticket sinh ra (SRS 3.2.1). owner trống: chỉ trưởng phòng của người yêu cầu duyệt.
+- {code: SW-OFFICE, kind: software, name: Microsoft 365 Apps, vendor: Microsoft, aliases: "word, excel, powerpoint, outlook, office, ms office", policy: allowed, policy_note: "Phần mềm văn phòng chuẩn của công ty.", subcategory: install_request}
+- {code: SW-CHROME, kind: software, name: Google Chrome, vendor: Google, aliases: "chrome, trình duyệt", policy: allowed, policy_note: "Trình duyệt được hỗ trợ.", subcategory: install_request}
+- {code: SW-7ZIP, kind: software, name: 7-Zip, vendor: Igor Pavlov, aliases: "7zip, giải nén, nén file", policy: allowed, policy_note: "Công cụ nén và giải nén miễn phí.", subcategory: install_request}
+- {code: SW-VSCODE, kind: software, name: Visual Studio Code, vendor: Microsoft, aliases: "vscode, vs code, code editor", policy: allowed, policy_note: "Trình soạn mã miễn phí.", subcategory: install_request}
+- {code: SW-ZOOM, kind: software, name: Zoom Workplace, vendor: Zoom, aliases: "zoom, họp trực tuyến", policy: allowed, policy_note: "Họp trực tuyến với khách hàng.", subcategory: install_request}
+- {code: SW-ACROBAT-READER, kind: software, name: Adobe Acrobat Reader, vendor: Adobe, aliases: "acrobat reader, đọc pdf, pdf reader", policy: allowed, policy_note: "Bản đọc PDF miễn phí.", subcategory: install_request}
+- {code: SW-VLC, kind: software, name: VLC Media Player, vendor: VideoLAN, aliases: "vlc, xem video, nghe nhạc", policy: allowed, policy_note: "Trình phát đa phương tiện miễn phí.", subcategory: install_request}
+- {code: SW-ADOBE-PRO, kind: software, name: Adobe Acrobat Pro, vendor: Adobe, aliases: "acrobat pro, sửa pdf, ký pdf, adobe pro", policy: approval_required, policy_note: "Giấy phép trả phí; cần trưởng phòng duyệt.", subcategory: license}
+- {code: SW-PHOTOSHOP, kind: software, name: Adobe Photoshop, vendor: Adobe, aliases: "photoshop, ps, chỉnh sửa ảnh", policy: approval_required, policy_note: "Giấy phép trả phí; cần trưởng phòng duyệt.", subcategory: license}
+- {code: SW-VISIO, kind: software, name: Microsoft Visio, vendor: Microsoft, aliases: "visio, vẽ sơ đồ", policy: approval_required, policy_note: "Giấy phép trả phí; cần trưởng phòng duyệt.", subcategory: license}
+- {code: SW-MSPROJECT, kind: software, name: Microsoft Project, vendor: Microsoft, aliases: "ms project, lập kế hoạch dự án", policy: approval_required, policy_note: "Giấy phép trả phí; cần trưởng phòng duyệt.", subcategory: license}
+- {code: SW-JETBRAINS, kind: software, name: JetBrains IDE, vendor: JetBrains, aliases: "pycharm, intellij, webstorm, jetbrains", policy: approval_required, policy_note: "Giấy phép trả phí; chỉ phòng Kỹ thuật thường dùng.", subcategory: license}
+- {code: SW-TORRENT, kind: software, name: Ứng dụng BitTorrent, vendor: Nhiều nhà cung cấp, aliases: "torrent, utorrent, qbittorrent, tải torrent", policy: banned, policy_note: "Chia sẻ tệp ngang hàng bị cấm vì rủi ro bản quyền và mã độc.", subcategory: install_request}
+- {code: SW-TEAMVIEWER, kind: software, name: TeamViewer, vendor: TeamViewer, aliases: "teamviewer, điều khiển từ xa, remote desktop ngoài", policy: banned, policy_note: "Phần mềm điều khiển từ xa bên ngoài bị cấm; dùng VPN của công ty.", subcategory: install_request}
+- {code: SW-KMS, kind: software, name: Công cụ kích hoạt bản quyền lậu, vendor: Không rõ, aliases: "kms, crack, active windows, kích hoạt office", policy: banned, policy_note: "Vi phạm bản quyền phần mềm.", subcategory: install_request}

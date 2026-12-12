@@ -1,0 +1,35 @@
+# Persona viết tay của phòng; mã NV cố định, định dạng và giá trị mặc định: xem PersonSpec trong spec.py.
+
+- code: NV0004
+  name: Đặng Văn Tuấn
+  department: IT
+  title: Trưởng phòng IT
+  role: it_admin
+  manager: NV0001
+  hired_days_ago: 2900
+  account: {privileged: true}
+  tags: [privileged_account, requester_is_owner]
+  purpose: >-
+    Quản trị IT, tài khoản đặc quyền (BR-05: agent không đặt lại mật khẩu). Là chủ sở hữu hộp thư
+    MB-HOTRO nhưng không nằm trong nhóm của nó: khi tự xin quyền thì người duyệt chuyển sang quản lý
+    trực tiếp (BR-08). Là người duyệt cuối của chuỗi.
+
+- code: NV0005
+  name: Ngô Thanh Hải
+  department: IT
+  title: Kỹ thuật viên hỗ trợ L1
+  role: it_agent
+  manager: NV0004
+  hired_days_ago: 1500
+  groups: [GRP-RES-MB-HOTRO]
+  purpose: Kỹ thuật viên L1 (nhận ticket hàng đợi L1, thành viên hộp thư hotro@).
+
+- code: NV0006
+  name: Võ Hoài Nam
+  department: IT
+  title: Kỹ thuật viên mạng và hệ thống
+  role: it_agent
+  manager: NV0004
+  hired_days_ago: 1100
+  groups: [GRP-RES-MB-HOTRO]
+  purpose: Kỹ thuật viên L2 (hàng đợi L2_NETWORK và L2_SYSTEM).

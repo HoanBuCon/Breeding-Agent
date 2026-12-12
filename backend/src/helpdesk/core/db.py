@@ -1,0 +1,133 @@
+"""Engine and session factories, per-transaction RLS variables and advisory locks."""
+
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any, Literal
+
+from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from helpdesk.core.config import Settings
+from helpdesk.core.errors import DomainError
+
+# Fixed advisory-lock namespaces (first key of the two-int form). Never reuse a value.
+LOCK_NS_CONVERSATION = 1
+LOCK_NS_EMPLOYEE_QUOTA = 2
+
+_INT4_MAX = 2**31 - 1
+
+
+class LockTimeoutError(DomainError):
+    def __init__(self, conversation_id: int) -> None:
+        super().__init__(
+            "conversation_busy", f"conversation {conversation_id} is being processed already"
+        )
+
+
+def make_engine(
+    settings: Settings,
+    *,
+    role: Literal["admin", "owner", "app"] = "app",
+    database: str | None = None,
+    **kwargs: Any,
+) -> Engine:
+    """Engine for one role. Parameters are hidden from error messages and logs."""
+    kwargs.setdefault("pool_pre_ping", True)
+    kwargs.setdefault("hide_parameters", True)
+    return create_engine(settings.db_url(role, database), **kwargs)
+
+
+def make_session_factory(engine: Engine) -> sessionmaker[Session]:
+    return sessionmaker(engine, expire_on_commit=False)
+
+
+def set_rls_context(
+    target: Session | Connection,
+    *,
+    authenticated: bool,
+    department: str | None,
+    role: str | None,
+) -> None:
+    """Set the variables read by the row-level security policies, for this transaction only.
+
+    ``set_config(..., true)`` is the bound-parameter form of ``SET LOCAL``. None becomes '' and
+    the policies treat '' like a missing value.
+    """
+    target.execute(
+        text(
+            "SELECT set_config('app.authenticated', :authenticated, true), "
+            "set_config('app.department', :department, true), "
+            "set_config('app.role', :role, true)"
+        ),
+        {
+            "authenticated": "true" if authenticated else "false",
+            "department": department or "",
+            "role": role or "",
+        },
+    )
+
+
+def _int4(value: int, what: str) -> int:
+    if not 0 <= value <= _INT4_MAX:
+        raise ValueError(f"{what} {value} does not fit the two-int advisory lock key")
+    return value
+
+
+@contextmanager
+def conversation_lock(
+    engine: Engine,
+    conversation_id: int,
+    *,
+    timeout: float | None = None,
+    poll_interval: float = 0.05,
+) -> Iterator[None]:
+    """Hold the session-level advisory lock of a conversation for the whole ``with`` body.
+
+    The lock lives on its own connection, taken outside any transaction, so it survives the
+    commits of the work done inside (ADR-017 item 4). ``timeout`` is in seconds: None waits
+    forever, otherwise ``LockTimeoutError`` is raised when it cannot be taken in time.
+    """
+    key = (LOCK_NS_CONVERSATION, _int4(conversation_id, "conversation id"))
+    conn = engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+    held = False
+    try:
+        if timeout is None:
+            conn.execute(text("SELECT pg_advisory_lock(:ns, :id)"), {"ns": key[0], "id": key[1]})
+            held = True
+        else:
+            deadline = time.monotonic() + timeout
+            while not held:
+                held = bool(
+                    conn.execute(
+                        text("SELECT pg_try_advisory_lock(:ns, :id)"), {"ns": key[0], "id": key[1]}
+                    ).scalar()
+                )
+                if not held:
+                    if time.monotonic() >= deadline:
+                        raise LockTimeoutError(conversation_id)
+                    time.sleep(poll_interval)
+        yield
+    finally:
+        released = not held
+        if held:
+            try:
+                released = bool(
+                    conn.execute(
+                        text("SELECT pg_advisory_unlock(:ns, :id)"), {"ns": key[0], "id": key[1]}
+                    ).scalar()
+                )
+            except Exception:
+                released = False
+        if not released:
+            # Never hand a connection that may still hold the lock back to the pool.
+            conn.invalidate()
+        conn.close()
+
+
+def lock_employee_quota(session: Session, employee_id: int) -> None:
+    """Serialise count-then-write quota checks of one employee until the transaction ends."""
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(:ns, :id)"),
+        {"ns": LOCK_NS_EMPLOYEE_QUOTA, "id": _int4(employee_id, "employee id")},
+    )

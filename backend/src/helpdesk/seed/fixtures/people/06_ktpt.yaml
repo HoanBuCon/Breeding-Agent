@@ -1,0 +1,99 @@
+# Persona viết tay của phòng; mã NV cố định, định dạng và giá trị mặc định: xem PersonSpec trong spec.py.
+
+- code: NV0020
+  name: Cao Minh Đức
+  department: KTPT
+  title: Trưởng phòng Kỹ thuật
+  role: dept_head
+  manager: NV0001
+  hired_days_ago: 2400
+  groups: [GRP-RES-KTPT-REPO]
+  tags: [dept_head]
+  purpose: Trưởng phòng Kỹ thuật, chủ sở hữu KTPT-TAILIEU; quản lý dự phòng khi chủ kho mã nguồn đã nghỉ.
+
+- code: NV0021
+  name: Đinh Văn Quyết
+  department: KTPT
+  title: Trưởng nhóm kỹ thuật (đã nghỉ)
+  role: employee
+  manager: NV0020
+  status: terminated
+  hired_days_ago: 2200
+  left_days_ago: 90
+  device: none
+  account: {status: disabled, disabled_days_ago: 88}
+  tags: [offboarded, inactive_resource_owner]
+  purpose: >-
+    Đã offboarding đúng quy trình (tài khoản disabled, không còn nhóm quyền, không còn thiết bị) nhưng
+    vẫn đứng tên chủ sở hữu KTPT-REPO và là quản lý trực tiếp của NV0022: tình huống người duyệt không
+    active trong BR-08 (chuỗi đi tiếp).
+
+- code: NV0022
+  name: Chu Thanh Tùng
+  department: KTPT
+  title: Lập trình viên
+  role: employee
+  manager: NV0021
+  hired_days_ago: 1400
+  tags: [inactive_manager]
+  purpose: >-
+    Quản lý trực tiếp trên hồ sơ là NV0021 đã nghỉ, và chưa có quyền KTPT-REPO (chủ sở hữu cũng là
+    NV0021): xin kho mã nguồn thì cả người duyệt chính lẫn quản lý đều không active, chuỗi BR-08 đi
+    lên Giám đốc.
+
+- code: NV0023
+  name: Lưu Hải Yến
+  department: KTPT
+  title: Kỹ sư phần mềm
+  role: employee
+  manager: NV0020
+  hired_days_ago: 1800
+  groups: [GRP-KD-ALL, GRP-RES-KD-HOPDONG]
+  tags: [mover_old_access]
+  purpose: >-
+    Mới chuyển từ Kinh doanh sang Kỹ thuật nhưng vẫn giữ quyền cũ (GRP-KD-ALL, KD-HOPDONG): cho kịch
+    bản Mover và kiểm tra thu hồi quyền cũ.
+
+- code: NV0024
+  name: Tô Ngọc Bình
+  department: KTPT
+  title: Kỹ sư kiểm thử
+  role: employee
+  manager: NV0020
+  hired_days_ago: 500
+  device: personal_email
+  old_device: true
+  tags: [personal_email_device, old_device_inactive]
+  purpose: >-
+    OTP gửi qua email cá nhân (không phải điện thoại) và còn một điện thoại cũ đã ngừng hoạt động:
+    OTP phải tới đúng thiết bị đang active.
+
+- code: NV0027
+  name: Quách Thế Vinh
+  department: KTPT
+  title: Lập trình viên
+  role: employee
+  manager: NV0020
+  hired_days_ago: 350
+  groups: [GRP-RES-KTPT-REPO]
+  purpose: Lập trình viên thường, có quyền kho mã nguồn (đối chứng; xin quyền MB-HOTRO cần duyệt).
+
+- code: NV0028
+  name: Âu Thị Diệu
+  department: KTPT
+  title: Kỹ sư kiểm thử
+  role: employee
+  manager: NV0020
+  hired_days_ago: 150
+  purpose: >-
+    Chưa có quyền KTPT-REPO: xin vào kho mã nguồn (nhạy cảm, chủ sở hữu đã nghỉ) nên cần chuỗi người
+    duyệt dự phòng, người duyệt cuối là trưởng phòng Kỹ thuật (quản lý trực tiếp).
+
+- code: NV0030
+  name: Thái Thu Trang
+  department: NS
+  title: Chuyên viên C&B
+  role: hr
+  manager: NV0007
+  hired_days_ago: 250
+  purpose: Nhân viên HR thường, đối chứng cho nhân viên không phải trưởng phòng gửi JML.

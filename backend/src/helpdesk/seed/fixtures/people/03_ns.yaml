@@ -1,0 +1,31 @@
+# Persona viết tay của phòng; mã NV cố định, định dạng và giá trị mặc định: xem PersonSpec trong spec.py.
+
+- code: NV0007
+  name: Nguyễn Thị Lan Anh
+  department: NS
+  title: Trưởng phòng Nhân sự
+  role: hr
+  manager: NV0001
+  hired_days_ago: 2700
+  tags: [hr_head]
+  purpose: >-
+    Trưởng phòng Nhân sự: role hr nhưng vẫn là người duyệt vì là departments.head_employee_id
+    (quyền duyệt không lấy từ role). Gửi yêu cầu JML.
+
+- code: NV0008
+  name: Bùi Thu Hà
+  department: NS
+  title: Chuyên viên nhân sự
+  role: hr
+  manager: NV0007
+  hired_days_ago: 1300
+  purpose: Nhân viên HR gửi yêu cầu Joiner/Mover/Leaver (BR-11).
+
+- code: NV0009
+  name: Hoàng Mai Phương
+  department: NS
+  title: Chuyên viên tuyển dụng
+  role: hr
+  manager: NV0007
+  hired_days_ago: 600
+  purpose: Nhân viên HR thứ hai (đối chứng; người gửi JML khác với người duyệt).

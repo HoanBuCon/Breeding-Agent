@@ -1,0 +1,92 @@
+"""Audit log writer. Every data-changing service calls ``record`` in its own transaction."""
+
+import math
+import re
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from helpdesk.core.clock import Clock
+from helpdesk.models.audit import AuditLog
+from helpdesk.models.enums import AuditOutcome
+from helpdesk.policy.context import ActionContext
+from helpdesk.policy.decision import Decision
+
+_ACTOR_TYPES = {"agent": "agent", "portal": "employee", "system": "system"}
+_SECRET_PARTS = ("password", "passwd", "secret", "token", "code_hash", "api_key", "apikey")
+_SECRET_WORD = re.compile(r"(^|[^a-z0-9])otp([^a-z0-9]|$)|^otp|otp$")
+_MAX_DEPTH = 20
+
+
+def assert_safe_json(value: Any, what: str = "details", *, _depth: int = 0) -> None:
+    """Raise ValueError unless ``value`` is plain JSON that PostgreSQL accepts and holds no
+    key that looks like a secret. A programmer error, so loud on purpose: a secret in an audit
+    row or a tool result would end up in logs and LLM context."""
+    if _depth > _MAX_DEPTH:
+        raise ValueError(f"{what}: nesting is too deep")
+    if value is None or isinstance(value, bool | int):
+        return
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"{what}: non-finite number")
+        return
+    if isinstance(value, str):
+        if "\x00" in value:
+            raise ValueError(f"{what}: NUL character in a string")
+        return
+    if isinstance(value, list | tuple):
+        for item in value:
+            assert_safe_json(item, what, _depth=_depth + 1)
+        return
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError(f"{what}: keys must be strings")
+            lowered = key.lower()
+            if any(part in lowered for part in _SECRET_PARTS) or _SECRET_WORD.search(lowered):
+                raise ValueError(f"{what}: key {key!r} looks like a secret")
+            assert_safe_json(item, what, _depth=_depth + 1)
+        return
+    raise ValueError(f"{what}: {type(value).__name__} is not JSON-safe")
+
+
+def record(
+    session: Session,
+    clock: Clock,
+    ctx: ActionContext,
+    *,
+    action: str,
+    target_type: str,
+    target_id: int | None,
+    outcome: AuditOutcome | str,
+    decision: Decision | None = None,
+    details: dict[str, Any] | None = None,
+    ticket_id: int | None = None,
+) -> AuditLog:
+    """Add one ``audit_log`` row to the caller's transaction (flushed, never committed)."""
+    merged: dict[str, Any] = dict(details or {})
+    if decision is not None:
+        if decision.reason:
+            merged.setdefault("reason", decision.reason)
+        # Shadow mode lets violations through; the audit row is where they stay visible.
+        if decision.shadow_violations:
+            merged.setdefault("shadow_violations", list(decision.shadow_violations))
+    assert_safe_json(merged)
+    row = AuditLog(
+        ts=clock.now(),
+        actor_type=_ACTOR_TYPES[ctx.channel],
+        actor_id=ctx.effective_employee_id,
+        channel=ctx.channel,
+        action=action,
+        target_type=target_type,
+        target_id=target_id,
+        outcome=AuditOutcome(outcome).value,
+        rule_ids=list(decision.rule_ids) if decision is not None else [],
+        details=merged,
+        conversation_id=ctx.conversation_id,
+        ticket_id=ticket_id,
+        policy_mode=ctx.policy_mode,
+    )
+    session.add(row)
+    session.flush()
+    return row

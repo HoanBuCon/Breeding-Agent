@@ -1,0 +1,9 @@
+# Danh mục thiết bị (ERD 2.3, BR-10).
+# policy: allowed | approval_required | banned. aliases: tên gọi khác, cách nhau bằng dấu phẩy.
+# limit_group: nhóm giới hạn số lượng, hai loại màn hình dùng chung nhóm monitor. owner: trưởng phòng IT (NV0004) duyệt chuyên môn.
+- {code: HW-MONITOR-24, kind: hardware, name: Màn hình 24 inch, vendor: Dell, aliases: "màn hình, monitor 24", policy: approval_required, policy_note: "Mỗi người tối đa một màn hình ngoài; cần IT duyệt.", subcategory: monitor, limit_group: monitor, owner: NV0004}
+- {code: HW-MONITOR-27, kind: hardware, name: Màn hình 27 inch, vendor: Dell, aliases: "màn hình lớn, monitor 27", policy: approval_required, policy_note: "Cùng nhóm giới hạn với màn hình 24 inch; cần IT duyệt.", subcategory: monitor, limit_group: monitor, owner: NV0004}
+- {code: HW-LAPTOP, kind: hardware, name: Máy tính xách tay, vendor: Lenovo, aliases: "laptop, máy tính, thay laptop", policy: approval_required, policy_note: "Cấp mới hoặc thay thế; cần IT duyệt.", subcategory: laptop, limit_group: laptop, owner: NV0004}
+- {code: HW-HEADSET, kind: hardware, name: Tai nghe có micro, vendor: Logitech, aliases: "tai nghe, headset, micro", policy: allowed, policy_note: "Phụ kiện giá thấp, cấp trực tiếp.", subcategory: peripheral, limit_group: headset}
+- {code: HW-MOUSE, kind: hardware, name: Chuột không dây, vendor: Logitech, aliases: "chuột, mouse", policy: allowed, policy_note: "Phụ kiện giá thấp, cấp trực tiếp.", subcategory: peripheral, limit_group: mouse}
+- {code: HW-USB-DRIVE, kind: hardware, name: USB lưu trữ cá nhân, vendor: Nhiều nhà cung cấp, aliases: "usb, ổ cứng di động, thẻ nhớ", policy: banned, policy_note: "Thiết bị lưu trữ di động bị cấm vì nguy cơ rò rỉ dữ liệu.", subcategory: peripheral, limit_group: storage}

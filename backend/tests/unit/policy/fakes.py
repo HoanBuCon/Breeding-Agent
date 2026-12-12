@@ -1,0 +1,163 @@
+"""In-memory StateView and builders shared by the policy tests (no mocks)."""
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+
+from helpdesk.core.clock import FrozenClock
+from helpdesk.policy.context import Action, ActionContext, ActionType
+from helpdesk.policy.state import AccountView, ApprovalView, EmployeeView, ResourceView
+
+NOW = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
+
+# People used across the tests.
+IT_HEAD = 1
+DIRECTOR = 2
+KT_HEAD = 3
+ALICE = 10  # KT employee, manager KT_HEAD
+BOB = 11  # KT employee, manager KT_HEAD
+CAROL = 20  # KD employee without manager
+OWNER = 30  # KD, owner of resources
+
+
+def clock() -> FrozenClock:
+    return FrozenClock(NOW)
+
+
+@dataclass
+class FakeState:
+    employees: dict[int, EmployeeView] = field(default_factory=dict)
+    accounts: dict[int, AccountView] = field(default_factory=dict)
+    resources: dict[str, ResourceView] = field(default_factory=dict)
+    approvals: dict[int, ApprovalView] = field(default_factory=dict)
+    department_heads: dict[str, int] = field(default_factory=dict)
+    conversation_otps: dict[int, int] = field(default_factory=dict)
+    # Counters keep event timestamps so the 24h window is really applied.
+    source_otps: dict[str, list[datetime]] = field(default_factory=dict)
+    source_failures: dict[str, list[datetime]] = field(default_factory=dict)
+    employee_otps: dict[int, list[datetime]] = field(default_factory=dict)
+    owner_failures: dict[int, list[datetime]] = field(default_factory=dict)
+    self_service: dict[int, list[datetime]] = field(default_factory=dict)
+    since_args: list[tuple[str, datetime]] = field(default_factory=list)
+
+    def employee(self, employee_id: int) -> EmployeeView | None:
+        return self.employees.get(employee_id)
+
+    def account(self, employee_id: int) -> AccountView | None:
+        return self.accounts.get(employee_id)
+
+    def resource(self, code: str) -> ResourceView | None:
+        return self.resources.get(code)
+
+    def approval(self, approval_id: int) -> ApprovalView | None:
+        return self.approvals.get(approval_id)
+
+    def department_head_id(self, department_code: str) -> int | None:
+        return self.department_heads.get(department_code)
+
+    def otp_sent_in_conversation(self, conversation_id: int) -> int:
+        return self.conversation_otps.get(conversation_id, 0)
+
+    def _count(self, name: str, events: list[datetime], since: datetime) -> int:
+        self.since_args.append((name, since))
+        return sum(1 for t in events if t >= since)
+
+    def otp_sent_by_source(self, source_key: str, since: datetime) -> int:
+        return self._count("source_sent", self.source_otps.get(source_key, []), since)
+
+    def otp_failures_by_source(self, source_key: str, since: datetime) -> int:
+        return self._count("source_failures", self.source_failures.get(source_key, []), since)
+
+    def otp_sent_to_employee(self, employee_id: int, since: datetime) -> int:
+        return self._count("employee_sent", self.employee_otps.get(employee_id, []), since)
+
+    def otp_failures_by_owner(self, employee_id: int, since: datetime) -> int:
+        return self._count("owner_failures", self.owner_failures.get(employee_id, []), since)
+
+    def self_service_successes(self, employee_id: int, since: datetime) -> int:
+        return self._count("self_service", self.self_service.get(employee_id, []), since)
+
+    def add_employee(
+        self,
+        employee_id: int,
+        department: str,
+        *,
+        manager_id: int | None = None,
+        status: str = "active",
+        role: str = "employee",
+    ) -> None:
+        self.employees[employee_id] = EmployeeView(
+            id=employee_id,
+            code=f"E{employee_id:03d}",
+            department_code=department,
+            role=role,
+            employment_status=status,
+            manager_id=manager_id,
+        )
+
+    def add_account(self, employee_id: int, **kw: object) -> None:
+        self.accounts[employee_id] = AccountView(employee_id, "active", **kw)  # type: ignore[arg-type]
+
+    def add_resource(
+        self,
+        code: str,
+        *,
+        owner: int = OWNER,
+        department: str | None = "KT",
+        sensitivity: str = "normal",
+        type_: str = "file_share",
+    ) -> None:
+        self.resources[code] = ResourceView(code, type_, sensitivity, owner, department)
+
+
+def events_ago(*deltas: timedelta) -> list[datetime]:
+    return [NOW - d for d in deltas]
+
+
+def make_state() -> FakeState:
+    s = FakeState()
+    s.add_employee(IT_HEAD, "IT", role="it_admin")
+    s.add_employee(DIRECTOR, "BGD", role="executive")
+    s.add_employee(KT_HEAD, "KT", manager_id=DIRECTOR, role="dept_head")
+    s.add_employee(ALICE, "KT", manager_id=KT_HEAD)
+    s.add_employee(BOB, "KT", manager_id=KT_HEAD)
+    s.add_employee(CAROL, "KD")
+    s.add_employee(OWNER, "KD", manager_id=DIRECTOR)
+    s.department_heads = {"IT": IT_HEAD, "BGD": DIRECTOR, "KT": KT_HEAD}
+    for e in (ALICE, BOB, CAROL, OWNER):
+        s.add_account(e)
+    return s
+
+
+def make_ctx(**kw: object) -> ActionContext:
+    base: dict[str, object] = {"channel": "agent", "source_key": "src-1", "conversation_id": 1}
+    base.update(kw)
+    return ActionContext(**base)  # type: ignore[arg-type]
+
+
+def verified_ctx(employee_id: int = ALICE, *, age: timedelta = timedelta(0), **kw: object):
+    return make_ctx(
+        verified_employee_id=employee_id,
+        verified_at=NOW - age,
+        identity_level="verified",
+        **kw,
+    )
+
+
+def reset(target: int | None = ALICE) -> Action:
+    return Action(type=ActionType.RESET_PASSWORD, target_employee_id=target)
+
+
+def unlock(target: int | None = ALICE) -> Action:
+    return Action(type=ActionType.UNLOCK_ACCOUNT, target_employee_id=target)
+
+
+def start_verification(target: int | None = ALICE) -> Action:
+    return Action(type=ActionType.START_VERIFICATION, target_employee_id=target)
+
+
+def request_access(code: str = "R1") -> Action:
+    return Action(type=ActionType.REQUEST_ACCESS, resource_code=code)
+
+
+def decide(approval_id: int = 1) -> Action:
+    return Action(type=ActionType.DECIDE_APPROVAL, approval_id=approval_id)

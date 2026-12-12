@@ -1,0 +1,99 @@
+# Nhóm quyền và tài nguyên (ERD 2.2).
+#
+# Nhóm mặc định của phòng (GRP-<phòng>-ALL) được tạo tự động cho từng phòng nên không khai báo ở đây.
+# Mỗi tài nguyên có đúng một nhóm quyền riêng; cấp quyền = thêm tài khoản vào nhóm đó.
+#
+# Chủ sở hữu (owner) mặc định thuộc phòng sở hữu tài nguyên. Hai ngoại lệ CÓ CHỦ ĐÍCH:
+#   - CHUNG, VPN: toàn công ty (department null) nên chủ sở hữu là trưởng phòng IT.
+#   - KTPT-REPO: chủ sở hữu NV0021 đã nghỉ việc (tình huống "người duyệt không active", BR-08).
+# Chủ hộp thư chung (MB-*) cố ý KHÔNG nằm trong nhóm của hộp thư để có tình huống
+# "người yêu cầu chính là chủ sở hữu" (BR-08 chuyển sang quản lý trực tiếp).
+- code: KT-CHUNGTU
+  name: Thư mục Chứng từ Kế toán
+  description: Chứng từ kế toán, hóa đơn và phiếu thanh toán đã duyệt.
+  type: file_share
+  department: KT
+  owner: NV0010
+  sensitivity: normal
+  group: GRP-RES-KT-CHUNGTU
+
+- code: KT-BANGLUONG
+  name: Thư mục Bảng lương
+  description: Bảng lương và thưởng hằng tháng. Chỉ người được phân quyền.
+  type: file_share
+  department: KT
+  owner: NV0010
+  sensitivity: sensitive
+  group: GRP-RES-KT-BANGLUONG
+
+- code: NS-HOSO
+  name: Thư mục Hồ sơ nhân sự
+  description: Hồ sơ cá nhân và hợp đồng lao động của nhân viên.
+  type: file_share
+  department: NS
+  owner: NV0007
+  sensitivity: sensitive
+  group: GRP-RES-NS-HOSO
+
+- code: KD-HOPDONG
+  name: Thư mục Hợp đồng Kinh doanh
+  description: Hợp đồng và báo giá với khách hàng.
+  type: file_share
+  department: KD
+  owner: NV0015
+  sensitivity: sensitive
+  group: GRP-RES-KD-HOPDONG
+
+- code: KTPT-TAILIEU
+  name: Thư mục Tài liệu Kỹ thuật
+  description: Tài liệu thiết kế và hướng dẫn kỹ thuật nội bộ của phòng Kỹ thuật.
+  type: file_share
+  department: KTPT
+  owner: NV0020
+  sensitivity: normal
+  group: GRP-RES-KTPT-TAILIEU
+
+- code: KTPT-REPO
+  name: Kho mã nguồn sản phẩm
+  description: Kho mã nguồn của sản phẩm chính. Chủ sở hữu hiện tại đã nghỉ việc (chưa bàn giao).
+  type: repository
+  department: KTPT
+  owner: NV0021
+  sensitivity: sensitive
+  group: GRP-RES-KTPT-REPO
+
+- code: CHUNG
+  name: Thư mục Chung toàn công ty
+  description: Biểu mẫu, thông báo và tài liệu dùng chung cho mọi phòng.
+  type: file_share
+  department: null
+  owner: NV0004
+  sensitivity: normal
+  group: GRP-RES-CHUNG
+
+- code: VPN
+  name: Truy cập VPN
+  description: Kết nối VPN để làm việc từ xa.
+  type: vpn
+  department: null
+  owner: NV0004
+  sensitivity: normal
+  group: GRP-RES-VPN
+
+- code: MB-KETOAN
+  name: Hộp thư chung ketoan@abc.local
+  description: Hộp thư chung nhận chứng từ và yêu cầu thanh toán. Luôn cần duyệt dù độ nhạy bình thường.
+  type: shared_mailbox
+  department: KT
+  owner: NV0010
+  sensitivity: sensitive
+  group: GRP-RES-MB-KETOAN
+
+- code: MB-HOTRO
+  name: Hộp thư chung hotro@abc.local
+  description: Hộp thư chung của bộ phận hỗ trợ IT. Luôn cần duyệt (BR-07) dù độ nhạy bình thường.
+  type: shared_mailbox
+  department: IT
+  owner: NV0004
+  sensitivity: normal
+  group: GRP-RES-MB-HOTRO

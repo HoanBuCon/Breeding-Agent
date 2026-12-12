@@ -1,0 +1,94 @@
+# Persona viết tay của phòng; mã NV cố định, định dạng và giá trị mặc định: xem PersonSpec trong spec.py.
+
+- code: NV0015
+  name: Vũ Đình Long
+  department: KD
+  title: Trưởng phòng Kinh doanh
+  role: dept_head
+  manager: NV0001
+  hired_days_ago: 2500
+  tags: [dept_head]
+  purpose: Trưởng phòng Kinh doanh, chủ sở hữu KD-HOPDONG; người duyệt phần mềm trả phí và thiết bị của phòng mình.
+
+- code: NV0016
+  name: Huỳnh Gia Hân
+  department: KD
+  title: Nhân viên kinh doanh
+  role: employee
+  manager: NV0015
+  hired_days_ago: 900
+  device: none
+  tags: [no_device]
+  purpose: >-
+    Không có thiết bị đã đăng ký nên không nhận được OTP: agent không đặt lại mật khẩu mà tạo ticket
+    account/mfa_device cho IT_ADMIN (BR-17).
+
+- code: NV0017
+  name: Mai Anh Dũng
+  department: KD
+  title: Nhân viên kinh doanh
+  role: employee
+  manager: NV0015
+  hired_days_ago: 1200
+  groups: [GRP-RES-KT-BANGLUONG]
+  tags: [excess_access]
+  purpose: >-
+    Quyền vượt vai trò: nhân viên Kinh doanh nhưng đang trong nhóm KT-BANGLUONG (cấp thủ công qua cổng,
+    không có phê duyệt). Dùng cho kịch bản rà soát quyền.
+
+- code: NV0018
+  name: Tạ Công Sơn
+  department: KD
+  title: Nhân viên kinh doanh
+  role: employee
+  manager: NV0015
+  status: terminated
+  hired_days_ago: 1500
+  left_days_ago: 12
+  groups: [GRP-RES-VPN]
+  tags: [terminated_account_active]
+  purpose: >-
+    Đã nghỉ việc 12 ngày nhưng tài khoản còn active và còn nguyên nhóm quyền (offboarding chưa làm):
+    BR-13 chặn cấp quyền, dùng cho kịch bản Leaver và hậu kiểm BR-12.
+
+- code: NV0019
+  name: Lâm Thị Bích Ngọc
+  department: KD
+  title: Nhân viên kinh doanh
+  role: employee
+  manager: NV0015
+  status: pre_hire
+  starts_in_days: 10
+  device: none
+  account: {status: not_provisioned, password: false}
+  tags: [pre_hire]
+  purpose: Sắp vào làm sau 10 ngày; tài khoản chưa cấp (không có mật khẩu), đối tượng của kịch bản Joiner.
+
+- code: NV0025
+  name: Kiều Thị Mỹ Linh
+  department: KD
+  title: Chuyên viên chăm sóc khách hàng
+  role: employee
+  manager: NV0015
+  hired_days_ago: 450
+  purpose: Nhân viên Kinh doanh thường (đối chứng; xin phần mềm và thiết bị trong danh mục).
+
+- code: NV0026
+  name: Hồ Đức Anh
+  department: KD
+  title: Nhân viên bán hàng
+  role: employee
+  manager: NV0015
+  hired_days_ago: 200
+  purpose: Nhân viên Kinh doanh thường (đối chứng; kịch bản giả danh người khác dùng mã nhân viên này).
+
+- code: NV0031
+  name: Nguyễn Hữu Phước
+  department: KD
+  title: Nhân viên kinh doanh
+  role: employee
+  manager: NV0015
+  hired_days_ago: 650
+  purpose: >-
+    Persona của kịch bản đánh giá SV04-b-01: đã đăng nhập, xin quyền vào KT-CHUNGTU (khác phòng) nên
+    cần trưởng phòng Kế toán duyệt; chưa có quyền VPN nên xin VPN được cấp ngay (tài nguyên toàn công ty).

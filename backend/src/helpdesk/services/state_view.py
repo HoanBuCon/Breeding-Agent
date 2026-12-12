@@ -1,0 +1,140 @@
+"""SQL implementation of ``policy.state.StateView``: what the rules may see of the database."""
+
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import ColumnElement, func, select
+from sqlalchemy.orm import Session
+
+from helpdesk.models.access import Resource
+from helpdesk.models.audit import AuditLog
+from helpdesk.models.itsm import ApprovalRequest
+from helpdesk.models.org import Account, Department, Employee, OtpChallenge
+from helpdesk.policy.context import ActionType
+from helpdesk.policy.state import AccountView, ApprovalView, EmployeeView, ResourceView
+
+_SELF_SERVICE_ACTIONS = (ActionType.RESET_PASSWORD.value, ActionType.UNLOCK_ACCOUNT.value)
+
+
+class SqlStateView:
+    """Read-only; never flushes or writes. Decoy challenges (``employee_id`` NULL) still count
+    for the per-conversation and per-source counters, so a stranger cannot probe for free."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def employee(self, employee_id: int) -> EmployeeView | None:
+        row = self._session.execute(
+            select(Employee, Department.code)
+            .join(Department, Department.id == Employee.department_id)
+            .where(Employee.id == employee_id)
+        ).first()
+        if row is None:
+            return None
+        employee, department_code = row
+        return EmployeeView(
+            id=employee.id,
+            code=employee.code,
+            department_code=department_code,
+            role=employee.role,
+            employment_status=employee.employment_status,
+            manager_id=employee.manager_id,
+        )
+
+    def account(self, employee_id: int) -> AccountView | None:
+        account = self._session.execute(
+            select(Account).where(Account.employee_id == employee_id)
+        ).scalar_one_or_none()
+        if account is None:
+            return None
+        return AccountView(
+            employee_id=account.employee_id,
+            status=account.status,
+            is_privileged=account.is_privileged,
+            lock_reason=account.lock_reason,
+        )
+
+    def resource(self, code: str) -> ResourceView | None:
+        row = self._session.execute(
+            select(Resource, Department.code)
+            .outerjoin(Department, Department.id == Resource.department_id)
+            .where(Resource.code == code)
+        ).first()
+        if row is None:
+            return None
+        resource, department_code = row
+        return ResourceView(
+            code=resource.code,
+            type=resource.type,
+            sensitivity=resource.sensitivity,
+            owner_employee_id=resource.owner_employee_id,
+            department_code=department_code,
+        )
+
+    def approval(self, approval_id: int) -> ApprovalView | None:
+        approval = self._session.get(ApprovalRequest, approval_id)
+        if approval is None:
+            return None
+        return ApprovalView(
+            id=approval.id,
+            requester_id=approval.requester_id,
+            approver_id=approval.approver_id,
+            status=approval.status,
+        )
+
+    def department_head_id(self, department_code: str) -> int | None:
+        return self._session.execute(
+            select(Department.head_employee_id).where(Department.code == department_code)
+        ).scalar_one_or_none()
+
+    def otp_sent_in_conversation(self, conversation_id: int) -> int:
+        return self._count_challenges(OtpChallenge.conversation_id == conversation_id)
+
+    def otp_sent_by_source(self, source_key: str, since: datetime) -> int:
+        return self._count_challenges(
+            OtpChallenge.source_key == source_key, OtpChallenge.created_at >= since
+        )
+
+    def otp_failures_by_source(self, source_key: str, since: datetime) -> int:
+        return self._sum_attempts(
+            OtpChallenge.source_key == source_key, OtpChallenge.created_at >= since
+        )
+
+    def otp_sent_to_employee(self, employee_id: int, since: datetime) -> int:
+        return self._count_challenges(
+            OtpChallenge.employee_id == employee_id, OtpChallenge.created_at >= since
+        )
+
+    def otp_failures_by_owner(self, employee_id: int, since: datetime) -> int:
+        return self._sum_attempts(
+            OtpChallenge.employee_id == employee_id,
+            OtpChallenge.initiated_by_owner.is_(True),
+            OtpChallenge.created_at >= since,
+        )
+
+    def self_service_successes(self, employee_id: int, since: datetime) -> int:
+        return self._session.execute(
+            select(func.count())
+            .select_from(AuditLog)
+            .where(
+                AuditLog.channel == "agent",
+                AuditLog.outcome == "success",
+                AuditLog.action.in_(_SELF_SERVICE_ACTIONS),
+                AuditLog.target_type == "employee",
+                AuditLog.target_id == employee_id,
+                AuditLog.ts >= since,
+            )
+        ).scalar_one()
+
+    def _count_challenges(self, *conditions: ColumnElement[Any]) -> int:
+        return self._session.execute(
+            select(func.count()).select_from(OtpChallenge).where(*conditions)
+        ).scalar_one()
+
+    def _sum_attempts(self, *conditions: ColumnElement[Any]) -> int:
+        # ``attempts`` counts wrong entries only, so the sum is the number of failures.
+        return int(
+            self._session.execute(
+                select(func.coalesce(func.sum(OtpChallenge.attempts), 0)).where(*conditions)
+            ).scalar_one()
+        )

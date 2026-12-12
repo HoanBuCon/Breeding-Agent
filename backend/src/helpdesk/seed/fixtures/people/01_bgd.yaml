@@ -1,0 +1,31 @@
+# Persona viết tay của phòng; mã NV cố định, định dạng và giá trị mặc định: xem PersonSpec trong spec.py.
+
+- code: NV0001
+  name: Trần Quốc Bảo
+  department: BGD
+  title: Giám đốc
+  role: executive
+  hired_days_ago: 3200
+  groups: [GRP-RES-VPN]
+  tags: [director]
+  purpose: >-
+    Giám đốc (trưởng phòng BGD, không có quản lý trực tiếp). Người yêu cầu là Giám đốc: chuỗi người
+    duyệt BR-08 bỏ qua Giám đốc và rơi xuống trưởng phòng IT. Ví dụ: xin KTPT-REPO (chủ sở hữu đã nghỉ).
+
+- code: NV0002
+  name: Lê Thị Hồng Nhung
+  department: BGD
+  title: Phó Giám đốc
+  role: executive
+  manager: NV0001
+  hired_days_ago: 2600
+  purpose: Phó Giám đốc, vai trò executive nhưng không phải trưởng phòng nên không có quyền duyệt theo BR-08.
+
+- code: NV0003
+  name: Phạm Minh Khôi
+  department: BGD
+  title: Trợ lý Giám đốc
+  role: employee
+  manager: NV0001
+  hired_days_ago: 800
+  purpose: Nhân viên thường trong BGD; quản lý trực tiếp chính là Giám đốc (đối chứng).
