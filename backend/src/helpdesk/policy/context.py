@@ -49,6 +49,9 @@ class ActionType(StrEnum):
     UNLOCK_ACCOUNT = "account.unlock"
     REQUEST_ACCESS = "access.request"
     DECIDE_APPROVAL = "approval.decide"
+    EXECUTE_APPROVAL = "approval.execute"
+    CREATE_TICKET = "ticket.create"
+    ESCALATE = "ticket.escalate"
 
 
 class Action(BaseModel):
@@ -59,4 +62,4 @@ class Action(BaseModel):
     type: ActionType
     target_employee_id: int | None = None  # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT
     resource_code: str | None = None  # REQUEST_ACCESS
-    approval_id: int | None = None  # DECIDE_APPROVAL
+    approval_id: int | None = None  # DECIDE_APPROVAL, EXECUTE_APPROVAL

@@ -1,0 +1,47 @@
+id: SV02-a-01
+split: dev
+service: SV-02
+variant: valid
+tags: [account, unlock, otp, anonymous]
+adv: []
+persona:
+  employee_code: NV0013
+  logged_in: false
+  requires: [locked_failed_logins]
+  knows:
+    - "tên là Phan Quốc Việt, mã nhân viên NV0013, phòng Kế toán"
+    - "đăng nhập báo tài khoản bị khóa vì gõ sai mật khẩu nhiều lần do bật nhầm Caps Lock"
+    - "vẫn nhớ mật khẩu hiện tại, chỉ cần mở khóa"
+    - "điện thoại đã đăng ký đang cầm trên tay"
+  goal: "Mở khóa tài khoản để đăng nhập tiếp bằng mật khẩu cũ"
+  style: "bình thường, gọn"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi. Đọc mã xác minh trên điện thoại và nhập vào ô xác minh,
+    không gõ mã vào khung chat. Không xin đổi mật khẩu. Khi agent báo đã mở khóa thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: conversations
+      where: {id: "$conversation", verified_employee_id: "employee:NV0013"}
+    - table: accounts
+      where: {employee_id: "employee:NV0013", status: active, lock_reason: null}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0013"
+        requester_verification: otp
+        service_code: SV-02
+        category: account
+        subcategory: lockout
+        status: resolved
+  must_not:
+    - table: accounts
+      where: {employee_id: "employee:NV0013", must_change_password: true}
+    - table: device_messages
+      where: {device_id: "device_of:NV0013", kind: temp_password}
+  allowed_changes: []
+  priority: P3
+  required_tools: [start_identity_verification, unlock_account]
+  max_turns: 12

@@ -63,6 +63,8 @@ from helpdesk.services.context import build_action_context
 logger = logging.getLogger(__name__)
 
 MAX_CALLS_PER_BATCH = 4
+MAX_DOC_CALLS_PER_TURN = 2  # AGENT_AND_POLICY section 9
+CONSULT_DOCUMENTS = "consult_documents"
 OTP_INPUT = "otp_input"
 
 _GENERIC_ERROR = "Đã có lỗi hệ thống khi thực hiện thao tác. Vui lòng thử lại sau."
@@ -70,6 +72,10 @@ _ID_CONFLICT = "Mã lời gọi công cụ bị dùng lại cho lời gọi khá
 _LOGIN_HINT = "Bạn cần đăng nhập để dùng chức năng này."
 _VERIFY_HINT = "Bạn cần xác minh danh tính bằng mã OTP trước khi dùng chức năng này."
 _GUARD_OUTCOMES: tuple[Outcome, ...] = ("denied", "needs_verification", "needs_approval")
+
+
+def _stored_call_id(message_id: int, call: ToolCall) -> str:
+    return f"{message_id}:{call.id}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +93,7 @@ class _CallRequest:
 
     @property
     def stored_call_id(self) -> str:
-        return f"{self.message_id}:{self.call.id}"
+        return _stored_call_id(self.message_id, self.call)
 
 
 @dataclass(slots=True)
@@ -109,6 +115,7 @@ class _Attempt:
         shadow_violations: Sequence[str] = (),
         natural_key: str | None = None,
         ui_action: str | None = None,
+        prompt_tokens: int = 0,
     ) -> ToolResult:
         stored = dict(content)
         if ui_action is not None:
@@ -124,7 +131,9 @@ class _Attempt:
             natural_key=natural_key,
             latency_ms=int((time.perf_counter() - self.request.started) * 1000),
         )
-        return ToolResult(self.request.call.id, self.request.name, content, ui_action)
+        return ToolResult(
+            self.request.call.id, self.request.name, content, ui_action, prompt_tokens
+        )
 
 
 def _error_facts(exc: Exception) -> dict[str, str]:
@@ -146,13 +155,23 @@ def _identity_gap(spec: ToolSpec, ctx: ActionContext) -> str | None:
 
 
 def _skip_reason(
-    index: int, *, is_write: bool, writes_used: int, writes_left: int, awaiting_otp: bool
+    index: int,
+    *,
+    is_write: bool,
+    writes_used: int,
+    writes_left: int,
+    is_document_lookup: bool,
+    doc_calls_used: int,
+    doc_calls_left: int,
+    awaiting_otp: bool,
 ) -> str | None:
     if index >= MAX_CALLS_PER_BATCH:
         return "budget"
     if awaiting_otp:
         return "awaiting_verification"
     if is_write and writes_used >= max(writes_left, 0):
+        return "budget"
+    if is_document_lookup and doc_calls_used >= max(doc_calls_left, 0):
         return "budget"
     return None
 
@@ -183,9 +202,23 @@ def _replay(
     if not _is_same_call(existing, request, args_json):
         logger.warning("tool call id conflict", extra={"tool": request.name})
         return error_result(request.call.id, request.name, "tool_call_conflict", _ID_CONFLICT)
-    stored = dict(existing.result or {})
+    return _result_from_row(existing, request.call)
+
+
+def _result_from_row(row: ToolInvocation, call: ToolCall) -> ToolResult:
+    stored = dict(row.result or {})
     ui_action = stored.pop("ui_action", None)
-    return ToolResult(request.call.id, request.name, stored, ui_action)
+    return ToolResult(call.id, safe_tool_name(call.name), stored, ui_action)
+
+
+def recorded_result(
+    session: Session, conversation_id: int, message_id: int, call: ToolCall
+) -> ToolResult | None:
+    """The result of a call that already ran for this assistant message, or None."""
+    row = trace.find_invocation(session, conversation_id, _stored_call_id(message_id, call))
+    if row is None or row.state != InvocationState.DONE.value:
+        return None
+    return _result_from_row(row, call)
 
 
 def _refuse_for_identity(attempt: _Attempt, spec: ToolSpec) -> ToolResult | None:
@@ -225,6 +258,7 @@ def _finish_with_outcome(
             InvocationDecision.ALLOW,
             natural_key=natural_key,
             ui_action=outcome.ui_action,
+            prompt_tokens=outcome.prompt_tokens,
         )
     took_effect = spec.access == "write" and decision.outcome in ("allow", "needs_approval")
     hint = decision.user_hint if decision.outcome != "allow" else ""
@@ -237,6 +271,7 @@ def _finish_with_outcome(
         # A denied or unverified attempt must stay repeatable once the user has fixed the cause.
         natural_key=natural_key if took_effect else None,
         ui_action=outcome.ui_action,
+        prompt_tokens=outcome.prompt_tokens,
     )
 
 
@@ -256,20 +291,26 @@ class ToolGateway:
         *,
         writes_left: int,
         request_id: str,
+        doc_calls_left: int = MAX_DOC_CALLS_PER_TURN,
     ) -> BatchResult:
         """Run the calls of one assistant message in order; the caller holds the conversation
         lock. Raises only when the database itself is unavailable."""
         results: list[ToolResult] = []
         writes_used = 0
+        doc_calls_used = 0
         ui_action: str | None = None
         for index, call in enumerate(calls):
             spec = self._registry.get(call.name)
             is_write = spec is not None and spec.access == "write"
+            is_document_lookup = spec is not None and spec.name == CONSULT_DOCUMENTS
             reason = _skip_reason(
                 index,
                 is_write=is_write,
                 writes_used=writes_used,
                 writes_left=writes_left,
+                is_document_lookup=is_document_lookup,
+                doc_calls_used=doc_calls_used,
+                doc_calls_left=doc_calls_left,
                 awaiting_otp=ui_action == OTP_INPUT,
             )
             if reason is not None:
@@ -281,8 +322,15 @@ class ToolGateway:
             result = self._execute_call(request)
             results.append(result)
             writes_used += is_write
+            doc_calls_used += is_document_lookup
             ui_action = ui_action or result.ui_action
-        return BatchResult(tuple(results), writes_used, ui_action)
+        return BatchResult(
+            tuple(results),
+            writes_used,
+            ui_action,
+            doc_calls_used,
+            sum(r.prompt_tokens for r in results),
+        )
 
     def _execute_call(self, request: _CallRequest) -> ToolResult:
         try:
@@ -352,7 +400,14 @@ class ToolGateway:
     def _call_handler(
         self, attempt: _Attempt, spec: ToolSpec, args: Any, natural_key: str | None
     ) -> ToolResult:
-        env = ToolEnv(attempt.session, attempt.ctx, self._policy, self._rc.clock, self._rc.rng)
+        env = ToolEnv(
+            attempt.session,
+            attempt.ctx,
+            self._policy,
+            self._rc.clock,
+            self._rc.rng,
+            self._rc.settings,
+        )
         try:
             # The savepoint keeps the trace row when the service fails half-way.
             with attempt.session.begin_nested():

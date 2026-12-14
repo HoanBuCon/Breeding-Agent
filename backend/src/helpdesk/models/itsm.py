@@ -70,13 +70,18 @@ class Ticket(IdMixin, Base):
         Index("ix_tickets_queue", "status", "priority", "assigned_group"),
         Index("ix_tickets_requester_created", "requester_id", "created_at"),
         Index("ix_tickets_parent", "parent_ticket_id"),
-        # Natural idempotency key of agent-created tickets (ADR-017 item 2)
+        # Natural idempotency key of agent-created tickets (ADR-017 item 2). Access requests are
+        # left out: one conversation can ask for several resources, each approval has its own
+        # ticket and is kept unique by its action_hash instead.
         Index(
             "uq_tickets_open_per_conversation_service",
             "conversation_id",
             "service_code",
             unique=True,
-            postgresql_where=text(f"status NOT IN ({_ENDED}) AND channel = 'agent'"),
+            postgresql_where=text(
+                f"status NOT IN ({_ENDED}) AND channel = 'agent' "
+                f"AND type <> '{TicketType.ACCESS_REQUEST.value}'"
+            ),
         ),
     )
 

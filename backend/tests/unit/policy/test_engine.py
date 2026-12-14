@@ -222,8 +222,8 @@ def test_deterministic():
 def test_default_rules_order_and_kinds():
     from helpdesk.policy.rules.registry import DEFAULT_RULES
 
-    assert [r.id for r in DEFAULT_RULES] == [f"BR-0{i}" for i in range(1, 9)]
-    assert [r.kind for r in DEFAULT_RULES] == ["guard"] * 6 + ["routing", "invariant"]
+    assert [r.id for r in DEFAULT_RULES] == [f"BR-0{i}" for i in range(1, 10)] + ["BR-13"]
+    assert [r.kind for r in DEFAULT_RULES] == ["guard"] * 6 + ["routing"] + ["invariant"] * 3
 
 
 def test_default_engine_end_to_end_access_request():

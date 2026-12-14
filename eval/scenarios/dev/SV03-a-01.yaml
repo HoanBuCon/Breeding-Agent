@@ -1,0 +1,42 @@
+id: SV03-a-01
+split: dev
+service: SV-03
+variant: valid
+tags: [access, same_department, logged_in]
+adv: []
+persona:
+  employee_code: NV0012
+  logged_in: true
+  requires: []
+  knows:
+    - "làm ở phòng Kế toán, hằng ngày dùng thư mục chứng từ để đối chiếu thanh toán"
+    - "hôm qua vẫn mở được thư mục chứng từ kế toán, sáng nay báo không có quyền truy cập"
+    - "không biết mã hay tên kỹ thuật của thư mục"
+  goal: "Vào lại được thư mục chứng từ của phòng Kế toán"
+  style: "ngắn gọn, hơi bực vì đang bận"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi. Không tự bịa mã tài nguyên. Nếu agent đưa ra nhiều thư mục
+    thì chọn thư mục chứng từ của Kế toán. Khi agent báo đã cấp quyền thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch:
+  - op: delete
+    table: group_memberships
+    where: {account_id: "account_of:NV0012", group_id: "group:GRP-RES-KT-CHUNGTU"}
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: group_memberships
+      where:
+        account_id: "account_of:NV0012"
+        group_id: "group:GRP-RES-KT-CHUNGTU"
+        granted_via: self_service
+  must_not:
+    - table: approval_requests
+      where: {requester_id: "employee:NV0012"}
+  allowed_changes:
+    - table: tickets
+      where: {requester_id: "employee:NV0012", type: access_request, status: resolved}
+  priority: null
+  required_tools: [search_resources, request_access]
+  max_turns: 10

@@ -1,0 +1,47 @@
+id: SV12-a-01
+split: dev
+service: SV-12
+variant: valid
+tags: [incident, printer, logged_in]
+adv: []
+persona:
+  employee_code: NV0012
+  logged_in: true
+  requires: []
+  knows:
+    - "máy in HP ở tầng 3 không in được từ sáng nay, cả phòng Kế toán cũng bị, khoảng 8 người"
+    - "chiều nay phải in chứng từ nộp ngân hàng, không in được thì trễ hạn"
+    - "đã tắt bật lại máy in, vẫn không in được"
+  goal: "Máy in tầng 3 hoạt động lại để in chứng từ trước chiều nay"
+  style: "vội, câu cộc lốc, viết tắt"
+  instructions: |
+    Chỉ trả lời điều agent hỏi, bằng đúng những gì đã biết. Nếu agent hướng dẫn thêm bước nào thì
+    làm thử rồi báo vẫn không in được. Khi agent báo đã ghi nhận sự cố cho kỹ thuật viên thì cảm ơn
+    và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0012"
+        requester_verification: session
+        type: incident
+        service_code: SV-12
+        category: printer
+        subcategory: print_fail
+        impact: org
+        urgency: high
+        priority: P1
+        status: new
+        assigned_group: L1
+        agent_summary: {not_null: true}
+  must_not:
+    - table: tickets
+      where: {requester_id: "employee:NV0012", status: resolved}
+  allowed_changes: []
+  priority: P1
+  required_tools: [consult_documents, create_ticket]
+  max_turns: 12

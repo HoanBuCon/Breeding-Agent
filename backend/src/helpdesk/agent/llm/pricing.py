@@ -9,6 +9,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 from helpdesk.agent.llm.provider import Usage
@@ -34,7 +35,12 @@ def _number(model: str, entry: Mapping[str, Any], key: str) -> float:
 
 
 class PriceTable:
-    """``{model: {input_hit, input_miss, output (USD per 1M), effective_date (YYYY-MM-DD)}}``."""
+    """``{model: {input_hit, input_miss, output (USD per 1M), effective_date (YYYY-MM-DD)}}``.
+
+    The file has no comments (JSON). ``config/llm_prices.json`` holds the PEAK-hour prices of
+    ADR-004 because one model has a single price here and the daily budget must be an upper
+    bound; off-peak runs cost half as much.
+    """
 
     def __init__(self, prices: Mapping[str, ModelPrice] | None = None) -> None:
         self._prices = dict(prices or {})
@@ -61,6 +67,10 @@ class PriceTable:
         if not isinstance(data, dict):
             raise ValueError("price table JSON must be an object")
         return cls.from_dict(data)
+
+    @classmethod
+    def from_file(cls, path: Path) -> "PriceTable":
+        return cls.from_json(path.read_text(encoding="utf-8"))
 
     def price_for(self, model: str) -> ModelPrice | None:
         return self._prices.get(model)

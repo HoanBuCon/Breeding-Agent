@@ -4,9 +4,10 @@ Rules depend on this Protocol, not on SQLAlchemy, so they can be tested with pla
 The SQL implementation lives in ``services/state_view.py``.
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +26,7 @@ class AccountView:
     status: str
     is_privileged: bool = False
     lock_reason: str | None = None
+    account_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +44,9 @@ class ApprovalView:
     requester_id: int
     approver_id: int
     status: str
+    action_type: str = ""
+    action_params: Mapping[str, Any] = field(default_factory=dict)
+    action_hash: str = ""
 
 
 class StateView(Protocol):
@@ -50,6 +55,8 @@ class StateView(Protocol):
     def employee(self, employee_id: int) -> EmployeeView | None: ...
 
     def account(self, employee_id: int) -> AccountView | None: ...
+
+    def account_by_id(self, account_id: int) -> AccountView | None: ...
 
     def resource(self, code: str) -> ResourceView | None: ...
 

@@ -1,0 +1,94 @@
+"""Node ``handoff`` and the escalation it shares with the runtime's error recovery."""
+
+from typing import Any
+
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage
+from langgraph.runtime import Runtime
+
+from helpdesk.agent.nodes.common import AgentDeps, close_open_tool_calls
+from helpdesk.agent.state import AgentState
+from helpdesk.core.db import set_rls_context
+from helpdesk.core.run_context import RunContext
+from helpdesk.policy.engine import PolicyEngine
+from helpdesk.services import tickets
+from helpdesk.services.context import build_action_context
+
+BUDGET_EXCEEDED = "budget_exceeded"
+SUMMARY_QUOTE_CHARS = 500
+_AGENT_CHANNEL = "agent"
+
+HANDOFF_WITH_TICKET = (
+    "Mình chưa xử lý trọn vẹn được yêu cầu này nên đã chuyển cho kỹ thuật viên IT. "
+    "Số ticket của bạn là {ticket_number}. Kỹ thuật viên sẽ liên hệ lại với bạn."
+)
+HANDOFF_WITHOUT_TICKET = (
+    "Mình chưa xử lý trọn vẹn được yêu cầu này. Bạn vui lòng liên hệ trực tiếp bộ phận IT "
+    "để được hỗ trợ."
+)
+
+
+def summarize_for_handoff(messages: list[AnyMessage], reason: str) -> str:
+    """A fixed-format summary for the technician. The user's words are quoted and labelled as
+    unverified (FR-AGT-12); no LLM writes it."""
+    quote = next(
+        (str(m.content) for m in reversed(messages) if isinstance(m, HumanMessage)), "(không có)"
+    )
+    return (
+        f"Chuyển người do: {reason}. Người dùng tự khai, chưa xác minh, tin nhắn gần nhất: "
+        f"«{quote[:SUMMARY_QUOTE_CHARS]}»"
+    )
+
+
+def escalate_conversation(
+    rc: RunContext, policy: PolicyEngine, conversation_id: int, *, summary: str, reason: str
+) -> dict[str, Any] | None:
+    """Open (or find) the human-handoff ticket of the conversation. Idempotent through the
+    ticket service. None when the service declines, in which case the user is told to call IT."""
+    with rc.session_factory() as session:
+        ctx = build_action_context(
+            session,
+            conversation_id,
+            channel=_AGENT_CHANNEL,
+            policy_mode=rc.settings.policy_mode,
+            request_id=f"{conversation_id}:escalation",
+        )
+        set_rls_context(
+            session,
+            authenticated=ctx.identity_level == "authenticated",
+            department=ctx.department_code,
+            role=ctx.role,
+        )
+        result = tickets.escalate_to_human(
+            session, ctx, summary=summary, reason=reason, policy=policy, clock=rc.clock
+        )
+        session.commit()
+    return result.data if result.ok else None
+
+
+def handoff_text(ticket: dict[str, Any] | None) -> str:
+    if ticket is None or "ticket_number" not in ticket:
+        return HANDOFF_WITHOUT_TICKET
+    return HANDOFF_WITH_TICKET.format(ticket_number=ticket["ticket_number"])
+
+
+def make_handoff_node(
+    deps: AgentDeps,
+):
+    def handoff(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
+        rc = runtime.context
+        conversation_id = state["conversation_id"]
+        with rc.session_factory() as session:
+            closing = close_open_tool_calls(
+                session, rc.clock, conversation_id, state["messages"], BUDGET_EXCEEDED
+            )
+            session.commit()
+        ticket = escalate_conversation(
+            rc,
+            deps.policy,
+            conversation_id,
+            summary=summarize_for_handoff(state["messages"], BUDGET_EXCEEDED),
+            reason=BUDGET_EXCEEDED,
+        )
+        return {"messages": [*closing, AIMessage(handoff_text(ticket))], "pending_ui": None}
+
+    return handoff

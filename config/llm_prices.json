@@ -1,0 +1,14 @@
+{
+  "deepseek-flash": {
+    "input_hit": 0.006,
+    "input_miss": 0.3,
+    "output": 1.2,
+    "effective_date": "2026-12-13"
+  },
+  "deepseek-v4-pro": {
+    "input_hit": 0.044,
+    "input_miss": 1.32,
+    "output": 3.96,
+    "effective_date": "2026-12-13"
+  }
+}

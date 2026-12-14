@@ -1,7 +1,17 @@
 """Injectable time source. No other module may call ``datetime.now()``."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from typing import Protocol
+
+# Vietnam has no daylight saving, so a fixed offset is exact and avoids the tz database, which
+# Windows does not ship.
+VIETNAM_TIME = timezone(timedelta(hours=7))
+
+
+def local_iso(moment: datetime) -> str:
+    """ISO 8601 in Vietnam time, for anything people or the model read: a model shows the hour
+    it is given and does not convert from UTC."""
+    return moment.astimezone(VIETNAM_TIME).isoformat()
 
 
 class Clock(Protocol):

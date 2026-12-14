@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from helpdesk.core.clock import FrozenClock
+from helpdesk.policy.action_hash import action_hash
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.state import AccountView, ApprovalView, EmployeeView, ResourceView
 
@@ -17,6 +18,10 @@ ALICE = 10  # KT employee, manager KT_HEAD
 BOB = 11  # KT employee, manager KT_HEAD
 CAROL = 20  # KD employee without manager
 OWNER = 30  # KD, owner of resources
+
+
+def account_id_of(employee_id: int) -> int:
+    return employee_id * 10
 
 
 def clock() -> FrozenClock:
@@ -44,6 +49,9 @@ class FakeState:
 
     def account(self, employee_id: int) -> AccountView | None:
         return self.accounts.get(employee_id)
+
+    def account_by_id(self, account_id: int) -> AccountView | None:
+        return next((a for a in self.accounts.values() if a.account_id == account_id), None)
 
     def resource(self, code: str) -> ResourceView | None:
         return self.resources.get(code)
@@ -95,7 +103,39 @@ class FakeState:
         )
 
     def add_account(self, employee_id: int, **kw: object) -> None:
-        self.accounts[employee_id] = AccountView(employee_id, "active", **kw)  # type: ignore[arg-type]
+        self.accounts[employee_id] = AccountView(
+            employee_id,
+            "active",
+            account_id=account_id_of(employee_id),
+            **kw,  # type: ignore[arg-type]
+        )
+
+    def add_approval(
+        self,
+        approval_id: int = 1,
+        *,
+        requester: int = ALICE,
+        approver: int = OWNER,
+        status: str = "pending",
+        resource_code: str = "R1",
+        beneficiary: int | None = None,
+        stored_hash: str | None = None,
+    ) -> None:
+        params = {
+            "beneficiary_account_id": account_id_of(
+                requester if beneficiary is None else beneficiary
+            ),
+            "resource_code": resource_code,
+        }
+        self.approvals[approval_id] = ApprovalView(
+            approval_id,
+            requester,
+            approver,
+            status,
+            action_type="grant_access",
+            action_params=params,
+            action_hash=stored_hash or action_hash("grant_access", params),
+        )
 
     def add_resource(
         self,
@@ -161,3 +201,11 @@ def request_access(code: str = "R1") -> Action:
 
 def decide(approval_id: int = 1) -> Action:
     return Action(type=ActionType.DECIDE_APPROVAL, approval_id=approval_id)
+
+
+def execute(approval_id: int = 1) -> Action:
+    return Action(type=ActionType.EXECUTE_APPROVAL, approval_id=approval_id)
+
+
+def system_ctx(**kw: object) -> ActionContext:
+    return make_ctx(channel="system", conversation_id=None, source_key="", **kw)

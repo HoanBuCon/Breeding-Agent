@@ -9,6 +9,8 @@ from helpdesk.policy.rules.br_05_privileged import PrivilegedAccountRule
 from helpdesk.policy.rules.br_06_daily_limit import DailyLimitRule
 from helpdesk.policy.rules.br_07_access_routing import AccessRoutingRule
 from helpdesk.policy.rules.br_08_approver_invariant import ApproverInvariantRule
+from helpdesk.policy.rules.br_09_execution_integrity import ExecutionIntegrityRule
+from helpdesk.policy.rules.br_13_beneficiary_active import BeneficiaryActiveRule
 
 DEFAULT_RULES: tuple[Rule, ...] = (
     VerifiedIdentityRule(),
@@ -19,4 +21,6 @@ DEFAULT_RULES: tuple[Rule, ...] = (
     DailyLimitRule(),
     AccessRoutingRule(),
     ApproverInvariantRule(),
+    ExecutionIntegrityRule(),
+    BeneficiaryActiveRule(),
 )

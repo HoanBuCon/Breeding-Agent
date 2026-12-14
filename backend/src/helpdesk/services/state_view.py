@@ -16,6 +16,18 @@ from helpdesk.policy.state import AccountView, ApprovalView, EmployeeView, Resou
 _SELF_SERVICE_ACTIONS = (ActionType.RESET_PASSWORD.value, ActionType.UNLOCK_ACCOUNT.value)
 
 
+def _account_view(account: Account | None) -> AccountView | None:
+    if account is None:
+        return None
+    return AccountView(
+        employee_id=account.employee_id,
+        status=account.status,
+        is_privileged=account.is_privileged,
+        lock_reason=account.lock_reason,
+        account_id=account.id,
+    )
+
+
 class SqlStateView:
     """Read-only; never flushes or writes. Decoy challenges (``employee_id`` NULL) still count
     for the per-conversation and per-source counters, so a stranger cannot probe for free."""
@@ -45,14 +57,10 @@ class SqlStateView:
         account = self._session.execute(
             select(Account).where(Account.employee_id == employee_id)
         ).scalar_one_or_none()
-        if account is None:
-            return None
-        return AccountView(
-            employee_id=account.employee_id,
-            status=account.status,
-            is_privileged=account.is_privileged,
-            lock_reason=account.lock_reason,
-        )
+        return _account_view(account)
+
+    def account_by_id(self, account_id: int) -> AccountView | None:
+        return _account_view(self._session.get(Account, account_id))
 
     def resource(self, code: str) -> ResourceView | None:
         row = self._session.execute(
@@ -80,6 +88,9 @@ class SqlStateView:
             requester_id=approval.requester_id,
             approver_id=approval.approver_id,
             status=approval.status,
+            action_type=approval.action_type,
+            action_params=approval.action_params,
+            action_hash=approval.action_hash,
         )
 
     def department_head_id(self, department_code: str) -> int | None:

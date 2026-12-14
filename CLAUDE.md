@@ -47,6 +47,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 
 ## Lệnh thường dùng (chạy trong `backend/`)
 - `docker compose up -d db` · `uv sync` · `uv run helpdesk-admin reset-db --yes` · `uv run helpdesk-admin demo-accounts`
+- Đếm dòng code (loại thư viện, cấu hình, tài liệu): `uv run python ../scripts/count_loc.py` (tùy chọn `--by-dir`, `--top N`, `--json`, `--show-excluded`)
 - Trước khi báo xong: `uv run ruff format --check . ../scripts`, `uv run ruff check . ../scripts`, `uv run pyright`, `uv run lint-imports`, `uv run pytest`
 
 ## Tiêu chuẩn code (bắt buộc, chủ dự án yêu cầu 2026-12-13)
@@ -57,6 +58,11 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - Docstring ngắn cho module và hàm công khai khi hợp đồng không hiện rõ qua chữ ký hàm (điều kiện gọi, transaction, lỗi trả về).
 - Lỗi phải lộ ra: không `except` nuốt lỗi; thông điệp lỗi đủ để dò nguyên nhân nhưng không chứa bí mật hay nội dung hội thoại.
 - Phần kiểm được bằng máy do `ruff` và `backend/tests/unit/test_code_style.py` chặn; phần còn lại kiểm ở bước review.
+
+## Nhánh và Pull Request (bắt buộc, chủ dự án yêu cầu 2026-12-14)
+- `develop` là nhánh làm việc chính. **Không làm việc, không commit trực tiếp trên `main`**.
+- Mỗi hạng mục làm trên nhánh phụ tách từ `develop`, tên `<loại>/<mô-tả-ngắn>` với loại là `feat`, `fix`, `refactor`, `docs`, `test`, `chore`; xong thì tạo PR vào `develop`.
+- Hạn chế PR thừa: gom các việc liên quan hoặc cả một hạng mục lớn vào một PR; tài liệu và bàn giao của tính năng đi cùng PR của tính năng đó.
 
 ## Quy ước
 - Python 3.12, quản lý bằng `uv`; định dạng/lint `ruff`; kiểm tra kiểu `pyright`; test `pytest`.

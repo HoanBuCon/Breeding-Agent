@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from helpdesk.agent.llm.provider import ToolSchema
 from helpdesk.core.clock import Clock
+from helpdesk.core.config import Settings
 from helpdesk.core.rng import Rng
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.decision import Decision
@@ -37,16 +38,22 @@ class ToolEnv:
     policy: PolicyEngine
     clock: Clock
     rng: Rng
+    settings: Settings
 
 
 @dataclass(frozen=True, slots=True)
 class ToolOutcome:
-    """A handler's answer. ``decision`` is None for tools that do not go through the policy."""
+    """A handler's answer. ``decision`` is None for tools that do not go through the policy.
+
+    ``prompt_tokens`` is the LLM input the handler itself spent (the doc_qa subgraph), so that it
+    counts against the turn's token budget (ADR-017 item 10).
+    """
 
     status: str
     data: dict[str, Any] = field(default_factory=dict)
     decision: Decision | None = None
     ui_action: str | None = None
+    prompt_tokens: int = 0
 
 
 Handler = Callable[[ToolEnv, Any], ToolOutcome]
