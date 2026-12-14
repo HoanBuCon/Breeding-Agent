@@ -1,26 +1,32 @@
-"""The per-turn quota of consult_documents and the LLM input the tool reports."""
+"""The per-turn quota of document lookups and the LLM input the tool reports."""
+
+from dataclasses import replace
 
 import pytest
 from company_rows import add_conversation, add_message, build_world
 from gw_dummies import Runs, dummy
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.gateway import CONSULT_DOCUMENTS, ToolGateway
+from helpdesk.agent.gateway import ToolGateway
 from helpdesk.agent.llm.provider import ToolCall
 from helpdesk.agent.tools.registry import ToolOutcome, ToolRegistry
 from helpdesk.core.run_context import RunContext
 from helpdesk.policy.engine import PolicyEngine
 
+LOOKUP = "lookup"
 TOKENS_PER_LOOKUP = 700
 
 
 @pytest.fixture
 def setup(owner_session: Session, rc: RunContext):
     runs = Runs()
-    lookup = dummy(
-        CONSULT_DOCUMENTS,
-        runs,
-        behaviour=lambda env, args: ToolOutcome("ok", prompt_tokens=TOKENS_PER_LOOKUP),
+    lookup = replace(
+        dummy(
+            LOOKUP,
+            runs,
+            behaviour=lambda env, args: ToolOutcome("ok", prompt_tokens=TOKENS_PER_LOOKUP),
+        ),
+        retrieves_documents=True,
     )
     gateway = ToolGateway(rc, ToolRegistry([lookup, dummy("read", runs)]), PolicyEngine(rc.clock))
     build_world(owner_session)
@@ -36,7 +42,7 @@ def run(setup, calls, doc_calls_left):
 
 
 def lookups(count: int) -> list[ToolCall]:
-    return [ToolCall(f"d{i}", CONSULT_DOCUMENTS, "{}") for i in range(count)]
+    return [ToolCall(f"d{i}", LOOKUP, "{}") for i in range(count)]
 
 
 def test_lookups_beyond_the_remaining_quota_are_skipped(setup):

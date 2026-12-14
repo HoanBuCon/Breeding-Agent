@@ -41,7 +41,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
   - Node gọi LLM qua `ChatProvider` của dự án (SDK `openai`), không qua lớp chat model của LangChain.
 
   - `doc_qa` biên dịch với `checkpointer=False`, nếu không nguyên văn tài liệu vào bảng checkpoint.
-  - Mọi `invoke`/`stream`/resume: `durability="sync"`, `recursion_limit` tường minh, `context=RunContext`; `config["configurable"]` chỉ chứa `thread_id`.
+  - Mọi `invoke`/`stream`/resume của graph chính: `durability="sync"` (subgraph `doc_qa`: `"exit"`), `recursion_limit` tường minh, `context=RunContext`; `config["configurable"]` chỉ chứa `thread_id`.
   - `RetryPolicy` luôn có `retry_on` lọc theo `LLMError.retryable`.
   - Trước khi gọi graph, kiểm `get_state(cfg).interrupts`: gửi input mới vào thread đang chờ OTP sẽ âm thầm hủy bước chờ.
 - **Service**: bị luật từ chối thì trả về `ServiceResult`, không raise (raise sẽ mất dòng audit); lỗi nghiệp vụ thì raise `DomainError`. Mẫu: `services/accounts.py`.

@@ -8,12 +8,24 @@ from sqlalchemy.orm import Session
 
 from helpdesk.models.access import Resource
 from helpdesk.models.audit import AuditLog
+from helpdesk.models.catalog import CatalogItem, CatalogRequest
+from helpdesk.models.enums import CatalogRequestStatus
 from helpdesk.models.itsm import ApprovalRequest
 from helpdesk.models.org import Account, Department, Employee, OtpChallenge
 from helpdesk.policy.context import ActionType
-from helpdesk.policy.state import AccountView, ApprovalView, EmployeeView, ResourceView
+from helpdesk.policy.state import (
+    AccountView,
+    ApprovalView,
+    CatalogItemView,
+    EmployeeView,
+    ResourceView,
+)
 
 _SELF_SERVICE_ACTIONS = (ActionType.RESET_PASSWORD.value, ActionType.UNLOCK_ACCOUNT.value)
+_OPEN_CATALOG_STATUSES = (
+    CatalogRequestStatus.PENDING_APPROVAL.value,
+    CatalogRequestStatus.QUEUED.value,
+)
 
 
 def _account_view(account: Account | None) -> AccountView | None:
@@ -78,6 +90,46 @@ class SqlStateView:
             owner_employee_id=resource.owner_employee_id,
             department_code=department_code,
         )
+
+    def catalog_item(self, code: str) -> CatalogItemView | None:
+        item = self._session.execute(
+            select(CatalogItem).where(CatalogItem.code == code)
+        ).scalar_one_or_none()
+        if item is None:
+            return None
+        return CatalogItemView(
+            code=item.code,
+            kind=item.kind,
+            name=item.name,
+            policy=item.policy,
+            policy_note=item.policy_note,
+            limit_group=item.limit_group,
+            owner_employee_id=item.owner_employee_id,
+        )
+
+    def requests_in_limit_group(
+        self,
+        employee_id: int,
+        limit_group: str,
+        excluding_item_code: str,
+        delivered_since: datetime,
+    ) -> int:
+        open_now = CatalogRequest.status.in_(_OPEN_CATALOG_STATUSES) & (
+            CatalogItem.code != excluding_item_code
+        )
+        delivered = (CatalogRequest.status == CatalogRequestStatus.FULFILLED.value) & (
+            CatalogRequest.updated_at >= delivered_since
+        )
+        return self._session.execute(
+            select(func.count())
+            .select_from(CatalogRequest)
+            .join(CatalogItem, CatalogItem.id == CatalogRequest.item_id)
+            .where(
+                CatalogRequest.employee_id == employee_id,
+                CatalogItem.limit_group == limit_group,
+                open_now | delivered,
+            )
+        ).scalar_one()
 
     def approval(self, approval_id: int) -> ApprovalView | None:
         approval = self._session.get(ApprovalRequest, approval_id)

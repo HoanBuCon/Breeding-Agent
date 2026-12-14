@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.gateway import CONSULT_DOCUMENTS, OTP_INPUT, ToolGateway
+from helpdesk.agent.gateway import OTP_INPUT, ToolGateway
 from helpdesk.agent.graph import GraphApp, build_graph
 from helpdesk.agent.llm.fake import FAKE_MODEL, FakeProvider, Step
 from helpdesk.agent.llm.metering import MeteredProvider
@@ -133,13 +133,14 @@ def otp_tool(counter: Counter) -> ToolSpec:
 
 def lookup_tool(counter: Counter, refs: Iterable[str] = (), prompt_tokens: int = 0) -> ToolSpec:
     retrieved = [{"ref": ref, "score": 1.0} for ref in refs]
-    return tool(
-        CONSULT_DOCUMENTS,
+    spec = tool(
+        "consult_documents",
         counter,
         outcome=lambda env, args: ToolOutcome(
             "ok", {"retrieved": retrieved, "draft_answer": "nháp"}, prompt_tokens=prompt_tokens
         ),
     )
+    return replace(spec, retrieves_documents=True)
 
 
 def make_deps(

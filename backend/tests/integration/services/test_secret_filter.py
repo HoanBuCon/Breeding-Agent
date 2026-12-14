@@ -161,6 +161,11 @@ def test_temporary_password_is_not_hidden_once_the_phone_message_is_cleared(
     ("typed", "expected"),
     [
         ("mật khẩu là Abc12345!", f"mật khẩu là {MASK}"),
+        ("mật khẩu của mình là Abc12345!", f"mật khẩu của mình là {MASK}"),
+        ("mật khẩu đăng nhập của em là Abc12345!", f"mật khẩu đăng nhập của em là {MASK}"),
+        ("mk là Abc12345!", f"mk là {MASK}"),
+        ("mk: Abc12345!", f"mk: {MASK}"),
+        ("mật khẩu là bao nhiêu ký tự?", "mật khẩu là bao nhiêu ký tự?"),
         ("Mật khẩu mới của tôi là Zxc9", f"Mật khẩu mới của tôi là {MASK}"),
         ("password: hunter2", f"password: {MASK}"),
         ("PASSWORD=hunter2 nhé", f"PASSWORD={MASK} nhé"),

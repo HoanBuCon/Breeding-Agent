@@ -6,7 +6,13 @@ from datetime import UTC, datetime, timedelta
 from helpdesk.core.clock import FrozenClock
 from helpdesk.policy.action_hash import action_hash
 from helpdesk.policy.context import Action, ActionContext, ActionType
-from helpdesk.policy.state import AccountView, ApprovalView, EmployeeView, ResourceView
+from helpdesk.policy.state import (
+    AccountView,
+    ApprovalView,
+    CatalogItemView,
+    EmployeeView,
+    ResourceView,
+)
 
 NOW = datetime(2026, 12, 10, 9, 0, tzinfo=UTC)
 
@@ -28,12 +34,24 @@ def clock() -> FrozenClock:
     return FrozenClock(NOW)
 
 
+@dataclass(frozen=True)
+class GroupRequest:
+    """A catalogue request that counts against a limit group; ``delivered_at`` None = open."""
+
+    employee_id: int
+    limit_group: str
+    item_code: str
+    delivered_at: datetime | None = None
+
+
 @dataclass
 class FakeState:
     employees: dict[int, EmployeeView] = field(default_factory=dict)
     accounts: dict[int, AccountView] = field(default_factory=dict)
     resources: dict[str, ResourceView] = field(default_factory=dict)
     approvals: dict[int, ApprovalView] = field(default_factory=dict)
+    catalog_items: dict[str, CatalogItemView] = field(default_factory=dict)
+    group_requests: list[GroupRequest] = field(default_factory=list)
     department_heads: dict[str, int] = field(default_factory=dict)
     conversation_otps: dict[int, int] = field(default_factory=dict)
     # Counters keep event timestamps so the 24h window is really applied.
@@ -58,6 +76,29 @@ class FakeState:
 
     def approval(self, approval_id: int) -> ApprovalView | None:
         return self.approvals.get(approval_id)
+
+    def catalog_item(self, code: str) -> CatalogItemView | None:
+        return self.catalog_items.get(code)
+
+    def requests_in_limit_group(
+        self,
+        employee_id: int,
+        limit_group: str,
+        excluding_item_code: str,
+        delivered_since: datetime,
+    ) -> int:
+        def uses_up(request: GroupRequest) -> bool:
+            if request.delivered_at is None:
+                return request.item_code != excluding_item_code
+            return request.delivered_at >= delivered_since
+
+        return sum(
+            1
+            for request in self.group_requests
+            if request.employee_id == employee_id
+            and request.limit_group == limit_group
+            and uses_up(request)
+        )
 
     def department_head_id(self, department_code: str) -> int | None:
         return self.department_heads.get(department_code)
@@ -120,21 +161,41 @@ class FakeState:
         resource_code: str = "R1",
         beneficiary: int | None = None,
         stored_hash: str | None = None,
+        item_code: str | None = None,
     ) -> None:
-        params = {
-            "beneficiary_account_id": account_id_of(
-                requester if beneficiary is None else beneficiary
-            ),
-            "resource_code": resource_code,
-        }
+        """A ``grant_access`` approval, or a ``fulfil_catalog_item`` one when ``item_code``."""
+        who = requester if beneficiary is None else beneficiary
+        if item_code is None:
+            action_type = "grant_access"
+            params: dict[str, object] = {
+                "beneficiary_account_id": account_id_of(who),
+                "resource_code": resource_code,
+            }
+        else:
+            action_type = "fulfil_catalog_item"
+            params = {"beneficiary_employee_id": who, "item_code": item_code}
         self.approvals[approval_id] = ApprovalView(
             approval_id,
             requester,
             approver,
             status,
-            action_type="grant_access",
+            action_type=action_type,
             action_params=params,
-            action_hash=stored_hash or action_hash("grant_access", params),
+            action_hash=stored_hash or action_hash(action_type, params),
+        )
+
+    def add_catalog_item(
+        self,
+        code: str,
+        *,
+        policy: str = "allowed",
+        kind: str = "software",
+        limit_group: str | None = None,
+        owner: int | None = None,
+        note: str = "Ghi chú.",
+    ) -> None:
+        self.catalog_items[code] = CatalogItemView(
+            code, kind, f"Món {code}", policy, note, limit_group, owner
         )
 
     def add_resource(
@@ -197,6 +258,10 @@ def start_verification(target: int | None = ALICE) -> Action:
 
 def request_access(code: str = "R1") -> Action:
     return Action(type=ActionType.REQUEST_ACCESS, resource_code=code)
+
+
+def request_catalog_item(code: str = "SW-1") -> Action:
+    return Action(type=ActionType.REQUEST_CATALOG_ITEM, item_code=code)
 
 
 def decide(approval_id: int = 1) -> Action:

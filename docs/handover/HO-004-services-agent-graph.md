@@ -2,6 +2,8 @@
 
 Ngày: 2026-12-14. Nhánh: `feat/m2-services-agent-graph`. Trạng thái: chạy được từ đầu đến cuối, **chưa review xong**, chưa tạo PR.
 
+> Cập nhật 2026-12-15: đã chạy thật luồng xin quyền, phê duyệt, danh bạ; đã đọc nốt `accounts.py`, `secret_filter.py`, `knowledge/`, `ticket_taxonomy.py`, `sla.py` (phần lớn file test vẫn chưa đọc kỹ). Đã sửa: dấu phân cách lồng nhau lọt qua bộ lọc, bộ lọc bỏ sót "mk là", "mật khẩu của mình là", bộ lọc che nhầm câu trả lời về quy định mật khẩu, tên tool gắn cứng trong gateway, BR-19 trong SRS. Phần tiếp theo: HO-005, HO-006.
+
 ## Đã có
 | Phần | Vị trí (`backend/src/helpdesk/`) |
 |---|---|

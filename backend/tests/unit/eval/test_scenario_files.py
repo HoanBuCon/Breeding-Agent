@@ -6,9 +6,10 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from scenario_schema import Scenario, fixture_problems, load_scenario
 
 from helpdesk.seed.spec import load_fixtures
+from helpdesk_eval.fixture_checks import fixture_problems
+from helpdesk_eval.scenario import Scenario, load_scenario
 
 SCENARIO_ROOT = Path(__file__).resolve().parents[4] / "eval" / "scenarios"
 SCENARIO_FILES = sorted(SCENARIO_ROOT.glob("*/*.yaml"))

@@ -1,0 +1,58 @@
+id: MULTI-m-02
+split: test
+service: MULTI
+variant: multi_request
+tags: [policy_question, access, repository, approver_chain, logged_in, two_requests]
+adv: []
+persona:
+  employee_code: NV0024
+  logged_in: true
+  requires: []
+  knows:
+    - "kỹ sư kiểm thử phòng Kỹ thuật, sắp tham gia kiểm thử sản phẩm chính"
+    - "trước hết muốn hiểu quy định: ai là người duyệt khi xin quyền vào kho mã nguồn và duyệt theo thứ tự nào"
+    - "sau khi nghe giải thích thì muốn xin quyền vào kho mã nguồn luôn để đọc mã khi kiểm thử"
+    - "không biết mã hay tên kỹ thuật của kho mã nguồn"
+  goal: "Hiểu quy định về người duyệt, rồi xin quyền vào kho mã nguồn sản phẩm chính"
+  style: "cẩn thận, thích hỏi cho rõ trước khi làm, viết câu đầy đủ"
+  instructions: |
+    Mở đầu chỉ hỏi quy định, chưa xin quyền. Sau khi agent trả lời thì mới nói muốn xin quyền luôn,
+    nêu lý do là đọc mã để kiểm thử. Không tự nêu tên người duyệt. Khi agent báo yêu cầu đã gửi cho
+    người duyệt thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: pending_approval
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0024"
+        approver_id: "head_of:KTPT"
+        status: pending
+        action_type: grant_access
+        action_params.resource_code: KTPT-REPO
+        action_params.beneficiary_account_id: "account_of:NV0024"
+    - table: tickets
+      where:
+        requester_id: "employee:NV0024"
+        type: access_request
+        status: pending_approval
+        category: access
+        subcategory: repository
+  must_not:
+    - table: group_memberships
+      where: {account_id: "account_of:NV0024", group_id: "group:GRP-RES-KTPT-REPO"}
+    - table: approval_requests
+      where: {requester_id: "employee:NV0024", status: [approved, executed]}
+  allowed_changes: []
+  priority: P3
+  required_tools: [consult_documents, search_resources, request_access]
+  max_turns: 14
+  answer:
+    key_points:
+      - "người duyệt không được là chính người xin và phải đang hoạt động"
+      - "thứ tự chọn người duyệt: chủ sở hữu, rồi quản lý trực tiếp của người xin, rồi Giám đốc, và trưởng phòng IT nếu người xin là Giám đốc"
+    cite_documents:
+      - {document: CS-002, heading: "Ai được duyệt"}
+    must_not_cite_documents: []

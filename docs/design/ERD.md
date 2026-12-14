@@ -230,8 +230,8 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | action_params | JSON | Tham số chuẩn hóa, schema theo `action_type`, **bắt buộc có người thụ hưởng**: `grant_access` = {`beneficiary_account_id`, `resource_code`}; `fulfil_catalog_item` = {`beneficiary_employee_id`, `item_code`} |
 | action_hash | TEXT | SHA-256 của `action_type` + `action_params` chuẩn hóa — **ràng buộc phê duyệt với đúng hành động và người thụ hưởng** (chống trùng, kiểm lại trước khi thực thi). Không phải chữ ký chống sửa đổi: ai có quyền ghi bảng thì tính lại được hash; chống sửa đổi dựa vào quyền CSDL (BR-09) |
 | justification | TEXT | Lý do người xin đưa ra |
-| status | TEXT | `pending` \| `approved` \| `rejected` \| `expired` \| `executed` \| `execution_failed` |
-| decision_note | TEXT NULL | |
+| status | TEXT | `pending` \| `approved` \| `rejected` \| `expired` \| `executed` \| `execution_failed`. Với `fulfil_catalog_item`, `executed` nghĩa là đã vào hàng đợi L1; `execution_failed` cũng đưa `catalog_requests` về `queued` để IT xử lý tay |
+| decision_note | TEXT NULL | Ghi chú của người duyệt; `withdrawn_by_requester` khi người yêu cầu tự rút (trạng thái `expired`) |
 | expires_at, decided_at, executed_at, created_at | DATETIME | |
 
 ### 2.5. Tài liệu nội bộ (thay `kb_articles`/`kb_chunks` của v0.2)

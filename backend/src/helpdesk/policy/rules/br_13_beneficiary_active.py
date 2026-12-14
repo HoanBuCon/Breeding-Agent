@@ -7,7 +7,9 @@ from helpdesk.policy.rules.base import RuleInput, RuleKind
 
 ACTIVE = "active"
 DISABLED = "disabled"
-BENEFICIARY_ACCOUNT_PARAM = "beneficiary_account_id"  # ERD 2.4, grant_access parameters
+# ERD 2.4: grant_access names the beneficiary by account, fulfil_catalog_item by employee.
+BENEFICIARY_ACCOUNT_PARAM = "beneficiary_account_id"
+BENEFICIARY_EMPLOYEE_PARAM = "beneficiary_employee_id"
 
 
 class BeneficiaryActiveRule:
@@ -16,7 +18,11 @@ class BeneficiaryActiveRule:
     channels: frozenset[Channel] = frozenset({"agent", "portal", "system"})
 
     def applies_to(self, action: Action) -> bool:
-        return action.type in (ActionType.REQUEST_ACCESS, ActionType.EXECUTE_APPROVAL)
+        return action.type in (
+            ActionType.REQUEST_ACCESS,
+            ActionType.REQUEST_CATALOG_ITEM,
+            ActionType.EXECUTE_APPROVAL,
+        )
 
     def evaluate(self, inp: RuleInput) -> Decision | None:
         employee_id = (
@@ -39,6 +45,9 @@ class BeneficiaryActiveRule:
         approval = inp.state.approval(approval_id) if approval_id is not None else None
         if approval is None:
             return None
+        employee_id = approval.action_params.get(BENEFICIARY_EMPLOYEE_PARAM)
+        if isinstance(employee_id, int):
+            return employee_id
         account_id = approval.action_params.get(BENEFICIARY_ACCOUNT_PARAM)
         if not isinstance(account_id, int):
             return None

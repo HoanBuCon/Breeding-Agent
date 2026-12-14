@@ -5,7 +5,7 @@ from typing import Any
 from langchain_core.messages import AIMessage
 from langgraph.runtime import Runtime
 
-from helpdesk.agent.gateway import CONSULT_DOCUMENTS, MAX_DOC_CALLS_PER_TURN
+from helpdesk.agent.gateway import MAX_DOC_CALLS_PER_TURN
 from helpdesk.agent.llm.convert import to_chat_message
 from helpdesk.agent.llm.provider import ToolCall
 from helpdesk.agent.nodes.citations import retrieved_refs
@@ -25,9 +25,14 @@ CALLING_LABEL = "Đang thực hiện thao tác"
 OTP_LABEL = "Cần nhập mã xác minh"
 
 
-def _announce(calls: tuple[ToolCall, ...]) -> None:
+def _retrieves_documents(deps: AgentDeps, tool_name: str) -> bool:
+    spec = deps.registry.get(tool_name)
+    return spec is not None and spec.retrieves_documents
+
+
+def _announce(deps: AgentDeps, calls: tuple[ToolCall, ...]) -> None:
     for call in calls:
-        label = RETRIEVING_LABEL if call.name == CONSULT_DOCUMENTS else CALLING_LABEL
+        label = RETRIEVING_LABEL if _retrieves_documents(deps, call.name) else CALLING_LABEL
         emit_event({"type": "progress", "step": "tool_call", "tool": call.name, "label": label})
 
 
@@ -58,7 +63,7 @@ def make_gateway_node(
         calls = to_chat_message(assistant).tool_calls
         message_id: int = assistant.additional_kwargs[DB_MESSAGE_ID]
 
-        _announce(calls)
+        _announce(deps, calls)
         batch = deps.gateway.execute_batch(
             conversation_id,
             message_id,
@@ -77,7 +82,8 @@ def make_gateway_node(
 
         refs: list[str] = []
         for result in batch.results:
-            refs.extend(retrieved_refs(result.tool_name, result.content))
+            if _retrieves_documents(deps, result.tool_name):
+                refs.extend(retrieved_refs(result.content))
         writes_total = state.get("write_calls", 0) + batch.writes_used
         return {
             "messages": answers,

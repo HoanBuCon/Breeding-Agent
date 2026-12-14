@@ -88,3 +88,37 @@ def test_default_engine_allows_clean_execution():
     s = state_with(requester=ALICE)
     d = PolicyEngine(clock()).check(execute(), system_ctx(), s)
     assert (d.outcome, d.rule_ids) == ("allow", ("BR-08", "BR-09", "BR-13"))
+
+
+def catalog_state_with(**kw):
+    s = make_state()
+    s.add_catalog_item("SW-1", policy="approval_required")
+    s.add_approval(status="approved", item_code="SW-1", **kw)
+    return s
+
+
+def test_a_catalog_approval_is_executable_while_its_item_exists():
+    d = run(execute(), system_ctx(), catalog_state_with())
+    assert d is not None
+    assert d.outcome == "allow"
+
+
+def test_a_catalog_item_removed_since_the_approval_is_refused():
+    s = catalog_state_with()
+    s.catalog_items.pop("SW-1")
+    d = run(execute(), system_ctx(), s)
+    assert d is not None
+    assert (d.outcome, d.reason) == ("denied", "resource_not_found")
+
+
+def test_a_catalog_approval_with_changed_parameters_is_refused():
+    d = run(execute(), system_ctx(), catalog_state_with(stored_hash="0" * 64))
+    assert d is not None
+    assert (d.outcome, d.reason) == ("denied", "approval_params_changed")
+
+
+def test_every_approval_type_has_a_target_lookup():
+    from helpdesk.models.enums import ApprovalActionType
+    from helpdesk.policy.rules.br_09_execution_integrity import TARGET_LOOKUPS
+
+    assert set(TARGET_LOOKUPS) == {t.value for t in ApprovalActionType}

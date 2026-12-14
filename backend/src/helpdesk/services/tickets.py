@@ -226,7 +226,8 @@ def _row_values(
         "priority": priority.value,
         "status": status.value,
         "assigned_group": (
-            draft.assigned_group or taxonomy.default_group(draft.category, draft.subcategory)
+            draft.assigned_group
+            or taxonomy.default_group(draft.category, draft.subcategory, draft.service_code)
         ).value,
         "channel": ctx.channel,
         "conversation_id": ctx.conversation_id,
@@ -293,6 +294,27 @@ def open_ticket(
             )
             return ticket, True
     raise DomainError("ticket_conflict", "Không tạo được ticket do xung đột, vui lòng thử lại.")
+
+
+def open_own_ticket(
+    session: Session,
+    ctx: ActionContext,
+    draft: TicketDraft,
+    *,
+    clock: Clock,
+    status: TicketStatus = TicketStatus.NEW,
+) -> Ticket:
+    """``open_ticket`` for a request that must have a ticket of its own (a catalogue request,
+    an approval). Raises DomainError when the conversation already has an open ticket for the
+    same service, because sharing it would tie two requests to one status."""
+    ticket, created = open_ticket(session, ctx, draft, clock=clock, status=status)
+    if not created:
+        raise DomainError(
+            "ticket_in_use",
+            "Hội thoại này đang có một yêu cầu cùng loại chưa xử lý xong. "
+            "Vui lòng chờ yêu cầu đó xong rồi gửi yêu cầu tiếp theo.",
+        )
+    return ticket
 
 
 def _pause_clock(session: Session, ctx: ActionContext, ticket: Ticket, now: datetime) -> None:

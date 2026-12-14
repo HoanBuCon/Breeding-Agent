@@ -39,6 +39,7 @@ def build_consult_documents_tool(doc_qa: DocQa) -> ToolSpec:
         handler=_handler(doc_qa),
         access="read",
         required_identity="anon",
+        retrieves_documents=True,
     )
 
 

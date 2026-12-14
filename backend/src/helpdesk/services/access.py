@@ -10,7 +10,6 @@ request is recognised by the state instead: already a member, or a live request 
 ``action_hash``.
 """
 
-import difflib
 from typing import Any
 
 from sqlalchemy import select
@@ -23,6 +22,7 @@ from helpdesk.core.errors import DomainError
 from helpdesk.models.access import GroupMembership, Resource
 from helpdesk.models.enums import (
     AccountStatus,
+    ApprovalActionType,
     AuditOutcome,
     GrantedVia,
     TicketCategory,
@@ -34,6 +34,7 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import approvals, audit
+from helpdesk.services.fuzzy_match import matching_rows
 from helpdesk.services.knowledge.normalize import normalize, tokenize
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
@@ -42,18 +43,10 @@ from helpdesk.services.tickets import TicketDraft, open_ticket
 MAX_SEARCH_RESULTS = 10
 MAX_QUERY_CHARS = 100
 MAX_LISTED_ACCESS = 50
-FUZZY_CUTOFF = 0.75
 SELF_SERVICE_SERVICE = "SV-03"
 APPROVAL_SERVICE = "SV-04"
 
 _USABLE_ACCOUNT = (AccountStatus.ACTIVE.value, AccountStatus.LOCKED.value)  # BR-12
-
-
-def _fuzzy_hit(tokens: list[str], haystack: str) -> bool:
-    words = tokenize(haystack)
-    return all(
-        difflib.get_close_matches(token, words, n=1, cutoff=FUZZY_CUTOFF) for token in tokens
-    )
 
 
 def _resource_data(resource: Resource, department_name: str | None) -> dict[str, Any]:
@@ -67,21 +60,17 @@ def _resource_data(resource: Resource, department_name: str | None) -> dict[str,
 
 
 def search_resources(session: Session, query: str) -> list[dict[str, Any]]:
-    """Resources whose code or name contains every word of ``query``, ignoring diacritics; when
-    none does, resources whose words are close to the typed ones. Codes that equal the query
-    come first. The table is small by design, so the matching is done here, not in SQL."""
-    tokens = tokenize(query[:MAX_QUERY_CHARS])
-    if not tokens:
+    """Resources whose code or name matches ``query`` (``fuzzy_match.matching_rows``); codes that
+    equal the query come first."""
+    query = query[:MAX_QUERY_CHARS]
+    if not tokenize(query):
         raise DomainError("invalid_query", "Cần nhập tên hoặc mã tài nguyên để tìm.")
     rows = session.execute(
         select(Resource, Department.name)
         .outerjoin(Department, Department.id == Resource.department_id)
         .order_by(Resource.code)
     ).all()
-    haystacks = [(row, normalize(f"{row.Resource.code} {row.Resource.name}")) for row in rows]
-    hits = [row for row, text in haystacks if all(token in text for token in tokens)]
-    if not hits:
-        hits = [row for row, text in haystacks if _fuzzy_hit(tokens, text)]
+    hits = matching_rows(query, [(row, f"{row.Resource.code} {row.Resource.name}") for row in rows])
     wanted_code = normalize(query).strip()
     hits.sort(key=lambda row: normalize(row.Resource.code) != wanted_code)
     return [_resource_data(row.Resource, row.name) for row in hits[:MAX_SEARCH_RESULTS]]
@@ -261,8 +250,8 @@ def _ask_approver(
         session,
         ctx,
         ticket_draft=_ticket_draft(resource, justification, APPROVAL_SERVICE),
-        beneficiary_account_id=account.id,
-        resource_code=resource.code,
+        action_type=ApprovalActionType.GRANT_ACCESS,
+        params={"beneficiary_account_id": account.id, "resource_code": resource.code},
         justification=justification,
         decision=decision,
         clock=clock,

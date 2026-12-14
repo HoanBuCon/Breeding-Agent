@@ -37,11 +37,12 @@ _WORD = re.compile(r"[A-Za-z0-9]+")
 _MIN_PASSWORD_LENGTH = 8
 
 _CREDENTIAL_WORDS = (
-    r"(?:mật\s*khẩu(?:\s+(?:mới|tạm|cũ))?(?:\s+của\s+tôi)?|mat\s*khau|password|passwd|pwd|pass)"
+    r"(?:(?:mật\s*khẩu|mk)(?:\s+(?:mới|tạm|cũ|hiện\s+tại|đăng\s+nhập))*(?:\s+của\s+\w+)?"
+    r"|mat\s*khau|password|passwd|pwd|pass)"
 )
 _PASSWORD_HINT = re.compile(
     rf"(?P<label>\b{_CREDENTIAL_WORDS}\b(?:\s+(?:là|la|is)\s+|\s*[=:]\s*))"
-    rf"(?!{re.escape(MASK)}|(?:gì|gi|sao|what)\b)(?P<secret>\S+)",
+    rf"(?!{re.escape(MASK)}|(?:gì|gi|sao|bao|what)\b)(?P<secret>\S+)",
     re.IGNORECASE,
 )
 
@@ -114,15 +115,38 @@ def _mask_temporary_passwords(text: str, passwords: set[str]) -> str:
     return _mask_if(text, _WORD, lambda word: word in passwords)
 
 
-def _mask_password_hints(text: str) -> str:
-    return _PASSWORD_HINT.sub(lambda match: f"{match['label']}{MASK}", text)
+def _looks_like_password(word: str) -> bool:
+    return (
+        len(word) >= _MIN_PASSWORD_LENGTH
+        and any(c.isdigit() for c in word)
+        and any(c.isalpha() for c in word)
+    )
+
+
+def _mask_password_hints(text: str, *, only_password_like: bool) -> str:
+    def replace(match: re.Match[str]) -> str:
+        if only_password_like and not _looks_like_password(match["secret"]):
+            return match.group()
+        return f"{match['label']}{MASK}"
+
+    return _PASSWORD_HINT.sub(replace, text)
 
 
 def redact_secrets(
-    session: Session, conversation_id: int, text: str, *, clock: Clock, secret: str
+    session: Session,
+    conversation_id: int,
+    text: str,
+    *,
+    clock: Clock,
+    secret: str,
+    only_password_like: bool = False,
 ) -> Redaction:
     """The text with secrets replaced by ``[đã ẩn]``. When something was hidden, an audit row is
-    written (without the secret) in the caller's transaction."""
+    written (without the secret) in the caller's transaction.
+
+    ``only_password_like`` is for the assistant's own answers: there the heuristic hides a word
+    only when it mixes letters and digits, so "Mật khẩu: tối thiểu 12 ký tự" stays whole.
+    """
     layers: list[str] = []
     result = text
     conversation = session.get(Conversation, conversation_id)
@@ -142,7 +166,8 @@ def redact_secrets(
             passwords = _active_temporary_passwords(session, employee_ids)
             masked = _mask_temporary_passwords(result, passwords)
             result = _apply(layers, "temp_password", result, masked)
-    result = _apply(layers, "password_hint", result, _mask_password_hints(result))
+    hinted = _mask_password_hints(result, only_password_like=only_password_like)
+    result = _apply(layers, "password_hint", result, hinted)
 
     if layers:
         audit.record(

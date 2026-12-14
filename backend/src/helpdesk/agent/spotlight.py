@@ -25,7 +25,10 @@ def strip_markers(text: str) -> str:
     """The text without any spotlight marker. Normalised (NFKC) first so that full-width or
     composed look-alikes of the marker characters are caught too."""
     normalised = unicodedata.normalize("NFKC", _INVISIBLE.sub("", text))
-    return _MARKER.sub("", normalised)
+    # Removing a marker can join the text around it into a new one ("<<DỮ_<<DỮ_LIỆULIỆU").
+    while (stripped := _MARKER.sub("", normalised)) != normalised:
+        normalised = stripped
+    return stripped
 
 
 def wrap_untrusted(source: str, text: str) -> str:

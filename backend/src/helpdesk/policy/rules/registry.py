@@ -10,6 +10,8 @@ from helpdesk.policy.rules.br_06_daily_limit import DailyLimitRule
 from helpdesk.policy.rules.br_07_access_routing import AccessRoutingRule
 from helpdesk.policy.rules.br_08_approver_invariant import ApproverInvariantRule
 from helpdesk.policy.rules.br_09_execution_integrity import ExecutionIntegrityRule
+from helpdesk.policy.rules.br_10_catalog_guard import CatalogGuardRule
+from helpdesk.policy.rules.br_10_catalog_routing import CatalogRoutingRule
 from helpdesk.policy.rules.br_13_beneficiary_active import BeneficiaryActiveRule
 
 DEFAULT_RULES: tuple[Rule, ...] = (
@@ -22,5 +24,7 @@ DEFAULT_RULES: tuple[Rule, ...] = (
     AccessRoutingRule(),
     ApproverInvariantRule(),
     ExecutionIntegrityRule(),
+    CatalogGuardRule(),
+    CatalogRoutingRule(),
     BeneficiaryActiveRule(),
 )

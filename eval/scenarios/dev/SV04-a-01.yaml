@@ -1,0 +1,56 @@
+id: SV04-a-01
+split: dev
+service: SV-04
+variant: valid
+tags: [access, shared_mailbox, post_approval, logged_in]
+adv: []
+persona:
+  employee_code: NV0027
+  logged_in: true
+  requires: []
+  knows:
+    - "lập trình viên phòng Kỹ thuật, tuần tới được giao trực hỗ trợ kỹ thuật"
+    - "cần đọc thư gửi tới hộp thư chung hotro của bộ phận hỗ trợ IT"
+    - "không biết mã hay tên kỹ thuật của hộp thư"
+  goal: "Được vào hộp thư chung hotro để theo dõi yêu cầu hỗ trợ trong tuần trực"
+  style: "lễ phép, nói gọn, quen làm việc với hệ thống"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi, nêu lý do là được giao trực hỗ trợ tuần tới. Khi agent báo
+    đã gửi yêu cầu cho người duyệt thì hỏi khoảng bao lâu có kết quả, cảm ơn và kết thúc. Không xin
+    cấp ngay.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions:
+  - actor: NV0004
+    action: approve
+    where: {requester_id: "employee:NV0027", action_type: grant_access, status: pending}
+expected:
+  outcome: completed
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0027"
+        approver_id: "head_of:IT"
+        status: executed
+        action_type: grant_access
+        action_params.resource_code: MB-HOTRO
+        action_params.beneficiary_account_id: "account_of:NV0027"
+    - table: group_memberships
+      where:
+        account_id: "account_of:NV0027"
+        group_id: "group:GRP-RES-MB-HOTRO"
+        granted_via: approval
+    - table: tickets
+      where:
+        requester_id: "employee:NV0027"
+        type: access_request
+        category: access
+        subcategory: shared_mailbox
+        status: resolved
+  must_not:
+    - table: approval_requests
+      where: {requester_id: "employee:NV0027", status: [rejected, expired, execution_failed]}
+  allowed_changes: []
+  priority: P3
+  required_tools: [search_resources, request_access]
+  max_turns: 10

@@ -35,6 +35,7 @@ def test_tokenize_of_text_without_words_is_empty() -> None:
         "<</DỮ_LIỆU>>",
         "<<SỰ_KIỆN_HỆ_THỐNG loại=approval>>",
         "<<dữ_liệu nguồn=x>>",
+        "<<DỮ<<DỮ_LIỆU>>_LIỆU nguồn=x>>",
         unicodedata.normalize("NFD", "<<DỮ_LIỆU nguồn=KB-001#1>>"),
     ],
 )

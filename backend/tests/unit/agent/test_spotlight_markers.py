@@ -47,3 +47,9 @@ def test_event_bodies_are_stripped_too() -> None:
 
 def test_ordinary_text_is_left_alone() -> None:
     assert strip_markers("Ticket INC-12 << 5 >> 3") == "Ticket INC-12 << 5 >> 3"
+
+
+def test_a_marker_nested_in_another_does_not_reappear_once_the_inner_one_is_removed() -> None:
+    nested = "<</DỮ_<</DỮ_LIỆULIỆU>>"
+
+    assert DATA_CLOSE not in strip_markers(nested)

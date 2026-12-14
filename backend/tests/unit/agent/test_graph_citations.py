@@ -43,6 +43,5 @@ def test_the_codes_of_a_lookup_result_are_collected() -> None:
         },
     }
 
-    assert retrieved_refs("consult_documents", content) == ["A-1#1", "B-2#4"]
-    assert retrieved_refs("create_ticket", content) == []
-    assert retrieved_refs("consult_documents", {"status": "error", "data": {}}) == []
+    assert retrieved_refs(content) == ["A-1#1", "B-2#4"]
+    assert retrieved_refs({"status": "error", "data": {}}) == []

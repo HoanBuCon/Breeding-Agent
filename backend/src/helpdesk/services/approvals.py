@@ -1,4 +1,7 @@
-"""Approvals (SV-04, FR-APR, BR-08, BR-09).
+"""Approvals (SV-04, SV-07, FR-APR, BR-08, BR-09).
+
+This module knows the life of a request but not what it is for: what executing, describing and
+closing mean for each ``action_type`` is declared in ``services/approval_actions``.
 
 Life of a request: ``create_request`` (pending, ticket ``pending_approval``), then the approver
 calls ``decide`` through the portal. A rejection ends it. An approval runs ``execute`` in the same
@@ -16,6 +19,7 @@ otherwise the agent would report one decision twice.
 Services never commit; the caller owns the transaction.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -26,13 +30,11 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock, local_iso
 from helpdesk.core.errors import DomainError
-from helpdesk.models.access import GroupMembership, Resource
 from helpdesk.models.enums import (
     ApprovalActionType,
     ApprovalStatus,
     AuditOutcome,
     ConversationEventKind,
-    GrantedVia,
     TicketEventType,
     TicketStatus,
 )
@@ -44,6 +46,7 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit, events, tickets
+from helpdesk.services.approval_actions import action_for
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 from helpdesk.services.tickets import TicketDraft
@@ -53,6 +56,7 @@ MAX_JUSTIFICATION_CHARS = 1000
 MAX_NOTE_CHARS = 500
 MAX_LISTED_APPROVALS = 50
 NUMBER_PREFIX = "APR"
+WITHDRAWN_NOTE = "withdrawn_by_requester"
 
 _LIVE_STATUSES = (ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value)
 _LIVE_INDEX_PREDICATE = "status IN ('pending', 'approved')"
@@ -75,7 +79,7 @@ def clean_justification(justification: str) -> str:
     """The requester's own words, only trimmed. Raises DomainError when blank or too long."""
     cleaned = justification.strip()
     if not cleaned:
-        raise DomainError("invalid_justification", "Cần nêu lý do xin quyền truy cập.")
+        raise DomainError("invalid_justification", "Cần nêu lý do của yêu cầu.")
     if len(cleaned) > MAX_JUSTIFICATION_CHARS:
         raise DomainError(
             "invalid_justification", f"Lý do dài quá {MAX_JUSTIFICATION_CHARS} ký tự."
@@ -83,7 +87,8 @@ def clean_justification(justification: str) -> str:
     return cleaned
 
 
-def _system_context(ctx: ActionContext) -> ActionContext:
+def system_context(ctx: ActionContext) -> ActionContext:
+    """The context for what the system does by itself after a human decision."""
     return ActionContext(channel="system", policy_mode=ctx.policy_mode, request_id=ctx.request_id)
 
 
@@ -112,7 +117,8 @@ def _insert_request(
     *,
     ticket: Ticket,
     approver_id: int,
-    params: dict[str, Any],
+    action_type: ApprovalActionType,
+    params: Mapping[str, Any],
     digest: str,
     justification: str,
     now: datetime,
@@ -124,7 +130,7 @@ def _insert_request(
             ticket_id=ticket.id,
             requester_id=ctx.effective_employee_id,
             approver_id=approver_id,
-            action_type=ApprovalActionType.GRANT_ACCESS.value,
+            action_type=action_type.value,
             action_params=params,
             action_hash=digest,
             justification=justification,
@@ -164,32 +170,34 @@ def create_request(
     ctx: ActionContext,
     *,
     ticket_draft: TicketDraft,
-    beneficiary_account_id: int,
-    resource_code: str,
+    action_type: ApprovalActionType,
+    params: Mapping[str, Any],
     justification: str,
     decision: Decision,
     clock: Clock,
 ) -> PendingApproval:
-    """Open the ``pending_approval`` ticket and the request for granting ``resource_code`` to the
-    account. The approver is the one BR-07/BR-08 chose (``decision.approver_id``).
+    """Open the ``pending_approval`` ticket and the request for the action ``action_type`` with
+    ``params`` (which must name the beneficiary, ERD 2.4). The approver is the one BR-07/BR-10
+    and BR-08 chose (``decision.approver_id``).
 
     A request past its validity is closed first (the sweep job of FR-APR-04 is P2).
 
     A live (pending or approved) request for the same action and beneficiary is returned instead
     of a new one, also when two callers race: the unique index on ``action_hash`` decides and the
     loser's ticket is rolled back with its savepoint. The caller holds the requester's quota lock.
+    Raises DomainError when the conversation already has an open ticket for the same service
+    (``tickets.open_own_ticket``).
     """
     if decision.approver_id is None:
         raise DomainError("no_approver", "Chưa xác định được người duyệt cho yêu cầu này.")
-    params = {"beneficiary_account_id": beneficiary_account_id, "resource_code": resource_code}
-    digest = action_hash(ApprovalActionType.GRANT_ACCESS.value, params)
+    digest = action_hash(action_type.value, params)
     existing = _live_request(session, digest)
     if existing is not None and not _expire_if_outdated(session, ctx, existing, clock):
         return _pending_of(session, existing, created=False)
     now = clock.now()
     try:
         with session.begin_nested():
-            ticket, _ = tickets.open_ticket(
+            ticket = tickets.open_own_ticket(
                 session, ctx, ticket_draft, clock=clock, status=TicketStatus.PENDING_APPROVAL
             )
             approval = _insert_request(
@@ -197,6 +205,7 @@ def create_request(
                 ctx,
                 ticket=ticket,
                 approver_id=decision.approver_id,
+                action_type=action_type,
                 params=params,
                 digest=digest,
                 justification=justification,
@@ -227,19 +236,53 @@ def _expire_if_outdated(
         or clock.now() < locked.expires_at
     ):
         return False
-    locked.status = ApprovalStatus.EXPIRED.value
+    _close_as_expired(session, ctx, locked, clock, note=f"{locked.number} expired")
+    return True
+
+
+def _close_as_expired(
+    session: Session,
+    ctx: ActionContext,
+    approval: ApprovalRequest,
+    clock: Clock,
+    *,
+    note: str,
+    decision_note: str | None = None,
+) -> None:
+    approval.status = ApprovalStatus.EXPIRED.value
+    approval.decision_note = decision_note
     session.flush()
-    ticket = session.get_one(Ticket, locked.ticket_id)
+    ticket = session.get_one(Ticket, approval.ticket_id)
     if ticket.status == TicketStatus.PENDING_APPROVAL.value:
         tickets.change_status(
             session,
-            _system_context(ctx),
+            system_context(ctx),
             ticket,
             TicketStatus.CANCELLED,
             clock=clock,
-            note=f"{locked.number} expired",
+            note=note,
             announce=False,
         )
+    action_for(approval).on_closed(session, approval, ApprovalStatus.EXPIRED, clock)
+
+
+def withdraw(session: Session, ctx: ActionContext, approval_id: int, *, clock: Clock) -> bool:
+    """The requester takes back a request still waiting; False when it is no longer pending.
+
+    It ends as ``expired`` with a note, because ERD 2.4 has no status for a withdrawn request.
+    Its ticket is cancelled like an expired one. The caller checks that the requester owns it.
+    """
+    approval = _lock_approval(session, approval_id)
+    if approval is None or approval.status != ApprovalStatus.PENDING.value:
+        return False
+    _close_as_expired(
+        session,
+        ctx,
+        approval,
+        clock,
+        note=f"{approval.number} withdrawn",
+        decision_note=WITHDRAWN_NOTE,
+    )
     return True
 
 
@@ -281,12 +324,6 @@ def _check_note(note: str | None) -> str | None:
     return note.strip()
 
 
-def _find_resource(session: Session, approval: ApprovalRequest) -> Resource | None:
-    return session.execute(
-        select(Resource).where(Resource.code == approval.action_params["resource_code"])
-    ).scalar_one_or_none()
-
-
 def _announce_outcome(
     session: Session,
     ctx: ActionContext,
@@ -302,18 +339,16 @@ def _announce_outcome(
     tickets.add_event(session, ctx, ticket, TicketEventType.APPROVAL_DECIDED, clock.now(), payload)
     if ticket.conversation_id is None:
         return
-    resource = _find_resource(session, approval)
+    handler = action_for(approval)
+    message = {
+        **payload,
+        "ticket_number": ticket.number,
+        **handler.describe(session, approval),
+    }
+    if outcome == "executed":
+        message["note"] = handler.result_note
     events.publish(
-        session,
-        clock,
-        ticket.conversation_id,
-        ConversationEventKind.APPROVAL_DECIDED,
-        {
-            **payload,
-            "ticket_number": ticket.number,
-            "resource_code": resource.code if resource else None,
-            "resource_name": resource.name if resource else None,
-        },
+        session, clock, ticket.conversation_id, ConversationEventKind.APPROVAL_DECIDED, message
     )
 
 
@@ -374,6 +409,7 @@ def decide(
         note=approval.number,
         announce=False,
     )
+    action_for(approval).on_closed(session, approval, ApprovalStatus.REJECTED, clock)
     _announce_outcome(session, ctx, clock, approval, ticket, "rejected")
     return ServiceResult(decision, _decision_data(approval, ticket))
 
@@ -388,7 +424,7 @@ def _approve(
     policy: PolicyEngine,
     clock: Clock,
 ) -> ServiceResult:
-    execution = execute(session, _system_context(ctx), approval.id, policy=policy, clock=clock)
+    execution = execute(session, system_context(ctx), approval.id, policy=policy, clock=clock)
     session.refresh(approval)
     session.refresh(ticket)
     return ServiceResult(decision, {**_decision_data(approval, ticket), **execution.data})
@@ -419,25 +455,6 @@ def _claim_for_execution(session: Session, approval: ApprovalRequest, clock: Clo
     return claimed is not None
 
 
-def _grant_membership(
-    session: Session, approval: ApprovalRequest, resource: Resource, clock: Clock
-) -> bool:
-    """False when the beneficiary was already a member, for instance through another route."""
-    statement = (
-        pg_insert(GroupMembership)
-        .values(
-            group_id=resource.access_group_id,
-            account_id=approval.action_params["beneficiary_account_id"],
-            granted_at=clock.now(),
-            granted_via=GrantedVia.APPROVAL.value,
-            source_ticket_id=approval.ticket_id,
-        )
-        .on_conflict_do_nothing(index_elements=["group_id", "account_id"])
-        .returning(GroupMembership.id)
-    )
-    return session.execute(statement).scalar_one_or_none() is not None
-
-
 def execute(
     session: Session,
     ctx: ActionContext,
@@ -465,15 +482,13 @@ def execute(
         raise DomainError(
             "approval_not_approved", "Yêu cầu phê duyệt không còn ở trạng thái đã duyệt."
         )
-    resource = _find_resource(session, approval)
-    if resource is None:
-        raise DomainError("resource_not_found", "Tài nguyên trong yêu cầu không còn tồn tại.")
-    newly_granted = _grant_membership(session, approval, resource, clock)
+    handler = action_for(approval)
+    details = handler.execute(session, approval, clock)
     tickets.change_status(
         session,
         ctx,
         ticket,
-        TicketStatus.RESOLVED,
+        handler.ticket_status_after_execution,
         clock=clock,
         note=approval.number,
         announce=False,
@@ -488,16 +503,10 @@ def execute(
         target_id=approval.id,
         outcome=AuditOutcome.SUCCESS,
         decision=decision,
-        details={
-            "approval_number": approval.number,
-            "resource_code": resource.code,
-            "newly_granted": newly_granted,
-        },
+        details={"approval_number": approval.number, **details},
         ticket_id=ticket.id,
     )
-    return ServiceResult(
-        decision, {**_decision_data(approval, ticket), "newly_granted": newly_granted}
-    )
+    return ServiceResult(decision, {**_decision_data(approval, ticket), **details})
 
 
 def _fail_execution(
@@ -514,6 +523,7 @@ def _fail_execution(
     if ctx.channel == "system" and approval.status == ApprovalStatus.APPROVED.value:
         approval.status = ApprovalStatus.EXECUTION_FAILED.value
         session.flush()
+        action_for(approval).on_closed(session, approval, ApprovalStatus.EXECUTION_FAILED, clock)
         if ticket.status == TicketStatus.PENDING_APPROVAL.value:
             tickets.change_status(
                 session,
@@ -550,7 +560,6 @@ def list_pending_for(session: Session, ctx: ActionContext) -> list[dict[str, Any
         .order_by(ApprovalRequest.created_at, ApprovalRequest.id)
         .limit(MAX_LISTED_APPROVALS)
     ).all()
-    names = _resource_names(session, [row.ApprovalRequest for row in rows])
     return [
         {
             "approval_number": approval.number,
@@ -558,19 +567,10 @@ def list_pending_for(session: Session, ctx: ActionContext) -> list[dict[str, Any
             "requester_code": requester.code,
             "requester_name": requester.full_name,
             "requester_verification": ticket.requester_verification,
-            "resource_code": approval.action_params["resource_code"],
-            "resource_name": names.get(approval.action_params["resource_code"]),
+            **action_for(approval).describe(session, approval),
             "justification": approval.justification,
             "created_at": local_iso(approval.created_at),
             "expires_at": local_iso(approval.expires_at),
         }
         for approval, ticket, requester in rows
     ]
-
-
-def _resource_names(session: Session, approvals: list[ApprovalRequest]) -> dict[str, str]:
-    codes = {approval.action_params["resource_code"] for approval in approvals}
-    if not codes:
-        return {}
-    rows = session.execute(select(Resource.code, Resource.name).where(Resource.code.in_(codes)))
-    return {code: name for code, name in rows}

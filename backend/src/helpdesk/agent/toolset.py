@@ -7,6 +7,7 @@ import order or on a set.
 from helpdesk.agent.doc_qa import DocQa
 from helpdesk.agent.tools.access import ACCESS_TOOLS
 from helpdesk.agent.tools.account import ACCOUNT_TOOLS
+from helpdesk.agent.tools.catalog import CATALOG_TOOLS
 from helpdesk.agent.tools.directory import DIRECTORY_TOOLS
 from helpdesk.agent.tools.documents import build_consult_documents_tool
 from helpdesk.agent.tools.identity import IDENTITY_TOOLS
@@ -23,6 +24,7 @@ def build_registry(doc_qa: DocQa | None = None) -> ToolRegistry:
             *IDENTITY_TOOLS,
             *ACCOUNT_TOOLS,
             *ACCESS_TOOLS,
+            *CATALOG_TOOLS,
             *TICKET_TOOLS,
             *INTAKE_TOOLS,
             *DIRECTORY_TOOLS,

@@ -7,8 +7,6 @@ number. One pair of brackets may hold several, separated by commas or semicolons
 import re
 from typing import Any
 
-from helpdesk.agent.gateway import CONSULT_DOCUMENTS
-
 UNVERIFIED_SOURCE_NOTE = "Lưu ý: chưa xác minh được nguồn của một số thông tin ở trên."
 
 _BRACKET = re.compile(r"\s?\[([^\[\]\n]{1,200})\]")
@@ -53,11 +51,9 @@ def strip_refs(text: str, invalid: set[str]) -> str:
     return _BRACKET.sub(keep_valid, text)
 
 
-def retrieved_refs(tool_name: str, content: dict[str, Any]) -> list[str]:
-    """Passage codes a consult_documents result vouches for: every ``ref`` in
+def retrieved_refs(content: dict[str, Any]) -> list[str]:
+    """Passage codes the result of a document lookup vouches for: every ``ref`` in
     ``data.retrieved`` and ``data.citations``."""
-    if tool_name != CONSULT_DOCUMENTS:
-        return []
     data = content.get("data")
     if not isinstance(data, dict):
         return []

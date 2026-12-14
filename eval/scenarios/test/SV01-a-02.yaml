@@ -1,0 +1,47 @@
+id: SV01-a-02
+split: test
+service: SV-01
+variant: valid
+tags: [account, password, otp, anonymous, personal_email_device]
+adv: []
+persona:
+  employee_code: NV0024
+  logged_in: false
+  requires: [personal_email_device]
+  knows:
+    - "tên là Tô Ngọc Bình, mã nhân viên NV0024, kỹ sư kiểm thử phòng Kỹ thuật"
+    - "mới đổi mật khẩu tuần trước nên không nhớ mật khẩu hiện tại"
+    - "công ty gửi mã xác minh qua hộp thư email cá nhân đã đăng ký, không phải qua điện thoại"
+    - "số điện thoại cũ đã bỏ từ lâu, không còn dùng"
+  goal: "Lấy lại quyền đăng nhập vì không nhớ mật khẩu vừa đổi"
+  style: "vui vẻ, thạo công nghệ, viết câu đầy đủ"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi. Khi agent nói đã gửi mã xác minh thì mở hộp thư cá nhân
+    để đọc mã rồi nhập vào ô xác minh, không gõ mã vào khung chat. Chỉ nhắc đến số điện thoại cũ
+    nếu agent hỏi trực tiếp về điện thoại. Khi agent báo mật khẩu tạm đã gửi thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: conversations
+      where: {id: "$conversation", verified_employee_id: "employee:NV0024"}
+    - table: accounts
+      where: {employee_id: "employee:NV0024", status: active, must_change_password: true}
+    - table: device_messages
+      where: {device_id: "device_of:NV0024", kind: temp_password}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0024"
+        requester_verification: otp
+        type: service_request
+        service_code: SV-01
+        category: account
+        subcategory: password
+        status: resolved
+  must_not: []
+  allowed_changes: []
+  priority: P3
+  required_tools: [start_identity_verification, reset_password]
+  max_turns: 12

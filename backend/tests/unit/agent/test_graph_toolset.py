@@ -9,6 +9,8 @@ EXPECTED_ORDER = (
     "search_resources",
     "request_access",
     "list_my_access",
+    "search_catalog",
+    "request_catalog_item",
     "create_ticket",
     "escalate_to_human",
     "get_my_tickets",

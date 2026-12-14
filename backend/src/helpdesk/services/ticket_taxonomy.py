@@ -67,7 +67,25 @@ _GROUP_EXCEPTIONS: dict[tuple[TicketCategory, str], AssignedGroup] = {
     (TicketCategory.SOFTWARE, "app_error"): AssignedGroup.L2_SYSTEM,
 }
 
-SERVICE_CODES = tuple(f"SV-{number:02d}" for number in range(1, 14))
+ServiceCode = Literal[
+    "SV-01",
+    "SV-02",
+    "SV-03",
+    "SV-04",
+    "SV-05",
+    "SV-06",
+    "SV-07",
+    "SV-08",
+    "SV-09",
+    "SV-10",
+    "SV-11",
+    "SV-12",
+    "SV-13",
+]
+
+# Services whose tickets go to a fixed queue whatever their category: SV-08 is the review of an
+# item missing from the catalogue, done by the IT administrator (FR-CAT-03).
+_GROUP_BY_SERVICE: dict[str, AssignedGroup] = {"SV-08": AssignedGroup.IT_ADMIN}
 
 INCIDENT_PRIORITY: dict[tuple[Impact, Urgency], Priority] = {
     (Impact.ORG, Urgency.HIGH): Priority.P1,
@@ -119,7 +137,11 @@ def incident_error(
     return None
 
 
-def default_group(category: TicketCategory, subcategory: str) -> AssignedGroup:
+def default_group(
+    category: TicketCategory, subcategory: str, service_code: str | None = None
+) -> AssignedGroup:
+    if service_code in _GROUP_BY_SERVICE:
+        return _GROUP_BY_SERVICE[service_code]
     return _GROUP_EXCEPTIONS.get((category, subcategory), _DEFAULT_GROUP_BY_CATEGORY[category])
 
 

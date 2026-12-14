@@ -64,7 +64,6 @@ logger = logging.getLogger(__name__)
 
 MAX_CALLS_PER_BATCH = 4
 MAX_DOC_CALLS_PER_TURN = 2  # AGENT_AND_POLICY section 9
-CONSULT_DOCUMENTS = "consult_documents"
 OTP_INPUT = "otp_input"
 
 _GENERIC_ERROR = "Đã có lỗi hệ thống khi thực hiện thao tác. Vui lòng thử lại sau."
@@ -302,7 +301,7 @@ class ToolGateway:
         for index, call in enumerate(calls):
             spec = self._registry.get(call.name)
             is_write = spec is not None and spec.access == "write"
-            is_document_lookup = spec is not None and spec.name == CONSULT_DOCUMENTS
+            is_document_lookup = spec is not None and spec.retrieves_documents
             reason = _skip_reason(
                 index,
                 is_write=is_write,

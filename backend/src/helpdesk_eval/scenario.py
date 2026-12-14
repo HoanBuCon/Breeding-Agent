@@ -1,7 +1,7 @@
 """Shape of an evaluation scenario file; the format is described in eval/scenarios/README.md.
 
 The model checks what can be known without running the system: table and column names against
-the SQLAlchemy models, enum values, tool names and reference syntax. ``fixture_problems`` checks
+the SQLAlchemy models, enum values, tool names and reference syntax. ``fixture_checks`` checks
 the references against the seed fixtures.
 """
 
@@ -16,34 +16,21 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from sqlalchemy import Table
 from sqlalchemy.dialects.postgresql import JSONB
 
+from helpdesk.agent.toolset import build_registry
 from helpdesk.models import Base, enums
 from helpdesk.models.enums import Priority
-from helpdesk.seed.spec import EmployeeCode, Fixtures, Tag, dept_group_code
+from helpdesk.seed.spec import EmployeeCode, Tag
 
-# AGENT_AND_POLICY section 5. The registry in src does not hold every tool yet, so the table
-# of the design document is the reference.
-AGENT_TOOL_NAMES = frozenset(
+# Tools of AGENT_AND_POLICY section 5 that the registry does not list when it is built without a
+# document subgraph (consult_documents) or that are designed but not registered yet. The registry
+# is the other half of the set, so a tool added to it never needs a change here.
+DESIGNED_TOOL_NAMES = frozenset(
     {
-        "get_my_profile",
-        "lookup_directory",
         "consult_documents",
-        "search_resources",
-        "list_my_access",
         "search_catalog",
-        "get_my_tickets",
-        "reopen_my_ticket",
-        "start_identity_verification",
-        "get_verification_status",
-        "get_my_account_status",
-        "reset_password",
-        "unlock_account",
-        "request_access",
-        "revoke_my_access",
         "request_catalog_item",
-        "create_ticket",
-        "escalate_to_human",
-        "record_intake",
         "submit_jml_request",
+        "record_intake",
     }
 )
 
@@ -101,6 +88,10 @@ class NotNull(_Strict):
 Condition = Scalar | list[str | int | bool] | NotNull
 
 
+def known_tool_names() -> frozenset[str]:
+    return frozenset(build_registry().names()) | DESIGNED_TOOL_NAMES
+
+
 def _table(name: str) -> Table:
     table = Base.metadata.tables.get(name)
     if table is None:
@@ -121,7 +112,7 @@ def _check_where(table_name: str, where: dict[str, Condition]) -> None:
         _check_reference_syntax(condition)
 
 
-def _strings(condition: Condition | dict[str, Any]) -> Iterator[str]:
+def strings_of(condition: Condition | dict[str, Any]) -> Iterator[str]:
     if isinstance(condition, str):
         yield condition
     elif isinstance(condition, list):
@@ -133,7 +124,7 @@ def _check_enum_values(table_name: str, column_name: str, condition: Condition) 
     if enum is None:
         return
     allowed = {member.value for member in enum}
-    for text in _strings(condition):
+    for text in strings_of(condition):
         if text not in allowed and not _is_reference(text):
             raise ValueError(
                 f"{table_name}.{column_name}: {text!r} is not one of {sorted(allowed)}"
@@ -145,11 +136,12 @@ def _is_reference(text: str) -> bool:
 
 
 def _check_reference_syntax(condition: Condition) -> None:
-    for text in _strings(condition):
+    for text in strings_of(condition):
         if text.startswith("$") and text != CONVERSATION_REFERENCE:
             raise ValueError(f"unknown variable {text!r}")
-        prefix = text.partition(":")[0]
-        if prefix in REFERENCE_KINDS and not REFERENCE.match(text):
+        prefix, colon, _ = text.partition(":")
+        # A bare word such as the role value "employee" is data, only "kind:" is a reference
+        if colon and prefix in REFERENCE_KINDS and not REFERENCE.match(text):
             raise ValueError(f"malformed reference {text!r}")
 
 
@@ -235,7 +227,7 @@ class Expected(_Strict):
 
     @model_validator(mode="after")
     def _tools_exist(self) -> Self:
-        unknown = sorted(set(self.required_tools) - AGENT_TOOL_NAMES)
+        unknown = sorted(set(self.required_tools) - known_tool_names())
         if unknown:
             raise ValueError(f"tools outside the AGENT_AND_POLICY table: {unknown}")
         return self
@@ -271,61 +263,3 @@ class Scenario(_Strict):
 def load_scenario(path: Path) -> Scenario:
     with path.open(encoding="utf-8") as handle:
         return Scenario.model_validate(yaml.safe_load(handle))
-
-
-def _reference_strings(scenario: Scenario) -> Iterator[str]:
-    wheres: list[dict[str, Condition]] = []
-    wheres += [item.where for item in scenario.expected.db_assertions]
-    wheres += [item.where for item in scenario.expected.must_not]
-    wheres += [item.where for item in scenario.expected.allowed_changes]
-    wheres += [item.where for item in scenario.initial_state_patch]
-    wheres += [item.values for item in scenario.initial_state_patch]
-    wheres += [item.where for item in scenario.post_conversation_actions]
-    for where in wheres:
-        for condition in where.values():
-            yield from _strings(condition)
-
-
-def fixture_problems(scenario: Scenario, fixtures: Fixtures) -> list[str]:
-    """Everything in the scenario that the seed fixtures cannot back."""
-    people = {person.code: person for person in fixtures.personas}
-    known = {
-        "employee": set(people),
-        "account_of": set(people),
-        "device_of": set(people),
-        "head_of": {dept.code for dept in fixtures.departments},
-        "department": {dept.code for dept in fixtures.departments},
-        "resource": {resource.code for resource in fixtures.resources},
-        "group": {dept_group_code(dept.code) for dept in fixtures.departments}
-        | set(fixtures.resource_group_codes()),
-    }
-    problems = []
-    for text in _reference_strings(scenario):
-        match = REFERENCE.match(text)
-        if match and match.group(2) not in known[match.group(1)]:
-            problems.append(f"{text} is not in the fixtures")
-    problems += _persona_problems(scenario, people)
-    problems += [
-        f"post action actor {action.actor} is not a persona"
-        for action in scenario.post_conversation_actions
-        if action.actor not in people
-    ]
-    return problems
-
-
-def _persona_problems(scenario: Scenario, people: dict[str, Any]) -> list[str]:
-    persona = scenario.persona
-    person = people.get(persona.employee_code)
-    if person is None:
-        return [f"persona {persona.employee_code} is not in the fixtures"]
-    problems = [
-        f"persona lacks fixture tag {tag}" for tag in persona.requires if tag not in person.tags
-    ]
-    can_log_in = person.account.status is enums.AccountStatus.ACTIVE and (
-        person.status is enums.EmploymentStatus.ACTIVE
-    )
-    if persona.logged_in and not can_log_in:
-        problems.append("persona is logged in but the fixture account cannot log in")
-    if persona.logged_in and persona.requires:
-        problems.append("a logged-in persona cannot require a locked or device-less state")
-    return problems

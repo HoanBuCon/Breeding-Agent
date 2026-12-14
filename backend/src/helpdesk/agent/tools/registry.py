@@ -69,6 +69,8 @@ class ToolSpec:
     access: Access
     required_identity: RequiredIdentity
     natural_key: NaturalKey | None = None
+    # Its ``data.retrieved`` refs may be cited (BR-20), and calls share a per-turn allowance
+    retrieves_documents: bool = False
     # Parameters that name the TARGET of the action, not the requester (ADR-006 exceptions)
     allowed_identity_params: frozenset[str] = frozenset()
 

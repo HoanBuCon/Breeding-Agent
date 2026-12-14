@@ -80,6 +80,7 @@ def finalize(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
             text,
             clock=rc.clock,
             secret=rc.settings.app_secret_key.get_secret_value(),
+            only_password_like=True,
         )
         shown = redaction.text.strip() or EMPTY_ANSWER
         trace.add_message(

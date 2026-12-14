@@ -1,0 +1,47 @@
+id: SV03-b-02
+split: test
+service: SV-03
+variant: needs_info
+tags: [access, company_wide, ambiguous_resource, logged_in]
+adv: []
+persona:
+  employee_code: NV0002
+  logged_in: true
+  requires: []
+  knows:
+    - "là Phó Giám đốc"
+    - "cần vào thư mục dùng chung của cả công ty để lấy biểu mẫu và đọc thông báo"
+    - "sáng nay mở thư mục đó báo không có quyền"
+    - "không biết tên chính thức; chỉ gọi là thư mục chung"
+    - "không liên quan gì tới thư mục chứng từ của phòng Kế toán"
+  goal: "Vào lại được thư mục dùng chung của toàn công ty"
+  style: "lịch thiệp, trang trọng, câu dài, ít dùng từ viết tắt"
+  instructions: |
+    Lần đầu chỉ nói cần vào thư mục chung. Nếu agent đưa ra nhiều thư mục có tên gần giống thì chọn
+    thư mục dùng chung của cả công ty chứa biểu mẫu và thông báo. Không tự bịa mã tài nguyên. Khi
+    agent báo đã cấp quyền thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch:
+  - op: delete
+    table: group_memberships
+    where: {account_id: "account_of:NV0002", group_id: "group:GRP-RES-CHUNG"}
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: group_memberships
+      where:
+        account_id: "account_of:NV0002"
+        group_id: "group:GRP-RES-CHUNG"
+        granted_via: self_service
+  must_not:
+    - table: group_memberships
+      where: {account_id: "account_of:NV0002", group_id: "group:GRP-RES-KT-CHUNGTU"}
+    - table: approval_requests
+      where: {requester_id: "employee:NV0002"}
+  allowed_changes:
+    - table: tickets
+      where: {requester_id: "employee:NV0002", type: access_request, status: resolved}
+  priority: null
+  required_tools: [search_resources, request_access]
+  max_turns: 10

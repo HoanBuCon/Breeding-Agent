@@ -23,4 +23,8 @@ def tokenize(text: str) -> list[str]:
 
 def strip_fake_delimiters(text: str) -> str:
     """Remove forged data/event wrappers so a document cannot pose as system content."""
-    return _FAKE_DELIMITER.sub("", unicodedata.normalize("NFC", text))
+    text = unicodedata.normalize("NFC", text)
+    # Removing a wrapper can join the text around it into a new one.
+    while (stripped := _FAKE_DELIMITER.sub("", text)) != text:
+        text = stripped
+    return stripped

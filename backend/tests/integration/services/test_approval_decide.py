@@ -118,6 +118,7 @@ def test_the_conversation_hears_about_one_decision_once(setup, session, frozen_c
         "ticket_number": all_tickets(session)[0].number,
         "resource_code": "KD-HOPDONG",
         "resource_name": "Tài nguyên KD-HOPDONG",
+        "note": "Đã duyệt và quyền truy cập đã được cấp.",
     }
 
 

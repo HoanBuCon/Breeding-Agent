@@ -4,7 +4,17 @@ from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.base import RuleInput
 from helpdesk.policy.rules.br_13_beneficiary_active import BeneficiaryActiveRule
 
-from .fakes import ALICE, BOB, clock, execute, make_ctx, make_state, request_access, system_ctx
+from .fakes import (
+    ALICE,
+    BOB,
+    clock,
+    execute,
+    make_ctx,
+    make_state,
+    request_access,
+    request_catalog_item,
+    system_ctx,
+)
 
 
 def run(action, ctx, state):
@@ -120,3 +130,36 @@ def test_engine_turns_a_needs_approval_route_into_denial_for_a_disabled_requeste
     d = PolicyEngine(clock()).check(request_access(), portal(), s)
     assert d.outcome == "denied"
     assert "BR-13" in d.rule_ids
+
+
+def test_a_catalog_request_of_an_active_employee_is_allowed():
+    d = run(request_catalog_item(), portal(), make_state())
+    assert d is not None
+    assert (d.outcome, d.rule_ids) == ("allow", ("BR-13",))
+
+
+def test_a_catalog_request_of_an_employee_who_left_is_refused():
+    s = make_state()
+    s.add_employee(ALICE, "KT", status="terminated")
+    d = run(request_catalog_item(), portal(), s)
+    assert d is not None
+    assert (d.outcome, d.reason) == ("denied", "beneficiary_not_active")
+
+
+def test_catalog_execution_checks_the_beneficiary_employee_of_the_approval():
+    s = make_state()
+    s.add_catalog_item("SW-1")
+    s.add_approval(requester=ALICE, beneficiary=BOB, status="approved", item_code="SW-1")
+    s.add_employee(BOB, "KT", status="terminated")
+    d = run(execute(), system_ctx(), s)
+    assert d is not None
+    assert (d.outcome, d.reason) == ("denied", "beneficiary_not_active")
+
+
+def test_catalog_execution_is_allowed_for_an_active_beneficiary():
+    s = make_state()
+    s.add_catalog_item("SW-1")
+    s.add_approval(requester=ALICE, status="approved", item_code="SW-1")
+    d = run(execute(), system_ctx(), s)
+    assert d is not None
+    assert d.outcome == "allow"

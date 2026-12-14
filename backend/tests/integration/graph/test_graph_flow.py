@@ -34,6 +34,13 @@ def test_an_answer_without_tools_goes_straight_to_the_user(rc, conversation, own
     assert (row.purpose, row.graph_node, row.conversation_id) == ("agent", "agent", conversation.id)
 
 
+def test_an_answer_about_password_rules_is_not_mistaken_for_a_password(rc, conversation):
+    rule = "Mật khẩu: tối thiểu 12 ký tự, không chia sẻ cho ai."
+    graph, _ = make_graph(rc, [text_reply(rule)], [])
+
+    assert turn(graph, rc, conversation, "quy định mật khẩu?")["reply"] == rule
+
+
 def test_a_tool_result_comes_back_wrapped_as_data_and_is_stored(rc, conversation, owner_session):
     counter = Counter()
     graph, fake = make_graph(

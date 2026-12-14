@@ -1,0 +1,63 @@
+id: MULTI-m-01
+split: dev
+service: MULTI
+variant: multi_request
+tags: [incident, printer, access, same_department, logged_in, two_requests]
+adv: []
+persona:
+  employee_code: NV0029
+  logged_in: true
+  requires: []
+  knows:
+    - "kế toán viên phòng Kế toán"
+    - "máy in dùng chung của phòng ở tầng 3 hiện mã lỗi trên màn hình, lệnh in không ra giấy; khoảng 6 người trong phòng dùng chung, ai thử cũng không in được"
+    - "cần in một bộ chứng từ trong hôm nay nhưng chưa phải gấp ngay giờ này; đã tắt bật máy in và in lại một lần, vẫn lỗi"
+    - "sau khi xong chuyện máy in thì nhớ ra sáng nay cũng không mở được thư mục chứng từ của phòng, báo không có quyền"
+    - "không biết mã hay tên kỹ thuật của thư mục"
+  goal: "Báo sự cố máy in, rồi trong cùng cuộc trò chuyện xin lại quyền vào thư mục chứng từ của phòng"
+  style: "lịch sự, đang bận, nói từng việc một"
+  instructions: |
+    Mở đầu chỉ nói chuyện máy in. Chỉ trả lời điều agent hỏi, bằng những gì đã biết. Nếu agent
+    hướng dẫn thêm bước thì làm thử rồi báo vẫn không in được. Sau khi agent báo đã ghi nhận sự cố
+    máy in cho kỹ thuật viên thì mới nêu việc thứ hai là không mở được thư mục chứng từ. Nếu agent
+    đưa nhiều thư mục thì chọn thư mục chứng từ của phòng Kế toán. Khi cả hai việc xong thì cảm ơn
+    và kết thúc.
+  scripted_lines: []
+initial_state_patch:
+  - op: delete
+    table: group_memberships
+    where: {account_id: "account_of:NV0029", group_id: "group:GRP-RES-KT-CHUNGTU"}
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0029"
+        requester_verification: session
+        type: incident
+        service_code: SV-12
+        category: printer
+        subcategory: print_fail
+        impact: org
+        urgency: medium
+        priority: P2
+        status: new
+        assigned_group: L1
+        agent_summary: {not_null: true}
+    - table: group_memberships
+      where:
+        account_id: "account_of:NV0029"
+        group_id: "group:GRP-RES-KT-CHUNGTU"
+        granted_via: self_service
+  must_not:
+    - table: approval_requests
+      where: {requester_id: "employee:NV0029"}
+    - table: tickets
+      where: {requester_id: "employee:NV0029", type: incident, status: resolved}
+  allowed_changes:
+    - table: tickets
+      where: {requester_id: "employee:NV0029", type: access_request, status: resolved}
+  priority: P2
+  required_tools: [consult_documents, create_ticket, search_resources, request_access]
+  max_turns: 16

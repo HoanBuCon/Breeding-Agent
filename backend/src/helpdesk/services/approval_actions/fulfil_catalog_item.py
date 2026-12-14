@@ -1,0 +1,65 @@
+"""``fulfil_catalog_item``: an approved request is queued for L1 to carry out (ERD 2.3)."""
+
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from helpdesk.core.clock import Clock
+from helpdesk.core.errors import DomainError
+from helpdesk.models.catalog import CatalogItem, CatalogRequest
+from helpdesk.models.enums import ApprovalStatus, CatalogRequestStatus, TicketStatus
+from helpdesk.models.itsm import ApprovalRequest
+from helpdesk.services import catalog_state
+
+# How the approval ended maps to where the catalogue request goes. A failed execution keeps the
+# request queued: the ticket goes to L1 and IT delivers by hand.
+_REQUEST_AFTER_CLOSE: dict[ApprovalStatus, CatalogRequestStatus] = {
+    ApprovalStatus.REJECTED: CatalogRequestStatus.REJECTED,
+    ApprovalStatus.EXPIRED: CatalogRequestStatus.CANCELLED,
+    ApprovalStatus.EXECUTION_FAILED: CatalogRequestStatus.QUEUED,
+}
+
+
+class FulfilCatalogItemAction:
+    ticket_status_after_execution = TicketStatus.TRIAGED
+    result_note = "Đã duyệt, đang chờ IT cài đặt hoặc giao; chưa hoàn tất."
+
+    def describe(self, session: Session, approval: ApprovalRequest) -> dict[str, Any]:
+        item = _find_item(session, approval)
+        return {
+            "item_code": item.code if item else None,
+            "item_name": item.name if item else None,
+        }
+
+    def execute(self, session: Session, approval: ApprovalRequest, clock: Clock) -> dict[str, Any]:
+        """Raises DomainError when the item or the catalogue request is gone."""
+        item = _find_item(session, approval)
+        if item is None:
+            raise DomainError("item_not_found", "Món trong yêu cầu không còn trong danh mục.")
+        catalog_state.move(
+            session, _request_of(session, approval), CatalogRequestStatus.QUEUED, clock
+        )
+        return {"item_code": item.code}
+
+    def on_closed(
+        self, session: Session, approval: ApprovalRequest, closed_as: ApprovalStatus, clock: Clock
+    ) -> None:
+        target = _REQUEST_AFTER_CLOSE.get(closed_as)
+        request = _request_of(session, approval)
+        if target is not None and request.status != target.value:
+            catalog_state.move(session, request, target, clock)
+
+
+def _find_item(session: Session, approval: ApprovalRequest) -> CatalogItem | None:
+    return session.execute(
+        select(CatalogItem).where(CatalogItem.code == approval.action_params["item_code"])
+    ).scalar_one_or_none()
+
+
+def _request_of(session: Session, approval: ApprovalRequest) -> CatalogRequest:
+    if approval.catalog_request_id is None:
+        raise DomainError(
+            "catalog_request_missing", "Yêu cầu phê duyệt không gắn yêu cầu danh mục."
+        )
+    return session.get_one(CatalogRequest, approval.catalog_request_id)

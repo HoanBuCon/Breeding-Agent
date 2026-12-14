@@ -4,29 +4,13 @@ Every closed set is an enum so the model picks from a list; the (category, subca
 the incident rule are checked by the same functions the ticket service uses.
 """
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import Field
 
 from helpdesk.models.enums import Impact, TicketCategory, TicketType, Urgency
 from helpdesk.services import ticket_taxonomy as taxonomy
-from helpdesk.services.ticket_taxonomy import Subcategory
-
-ServiceCode = Literal[
-    "SV-01",
-    "SV-02",
-    "SV-03",
-    "SV-04",
-    "SV-05",
-    "SV-06",
-    "SV-07",
-    "SV-08",
-    "SV-09",
-    "SV-10",
-    "SV-11",
-    "SV-12",
-    "SV-13",
-]
+from helpdesk.services.ticket_taxonomy import ServiceCode, Subcategory
 
 MAX_SUBJECT = 200
 MAX_DESCRIPTION = 4000
@@ -61,7 +45,10 @@ SUBCATEGORY_HELP = (
 )
 SERVICE_HELP = (
     "Mã dịch vụ SV-01..SV-13: SV-12 hỗ trợ sự cố, SV-13 hỏi quy định, SV-01 đặt lại mật "
-    "khẩu, SV-02 mở khóa tài khoản, SV-03/04 cấp quyền, SV-06..08 danh mục phần mềm/thiết bị."
+    "khẩu, SV-02 mở khóa tài khoản, SV-03 xin quyền tài nguyên của chính phòng mình hoặc dùng "
+    "chung toàn công ty, SV-04 xin quyền tài nguyên nhạy cảm hoặc của phòng khác (cần duyệt), "
+    "SV-06..08 danh mục phần mềm/thiết bị (SV-08: món không có trong danh mục, dùng với "
+    "type inquiry)."
 )
 UNVERIFIED_NOTE = (
     "Khi danh tính người dùng chưa được xác minh, mọi thông tin về họ (tên, mã, phòng ban) "

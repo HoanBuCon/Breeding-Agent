@@ -87,6 +87,7 @@ Quy tắc (kiểm tra bằng test import hoặc `import-linter` nếu kịp):
 helpdesk-agent/
 ├─ backend/
 │  ├─ pyproject.toml              # uv, ruff, pyright, pytest; nhóm tùy chọn `rag`
+│  ├─ src/helpdesk_eval/          # harness đánh giá: nạp kịch bản, runner, người dùng giả lập, bộ chấm, báo cáo
 │  ├─ src/helpdesk/
 │  │  ├─ core/                    # config, db, clock, rng, errors, ids, logging
 │  │  ├─ models/                  # SQLAlchemy models (theo ERD)
@@ -106,7 +107,6 @@ helpdesk-agent/
 │  │  └─ cli.py                   # lệnh helpdesk-admin
 │  └─ tests/                      # unit (policy, services), integration (api), agent (provider giả)
 ├─ eval/
-│  ├─ src/helpdesk_eval/          # runner, user_simulator, graders, retrieval_eval, report
 │  ├─ scenarios/{dev,test}/*.yaml # D1 — kịch bản đầu-cuối
 │  ├─ datasets/
 │  │  ├─ intake/{dev,test}.jsonl  # D2 — tiếp nhận
@@ -252,14 +252,14 @@ Trạng thái tính đến 2026-12-15: **Có** = đã có trong code; **Dự ki�
 | Quy định mới | Một lớp theo `Rule` trong `policy/rules/`, đăng ký ở `policy/rules/registry.py`; loại thao tác mới thêm vào `ActionType` | `policy/engine.py` | Có |
 | Nghiệp vụ mới | Module trong `services/`, nhận `ActionContext`, trả `ServiceResult` | Các service khác | Có |
 | Loại ticket, danh mục con, nhóm xử lý | Enum và bảng tra trong `services/ticket_taxonomy.py`; enum có ràng buộc trong CSDL thì cần migration | Quy trình ticket, SLA | Có |
-| Phần mềm, thiết bị, tài nguyên, phòng ban | Dữ liệu | Toàn bộ code | Có cho tài nguyên và phòng ban; danh mục chờ SV-06..08 |
+| Phần mềm, thiết bị, tài nguyên, phòng ban | Dữ liệu | Toàn bộ code | Có |
 | Tài liệu, quy định nội bộ | File Markdown trong `knowledge/`, khai báo phạm vi xem ở phần đầu file | Nạp, phân quyền, truy xuất | Có |
-| Loại yêu cầu cần phê duyệt | `ApprovalActionType` và khâu thực thi theo loại | Máy trạng thái phê duyệt | Dự kiến (§9.3) |
+| Loại yêu cầu cần phê duyệt | `ApprovalActionType`, một module trong `services/approval_actions/`, một dòng ở `TARGET_LOOKUPS` (BR-09) | Máy trạng thái phê duyệt (`services/approvals.py`) | Có |
 | Nhà cung cấp LLM | Cấu hình `base_url`/`model`, hoặc một lớp theo `ChatProvider` | Graph, tool | Có |
 | Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Mới có `bm25` |
 | Kênh giao tiếp (Teams, Slack, email) | Lớp giao tiếp mới ở tầng `interfaces`, gọi `agent/runtime.py` | Agent, services | Có kênh dòng lệnh; API dự kiến |
 | Hệ thống doanh nghiệp (AD, ServiceNow) | Interface ở tầng service, bản cài đặt thay phần mô phỏng | Rule Checker, agent | Ngoài phạm vi đồ án |
-| Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Định dạng kịch bản đã có; harness dự kiến |
+| Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho kịch bản D1; D2, D3 dự kiến |
 
 ### 9.2. Các bước thêm một nghiệp vụ
 
@@ -275,7 +275,5 @@ Trạng thái tính đến 2026-12-15: **Có** = đã có trong code; **Dự ki�
 
 | Chỗ | Vấn đề | Xử lý khi |
 |---|---|---|
-| `agent/gateway.py` | Hạn mức 2 lần tra cứu tài liệu mỗi lượt viết theo tên tool `consult_documents` | Khi sửa gateway lần tới: chuyển thành thuộc tính của `ToolSpec` (số lần gọi tối đa mỗi lượt) |
-| `services/approvals.py` | Tạo và thực thi phê duyệt chỉ hỗ trợ `grant_access` | Làm SV-06..08 (loại `fulfil_catalog_item` là trường hợp thứ hai) |
-| Mã dịch vụ SV-xx | Khai báo hai nơi: `agent/tools/ticket_arguments.py` và `services/ticket_taxonomy.py` | Trước SV-06..08, gộp về một nơi |
-| `tests/support/scenario_schema.py` | Danh sách tên tool chép tay từ tài liệu thiết kế | Làm harness: lấy từ registry khi đã đủ tool |
+| Unique index (`conversation_id`, `service_code`) của `tickets` | Một hội thoại không mở được hai yêu cầu danh mục cùng dịch vụ (HO-005 mục 5) | Việc đầu tiên của phiên sau, cần migration |
+| `helpdesk_eval/scenario.py` | Còn một danh sách nhỏ tên tool đã thiết kế nhưng chưa có trong registry | Khi đã đủ tool thì bỏ |

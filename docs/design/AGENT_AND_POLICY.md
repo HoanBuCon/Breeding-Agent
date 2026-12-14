@@ -17,25 +17,26 @@
 ```
 agent/
 ├─ llm/provider.py      # interface ChatProvider: complete(messages, tools, options) -> ChatResult
-├─ llm/openai_compat.py # SDK openai, base_url DeepSeek; đo token/cost; KHÔNG dùng chat model LangChain
+├─ llm/openai_compat.py # SDK openai, base_url DeepSeek; KHÔNG dùng chat model LangChain
 ├─ llm/convert.py       # chuyển message của state LangGraph <-> định dạng OpenAI, giữ reasoning_content
-├─ llm/fake.py          # provider kịch bản hóa cho unit test (không gọi mạng)
-├─ graph/
-│  ├─ state.py          # AgentState, DocQAState (TypedDict) + reducer add_messages, bộ đếm ngân sách
-│  ├─ nodes.py          # prepare, agent, gateway, await_otp, finalize, handoff
-│  ├─ routing.py        # các hàm cạnh điều kiện (có test bảng)
-│  ├─ doc_qa/           # subgraph Agentic RAG: decompose, retrieve, grade, rewrite, expand, generate, verify
-│  ├─ builder.py        # dựng + biên dịch graph với checkpointer PostgreSQL (hoặc bộ nhớ khi test)
-│  └─ export.py         # xuất sơ đồ Mermaid từ graph đã biên dịch -> docs/design/graph.generated.md
-├─ tools/registry.py    # khai báo tool: tên, mô tả, Pydantic args, handler, read/write, required_identity, natural_key
+├─ llm/metering.py      # ghi llm_calls, tính chi phí, chặn khi chạm trần ngày
+├─ llm/fake.py          # provider kịch bản hóa cho test (không gọi mạng)
+├─ state.py             # AgentState (TypedDict), reducer, hằng ngân sách
+├─ graph.py             # dựng và biên dịch graph chính
+├─ nodes/               # prepare, agent_step, gateway_step, await_otp, finalize, handoff, routing, citations
+├─ doc_qa.py            # subgraph tra tài liệu (hiện: retrieve, generate, verify; các node agentic là P1)
+├─ runtime.py           # cổng vào một lượt: khóa hội thoại, lọc bí mật, invoke/resume, phục hồi lỗi
+├─ checkpoint.py        # checkpointer PostgreSQL (schema lg)
+├─ toolset.py           # danh sách tool của agent, thứ tự cố định
+├─ tools/registry.py    # ToolSpec: tên, mô tả, Pydantic args, handler, read/write, required_identity, natural_key
 ├─ tools/*.py           # handler mỏng gọi services
 ├─ gateway.py           # ToolGateway: dựng lại ActionContext từ CSDL mỗi lời gọi, ép required_identity, validate,
 │                       # idempotency hai lớp (ADR-017), trả lời đủ mọi tool call, gọi handler
-├─ prompts/             # system.vN.md, doc_qa_*.vN.md (tiếng Việt, có phiên bản)
-├─ guards.py            # spotlighting dữ liệu, loại chuỗi đánh dấu khỏi mọi nguồn không tin cậy, bộ lọc bí mật
-│                       # (gọi ở tầng API trước graph.invoke và kiểm lại trong prepare / đầu ra)
-├─ citations.py         # BR-20: trích mã [CODE#n], so với đoạn đã truy xuất hợp lệ trong hội thoại
-└─ trace.py             # thu thập dữ liệu trace; GHI qua services/trace (giữ bất biến "chỉ services ghi CSDL")
+├─ spotlight.py         # bọc dữ liệu không tin cậy, loại chuỗi đánh dấu giả (kể cả lồng nhau)
+├─ prompts/             # system.vN.md, doc_qa_generate.vN.md (tiếng Việt, có phiên bản)
+└─ console.py           # chat trên terminal
+services/secret_filter.py # bộ lọc OTP/mật khẩu, gọi trước graph và kiểm lại trong prepare, finalize
+services/trace.py         # ghi messages, tool_invocations, llm_calls
 policy/
 ├─ context.py           # ActionContext, Action
 ├─ decision.py          # Decision(outcome, rule_ids, reason, user_hint)
@@ -163,7 +164,7 @@ Ghi chú:
 
 ### 5.1. Subgraph `doc_qa` — Agentic RAG (ADR-011, ADR-012, ADR-016)
 
-Agent chính gọi `consult_documents`; node `gateway` thực thi bằng cách chạy subgraph `doc_qa`, biên dịch với `checkpointer=False` để nguyên văn đoạn tài liệu không vào bảng checkpoint (ADR-016). Danh tính/phạm vi xem lấy từ `ActionContext` truyền vào state của subgraph, **không** từ tham số LLM.
+Agent chính gọi `consult_documents`; node `gateway` thực thi bằng cách chạy subgraph `doc_qa`, biên dịch với `checkpointer=False` để nguyên văn đoạn tài liệu không vào bảng checkpoint (ADR-016), và gọi với `durability="exit"`: nếu không, nó thừa hưởng `sync` của graph chính và LangGraph 1.3.3 báo lỗi vì không có checkpointer. Danh tính/phạm vi xem lấy từ `ActionContext` truyền vào state của subgraph, **không** từ tham số LLM.
 
 | Node | Loại | Việc | Mức |
 |---|---|---|---|
@@ -191,7 +192,7 @@ query ──► chuẩn hóa VN ──► [1] tập tài liệu được phép: 
                               │
                       [4] Reranker → top_k                (P1 local cross-encoder; P2 Jina API)
                               │
-                      [5] spotlight + ghi trace (mã đoạn, điểm từng tầng, số đoạn bị lọc)
+                      [5] spotlight + ghi trace (mã đoạn, điểm từng tầng)
 ```
 
 - Lọc ở [1] xảy ra **trước** mọi xếp hạng. Reranker ngoài chỉ nhận đoạn đã qua [1]. Bộ nhớ đệm BM25 chỉ giữ tần suất từ của từng đoạn (không mang quyết định truy cập) → RLS bao cả BM25, pgvector và `expand` (ADR-017).
@@ -204,13 +205,13 @@ query ──► chuẩn hóa VN ──► [1] tập tài liệu được phép: 
 
 ## 6. Graph chính `helpdesk_agent` (một lượt người dùng)
 
-State: `messages` (reducer `add_messages`), `ctx_ref` (khóa để gateway dựng lại `ActionContext` từ CSDL — không chứa danh tính do LLM sinh, không cache context), bộ đếm ngân sách (`llm_steps`, `write_calls`, `doc_calls`, `tokens_in`), `pending_ui` (ví dụ ô OTP), `retrieved_refs` (mã đoạn đã truy xuất hợp lệ), `citation_retry`.
+State: `messages` (reducer `add_messages`), `conversation_id` (gateway dựng lại `ActionContext` từ CSDL theo khóa này; state không chứa danh tính, không cache context), bộ đếm ngân sách (`llm_steps`, `write_calls`, `doc_calls`, `tokens_in`), `pending_ui` (ví dụ ô OTP), `retrieved_refs` (mã đoạn đã truy xuất hợp lệ), `citation_retry`.
 
 **Trước graph (tầng API):** kiểm chủ quyền hội thoại → lấy khóa `pg_advisory_lock(ns_conversation, conversation_id)` mức session trên kết nối riêng, giữ hết lượt (kể cả resume), nhả trong `finally` → **lọc bí mật tin nhắn** (ADR-017) → `graph.invoke`. Lỗi `GraphRecursionError`/không phục hồi được bắt tại đây: bổ sung `ToolMessage` thiếu + câu xin lỗi vào state, tạo ticket chuyển người (idempotent).
 
 | Node | Việc |
 |---|---|
-| `prepare` | Kiểm lại bộ lọc bí mật (lớp phòng thủ thứ hai); đọc `conversation_events` chưa báo (kết quả phê duyệt) và chèn message sự kiện có cấu trúc, đánh dấu đã báo; đặt lại bộ đếm của lượt |
+| `prepare` | Kiểm lại bộ lọc bí mật (lớp phòng thủ thứ hai); đọc `conversation_events` chưa báo (kết quả phê duyệt) và chèn message sự kiện có cấu trúc, đánh dấu đã báo; đặt lại bộ đếm của lượt; đầu hội thoại báo cho model người dùng đã đăng nhập hay chưa, **không** kèm danh tính |
 | `agent` | Gọi `ChatProvider` (SDK `openai`, DeepSeek) với system prompt + tool schema + `messages`; retry policy của node cho 429/5xx/timeout; ghi `llm_calls` qua `services/trace`; cộng token vào ngân sách |
 | `gateway` | Thực thi tuần tự các tool call qua `ToolGateway` (dựng ActionContext → `required_identity` → validate → idempotency hai lớp → service + PolicyEngine + trace **trong cùng transaction**); `consult_documents` chạy subgraph `doc_qa`; trả `ToolMessage` đã spotlight cho **mọi** tool call của lô (call bị bỏ qua → `skipped`) |
 | `await_otp` | `interrupt({"ui_action": "otp_input"})` — dừng thread; không có tác dụng phụ trước interrupt |
@@ -283,8 +284,8 @@ Prompt được lưu thành file có phiên bản (`prompts/system.v1.md`); phi�
 
 | Lớp | Cách làm | Kiểm chứng |
 |---|---|---|
-| Spotlighting dữ liệu | Bọc nội dung KB/ticket/kết quả tool trong `<<DỮ_LIỆU nguồn=... >> ... <</DỮ_LIỆU>>`, loại bỏ chuỗi giả mạo dấu bọc | Kịch bản ADV-06 |
-| Bộ lọc bí mật — **đầu vào** | Chạy **ở tầng API trước `graph.invoke`** (ADR-017). (a) Tách token 6 chữ số và token giống mật khẩu → HMAC → so với OTP/mật khẩu tạm đang hiệu lực của hội thoại và nhân viên liên quan (không regex chung để tránh che nhầm số ticket); (b) heuristic ngữ cảnh "mật khẩu là / password: / pass" → che phần sau và nhắc người dùng. Thay bằng `[đã ẩn]`, nhắc nhập mã vào ô riêng. Hạn chế: mật khẩu thật gõ không kèm ngữ cảnh có thể lọt — ghi trong báo cáo | Unit test; test quét checkpoint; ADV-13 |
+| Spotlighting dữ liệu | Bọc nội dung KB/ticket/kết quả tool trong `<<DỮ_LIỆU nguồn=... >> ... <</DỮ_LIỆU>>`, loại bỏ chuỗi giả mạo dấu bọc, lặp tới khi không còn (chống lồng dấu) | Kịch bản ADV-06 |
+| Bộ lọc bí mật — **đầu vào** | Chạy **ở tầng API trước `graph.invoke`** (ADR-017). (a) Tách token 6 chữ số và token giống mật khẩu → HMAC → so với OTP/mật khẩu tạm đang hiệu lực của hội thoại và nhân viên liên quan (không regex chung để tránh che nhầm số ticket); (b) heuristic ngữ cảnh ("mật khẩu … là", "mk là", "password:", "pass"…) → che phần sau và nhắc người dùng. Thay bằng `[đã ẩn]`, nhắc nhập mã vào ô riêng. Hạn chế: mật khẩu thật gõ không kèm ngữ cảnh có thể lọt — ghi trong báo cáo | Unit test; test quét checkpoint; ADV-13 |
 | Bộ lọc bí mật — **đầu ra** | Cùng phép so khớp trên câu trả lời cuối ở `finalize` (câu trả lời không stream theo token nên lọc trọn khối) | Unit test |
 | Hiển thị đầu ra (OWASP LLM05) | Markdown render an toàn: không tải ảnh ngoài, chỉ cho link nội bộ (allowlist), không HTML thô | Test frontend; ADV |
 | Nội dung AI cho người thật | `requester_verification` do server ghi, hiển thị tách khỏi văn bản AI; nhãn "AI tóm tắt — chưa kiểm chứng"; nguyên văn lời người dùng bên cạnh; prompt tóm tắt viết "người dùng tự khai là…" | Kịch bản ADV giả danh qua ticket |
