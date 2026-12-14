@@ -28,6 +28,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - Mọi hàm truy xuất tài liệu nhận tập tài liệu được phép từ `acl.allowed_document_ids(ctx)` làm tham số bắt buộc; lọc trước khi xếp hạng; reranker ngoài chỉ nhận đoạn đã lọc (BR-19).
 - `now()` và số ngẫu nhiên chỉ lấy qua `Clock` / `Rng` (để test và đánh giá tái lập được).
 - Tên model, base_url, giá token đọc từ cấu hình — không hardcode.
+- **Mở rộng được** (ADR-018): graph, gateway, engine và harness không rẽ nhánh theo mã dịch vụ hay tên nghiệp vụ; thêm nghiệp vụ theo các bước ở ARCHITECTURE §9. Không dựng lớp trừu tượng trước khi có trường hợp dùng thứ hai.
 - **Graph LangGraph** (ADR-016, ADR-017):
   - Node có `interrupt()` không được gây tác dụng phụ (ghi CSDL, gửi OTP) **trước** điểm interrupt, vì node chạy lại từ đầu khi resume.
   - Idempotency hai lớp (ADR-017): UNIQUE(`conversation_id`, `tool_call_id`) + `tool_invocations.state` (`started`→`done` trong cùng transaction với service); và `natural_key` nghiệp vụ (trùng → `already_done`). Chạy lại từ checkpoint không được ghi trùng.

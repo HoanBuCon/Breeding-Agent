@@ -1,6 +1,6 @@
 # AGENT_AND_POLICY — Thiết kế Agent, Tool Gateway và Rule Checker
 
-> Phiên bản 0.5.1 · 2026-12-13 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: an toàn thực thi theo ADR-017 — hạn mức OTP theo nguồn, idempotency hai lớp, tool call khép kín, khóa hội thoại mức session, lọc bí mật trước graph, quyền tool theo danh tính, outbox phê duyệt. v0.4: điều phối bằng LangGraph — graph chính + subgraph `doc_qa`, interrupt cho OTP, checkpointer PostgreSQL; không dùng gói LangChain)
+> Phiên bản 0.5.2 · 2026-12-15 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.2: nguyên tắc mở rộng — ADR-018. v0.5: an toàn thực thi theo ADR-017 — hạn mức OTP theo nguồn, idempotency hai lớp, tool call khép kín, khóa hội thoại mức session, lọc bí mật trước graph, quyền tool theo danh tính, outbox phê duyệt. v0.4: điều phối bằng LangGraph — graph chính + subgraph `doc_qa`, interrupt cho OTP, checkpointer PostgreSQL; không dùng gói LangChain)
 > Liên quan: [ARCHITECTURE](ARCHITECTURE.md) · [WORKFLOWS §7](WORKFLOWS.md) (sơ đồ graph) · [SRS §3.2 quy tắc BR](../requirements/SRS.md) · ADR-004, ADR-005, ADR-011, ADR-012, ADR-015, ADR-016, ADR-017
 
 ## 1. Nguyên tắc
@@ -10,6 +10,7 @@
 3. **Tool ở mức ý định nghiệp vụ** (`request_access`), không ở mức thao tác (`add_to_group`). Server chọn đường đi (cấp ngay / cần duyệt / từ chối).
 4. **Dữ liệu không tin cậy được đánh dấu** (KB, mô tả ticket, kết quả tool) và không bao giờ được coi là chỉ thị.
 5. **Mọi thứ đo được**: mỗi lời gọi LLM và tool đều có trace.
+6. **Mở rộng bằng đăng ký, không bằng rẽ nhánh**: nghiệp vụ mới là tool và quy tắc mới được đăng ký; graph, gateway và engine không chứa điều kiện theo tên nghiệp vụ (ADR-018, các bước ở [ARCHITECTURE §9](ARCHITECTURE.md)).
 
 ## 2. Các thành phần
 

@@ -1,11 +1,11 @@
 # ARCHITECTURE — Kiến trúc hệ thống
 
-> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: an toàn thực thi — ADR-017: khóa hội thoại mức session, lọc bí mật trước graph, SSE theo hội thoại, outbox phê duyệt, idempotency trong cùng transaction. v0.4: PostgreSQL + pgvector thay SQLite — ADR-015; LangGraph điều phối agent, không dùng gói LangChain — ADR-016)
+> Phiên bản 0.5.2 · 2026-12-15 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.2: thêm §9 khả năng mở rộng — ADR-018. v0.5: an toàn thực thi — ADR-017: khóa hội thoại mức session, lọc bí mật trước graph, SSE theo hội thoại, outbox phê duyệt, idempotency trong cùng transaction. v0.4: PostgreSQL + pgvector thay SQLite — ADR-015; LangGraph điều phối agent, không dùng gói LangChain — ADR-016)
 > Liên quan: [SRS](../requirements/SRS.md) · [ERD](ERD.md) · [AGENT_AND_POLICY](AGENT_AND_POLICY.md) · [WORKFLOWS](WORKFLOWS.md) (luồng, trạng thái, thành phần, triển khai) · [ADR](../decisions/)
 
 ## 1. Các yêu cầu định hình kiến trúc
 
-Không phải mọi yêu cầu đều ảnh hưởng kiến trúc như nhau. Năm yêu cầu sau quyết định cấu trúc:
+Không phải mọi yêu cầu đều ảnh hưởng kiến trúc như nhau. Bảy yêu cầu sau quyết định cấu trúc:
 
 | # | Yêu cầu | Hệ quả kiến trúc |
 |---|---|---|
@@ -15,6 +15,7 @@ Không phải mọi yêu cầu đều ảnh hưởng kiến trúc như nhau. Nă
 | D4 | 6 tuần, một người, code do AI hỗ trợ viết (NFR-MAINT-01) | Modular monolith, ranh giới module rõ; dùng framework có sẵn cho phần hạ tầng agent (LangGraph: graph, persistence, pause/resume, retry) để tập trung vào phần đóng góp; test tự động không cần LLM |
 | D5 | Sinh viên tự chạy demo trên laptop Windows; hội đồng không tự cài (NFR-PORT-01) | PostgreSQL chạy trong Docker Compose; một tiến trình Python phục vụ API + frontend đã build; một lệnh khởi động; model embedding/reranker là phụ thuộc tùy chọn, thiếu thì hạ về BM25 |
 | D6 | Trả lời từ tài liệu nội bộ **không lộ tài liệu ngoài phạm vi** (BR-19, NFR-SEC-05) | Phân quyền tài liệu là bộ lọc SQL ở bước đầu của pipeline truy xuất, dùng danh tính từ `ActionContext` — cùng nguyên tắc "danh tính từ server" với D1 |
+| D7 | Mở rộng được sang nghiệp vụ Helpdesk/IT khác (UR-E5, NFR-EXT-*) | Phần lõi không biết tên nghiệp vụ; nghiệp vụ là lát cắt dọc đăng ký vào các điểm mở rộng có tên (§9, ADR-018) |
 
 ## 2. Tổng quan (C4 — mức Container)
 
@@ -236,3 +237,45 @@ sequenceDiagram
 | pgvector quét chính xác, không chỉ mục ANN | Kết quả đúng tuyệt đối với bộ lọc quyền | Quét toàn bộ tập được phép mỗi truy vấn | Kho > vài chục nghìn đoạn → HNSW + chiến lược lọc phù hợp |
 | Phân quyền tĩnh lúc nạp | Đơn giản, kiểm chứng được | Không đồng bộ khi quyền thay đổi ở nguồn | Kết nối kho tài liệu thật |
 | Danh mục chung cho phần mềm + thiết bị | Một service, một quy tắc; thêm loại = thêm dữ liệu | Không mô hình được quy trình riêng từng loại (kho, khấu hao) | Cần quản lý tài sản |
+
+## 9. Khả năng mở rộng (ADR-018)
+
+Nguyên tắc: thêm nghiệp vụ là thêm một lát cắt dọc và đăng ký nó, không sửa graph, gateway, engine của Rule Checker hay vòng chạy đánh giá.
+
+### 9.1. Điểm mở rộng
+
+Trạng thái tính đến 2026-12-15: **Có** = đã có trong code; **Dự kiến** = mới ở thiết kế.
+
+| Muốn thêm | Làm ở đâu | Phần lõi giữ nguyên | Trạng thái |
+|---|---|---|---|
+| Khả năng mới cho agent | `ToolSpec` trong `agent/tools/`, thêm vào `agent/toolset.py` | graph, gateway | Có |
+| Quy định mới | Một lớp theo `Rule` trong `policy/rules/`, đăng ký ở `policy/rules/registry.py`; loại thao tác mới thêm vào `ActionType` | `policy/engine.py` | Có |
+| Nghiệp vụ mới | Module trong `services/`, nhận `ActionContext`, trả `ServiceResult` | Các service khác | Có |
+| Loại ticket, danh mục con, nhóm xử lý | Enum và bảng tra trong `services/ticket_taxonomy.py`; enum có ràng buộc trong CSDL thì cần migration | Quy trình ticket, SLA | Có |
+| Phần mềm, thiết bị, tài nguyên, phòng ban | Dữ liệu | Toàn bộ code | Có cho tài nguyên và phòng ban; danh mục chờ SV-06..08 |
+| Tài liệu, quy định nội bộ | File Markdown trong `knowledge/`, khai báo phạm vi xem ở phần đầu file | Nạp, phân quyền, truy xuất | Có |
+| Loại yêu cầu cần phê duyệt | `ApprovalActionType` và khâu thực thi theo loại | Máy trạng thái phê duyệt | Dự kiến (§9.3) |
+| Nhà cung cấp LLM | Cấu hình `base_url`/`model`, hoặc một lớp theo `ChatProvider` | Graph, tool | Có |
+| Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Mới có `bm25` |
+| Kênh giao tiếp (Teams, Slack, email) | Lớp giao tiếp mới ở tầng `interfaces`, gọi `agent/runtime.py` | Agent, services | Có kênh dòng lệnh; API dự kiến |
+| Hệ thống doanh nghiệp (AD, ServiceNow) | Interface ở tầng service, bản cài đặt thay phần mô phỏng | Rule Checker, agent | Ngoài phạm vi đồ án |
+| Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Định dạng kịch bản đã có; harness dự kiến |
+
+### 9.2. Các bước thêm một nghiệp vụ
+
+1. SRS: thêm mã SV, các FR, quy tắc BR. ERD: thêm bảng hoặc enum nếu cần, kèm migration.
+2. `policy/`: thêm `ActionType` và quy tắc, có test cho phép và test chặn.
+3. `services/`: viết module theo mẫu `services/accounts.py` (kiểm quy tắc, ghi, audit trong cùng transaction).
+4. `agent/tools/`: khai báo `ToolSpec` (tham số, `required_identity`, `natural_key`) và thêm vào `agent/toolset.py`. Registry từ chối tool nhận danh tính người yêu cầu.
+5. `knowledge/`: tài liệu hướng dẫn và quy định liên quan.
+6. `eval/scenarios/`: kịch bản hợp lệ, thiếu điều kiện, vượt quyền, tấn công; chạy lại toàn bộ kịch bản cũ để phát hiện hồi quy.
+7. Bàn giao HO-xxx, trong đó liệt kê file lõi phải sửa (nếu có) và lý do.
+
+### 9.3. Chỗ chưa đạt trong code hiện tại
+
+| Chỗ | Vấn đề | Xử lý khi |
+|---|---|---|
+| `agent/gateway.py` | Hạn mức 2 lần tra cứu tài liệu mỗi lượt viết theo tên tool `consult_documents` | Khi sửa gateway lần tới: chuyển thành thuộc tính của `ToolSpec` (số lần gọi tối đa mỗi lượt) |
+| `services/approvals.py` | Tạo và thực thi phê duyệt chỉ hỗ trợ `grant_access` | Làm SV-06..08 (loại `fulfil_catalog_item` là trường hợp thứ hai) |
+| Mã dịch vụ SV-xx | Khai báo hai nơi: `agent/tools/ticket_arguments.py` và `services/ticket_taxonomy.py` | Trước SV-06..08, gộp về một nơi |
+| `tests/support/scenario_schema.py` | Danh sách tên tool chép tay từ tài liệu thiết kế | Làm harness: lấy từ registry khi đã đủ tool |

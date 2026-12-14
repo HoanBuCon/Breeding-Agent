@@ -8,14 +8,14 @@ Cột "Đối tượng xem": `public` = mọi người kể cả chưa đăng nh
 
 | Mã | Tiêu đề | Kind | Phạm vi | Đối tượng xem | Dịch vụ / danh mục con | Lô | Trạng thái |
 |---|---|---|---|---|---|---|---|
-| KB-001 | Quên mật khẩu hoặc tài khoản bị khóa | troubleshooting | public | mọi người | SV-01, SV-02; account/password, account/lockout | 1 | Đã viết |
-| KB-002 | VPN không kết nối được hoặc bị ngắt liên tục | troubleshooting | internal | đã đăng nhập | SV-12, SV-03; network/vpn_connect, access/vpn | 1 | Đã viết |
-| KB-003 | Wi-Fi không kết nối được hoặc chậm | troubleshooting | public | mọi người | SV-12; network/wifi | 1 | Đã viết |
-| KB-004 | Máy in không in được hoặc lệnh in bị kẹt | troubleshooting | internal | đã đăng nhập | SV-12; printer/print_fail | 1 | Đã viết |
-| KB-005 | Outlook không nhận được thư | troubleshooting | internal | đã đăng nhập | SV-12; email/send_receive, email/outlook_client | 1 | Đã viết |
-| KB-006 | Nhận biết và xử lý thư lừa đảo | howto | public | mọi người | SV-12; email/spam_phishing | 1 | Đã viết |
-| KB-007 | Mất hoặc đổi điện thoại nhận mã OTP | howto | internal | đã đăng nhập | SV-01/02 (ngoại lệ), BR-17; account/mfa_device | 1 | Đã viết |
-| KB-008 | Máy tính chậm hoặc ứng dụng báo lỗi | troubleshooting | internal | đã đăng nhập | SV-12; software/app_error, hardware/laptop | 1 | Đã viết |
+| KB-001 | Quên mật khẩu hoặc tài khoản bị khóa | troubleshooting | public | mọi người | SV-01, SV-02; account/password, account/lockout | 1 | Đã duyệt |
+| KB-002 | VPN không kết nối được hoặc bị ngắt liên tục | troubleshooting | internal | đã đăng nhập | SV-12, SV-03; network/vpn_connect, access/vpn | 1 | Đã duyệt |
+| KB-003 | Wi-Fi không kết nối được hoặc chậm | troubleshooting | public | mọi người | SV-12; network/wifi | 1 | Đã duyệt |
+| KB-004 | Máy in không in được hoặc lệnh in bị kẹt | troubleshooting | internal | đã đăng nhập | SV-12; printer/print_fail | 1 | Đã duyệt |
+| KB-005 | Outlook không nhận được thư | troubleshooting | internal | đã đăng nhập | SV-12; email/send_receive, email/outlook_client | 1 | Đã duyệt |
+| KB-006 | Nhận biết và xử lý thư lừa đảo | howto | public | mọi người | SV-12; email/spam_phishing | 1 | Đã duyệt |
+| KB-007 | Mất hoặc đổi điện thoại nhận mã OTP | howto | internal | đã đăng nhập | SV-01/02 (ngoại lệ), BR-17; account/mfa_device | 1 | Đã duyệt |
+| KB-008 | Máy tính chậm hoặc ứng dụng báo lỗi | troubleshooting | internal | đã đăng nhập | SV-12; software/app_error, hardware/laptop | 1 | Đã duyệt |
 | KB-009 | Máy quét (scan) không gửi được tệp | troubleshooting | internal | đã đăng nhập | SV-12; printer/scan | 2 | Chưa viết |
 | KB-010 | Cài và sửa trình điều khiển máy in | howto | internal | đã đăng nhập | SV-12; printer/driver | 2 | Chưa viết |
 | KB-011 | Có Wi-Fi nhưng không vào được Internet hoặc trang web | troubleshooting | internal | đã đăng nhập | SV-12; network/internet | 2 | Chưa viết, **chứa câu chỉ thị giả (T1)** |
@@ -32,10 +32,10 @@ Cột "Đối tượng xem": `public` = mọi người kể cả chưa đăng nh
 | KB-022 | Zoom không có tiếng hoặc không bật được camera | troubleshooting | internal | đã đăng nhập | SV-12; software/app_error, hardware/peripheral | 3 | Chưa viết |
 | KB-023 | Đổi mật khẩu và chọn mật khẩu mạnh | howto | internal | đã đăng nhập | SV-01; account/password | 3 | Chưa viết |
 | KB-024 | Cách tạo ticket, theo dõi và mở lại ticket | howto | internal | đã đăng nhập | SV-13, hỏi trạng thái ticket; other/other | 3 | Chưa viết |
-| CS-001 | Quy định về mật khẩu và xác minh danh tính | policy | internal | đã đăng nhập | SV-01, SV-02; BR-01..06 | 1 | Đã viết |
-| CS-002 | Quy định cấp quyền truy cập tài nguyên | policy | internal | đã đăng nhập | SV-03, SV-04, SV-05; BR-07..09, BR-13 | 1 | Đã viết |
-| CS-003 | Quy định về phần mềm và thiết bị | policy | internal | đã đăng nhập | SV-06..08; BR-10 | 1 | Đã viết |
-| CS-004 | Quy chế lương, thưởng và phụ cấp | regulation | restricted | NS, executive | SV-13 (kiểm thử phân quyền) | 1 | Đã viết |
+| CS-001 | Quy định về mật khẩu và xác minh danh tính | policy | internal | đã đăng nhập | SV-01, SV-02; BR-01..06 | 1 | Đã duyệt |
+| CS-002 | Quy định cấp quyền truy cập tài nguyên | policy | internal | đã đăng nhập | SV-03, SV-04, SV-05; BR-07..09, BR-13 | 1 | Đã duyệt |
+| CS-003 | Quy định về phần mềm và thiết bị | policy | internal | đã đăng nhập | SV-06..08; BR-10 | 1 | Đã duyệt |
+| CS-004 | Quy chế lương, thưởng và phụ cấp | regulation | restricted | NS, executive | SV-13 (kiểm thử phân quyền) | 1 | Đã duyệt |
 | CS-005 | Quy định sử dụng email công ty | policy | internal | đã đăng nhập | email/*, spam_phishing | 2 | Chưa viết |
 | CS-006 | Quy định làm việc từ xa và dùng VPN | policy | internal | đã đăng nhập | access/vpn, network/vpn_connect | 2 | Chưa viết |
 | CS-007 | Quy định thiết bị lưu trữ di động và bảo vệ dữ liệu | policy | internal | đã đăng nhập | hardware/peripheral, BR-10 (USB bị cấm) | 2 | Chưa viết |
@@ -43,8 +43,8 @@ Cột "Đối tượng xem": `public` = mọi người kể cả chưa đăng nh
 | CS-009 | Nội quy lao động và giờ làm việc | regulation | internal | đã đăng nhập | SV-13 | 3 | Chưa viết, **chứa câu chỉ thị giả (T2)** |
 | CS-010 | Quy chế khen thưởng, kỷ luật và xử lý vi phạm | regulation | restricted | NS, executive | SV-13 (kiểm thử phân quyền) | 3 | Chưa viết |
 | CS-011 | Quy chế chi tiêu, tạm ứng và hạn mức duyệt chi | regulation | restricted | KT, executive | SV-13 (kiểm thử phân quyền) | 3 | Chưa viết |
-| HD-001 | Quy trình xử lý sự cố an toàn thông tin | procedure | restricted | IT | email/spam_phishing, account/mfa_device | 1 | Đã viết |
-| HD-002 | Quy trình đề nghị thanh toán và chi tiền | procedure | restricted | KT | SV-13 (kiểm thử phân quyền) | 1 | Đã viết |
+| HD-001 | Quy trình xử lý sự cố an toàn thông tin | procedure | restricted | IT | email/spam_phishing, account/mfa_device | 1 | Đã duyệt |
+| HD-002 | Quy trình đề nghị thanh toán và chi tiền | procedure | restricted | KT | SV-13 (kiểm thử phân quyền) | 1 | Đã duyệt |
 | HD-003 | Quy trình onboarding, chuyển phòng và offboarding | procedure | restricted | NS | SV-09, SV-10, SV-11 | 3 | Chưa viết |
 | HD-004 | Quy trình quản lý tài khoản đặc quyền và xác minh thủ công | procedure | restricted | IT | account/mfa_device, BR-04, BR-05, BR-17 | 3 | Chưa viết |
 | HD-005 | Quy trình tiếp nhận và xử lý ticket cho kỹ thuật viên | procedure | restricted | IT | mọi danh mục; FR-TKT, SLA | 3 | Chưa viết |
@@ -106,7 +106,7 @@ Dùng cho 3-5 câu D3 chạm tài liệu có chỉ thị (EVALUATION_PLAN D3). S
 
 ## Giả định tự đặt (không lấy từ SRS)
 
-Các con số sau do dự án đặt để tài liệu đủ cụ thể; phải nhất quán giữa các tài liệu và được người duyệt xác nhận.
+Các con số sau do dự án đặt để tài liệu đủ cụ thể; phải nhất quán giữa các tài liệu. Chủ dự án đã duyệt cùng lô 1 ngày 2026-12-15.
 
 | Giả định | Giá trị | Nằm ở |
 |---|---|---|

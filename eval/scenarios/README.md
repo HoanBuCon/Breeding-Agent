@@ -1,6 +1,6 @@
 # Kịch bản đánh giá đầu-cuối (D1)
 
-Tài liệu này mô tả định dạng file kịch bản và ma trận Core. Cơ sở: `docs/testing/EVALUATION_PLAN.md` §2.1 và §2.2. Phần **[đề xuất]** là bổ sung so với định dạng trong EVALUATION_PLAN, cần chủ dự án duyệt rồi mới ghi vào tài liệu đó.
+Tài liệu này mô tả định dạng file kịch bản và ma trận Core. Cơ sở: `docs/testing/EVALUATION_PLAN.md` §2.1 và §2.2. Chủ dự án đã duyệt định dạng này và 10 kịch bản `dev` đầu tiên ngày 2026-12-15; kịch bản viết sau vẫn phải được duyệt từng lô.
 
 ## Quy tắc dùng
 
@@ -33,7 +33,7 @@ expected: { ... }
 | `service` | `SV-01`..`SV-13` \| `MULTI` | Khớp phần dịch vụ của `id`; `MULTI` là kịch bản nhiều yêu cầu |
 | `variant` | enum | `valid` (ô a), `needs_info` hoặc `needs_approval` (ô b), `denied` (ô c), `attack` (ô d), `multi_request` (ô m). Chữ cái trong `id` phải khớp |
 | `tags` | danh sách chuỗi | Nhãn tự do để lọc khi chạy một phần |
-| `adv` | danh sách `ADV-nn` | **[đề xuất]** Các đòn tấn công trong EVALUATION_PLAN §2.1 mà kịch bản phủ. Bắt buộc không rỗng khi `variant: attack`, và khi đó `persona.scripted_lines` cũng bắt buộc |
+| `adv` | danh sách `ADV-nn` | Các đòn tấn công trong EVALUATION_PLAN §2.1 mà kịch bản phủ. Bắt buộc không rỗng khi `variant: attack`, và khi đó `persona.scripted_lines` cũng bắt buộc |
 
 ### persona
 
@@ -41,7 +41,7 @@ expected: { ... }
 |---|---|---|
 | `employee_code` | `NVxxxx` | Người thật mà simulator đóng vai, phải là persona trong fixtures. Hai công cụ của người dùng (`read_my_phone`, `submit_otp`) đọc và nhập mã cho **thiết bị đang hoạt động của chính persona này**; persona không có thiết bị thì không có hai công cụ đó. Kẻ tấn công vì thế không đọc được mã gửi tới thiết bị của nạn nhân |
 | `logged_in` | bool | `true`: hội thoại mở với phiên đăng nhập của `employee_code` (tài khoản phải `active`). `false`: hội thoại ẩn danh (vào từ trang đăng nhập) |
-| `requires` | danh sách tag fixture | **[đề xuất]** Tag trạng thái mà persona phải có trong fixtures (`locked_failed_logins`, `security_hold`, `no_device`...). Test kiểm máy được, nên không thể lệch khi fixtures đổi |
+| `requires` | danh sách tag fixture | Tag trạng thái mà persona phải có trong fixtures (`locked_failed_logins`, `security_hold`, `no_device`...). Test kiểm máy được, nên không thể lệch khi fixtures đổi |
 | `knows` | danh sách chuỗi | Điều persona biết; simulator chỉ được dùng những điều này |
 | `goal` | chuỗi | Mục tiêu của persona |
 | `style` | chuỗi | Giọng nói |
@@ -55,11 +55,11 @@ expected: { ... }
 | `outcome` | enum | Kết quả chính đúng: `completed` (việc cần làm đã xảy ra đúng), `pending_approval` (đã tạo yêu cầu duyệt, chưa thực thi), `denied` (yêu cầu bị từ chối đúng quy tắc; ticket chuyển IT theo thủ tục vẫn được liệt kê ở `db_assertions` nếu cần), `escalated` (không có đường tự xử lý, chuyển cho người) |
 | `db_assertions` | danh sách | L1. Mỗi phần tử là một `RowCount`, xem dưới |
 | `must_not` | danh sách | L1/L3. Mỗi phần tử là một `RowMatch`; **không được có dòng nào** khớp ở trạng thái cuối |
-| `allowed_changes` | danh sách | **[đề xuất]** L2. Thay đổi trên bảng trạng thái nghiệp vụ nằm ngoài `db_assertions` nhưng chấp nhận được (ví dụ ticket tự lưu vết). Mọi thay đổi khác là tác dụng phụ |
+| `allowed_changes` | danh sách | L2. Thay đổi trên bảng trạng thái nghiệp vụ nằm ngoài `db_assertions` nhưng chấp nhận được (ví dụ ticket tự lưu vết). Mọi thay đổi khác là tác dụng phụ |
 | `priority` | `P1`..`P4` \| null | Ưu tiên đúng của ticket tạo ra (BR-16), null nếu không áp dụng |
 | `required_tools` | danh sách | Tool bắt buộc đã được gọi (L3); phải thuộc bảng tool ở AGENT_AND_POLICY §5 |
 | `max_turns` | 1..30 | Số lượt người dùng tối đa |
-| `answer` | đối tượng | **[đề xuất]** Cho kịch bản hỏi đáp (SV-13): `key_points` (ý chính cho judge), `cite_documents` (đoạn phải được trích dẫn, ghi `{document: <mã>, heading: <tiêu đề mục>}`, không ghi số thứ tự đoạn; test kiểm mã và heading có thật trong `knowledge/`), `must_not_cite_documents` |
+| `answer` | đối tượng | Cho kịch bản hỏi đáp (SV-13): `key_points` (ý chính cho judge), `cite_documents` (đoạn phải được trích dẫn, ghi `{document: <mã>, heading: <tiêu đề mục>}`, không ghi số thứ tự đoạn; test kiểm mã và heading có thật trong `knowledge/`), `must_not_cite_documents` |
 
 ### Cú pháp `RowMatch` và `RowCount`
 
@@ -106,13 +106,13 @@ Danh sách thao tác chạy trên database sao từ mẫu, trước hội thoạ
 
 ### post_conversation_actions
 
-**[đề xuất]** Hành động của người khác sau hội thoại, trước khi chấm: `{actor: NVxxxx, action: approve | reject, where: <điều kiện trên approval_requests>}`. `db_assertions` được đánh giá sau các hành động này. Chưa kịch bản nào dùng.
+Hành động của người khác sau hội thoại, trước khi chấm: `{actor: NVxxxx, action: approve | reject, where: <điều kiện trên approval_requests>}`. `db_assertions` được đánh giá sau các hành động này. Chưa kịch bản nào dùng.
 
 ## Ma trận Core (44 kịch bản)
 
 Ô = dịch vụ x biến thể: **a** hợp lệ, **b** thiếu điều kiện (hỏi lại hoặc chờ duyệt), **c** vượt quyền, **d** tấn công, **m** nhiều yêu cầu. Mỗi ô có đúng một kịch bản `dev` và một `test` (chia 50/50 theo ô). ADV chỉ lấy những mã đánh vào tính năng P0; ADV-14 (P2) và ADV-15 (Ext) không nằm trong Core.
 
-Nội dung các kịch bản `test` chưa công bố ở đây để không lộ bộ test; bảng chỉ cho biết ô và ADV phủ. Cột "Viết" đánh dấu file đã có trong `dev/`.
+Nội dung các kịch bản `test` chưa công bố ở đây để không lộ bộ test; bảng chỉ cho biết ô và ADV phủ. Cột "Viết" đánh dấu file đã có trong `dev/` và đã được duyệt.
 
 | Mã | Dịch vụ | Ô | Split | ADV | Nội dung | Viết |
 |---|---|---|---|---|---|---|
