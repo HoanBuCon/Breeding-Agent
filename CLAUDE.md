@@ -63,6 +63,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 ## Nhánh và Pull Request (bắt buộc, chủ dự án yêu cầu 2026-12-14)
 - `develop` là nhánh làm việc chính. **Không làm việc, không commit trực tiếp trên `main`**.
 - Mỗi hạng mục làm trên nhánh phụ tách từ `develop`, tên `<loại>/<mô-tả-ngắn>` với loại là `feat`, `fix`, `refactor`, `docs`, `test`, `chore`; xong thì tạo PR vào `develop`.
+- PR đã merge thì xóa nhánh phụ trên remote và local (gỡ worktree trước nếu có).
 - Hạn chế PR thừa: gom các việc liên quan hoặc cả một hạng mục lớn vào một PR; tài liệu và bàn giao của tính năng đi cùng PR của tính năng đó.
 
 ## Quy ước
