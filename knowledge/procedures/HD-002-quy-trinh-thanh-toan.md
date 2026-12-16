@@ -23,7 +23,7 @@ Quy trình dành cho nhân viên phòng Kế toán khi xử lý đề nghị tha
 
 ## Thẩm quyền duyệt chi
 
-Hạn mức dưới đây là quy định giả lập của công ty ABC:
+Hạn mức dưới đây là quy định của công ty ABC:
 
 | Giá trị mỗi khoản chi | Người duyệt |
 |---|---|

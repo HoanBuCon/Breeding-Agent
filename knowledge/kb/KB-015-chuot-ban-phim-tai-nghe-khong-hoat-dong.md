@@ -11,7 +11,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Khi nào dùng hướng dẫn này
 
-Dùng khi chuột không di chuyển hoặc giật, bàn phím không gõ được hoặc gõ ra ký tự sai, tai nghe không có tiếng hoặc micro không thu được. Hướng dẫn áp dụng cho thiết bị ngoại vi do công ty cấp: chuột không dây, bàn phím và tai nghe có micro. Lỗi riêng của ứng dụng họp trực tuyến xem hướng dẫn về Zoom khi có.
+Dùng khi chuột không di chuyển hoặc giật, bàn phím không gõ được hoặc gõ ra ký tự sai, tai nghe không có tiếng hoặc micro không thu được. Hướng dẫn áp dụng cho thiết bị ngoại vi do công ty cấp: chuột không dây, bàn phím và tai nghe có micro. Lỗi riêng của ứng dụng họp trực tuyến, như Zoom không có tiếng hoặc không bật được camera, xem KB-022.
 
 ## Chuột không dây
 

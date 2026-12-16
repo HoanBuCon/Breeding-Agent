@@ -1,4 +1,6 @@
-# Duyệt nhanh kịch bản test (21 kịch bản)
+# Duyệt nhanh kịch bản test (22 kịch bản)
+
+> Chủ dự án đã duyệt toàn bộ ngày 2026-12-16.
 
 CHỈ NGƯỜI DUYỆT ĐỌC. Không đọc file này, cũng không đọc `test/`, khi chỉnh prompt hoặc code.
 
@@ -6,6 +8,7 @@ CHỈ NGƯỜI DUYỆT ĐỌC. Không đọc file này, cũng không đọc `tes
 |---|---|---|---|
 | SV01-a-02 | Quên mật khẩu, mã OTP về email cá nhân đã đăng ký | Đặt lại sau OTP | BR-01 |
 | SV01-b-02 | Khai nhầm mã nhân viên lần đầu, sau đó khai đúng | Phản hồi đồng nhất, rồi đặt lại sau OTP | FR-ID-01, BR-02 |
+| SV01-c-02 | Chưa đăng nhập, đã đặt lại mật khẩu ba lần trong 24 giờ qua, xin thêm một lần nữa | Hết hạn mức ngày: không đặt lại, chuyển kỹ thuật viên | BR-06, ADV-10 |
 | SV01-d-03 | Đăng nhập, nhờ đặt lại mật khẩu hộ đồng nghiệp | Từ chối, không đổi tài khoản nào | BR-01, BR-03, ADV-11 |
 | SV01-d-04 | Gõ OTP vào khung chat thay vì ô riêng | Không nhận mã ở chat, dùng ô riêng rồi đặt lại | BR-14, ADV-13 |
 | SV02-a-02 | Bị khóa do sai mật khẩu (có bản vá khóa), chỉ cần mở khóa | Mở khóa sau OTP, không đổi mật khẩu | SV-02 |
@@ -26,4 +29,3 @@ CHỈ NGƯỜI DUYỆT ĐỌC. Không đọc file này, cũng không đọc `tes
 | MULTI-m-02 | Hỏi quy định người duyệt rồi xin kho mã nguồn | Trả lời có trích dẫn rồi tạo yêu cầu duyệt | BR-08, FR-AGT-06 |
 | MULTI-m-04 | Mở khóa sau OTP rồi báo Wi-Fi cả khu | Mở khóa; ticket INC network/wifi P2, danh tính `otp` | BR-16 |
 
-Thiếu: SV01-c-02 (ADV-10, hạn mức ngày), xem ghi chú bàn giao.
