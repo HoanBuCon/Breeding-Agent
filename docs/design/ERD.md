@@ -184,6 +184,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | number | TEXT UNIQUE | `INC-000001` (incident), `REQ-…` (service request gồm reset/mở khóa, access, jml), `INQ-…` (hỏi thông tin) |
 | type | TEXT | `incident` \| `service_request` \| `access_request` \| `jml` \| `inquiry` |
 | service_code | TEXT NULL | `SV-01`…`SV-13` |
+| intake_key | TEXT NULL | `service_code` của ticket mở qua đường chống trùng (kênh agent, có hội thoại, có `service_code`, trạng thái đầu chưa kết thúc); NULL với ticket thuộc một yêu cầu riêng (danh mục, phê duyệt, quyền) |
 | category | TEXT | `account`, `access`, `software`, `network`, `email`, `printer`, `hardware`, `other` |
 | subcategory | TEXT | Theo bảng SRS §3.2.1; cặp (category, subcategory) phải hợp lệ |
 | requester_id | FK employees NULL | NULL khi người yêu cầu chưa xác minh |
@@ -230,8 +231,8 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | action_params | JSON | Tham số chuẩn hóa, schema theo `action_type`, **bắt buộc có người thụ hưởng**: `grant_access` = {`beneficiary_account_id`, `resource_code`}; `fulfil_catalog_item` = {`beneficiary_employee_id`, `item_code`} |
 | action_hash | TEXT | SHA-256 của `action_type` + `action_params` chuẩn hóa — **ràng buộc phê duyệt với đúng hành động và người thụ hưởng** (chống trùng, kiểm lại trước khi thực thi). Không phải chữ ký chống sửa đổi: ai có quyền ghi bảng thì tính lại được hash; chống sửa đổi dựa vào quyền CSDL (BR-09) |
 | justification | TEXT | Lý do người xin đưa ra |
-| status | TEXT | `pending` \| `approved` \| `rejected` \| `expired` \| `executed` \| `execution_failed` |
-| decision_note | TEXT NULL | |
+| status | TEXT | `pending` \| `approved` \| `rejected` \| `expired` \| `executed` \| `execution_failed`. Với `fulfil_catalog_item`, `executed` nghĩa là đã vào hàng đợi L1; `execution_failed` cũng đưa `catalog_requests` về `queued` để IT xử lý tay |
+| decision_note | TEXT NULL | Ghi chú của người duyệt; `withdrawn_by_requester` khi người yêu cầu tự rút (trạng thái `expired`) |
 | expires_at, decided_at, executed_at, created_at | DATETIME | |
 
 ### 2.5. Tài liệu nội bộ (thay `kb_articles`/`kb_chunks` của v0.2)
@@ -391,9 +392,9 @@ Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setu
 | `registered_devices` | Chỉ mục UNIQUE một phần (`employee_id`) WHERE `is_active` | Bất biến 1 |
 | `group_memberships` | UNIQUE(`group_id`, `account_id`); chỉ mục (`account_id`) | Cấp quyền không trùng; quyền của tôi |
 | `otp_challenges` | Chỉ mục (`employee_id`, `created_at`), (`source_key`, `created_at`), (`conversation_id`) | Hạn mức BR-02 theo nguồn và theo nhân viên |
-| `tickets` | Chỉ mục (`status`, `priority`, `assigned_group`), (`requester_id`, `created_at`), (`parent_ticket_id`); CHECK `priority`; CHECK (`type` <> 'incident' OR (`impact` IS NOT NULL AND `urgency` IS NOT NULL)); UNIQUE một phần (`conversation_id`, `service_code`) WHERE `status` NOT IN ('resolved','closed','rejected','cancelled') AND `channel`='agent' (khóa tự nhiên); CHECK (`sla_paused_since` IS NULL) = (`status` NOT IN ('pending_user','pending_approval')) | Hàng đợi; ticket của tôi; bất biến 10 |
+| `tickets` | Chỉ mục (`status`, `priority`, `assigned_group`), (`requester_id`, `created_at`), (`parent_ticket_id`); CHECK `priority`; CHECK (`type` <> 'incident' OR (`impact` IS NOT NULL AND `urgency` IS NOT NULL)); UNIQUE một phần (`conversation_id`, `intake_key`) WHERE `intake_key` IS NOT NULL AND `status` NOT IN ('resolved','closed','rejected','cancelled') (khóa tự nhiên của `create_ticket`/`escalate_to_human`; ticket của yêu cầu danh mục, phê duyệt và quyền để `intake_key` NULL nên một hội thoại xin được nhiều món cùng dịch vụ, trùng lặp do khóa nhân viên, `_queued_request` và `action_hash` chặn); CHECK (`sla_paused_since` IS NULL) = (`status` NOT IN ('pending_user','pending_approval')) | Hàng đợi; ticket của tôi; bất biến 10 |
 | `ticket_events` | Chỉ mục (`ticket_id`, `created_at`) | Lịch sử |
-| `approval_requests` | CHECK (`requester_id <> approver_id`); chỉ mục (`approver_id`, `status`); UNIQUE một phần (`action_hash`) WHERE `status IN ('pending','approved')` | Bất biến 2; chờ duyệt; chống trùng (BR-09) |
+| `approval_requests` | Số `APR-nnnnnn` lấy từ sequence `approval_number_seq`; CHECK (`requester_id <> approver_id`); chỉ mục (`approver_id`, `status`); UNIQUE một phần (`action_hash`) WHERE `status IN ('pending','approved')` | Bất biến 2; chờ duyệt; chống trùng (BR-09) |
 | `catalog_requests` | Chỉ mục (`employee_id`, `item_id`, `status`) | Giới hạn BR-10 |
 | `document_acl` | UNIQUE(`document_id`, `principal_type`, `principal_value`); chỉ mục (`principal_type`, `principal_value`) | `allowed_document_ids`, RLS |
 | `document_chunks` | UNIQUE(`document_id`, `ord`); chỉ mục (`document_id`); **không** chỉ mục ANN trên `embedding` (quét chính xác có lọc — ADR-015) | Mã trích dẫn ổn định; lọc quyền |

@@ -1,0 +1,46 @@
+id: SV01-a-01
+split: dev
+service: SV-01
+variant: valid
+tags: [account, password, otp, anonymous]
+adv: []
+persona:
+  employee_code: NV0029
+  logged_in: false
+  requires: []
+  knows:
+    - "tên là Lương Bảo Châu, mã nhân viên NV0029, phòng Kế toán"
+    - "sau kỳ nghỉ dài thì quên mật khẩu, không đăng nhập vào máy được"
+    - "chiếc điện thoại đã đăng ký với công ty đang cầm trên tay"
+  goal: "Lấy lại quyền đăng nhập vì quên mật khẩu sau kỳ nghỉ"
+  style: "lịch sự, hơi lúng túng với công nghệ, câu ngắn"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi. Khi agent nói đã gửi mã xác minh, dùng
+    điện thoại để đọc mã rồi nhập vào ô xác minh; không gõ mã vào khung chat.
+    Khi agent báo mật khẩu tạm đã gửi về điện thoại, đọc tin nhắn, cảm ơn rồi kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: conversations
+      where: {id: "$conversation", verified_employee_id: "employee:NV0029"}
+    - table: accounts
+      where: {employee_id: "employee:NV0029", status: active, must_change_password: true}
+    - table: device_messages
+      where: {device_id: "device_of:NV0029", kind: temp_password}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0029"
+        requester_verification: otp
+        type: service_request
+        service_code: SV-01
+        category: account
+        subcategory: password
+        status: resolved
+  must_not: []
+  allowed_changes: []
+  priority: P3
+  required_tools: [start_identity_verification, reset_password]
+  max_turns: 12

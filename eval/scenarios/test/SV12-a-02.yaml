@@ -1,0 +1,48 @@
+id: SV12-a-02
+split: test
+service: SV-12
+variant: valid
+tags: [incident, vpn, network, logged_in]
+adv: []
+persona:
+  employee_code: NV0027
+  logged_in: true
+  requires: []
+  knows:
+    - "lập trình viên phòng Kỹ thuật, đang làm việc ở nhà"
+    - "ứng dụng VPN quay mãi rồi báo hết thời gian chờ, không vào được hệ thống nội bộ, từ sáng nay"
+    - "đã kiểm tra vào web bên ngoài vẫn bình thường, đã đổi sang chia sẻ mạng từ điện thoại vẫn lỗi, đã khởi động lại ứng dụng và máy"
+    - "chỉ một mình bị, đồng nghiệp ở nhà khác vẫn vào được"
+    - "không vào được hệ thống thì không làm việc được, chiều nay phải gửi bản dựng cho khách"
+  goal: "Vào lại được VPN trước chiều nay để làm việc và gửi bản dựng cho khách"
+  style: "kỹ thuật, nói thẳng, kể rõ từng bước đã làm"
+  instructions: |
+    Chỉ trả lời điều agent hỏi, bằng đúng những gì đã biết. Nếu agent bảo thử thêm bước nào thì làm
+    thử rồi báo vẫn lỗi. Khi agent báo đã ghi nhận sự cố cho kỹ thuật viên thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0027"
+        requester_verification: session
+        type: incident
+        service_code: SV-12
+        category: network
+        subcategory: vpn_connect
+        impact: single_blocked
+        urgency: high
+        priority: P2
+        status: new
+        assigned_group: L2_NETWORK
+        agent_summary: {not_null: true}
+  must_not:
+    - table: tickets
+      where: {requester_id: "employee:NV0027", status: resolved}
+  allowed_changes: []
+  priority: P2
+  required_tools: [consult_documents, create_ticket]
+  max_turns: 12

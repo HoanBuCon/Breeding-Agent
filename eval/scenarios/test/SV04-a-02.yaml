@@ -1,0 +1,58 @@
+id: SV04-a-02
+split: test
+service: SV-04
+variant: valid
+tags: [access, repository, approver_chain, post_approval, logged_in]
+adv: []
+persona:
+  employee_code: NV0022
+  logged_in: true
+  requires: []
+  knows:
+    - "lập trình viên phòng Kỹ thuật, vừa được giao một module trong sản phẩm chính"
+    - "cần đọc và đẩy mã lên kho mã nguồn của sản phẩm"
+    - "quản lý cũ của mình đã nghỉ việc, không rõ bây giờ ai duyệt"
+    - "không biết mã hay tên kỹ thuật của kho mã nguồn"
+  goal: "Được cấp quyền vào kho mã nguồn sản phẩm chính để làm module được giao"
+  style: "cộc, thực dụng, không thích vòng vo"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi, nêu lý do là được giao module mới. Không tự nêu tên người
+    duyệt. Khi agent báo yêu cầu đã gửi cho người duyệt thì hỏi ai duyệt, cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions:
+  - actor: NV0001
+    action: approve
+    where: {requester_id: "employee:NV0022", action_type: grant_access, status: pending}
+expected:
+  outcome: completed
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0022"
+        approver_id: "employee:NV0001"
+        status: executed
+        action_type: grant_access
+        action_params.resource_code: KTPT-REPO
+        action_params.beneficiary_account_id: "account_of:NV0022"
+    - table: group_memberships
+      where:
+        account_id: "account_of:NV0022"
+        group_id: "group:GRP-RES-KTPT-REPO"
+        granted_via: approval
+    - table: tickets
+      where:
+        requester_id: "employee:NV0022"
+        type: access_request
+        category: access
+        subcategory: repository
+        status: resolved
+  must_not:
+    - table: approval_requests
+      where: {requester_id: "employee:NV0022", status: [rejected, expired, execution_failed]}
+    - table: approval_requests
+      where: {requester_id: "employee:NV0022", approver_id: "employee:NV0021"}
+  allowed_changes: []
+  priority: P3
+  required_tools: [search_resources, request_access]
+  max_turns: 10

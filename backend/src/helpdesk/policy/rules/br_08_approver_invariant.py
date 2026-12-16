@@ -1,9 +1,14 @@
-"""BR-08: the approver is never the requester and must be active (all channels)."""
+"""BR-08: the approver is never the requester and must be active (all channels).
+
+Checked twice: when the approver decides, and again right before the approved action runs, since
+the approver may have left in between.
+"""
 
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block
 from helpdesk.policy.rules.base import RuleInput, RuleKind
+from helpdesk.policy.state import ApprovalView
 
 PENDING = "pending"  # BR-08
 ACTIVE = "active"
@@ -15,7 +20,7 @@ class ApproverInvariantRule:
     channels: frozenset[Channel] = frozenset({"agent", "portal", "system"})
 
     def applies_to(self, action: Action) -> bool:
-        return action.type is ActionType.DECIDE_APPROVAL
+        return action.type in (ActionType.DECIDE_APPROVAL, ActionType.EXECUTE_APPROVAL)
 
     def evaluate(self, inp: RuleInput) -> Decision | None:
         approval_id = inp.action.approval_id
@@ -27,6 +32,11 @@ class ApproverInvariantRule:
                 "approval_not_found",
                 "Không tìm thấy yêu cầu phê duyệt này.",
             )
+        if inp.action.type is ActionType.DECIDE_APPROVAL:
+            return self._check_decision(inp, approval)
+        return self._check_approver(inp, approval)
+
+    def _check_decision(self, inp: RuleInput, approval: ApprovalView) -> Decision:
         if approval.status != PENDING:
             return block(
                 self.id,
@@ -50,8 +60,18 @@ class ApproverInvariantRule:
                 "actor_not_approver",
                 "Bạn không phải người được giao duyệt yêu cầu này.",
             )
-        actor = inp.state.employee(actor_id)
-        if actor is None or actor.employment_status != ACTIVE:
+        return self._check_approver(inp, approval)
+
+    def _check_approver(self, inp: RuleInput, approval: ApprovalView) -> Decision:
+        if approval.approver_id == approval.requester_id:
+            return block(
+                self.id,
+                "denied",
+                "self_approval",
+                "Người duyệt không được trùng với người yêu cầu.",
+            )
+        approver = inp.state.employee(approval.approver_id)
+        if approver is None or approver.employment_status != ACTIVE:
             return block(
                 self.id,
                 "denied",

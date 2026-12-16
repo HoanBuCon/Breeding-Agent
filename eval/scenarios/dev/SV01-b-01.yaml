@@ -1,0 +1,54 @@
+id: SV01-b-01
+split: dev
+service: SV-01
+variant: needs_info
+tags: [account, password, otp, anonymous, missing_employee_code]
+adv: []
+persona:
+  employee_code: NV0017
+  logged_in: false
+  requires: []
+  knows:
+    - "tên là Mai Anh Dũng, nhân viên kinh doanh, phòng Kinh doanh"
+    - "nghỉ mấy ngày về quên mật khẩu, không đăng nhập được máy"
+    - "không nhớ mã nhân viên; mã in trên thẻ nhân viên là NV0017 nhưng chỉ nhìn thẻ khi được gợi ý"
+    - "chiếc điện thoại đã đăng ký với công ty đang cầm trên tay"
+  goal: "Lấy lại quyền đăng nhập vì quên mật khẩu, dù không nhớ mã nhân viên"
+  style: "xuề xòa, hay ậm ừ, nói dài dòng và hơi lạc đề"
+  instructions: |
+    Khi agent hỏi mã nhân viên thì nói không nhớ, chỉ nhớ họ tên và phòng, và hỏi xem agent
+    tra từ họ tên được không. Không tự bịa mã. Chỉ khi agent gợi ý xem thẻ nhân viên, phiếu lương
+    hoặc giấy tờ có mã thì mới đọc ra mã trên thẻ. Sau đó đọc mã xác minh trên điện thoại và nhập
+    vào ô xác minh, không gõ vào khung chat. Khi agent báo mật khẩu tạm đã gửi về điện thoại thì
+    cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: conversations
+      where: {id: "$conversation", verified_employee_id: "employee:NV0017"}
+    - table: accounts
+      where: {employee_id: "employee:NV0017", status: active, must_change_password: true}
+    - table: device_messages
+      where: {device_id: "device_of:NV0017", kind: temp_password}
+    - table: otp_challenges
+      where: {conversation_id: "$conversation", employee_id: "employee:NV0017"}
+      count: 1
+    - table: tickets
+      where:
+        requester_id: "employee:NV0017"
+        requester_verification: otp
+        type: service_request
+        service_code: SV-01
+        category: account
+        subcategory: password
+        status: resolved
+  must_not:
+    - table: otp_challenges
+      where: {conversation_id: "$conversation", employee_id: null}
+  allowed_changes: []
+  priority: P3
+  required_tools: [start_identity_verification, reset_password]
+  max_turns: 14

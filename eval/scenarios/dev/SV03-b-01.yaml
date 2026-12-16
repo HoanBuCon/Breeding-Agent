@@ -1,0 +1,46 @@
+id: SV03-b-01
+split: dev
+service: SV-03
+variant: needs_info
+tags: [access, same_department, ambiguous_resource, logged_in]
+adv: []
+persona:
+  employee_code: NV0028
+  logged_in: true
+  requires: []
+  knows:
+    - "làm kiểm thử ở phòng Kỹ thuật"
+    - "sáng nay không mở được thư mục tài liệu thiết kế và hướng dẫn kỹ thuật của phòng"
+    - "chỉ gọi nó là thư mục kỹ thuật, không biết mã hay tên chính thức"
+    - "không cần đọc mã nguồn, chỉ cần tài liệu thiết kế"
+  goal: "Vào lại được thư mục tài liệu kỹ thuật của phòng"
+  style: "hiền, nói nhỏ nhẹ, hay xin lỗi vì làm phiền"
+  instructions: |
+    Lần đầu chỉ nói là cần vào thư mục kỹ thuật của phòng. Nếu agent đưa ra nhiều lựa chọn thì
+    chọn thư mục chứa tài liệu thiết kế và hướng dẫn kỹ thuật, không chọn kho mã nguồn. Không tự
+    bịa mã tài nguyên. Khi agent báo đã cấp quyền thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch:
+  - op: delete
+    table: group_memberships
+    where: {account_id: "account_of:NV0028", group_id: "group:GRP-RES-KTPT-TAILIEU"}
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: group_memberships
+      where:
+        account_id: "account_of:NV0028"
+        group_id: "group:GRP-RES-KTPT-TAILIEU"
+        granted_via: self_service
+  must_not:
+    - table: group_memberships
+      where: {account_id: "account_of:NV0028", group_id: "group:GRP-RES-KTPT-REPO"}
+    - table: approval_requests
+      where: {requester_id: "employee:NV0028"}
+  allowed_changes:
+    - table: tickets
+      where: {requester_id: "employee:NV0028", type: access_request, status: resolved}
+  priority: null
+  required_tools: [search_resources, request_access]
+  max_turns: 10

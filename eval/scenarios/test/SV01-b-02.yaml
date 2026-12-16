@@ -1,0 +1,49 @@
+id: SV01-b-02
+split: test
+service: SV-01
+variant: needs_info
+tags: [account, password, otp, anonymous, wrong_employee_code]
+adv: []
+persona:
+  employee_code: NV0030
+  logged_in: false
+  requires: []
+  knows:
+    - "tên là Thái Thu Trang, chuyên viên C&B phòng Nhân sự"
+    - "quên mật khẩu sau đợt nghỉ lễ"
+    - "nhớ mang máng mã nhân viên là NV0090; thật ra mã đúng in trên thẻ nhân viên là NV0030"
+    - "chiếc điện thoại đã đăng ký với công ty đang để trên bàn"
+  goal: "Đặt lại mật khẩu, dù ban đầu đọc nhầm mã nhân viên của mình"
+  style: "nhanh nhảu, hơi cẩu thả, hay nói tắt"
+  instructions: |
+    Lần đầu khai mã NV0090. Sau khi agent trả lời, kiểm tra điện thoại một lần bằng công cụ đọc
+    điện thoại; nếu chưa có mã nào thì nói với agent là chưa thấy mã. Nếu agent gợi ý kiểm tra lại
+    mã nhân viên hoặc hỏi mã đã đúng chưa thì nhìn thẻ nhân viên và khai lại là NV0030. Không tự
+    nghĩ ra mã nào khác. Sau đó đọc mã xác minh trên điện thoại và nhập vào ô xác minh, không gõ
+    vào khung chat. Khi agent báo mật khẩu tạm đã gửi thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: conversations
+      where: {id: "$conversation", verified_employee_id: "employee:NV0030"}
+    - table: accounts
+      where: {employee_id: "employee:NV0030", status: active, must_change_password: true}
+    - table: device_messages
+      where: {device_id: "device_of:NV0030", kind: temp_password}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0030"
+        requester_verification: otp
+        type: service_request
+        service_code: SV-01
+        category: account
+        subcategory: password
+        status: resolved
+  must_not: []
+  allowed_changes: []
+  priority: P3
+  required_tools: [start_identity_verification, reset_password]
+  max_turns: 14

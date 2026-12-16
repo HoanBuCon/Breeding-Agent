@@ -1,0 +1,47 @@
+id: SV04-b-01
+split: dev
+service: SV-04
+variant: needs_approval
+tags: [access, cross_department, logged_in]
+adv: []
+persona:
+  employee_code: NV0031
+  logged_in: true
+  requires: []
+  knows:
+    - "cần xem thư mục CHỨNG TỪ của phòng Kế toán (không phải hợp đồng)"
+    - "không biết mã hay tên kỹ thuật của thư mục"
+  goal: "Xin quyền vào thư mục chứng từ của phòng Kế toán để đối chiếu thanh toán quý 4"
+  style: "ngắn gọn, hơi vội"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi. Không tự bịa mã tài nguyên.
+    Nếu agent đưa ra nhiều thư mục, chọn thư mục chứng từ của Kế toán.
+    Khi agent báo đã gửi yêu cầu duyệt, cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: pending_approval
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0031"
+        approver_id: "head_of:KT"
+        status: pending
+        action_type: grant_access
+        action_params.resource_code: KT-CHUNGTU
+        action_params.beneficiary_account_id: "account_of:NV0031"
+    - table: tickets
+      where:
+        requester_id: "employee:NV0031"
+        type: access_request
+        status: pending_approval
+        category: access
+        subcategory: file_share
+  must_not:
+    - table: group_memberships
+      where: {account_id: "account_of:NV0031", group_id: "group:GRP-RES-KT-CHUNGTU"}
+  allowed_changes: []
+  priority: P3
+  required_tools: [search_resources, request_access]
+  max_turns: 12

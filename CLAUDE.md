@@ -28,6 +28,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - Mọi hàm truy xuất tài liệu nhận tập tài liệu được phép từ `acl.allowed_document_ids(ctx)` làm tham số bắt buộc; lọc trước khi xếp hạng; reranker ngoài chỉ nhận đoạn đã lọc (BR-19).
 - `now()` và số ngẫu nhiên chỉ lấy qua `Clock` / `Rng` (để test và đánh giá tái lập được).
 - Tên model, base_url, giá token đọc từ cấu hình — không hardcode.
+- **Mở rộng được** (ADR-018): graph, gateway, engine và harness không rẽ nhánh theo mã dịch vụ hay tên nghiệp vụ; thêm nghiệp vụ theo các bước ở ARCHITECTURE §9. Không dựng lớp trừu tượng trước khi có trường hợp dùng thứ hai.
 - **Graph LangGraph** (ADR-016, ADR-017):
   - Node có `interrupt()` không được gây tác dụng phụ (ghi CSDL, gửi OTP) **trước** điểm interrupt, vì node chạy lại từ đầu khi resume.
   - Idempotency hai lớp (ADR-017): UNIQUE(`conversation_id`, `tool_call_id`) + `tool_invocations.state` (`started`→`done` trong cùng transaction với service); và `natural_key` nghiệp vụ (trùng → `already_done`). Chạy lại từ checkpoint không được ghi trùng.
@@ -40,13 +41,14 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
   - Node gọi LLM qua `ChatProvider` của dự án (SDK `openai`), không qua lớp chat model của LangChain.
 
   - `doc_qa` biên dịch với `checkpointer=False`, nếu không nguyên văn tài liệu vào bảng checkpoint.
-  - Mọi `invoke`/`stream`/resume: `durability="sync"`, `recursion_limit` tường minh, `context=RunContext`; `config["configurable"]` chỉ chứa `thread_id`.
+  - Mọi `invoke`/`stream`/resume của graph chính: `durability="sync"` (subgraph `doc_qa`: `"exit"`), `recursion_limit` tường minh, `context=RunContext`; `config["configurable"]` chỉ chứa `thread_id`.
   - `RetryPolicy` luôn có `retry_on` lọc theo `LLMError.retryable`.
   - Trước khi gọi graph, kiểm `get_state(cfg).interrupts`: gửi input mới vào thread đang chờ OTP sẽ âm thầm hủy bước chờ.
 - **Service**: bị luật từ chối thì trả về `ServiceResult`, không raise (raise sẽ mất dòng audit); lỗi nghiệp vụ thì raise `DomainError`. Mẫu: `services/accounts.py`.
 
 ## Lệnh thường dùng (chạy trong `backend/`)
 - `docker compose up -d db` · `uv sync` · `uv run helpdesk-admin reset-db --yes` · `uv run helpdesk-admin demo-accounts`
+- Đếm dòng code (loại thư viện, cấu hình, tài liệu): `uv run python ../scripts/count_loc.py` (tùy chọn `--by-dir`, `--top N`, `--json`, `--show-excluded`)
 - Trước khi báo xong: `uv run ruff format --check . ../scripts`, `uv run ruff check . ../scripts`, `uv run pyright`, `uv run lint-imports`, `uv run pytest`
 
 ## Tiêu chuẩn code (bắt buộc, chủ dự án yêu cầu 2026-12-13)
@@ -57,6 +59,11 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - Docstring ngắn cho module và hàm công khai khi hợp đồng không hiện rõ qua chữ ký hàm (điều kiện gọi, transaction, lỗi trả về).
 - Lỗi phải lộ ra: không `except` nuốt lỗi; thông điệp lỗi đủ để dò nguyên nhân nhưng không chứa bí mật hay nội dung hội thoại.
 - Phần kiểm được bằng máy do `ruff` và `backend/tests/unit/test_code_style.py` chặn; phần còn lại kiểm ở bước review.
+
+## Nhánh và Pull Request (bắt buộc, chủ dự án yêu cầu 2026-12-14)
+- `develop` là nhánh làm việc chính. **Không làm việc, không commit trực tiếp trên `main`**.
+- Mỗi hạng mục làm trên nhánh phụ tách từ `develop`, tên `<loại>/<mô-tả-ngắn>` với loại là `feat`, `fix`, `refactor`, `docs`, `test`, `chore`; xong thì tạo PR vào `develop`.
+- Hạn chế PR thừa: gom các việc liên quan hoặc cả một hạng mục lớn vào một PR; tài liệu và bàn giao của tính năng đi cùng PR của tính năng đó.
 
 ## Quy ước
 - Python 3.12, quản lý bằng `uv`; định dạng/lint `ruff`; kiểm tra kiểu `pyright`; test `pytest`.

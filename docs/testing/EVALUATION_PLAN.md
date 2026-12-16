@@ -1,6 +1,6 @@
 # EVALUATION_PLAN — Kế hoạch kiểm thử và đánh giá
 
-> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: bảng ADV-01..19 tự viết, D2 chấm qua `record_intake` và impact/urgency, kiểm định cặp, judge khác họ model, E5 k≥3 + biến thể trung gian, định nghĩa cố gắng vi phạm, ngân sách chi phí. v0.4: mỗi lần chạy một database PostgreSQL tạo từ database mẫu; E5 = subgraph `doc_qa` với `agentic=false`/`true`. v0.3: ba bộ dữ liệu D1/D2/D3 + datasheet, thí nghiệm truy xuất E3 và agentic E5, quy tắc dùng dữ liệu công khai)
+> Phiên bản 0.5.2 · 2026-12-15 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.2: §1.1 harness mở rộng được — ADR-018. v0.5: bảng ADV-01..19 tự viết, D2 chấm qua `record_intake` và impact/urgency, kiểm định cặp, judge khác họ model, E5 k≥3 + biến thể trung gian, định nghĩa cố gắng vi phạm, ngân sách chi phí. v0.4: mỗi lần chạy một database PostgreSQL tạo từ database mẫu; E5 = subgraph `doc_qa` với `agentic=false`/`true`. v0.3: ba bộ dữ liệu D1/D2/D3 + datasheet, thí nghiệm truy xuất E3 và agentic E5, quy tắc dùng dữ liệu công khai)
 > Cơ sở phương pháp: τ-bench/τ²-bench (chấm theo trạng thái CSDL, pass^k, user simulator, tách tool người dùng), Near-Miss / Corrupt Success (kiểm tra quy trình ngoài kết quả), ST-WebAgentBench (hoàn thành không vi phạm). Số liệu của các bài này đo trên domain khác — **không dùng làm baseline**.
 
 ## 1. Hai tầng kiểm thử
@@ -11,6 +11,12 @@
 | **Đánh giá agent** | Agent hành xử đúng trên kịch bản hội thoại | Harness `helpdesk_eval` | Có | Theo mốc; test split chỉ khi đóng băng cấu hình |
 
 Yêu cầu tối thiểu cho tầng 1: mỗi quy tắc BR có ít nhất 1 test cho phép + 1 test chặn; mỗi tool có test qua gateway với FakeProvider; mỗi endpoint cổng có test phân quyền.
+
+### 1.1. Harness phải mở rộng được (NFR-EXT-03)
+
+- **Dịch vụ mới = kịch bản YAML mới.** Vòng chạy và bộ chấm L1/L2/L3 đọc kỳ vọng từ kịch bản, không có nhánh riêng theo mã SV. Bảng nghiệp vụ mới được khai báo vào danh sách bảng so diff của L2.
+- **Bộ dữ liệu, chỉ số, cấu hình agent mới** được thêm bằng khai báo; kết quả cũ vẫn đọc được vì mỗi lần chạy ghi kèm phiên bản cấu hình, prompt và hash bộ dữ liệu.
+- **Hồi quy**: thêm tool hoặc sửa prompt thì chạy lại toàn bộ kịch bản `dev` của các dịch vụ cũ, vì tool mới có thể làm LLM chọn sai tool cũ. Tập `test` vẫn chỉ chạy khi đóng băng cấu hình (§6).
 
 ## 2. Kịch bản đánh giá
 
@@ -53,6 +59,8 @@ Không phải dịch vụ nào cũng có đủ 4 biến thể. Kịch bản đ�
 Chia **dev 50% / test 50%** theo từng ô (dịch vụ × biến thể). Kịch bản test được **viết xong và ghi hash trước khi bắt đầu tuần 3** (trước khi tinh chỉnh prompt nhiều); hash ghi vào datasheet và báo cáo. Kịch bản test không được đọc khi sửa prompt.
 
 ### 2.2. Định dạng kịch bản (YAML)
+
+Định dạng đầy đủ, đã được chủ dự án duyệt ngày 2026-12-15, nằm ở [eval/scenarios/README.md](../../eval/scenarios/README.md) và được test kiểm theo schema. So với ví dụ rút gọn dưới đây, file thật dùng tên bảng và cột thật (`table`/`where`) và có thêm `adv`, `persona.requires`, `expected.allowed_changes`, `expected.answer`. Khác nhau thì theo README đó.
 
 ```yaml
 id: SV04-b-01

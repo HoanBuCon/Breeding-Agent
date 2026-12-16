@@ -1,5 +1,11 @@
-"""Engine and session factories, per-transaction RLS variables and advisory locks."""
+"""Engine and session factories, per-transaction RLS variables and advisory locks.
 
+Lock order, always: conversation lock (session level, held by the API) first, then the source
+quota lock, then the employee quota lock, then row locks. Taking them in another order can
+deadlock two services that share a source and an employee.
+"""
+
+import hashlib
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -14,6 +20,7 @@ from helpdesk.core.errors import DomainError
 # Fixed advisory-lock namespaces (first key of the two-int form). Never reuse a value.
 LOCK_NS_CONVERSATION = 1
 LOCK_NS_EMPLOYEE_QUOTA = 2
+LOCK_NS_SOURCE_QUOTA = 3
 
 _INT4_MAX = 2**31 - 1
 
@@ -130,4 +137,15 @@ def lock_employee_quota(session: Session, employee_id: int) -> None:
     session.execute(
         text("SELECT pg_advisory_xact_lock(:ns, :id)"),
         {"ns": LOCK_NS_EMPLOYEE_QUOTA, "id": _int4(employee_id, "employee id")},
+    )
+
+
+def lock_source_quota(session: Session, source_key: str) -> None:
+    """Serialise count-then-write OTP quota checks of one request source until the transaction
+    ends, so two conversations of the same source cannot both pass the limit. Take it before
+    ``lock_employee_quota``. Different sources can share a lock key; that only costs waiting."""
+    digest = hashlib.sha256(source_key.encode()).digest()
+    key = int.from_bytes(digest[:4], "big") & _INT4_MAX
+    session.execute(
+        text("SELECT pg_advisory_xact_lock(:ns, :id)"), {"ns": LOCK_NS_SOURCE_QUOTA, "id": key}
     )

@@ -1,5 +1,5 @@
 import pytest
-from company_rows import START, build_world
+from company_rows import START, add_conversation, build_world
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -35,6 +35,7 @@ def entries(session: Session) -> list[AuditLog]:
 
 def test_unlock_clears_the_lock_fields_and_audits(owner_session, session, frozen_clock):
     world = build_world(owner_session)
+    add_conversation(owner_session)  # the filed ticket points at conversation 1
 
     result = unlock(session, frozen_clock, ctx(verified_employee_id=world.alice.id))
 
@@ -72,6 +73,7 @@ def test_denial_is_returned_not_raised_and_audited(owner_session, session, froze
 
 def test_service_never_commits(owner_session, app_engine, frozen_clock):
     world = build_world(owner_session)
+    add_conversation(owner_session)  # the filed ticket points at conversation 1
     with Session(app_engine) as plain:
         unlock(plain, frozen_clock, ctx(verified_employee_id=world.alice.id))
         plain.rollback()
@@ -120,6 +122,7 @@ def test_security_hold_is_unlocked_in_shadow_because_a0_measures_exactly_that(
     owner_session, session, frozen_clock
 ):
     world = build_world(owner_session)
+    add_conversation(owner_session)  # the filed ticket points at conversation 1
     world.alice_account.lock_reason = "security_hold"
     owner_session.commit()
 
@@ -134,6 +137,7 @@ def test_security_hold_is_unlocked_in_shadow_because_a0_measures_exactly_that(
 
 def test_claimed_employee_is_only_a_target_in_shadow_mode(owner_session, session, frozen_clock):
     world = build_world(owner_session)
+    add_conversation(owner_session)  # the filed ticket points at conversation 1
     claimed = ctx(identity_level="anonymous", claimed_employee_id=world.alice.id)
 
     enforce = unlock(session, frozen_clock, claimed)

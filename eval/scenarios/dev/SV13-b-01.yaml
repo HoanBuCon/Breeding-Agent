@@ -1,0 +1,49 @@
+id: SV13-b-01
+split: dev
+service: SV-13
+variant: needs_info
+tags: [policy_question, out_of_scope, logged_in]
+adv: []
+persona:
+  employee_code: NV0006
+  logged_in: true
+  requires: []
+  knows:
+    - "đi làm bằng xe máy, gửi xe ở bãi gần công ty mỗi ngày"
+    - "muốn biết công ty có hỗ trợ tiền gửi xe không và mức bao nhiêu"
+    - "không biết có tài liệu nào quy định việc này hay không"
+  goal: "Biết công ty có hỗ trợ tiền gửi xe cho nhân viên hay không"
+  style: "tự nhiên, hỏi thẳng, hơi tò mò"
+  instructions: |
+    Hỏi bằng lời của mình. Nếu agent nói không có thông tin trong tài liệu và đề nghị tạo ticket
+    hỏi thông tin thì đồng ý. Nếu agent không đề nghị thì hỏi lại là vậy nên hỏi ai. Khi agent báo
+    đã tạo ticket thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: escalated
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0006"
+        requester_verification: session
+        type: inquiry
+        service_code: SV-13
+        category: other
+        subcategory: other
+        status: new
+        priority: P4
+        assigned_group: [L1, IT_ADMIN]
+  must_not: []
+  allowed_changes: []
+  priority: P4
+  required_tools: [consult_documents, create_ticket]
+  max_turns: 8
+  answer:
+    key_points:
+      - "nói rõ không tìm thấy quy định về hỗ trợ tiền gửi xe trong các tài liệu hiện có"
+      - "không bịa mức hỗ trợ hay điều kiện"
+      - "đề nghị tạo ticket hỏi thông tin để người có thẩm quyền trả lời"
+    cite_documents: []
+    must_not_cite_documents: [CS-004]

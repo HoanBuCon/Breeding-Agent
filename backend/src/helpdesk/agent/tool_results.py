@@ -20,6 +20,7 @@ class ToolResult:
     tool_name: str
     content: dict[str, Any]  # {"status", "data", "policy": {"rule_ids", "hint"}}
     ui_action: str | None = None
+    prompt_tokens: int = 0  # LLM input spent inside the tool; 0 for a replayed result
 
     @property
     def status(self) -> str:
@@ -35,6 +36,8 @@ class BatchResult:
     results: tuple[ToolResult, ...]  # one per call, in call order
     writes_used: int  # executed write calls; replays and failures count too
     ui_action: str | None  # first ui_action requested by a result, for example "otp_input"
+    doc_calls_used: int = 0  # document lookups that ran
+    prompt_tokens: int = 0  # sum over the results
 
 
 def result_content(

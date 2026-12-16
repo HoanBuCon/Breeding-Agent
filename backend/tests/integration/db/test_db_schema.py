@@ -51,7 +51,7 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
         "effective_date", "status", "ticket_id",
     },
     "tickets": {
-        "number", "type", "service_code", "category", "subcategory", "requester_id",
+        "number", "type", "service_code", "intake_key", "category", "subcategory", "requester_id",
         "requester_verification", "affected_employee_id", "subject", "description",
         "agent_summary", "impact", "urgency", "priority", "priority_confirmed", "status",
         "escalated", "parent_ticket_id", "sla_breached", "assigned_group", "assignee_id",
