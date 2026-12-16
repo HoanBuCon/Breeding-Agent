@@ -1,0 +1,434 @@
+"""Tickets on the portal: the requester's own view and the IT ticket desk (FR-TKT-05, FR-TKT-09).
+
+Reads of the desk raise ``ForbiddenError`` for anyone who is not IT staff; the writes go through
+``PolicyEngine.check`` (rule SEC-03) like every other service and return a ``ServiceResult``.
+Services never commit.
+
+A requester sees the status history of their own ticket but not the internal notes of IT. The
+text written by the agent (``agent_summary``) is always shown apart from what the server knows
+(``requester_verification``), see FR-AGT-12.
+"""
+
+from typing import Any
+
+from sqlalchemy import ColumnElement, func, select
+from sqlalchemy.orm import Session
+
+from helpdesk.core.clock import Clock
+from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
+from helpdesk.models.enums import (
+    TERMINAL_TICKET_STATUSES,
+    AssignedGroup,
+    AuditOutcome,
+    Priority,
+    TicketEventType,
+    TicketStatus,
+)
+from helpdesk.models.itsm import Ticket, TicketEvent
+from helpdesk.models.org import Employee
+from helpdesk.policy.context import Action, ActionContext, ActionType
+from helpdesk.policy.decision import Decision
+from helpdesk.policy.engine import PolicyEngine
+from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
+from helpdesk.services import audit, sla, tickets
+from helpdesk.services.result import ServiceResult
+from helpdesk.services.state_view import SqlStateView
+
+MAX_QUEUE_PAGE = 100
+MAX_NOTE_CHARS = tickets.MAX_TEXT_CHARS
+
+_CLOSED_FOR_DESK = (TicketStatus.CLOSED, TicketStatus.REJECTED, TicketStatus.CANCELLED)
+# Events a requester may read; notes and handoff summaries are for IT.
+_REQUESTER_EVENTS = (
+    TicketEventType.CREATED,
+    TicketEventType.STATUS_CHANGED,
+    TicketEventType.APPROVAL_REQUESTED,
+    TicketEventType.APPROVAL_DECIDED,
+    TicketEventType.REOPENED,
+)
+
+
+def _require_staff(ctx: ActionContext) -> int:
+    if ctx.actor_employee_id is None or ctx.role not in STAFF_ROLES:
+        raise ForbiddenError("staff_only", "Chỉ nhân viên IT mới xem được cổng IT.")
+    return ctx.actor_employee_id
+
+
+def _ticket_by_number(session: Session, number: str, *, lock: bool = False) -> Ticket | None:
+    query = select(Ticket).where(Ticket.number == number)
+    return session.scalars(query.with_for_update() if lock else query).first()
+
+
+# Payload fields a requester may read, per event type. Notes and anything not listed stay with IT:
+# the payload of ``status_changed`` also carries the note IT wrote for the change.
+_REQUESTER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
+    TicketEventType.CREATED.value: ("status", "priority"),
+    TicketEventType.STATUS_CHANGED.value: ("from", "to"),
+    TicketEventType.APPROVAL_REQUESTED.value: ("approval_number",),
+    TicketEventType.APPROVAL_DECIDED.value: ("approval_number", "outcome"),
+}
+
+
+def _event_view(event: TicketEvent, *, for_requester: bool = False) -> dict[str, Any]:
+    payload = event.payload
+    if for_requester:
+        allowed = _REQUESTER_PAYLOAD_FIELDS.get(event.event_type, ())
+        payload = {key: value for key, value in payload.items() if key in allowed}
+    return {
+        "event_type": event.event_type,
+        "actor_type": event.actor_type,
+        "actor_id": event.actor_id,
+        "payload": payload,
+        "created_at": event.created_at,
+    }
+
+
+def _events_of(
+    session: Session,
+    ticket: Ticket,
+    kinds: tuple[TicketEventType, ...] | None = None,
+    *,
+    for_requester: bool = False,
+) -> list[dict[str, Any]]:
+    query = select(TicketEvent).where(TicketEvent.ticket_id == ticket.id)
+    if kinds is not None:
+        query = query.where(TicketEvent.event_type.in_([k.value for k in kinds]))
+    rows = session.scalars(query.order_by(TicketEvent.created_at, TicketEvent.id))
+    return [_event_view(row, for_requester=for_requester) for row in rows]
+
+
+def _summary(ticket: Ticket) -> dict[str, Any]:
+    return {
+        "number": ticket.number,
+        "type": ticket.type,
+        "subject": ticket.subject,
+        "category": ticket.category,
+        "subcategory": ticket.subcategory,
+        "priority": ticket.priority,
+        "status": ticket.status,
+        "assigned_group": ticket.assigned_group,
+        "escalated": ticket.escalated,
+        "sla_breached": ticket.sla_breached,
+        "sla_resolve_due": ticket.sla_resolve_due,
+        "created_at": ticket.created_at,
+        "updated_at": ticket.updated_at,
+    }
+
+
+def my_tickets(
+    session: Session, ctx: ActionContext, *, status: TicketStatus | None = None, limit: int = 50
+) -> list[dict[str, Any]]:
+    """Tickets whose requester is the logged-in employee, newest first."""
+    requester = ctx.actor_employee_id
+    if requester is None:
+        return []
+    query = select(Ticket).where(Ticket.requester_id == requester)
+    if status is not None:
+        query = query.where(Ticket.status == status.value)
+    rows = session.scalars(
+        query.order_by(Ticket.created_at.desc(), Ticket.id.desc()).limit(min(limit, MAX_QUEUE_PAGE))
+    )
+    return [_summary(row) for row in rows]
+
+
+def my_ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str, Any]:
+    """One ticket of the logged-in requester; any other number is reported as not found."""
+    ticket = _ticket_by_number(session, number)
+    if (
+        ticket is None
+        or ctx.actor_employee_id is None
+        or ticket.requester_id != ctx.actor_employee_id
+    ):
+        raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
+    return {
+        **_summary(ticket),
+        "description": ticket.description,
+        "requester_verification": ticket.requester_verification,
+        "agent_summary": ticket.agent_summary,
+        "events": _events_of(session, ticket, _REQUESTER_EVENTS, for_requester=True),
+    }
+
+
+def queue(
+    session: Session,
+    ctx: ActionContext,
+    *,
+    statuses: tuple[TicketStatus, ...] = (),
+    priority: Priority | None = None,
+    group: AssignedGroup | None = None,
+    limit: int = MAX_QUEUE_PAGE,
+    offset: int = 0,
+) -> tuple[list[dict[str, Any]], int]:
+    """The IT queue and the number of tickets that match, most urgent first: priority, then the
+    resolution deadline. Without ``statuses`` every ticket not yet closed, rejected or cancelled."""
+    _require_staff(ctx)
+    wanted = statuses or tuple(s for s in TicketStatus if s not in _CLOSED_FOR_DESK)
+    conditions: list[ColumnElement[bool]] = [Ticket.status.in_([s.value for s in wanted])]
+    if priority is not None:
+        conditions.append(Ticket.priority == priority.value)
+    if group is not None:
+        conditions.append(Ticket.assigned_group == group.value)
+    total = session.execute(
+        select(func.count()).select_from(Ticket).where(*conditions)
+    ).scalar_one()
+    rows = session.scalars(
+        select(Ticket)
+        .where(*conditions)
+        .order_by(Ticket.priority, Ticket.sla_resolve_due, Ticket.id)
+        .limit(min(limit, MAX_QUEUE_PAGE))
+        .offset(offset)
+    )
+    return [_with_assignee(session, row) for row in rows], total
+
+
+def _with_assignee(session: Session, ticket: Ticket) -> dict[str, Any]:
+    assignee = session.get(Employee, ticket.assignee_id) if ticket.assignee_id else None
+    return {
+        **_summary(ticket),
+        "assignee_code": assignee.code if assignee else None,
+        "assignee_name": assignee.full_name if assignee else None,
+    }
+
+
+def ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str, Any]:
+    """Everything IT sees: both texts of the ticket, how sure the server is who asked, the notes."""
+    _require_staff(ctx)
+    ticket = _ticket_by_number(session, number)
+    if ticket is None:
+        raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
+    requester = session.get(Employee, ticket.requester_id) if ticket.requester_id else None
+    return {
+        **_with_assignee(session, ticket),
+        "description": ticket.description,
+        "agent_summary": ticket.agent_summary,
+        "requester_verification": ticket.requester_verification,
+        "requester_code": requester.code if requester else None,
+        "requester_name": requester.full_name if requester else None,
+        "impact": ticket.impact,
+        "urgency": ticket.urgency,
+        "priority_confirmed": ticket.priority_confirmed,
+        "channel": ticket.channel,
+        "sla_response_due": ticket.sla_response_due,
+        "sla_paused_since": ticket.sla_paused_since,
+        "reopen_count": ticket.reopen_count,
+        "events": _events_of(session, ticket),
+    }
+
+
+def _deny(
+    session: Session,
+    ctx: ActionContext,
+    clock: Clock,
+    action: Action,
+    decision: Decision,
+    ticket: Ticket | None,
+) -> ServiceResult:
+    audit.record(
+        session,
+        clock,
+        ctx,
+        action=action.type.value,
+        target_type="ticket",
+        target_id=ticket.id if ticket is not None else None,
+        outcome=AuditOutcome.DENIED,
+        decision=decision,
+        ticket_id=ticket.id if ticket is not None else None,
+    )
+    return ServiceResult(decision)
+
+
+def _open_for_desk(
+    session: Session,
+    ctx: ActionContext,
+    number: str,
+    action_type: ActionType,
+    *,
+    policy: PolicyEngine,
+    clock: Clock,
+) -> tuple[Ticket, Action, Decision] | ServiceResult:
+    """Lock the ticket and ask the policy. A refusal comes back as a result, already audited."""
+    ticket = _ticket_by_number(session, number, lock=True)
+    action = Action(type=action_type, ticket_id=ticket.id if ticket is not None else None)
+    decision = policy.check(action, ctx, SqlStateView(session))
+    if decision.outcome != "allow":
+        return _deny(session, ctx, clock, action, decision, ticket)
+    if ticket is None:
+        raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
+    return ticket, action, decision
+
+
+def _succeed(
+    session: Session,
+    ctx: ActionContext,
+    clock: Clock,
+    ticket: Ticket,
+    action: Action,
+    decision: Decision,
+    details: dict[str, Any],
+) -> ServiceResult:
+    audit.record(
+        session,
+        clock,
+        ctx,
+        action=action.type.value,
+        target_type="ticket",
+        target_id=ticket.id,
+        outcome=AuditOutcome.SUCCESS,
+        decision=decision,
+        details={"ticket_number": ticket.number, **details},
+        ticket_id=ticket.id,
+    )
+    return ServiceResult(decision, tickets.ticket_data(ticket))
+
+
+def _require_open(ticket: Ticket) -> None:
+    if TicketStatus(ticket.status) in TERMINAL_TICKET_STATUSES:
+        raise DomainError("ticket_not_open", "Ticket đã kết thúc nên không nhận được nữa.")
+
+
+def claim_ticket(
+    session: Session, ctx: ActionContext, number: str, *, policy: PolicyEngine, clock: Clock
+) -> ServiceResult:
+    """The staff member takes an open ticket. Taking one held by a colleague is refused; taking
+    their own again changes nothing."""
+    opened = _open_for_desk(
+        session, ctx, number, ActionType.CLAIM_TICKET, policy=policy, clock=clock
+    )
+    if isinstance(opened, ServiceResult):
+        return opened
+    ticket, action, decision = opened
+    _require_open(ticket)
+    actor = _require_staff(ctx)
+    if ticket.assignee_id not in (None, actor):
+        raise DomainError("already_assigned", "Ticket đã có người nhận xử lý.")
+    changed = ticket.assignee_id is None
+    if changed:
+        now = clock.now()
+        ticket.assignee_id = actor
+        ticket.updated_at = now
+        tickets.add_event(
+            session, ctx, ticket, TicketEventType.ASSIGNED, now, {"assignee_id": actor}
+        )
+    return _succeed(session, ctx, clock, ticket, action, decision, {"changed": changed})
+
+
+def triage_ticket(
+    session: Session,
+    ctx: ActionContext,
+    number: str,
+    *,
+    priority: Priority | None,
+    note: str | None,
+    policy: PolicyEngine,
+    clock: Clock,
+) -> ServiceResult:
+    """FR-TKT-09: ``new`` to ``triaged`` with the priority confirmed (``priority`` None) or
+    corrected. A correction moves the SLA deadlines, counted again from the creation time; the
+    ticket is still new, so no pause has to be carried over."""
+    opened = _open_for_desk(
+        session, ctx, number, ActionType.TRIAGE_TICKET, policy=policy, clock=clock
+    )
+    if isinstance(opened, ServiceResult):
+        return opened
+    ticket, action, decision = opened
+    if ticket.status != TicketStatus.NEW.value:
+        raise DomainError("ticket_not_new", "Chỉ phân loại được ticket đang ở trạng thái mới.")
+    now = clock.now()
+    previous = ticket.priority
+    if priority is not None and priority.value != previous:
+        ticket.priority = priority.value
+        ticket.sla_response_due, ticket.sla_resolve_due = sla.initial_deadlines(
+            ticket.created_at, priority
+        )
+        tickets.add_event(
+            session,
+            ctx,
+            ticket,
+            TicketEventType.PRIORITY_CHANGED,
+            now,
+            {"from": previous, "to": priority.value},
+        )
+    ticket.priority_confirmed = True
+    session.flush()  # change_status reloads the row and would drop these unsaved changes
+    tickets.change_status(
+        session, ctx, ticket, TicketStatus.TRIAGED, clock=clock, note=_clean(note)
+    )
+    return _succeed(
+        session,
+        ctx,
+        clock,
+        ticket,
+        action,
+        decision,
+        {"priority_from": previous, "priority_to": ticket.priority},
+    )
+
+
+def change_ticket_status(
+    session: Session,
+    ctx: ActionContext,
+    number: str,
+    to: TicketStatus,
+    *,
+    note: str | None,
+    policy: PolicyEngine,
+    clock: Clock,
+) -> ServiceResult:
+    """A staff status change, including closing. Two moves are kept out of it: ``new`` to
+    ``triaged`` is ``triage_ticket`` (the priority must be confirmed), and a ticket waiting for
+    an approval moves only through that approval."""
+    opened = _open_for_desk(
+        session, ctx, number, ActionType.CHANGE_TICKET_STATUS, policy=policy, clock=clock
+    )
+    if isinstance(opened, ServiceResult):
+        return opened
+    ticket, action, decision = opened
+    current = TicketStatus(ticket.status)
+    if current == TicketStatus.PENDING_APPROVAL:
+        raise DomainError(
+            "ticket_awaiting_approval", "Ticket đang chờ phê duyệt, chỉ người duyệt mới xử lý được."
+        )
+    if current == TicketStatus.NEW and to == TicketStatus.TRIAGED:
+        raise DomainError(
+            "use_triage", "Chuyển ticket mới sang đã phân loại bằng thao tác phân loại."
+        )
+    tickets.change_status(session, ctx, ticket, to, clock=clock, note=_clean(note))
+    return _succeed(
+        session, ctx, clock, ticket, action, decision, {"from": current.value, "to": to.value}
+    )
+
+
+def add_ticket_note(
+    session: Session,
+    ctx: ActionContext,
+    number: str,
+    text: str,
+    *,
+    policy: PolicyEngine,
+    clock: Clock,
+) -> ServiceResult:
+    """An internal note, also the place for a manual identity check of IT_ADMIN (URD 3.6). The
+    requester does not see it."""
+    cleaned = _clean(text)
+    if cleaned is None:
+        raise DomainError("invalid_note", "Ghi chú không được để trống.")
+    opened = _open_for_desk(
+        session, ctx, number, ActionType.ADD_TICKET_NOTE, policy=policy, clock=clock
+    )
+    if isinstance(opened, ServiceResult):
+        return opened
+    ticket, action, decision = opened
+    now = clock.now()
+    ticket.updated_at = now
+    tickets.add_event(session, ctx, ticket, TicketEventType.COMMENT, now, {"text": cleaned})
+    return _succeed(session, ctx, clock, ticket, action, decision, {"length": len(cleaned)})
+
+
+def _clean(note: str | None) -> str | None:
+    """The trimmed note, None when blank; DomainError when too long."""
+    if note is None or not note.strip():
+        return None
+    cleaned = note.strip()
+    if len(cleaned) > MAX_NOTE_CHARS:
+        raise DomainError("invalid_note", f"Ghi chú dài quá {MAX_NOTE_CHARS} ký tự.")
+    return cleaned

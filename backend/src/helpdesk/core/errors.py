@@ -16,3 +16,7 @@ class DomainError(Exception):
 
 class NotFoundError(DomainError):
     pass
+
+
+class ForbiddenError(DomainError):
+    """The caller's role does not allow a read. Writes are refused by the policy engine."""

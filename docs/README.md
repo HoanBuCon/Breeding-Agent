@@ -13,9 +13,15 @@
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
 | [decisions/](decisions/) | ADR-001..018: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.4 — Đề xuất, chờ duyệt** (2026-12-16).
+Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
+
+### v0.5.5 — 2026-12-16
+Khớp tài liệu với REST API của mốc M3 (HO-007); không đổi phạm vi.
+- TECH_STACK: FastAPI 0.168.1, uvicorn 0.57.0, itsdangerous, httpx (dev) chuyển sang "Đang dùng". ARCHITECTURE §4 liệt kê các router thật; §6 ghi cách chống CSRF (header tùy biến + kiểm `Origin`), cách cookie phiên chết theo mật khẩu, và vai trò của `api/hub.py` trong SSE.
+- Quy tắc mới `SEC-03` (invariant, kênh `portal`): thao tác cổng IT chỉ cho `it_agent`/`it_admin`, thực thi NFR-SEC-03 ở tầng service. Chưa có trong SRS vì không phải quy tắc nghiệp vụ BR-xx.
+- Import-linter: `helpdesk.api` ngang `helpdesk.cli`, cùng nằm trên `helpdesk.agent`.
 
 ### v0.5.4 — 2026-12-16
 - ERD: cột `tickets.intake_key`; khóa tự nhiên của ticket đổi từ (`conversation_id`, `service_code`) sang (`conversation_id`, `intake_key`) để một hội thoại xin được nhiều món danh mục cùng dịch vụ. AGENT_AND_POLICY và ADR-017 mục 2 đổi tên khóa theo, không đổi quyết định. ARCHITECTURE §9.3 bỏ dòng hạn chế này.

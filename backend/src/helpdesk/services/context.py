@@ -67,3 +67,27 @@ def build_action_context(
         policy_mode=policy_mode,
         request_id=request_id,
     )
+
+
+def build_portal_context(
+    session: Session, employee_id: int, *, policy_mode: PolicyMode, request_id: str
+) -> ActionContext:
+    """Context of a logged-in employee acting on the portal outside any conversation.
+
+    Fail closed like ``build_action_context``: someone who is no longer an active employee gets
+    ``not_authenticated`` instead of a context, even when their cookie is still valid.
+    """
+    active = _active_employee(session, employee_id)
+    if active is None:
+        raise DomainError("not_authenticated", "Phiên đăng nhập không còn hiệu lực.")
+    employee, department_code = active
+    return ActionContext(
+        channel="portal",
+        actor_employee_id=employee.id,
+        authenticated_employee_id=employee.id,
+        identity_level="authenticated",
+        department_code=department_code,
+        role=employee.role,
+        policy_mode=policy_mode,
+        request_id=request_id,
+    )

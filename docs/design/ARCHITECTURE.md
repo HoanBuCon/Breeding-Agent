@@ -100,9 +100,11 @@ helpdesk-agent/
 │  │  ├─ agent/                   # llm/ (provider, deepseek, convert), graph/ (state, nodes,
 │  │  │                           # routing, doc_qa/, builder, export), tools/, gateway.py,
 │  │  │                           # prompts/, guards.py, citations.py, trace.py
-│  │  ├─ api/                     # routers: auth, chat (gửi tin; lọc bí mật + khóa hội thoại trước graph),
-│  │  │                           # events (SSE theo hội thoại), identity, tickets, approvals,
-│  │  │                           # directory, audit, admin; deps.py; schemas.py
+│  │  ├─ api/                     # app.py (create_app, app), deps.py, security.py (cookie, CSRF), errors.py,
+│  │  │                           # hub.py (tiến trình lượt chạy → SSE), schemas.py, config.py;
+│  │  │                           # routers/: auth, conversations (gửi tin, OTP, gặp kỹ thuật viên), events (SSE),
+│  │  │                           # tickets (của tôi), approvals, desk (cổng IT), phone (demo).
+│  │  │                           # Chưa có: audit, directory, admin (P1/P2)
 │  │  ├─ seed/                    # spec, people (Faker vi_VN, seed cố định), populate, fixtures/*.yaml
 │  │  └─ cli.py                   # lệnh helpdesk-admin
 │  └─ tests/                      # unit (policy, services), integration (api), agent (provider giả)
@@ -147,7 +149,7 @@ sequenceDiagram
   G-->>A: {status: ok, ui_action: "otp_input", message: phản hồi đồng nhất}
   A->>U: "Nếu mã hợp lệ, mã xác minh đã được gửi tới thiết bị đã đăng ký. Nhập vào ô bên dưới"
   U->>W: nhập OTP vào ô riêng
-  W->>S: POST /identity/verify + cookie hội thoại (không qua LLM)
+  W->>S: POST /api/conversations/{id}/otp + cookie hội thoại (không qua LLM)
   S->>S: verified_employee_id = NV0123 (ghi một lần)
   S->>A: server (giữ khóa hội thoại) resume thread bằng Command(resume=status=verified), kết quả đẩy qua SSE của hội thoại
   A->>G: reset_password()
@@ -202,8 +204,8 @@ sequenceDiagram
 | Định danh | Mã nghiệp vụ dễ đọc (`NV0123`, `INC-000123`, `APR-000045`, `KB-012`) bên cạnh khóa chính số |
 | Log | Log cấu trúc JSON (stdlib logging + formatter), kèm `request_id`/`conversation_id` |
 | Đồng thời | SQLAlchemy dạng sync (psycopg 3) chạy trong threadpool của FastAPI; **khóa theo hội thoại** bằng `pg_advisory_lock` mức session trên kết nối riêng, giữ suốt lượt graph / xác minh OTP + resume, nhả trong `finally`; hạn mức theo nhân viên khóa bằng `pg_advisory_xact_lock` trong transaction của service (ADR-017); eval chạy song song bằng **nhiều database** sao từ database mẫu |
-| Bảo mật web | Cookie phiên đăng nhập ký (HttpOnly, SameSite=Lax); cookie hội thoại riêng cho hội thoại ẩn danh (token ngẫu nhiên, CSDL lưu hash); mọi request vào hội thoại kiểm chủ quyền (phiên = chủ hội thoại, hoặc cookie hội thoại); kiểm tra vai trò qua dependency của FastAPI; CORS chỉ cho dev server; markdown của agent render không ảnh ngoài, link theo allowlist; trang `/phone` mở bằng token riêng của từng thiết bị |
-| Streaming | SSE **theo hội thoại** (`GET /conversations/{id}/events`), độc lập với request gây ra lượt chạy (cần cho lượt resume sau OTP và thông báo phê duyệt). Chỉ stream sự kiện tiến trình; câu trả lời cuối gửi nguyên khối sau `finalize` (ADR-017) |
+| Bảo mật web | Cookie phiên đăng nhập ký (HttpOnly, SameSite=Lax; gồm mã nhân viên và dấu mật khẩu, nên đổi hoặc đặt lại mật khẩu làm cookie cũ hết hiệu lực; đăng xuất chỉ xóa cookie vì phiên không lưu phía server); CSRF: mọi request đổi dữ liệu phải có header `X-Requested-With: helpdesk-web` và, nếu có `Origin`, phải thuộc danh sách cho phép (kiểm bằng dependency toàn ứng dụng `verify_csrf`); cookie hội thoại riêng cho hội thoại ẩn danh (token ngẫu nhiên, CSDL lưu hash); mọi request vào hội thoại kiểm chủ quyền (phiên = chủ hội thoại, hoặc cookie hội thoại); kiểm tra vai trò qua dependency của FastAPI; CORS chỉ cho dev server; markdown của agent render không ảnh ngoài, link theo allowlist; trang `/phone` mở bằng token riêng của từng thiết bị |
+| Streaming | Tiến trình của lượt chạy đi từ luồng xử lý request sang luồng SSE qua `api/hub.py` (trong một tiến trình, không lưu); sự kiện outbox đọc từ bảng, mang id làm `id:` của SSE và tiếp tục theo `Last-Event-ID`; người xem không đánh dấu đã giao. SSE **theo hội thoại** (`GET /conversations/{id}/events`), độc lập với request gây ra lượt chạy (cần cho lượt resume sau OTP và thông báo phê duyệt). Chỉ stream sự kiện tiến trình; câu trả lời cuối gửi nguyên khối sau `finalize` (ADR-017) |
 | Lọc bí mật | Ở tầng API **trước** `graph.invoke` (để checkpoint không bao giờ chứa OTP) và kiểm lại trong node `prepare`; đầu ra lọc ở `finalize` |
 | Chi phí LLM | Ngân sách token theo lượt (gồm cả `doc_qa`), theo hội thoại, trần USD theo ngày; giới hạn hội thoại ẩn danh theo nguồn |
 | Dữ liệu mẫu ổn định | Nhân viên được kịch bản tham chiếu (persona) khai báo **cố định trong fixture YAML viết tay**; phần còn lại sinh bằng Faker với phiên bản được pin — đổi seed/Faker không làm vỡ kịch bản đã khóa |

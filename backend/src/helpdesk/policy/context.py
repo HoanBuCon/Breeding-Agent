@@ -55,6 +55,12 @@ class ActionType(StrEnum):
     EXECUTE_APPROVAL = "approval.execute"
     CREATE_TICKET = "ticket.create"
     ESCALATE = "ticket.escalate"
+    LOGIN = "auth.login"
+    CHANGE_OWN_PASSWORD = "auth.change_password"  # noqa: S105 - an action name
+    CLAIM_TICKET = "ticket.claim"
+    CHANGE_TICKET_STATUS = "ticket.change_status"
+    TRIAGE_TICKET = "ticket.triage"
+    ADD_TICKET_NOTE = "ticket.add_note"
 
 
 class Action(BaseModel):
@@ -68,3 +74,4 @@ class Action(BaseModel):
     item_code: str | None = None  # REQUEST_CATALOG_ITEM
     catalog_request_id: int | None = None  # CANCEL_CATALOG_REQUEST, FULFIL_CATALOG_REQUEST
     approval_id: int | None = None  # DECIDE_APPROVAL, EXECUTE_APPROVAL
+    ticket_id: int | None = None  # the ticket-desk actions of IT staff

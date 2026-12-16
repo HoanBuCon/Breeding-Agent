@@ -16,6 +16,9 @@ dependencies = [
   "openai>=3.68,<4",
   "langgraph>=1.3,<1.4",
   "langgraph-checkpoint-postgres>=3.3,<3.4",
+  "fastapi>=0.168,<1",
+  "uvicorn>=0.57,<1",
+  "itsdangerous>=2.2",
 ]
 
 [project.scripts]
@@ -23,7 +26,7 @@ helpdesk-admin = "helpdesk.cli:app"
 helpdesk-eval = "helpdesk_eval.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=9.2", "ruff>=0.17", "pyright>=1.1.414", "import-linter>=2.17", "types-pyyaml"]
+dev = ["pytest>=9.2", "ruff>=0.17", "pyright>=1.1.414", "import-linter>=2.17", "types-pyyaml", "httpx>=0.29"]
 
 [build-system]
 requires = ["hatchling"]
@@ -67,9 +70,9 @@ include_external_packages = true
 root_packages = ["helpdesk", "helpdesk_eval"]
 
 [[tool.importlinter.contracts]]
-name = "Layers: cli > agent > seed > services > policy > models > core"
+name = "Layers: cli, api > agent > seed > services > policy > models > core"
 type = "layers"
-layers = ["helpdesk.cli", "helpdesk.agent", "helpdesk.seed", "helpdesk.services", "helpdesk.policy", "helpdesk.models", "helpdesk.core"]
+layers = ["helpdesk.cli | helpdesk.api", "helpdesk.agent", "helpdesk.seed", "helpdesk.services", "helpdesk.policy", "helpdesk.models", "helpdesk.core"]
 
 [[tool.importlinter.contracts]]
 name = "No LangChain packages (ADR-016)"

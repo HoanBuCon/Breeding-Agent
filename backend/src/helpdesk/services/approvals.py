@@ -24,12 +24,12 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock, local_iso
-from helpdesk.core.errors import DomainError
+from helpdesk.core.errors import DomainError, NotFoundError
 from helpdesk.models.enums import (
     ApprovalActionType,
     ApprovalStatus,
@@ -538,6 +538,39 @@ def _fail_execution(
     return ServiceResult(decision, _decision_data(approval, ticket))
 
 
+def _approver_view(
+    session: Session, approval: ApprovalRequest, ticket: Ticket, requester: Employee
+) -> dict[str, Any]:
+    return {
+        "approval_number": approval.number,
+        "ticket_number": ticket.number,
+        "requester_code": requester.code,
+        "requester_name": requester.full_name,
+        "requester_verification": ticket.requester_verification,
+        **action_for(approval).describe(session, approval),
+        "justification": approval.justification,
+        "created_at": local_iso(approval.created_at),
+        "expires_at": local_iso(approval.expires_at),
+    }
+
+
+def _pending_for_approver(approver_id: int):
+    return (
+        ApprovalRequest.approver_id == approver_id,
+        ApprovalRequest.status == ApprovalStatus.PENDING.value,
+    )
+
+
+def count_pending_for(session: Session, ctx: ActionContext) -> int:
+    """Number of requests waiting for the logged-in approver, for the navigation badge."""
+    approver_id = ctx.actor_employee_id
+    if approver_id is None:
+        return 0
+    return session.execute(
+        select(func.count()).select_from(ApprovalRequest).where(*_pending_for_approver(approver_id))
+    ).scalar_one()
+
+
 def list_pending_for(session: Session, ctx: ActionContext) -> list[dict[str, Any]]:
     """Requests waiting for the logged-in approver (portal), oldest first (FR-APR-02).
 
@@ -551,24 +584,43 @@ def list_pending_for(session: Session, ctx: ActionContext) -> list[dict[str, Any
         select(ApprovalRequest, Ticket, Employee)
         .join(Ticket, Ticket.id == ApprovalRequest.ticket_id)
         .join(Employee, Employee.id == ApprovalRequest.requester_id)
-        .where(
-            ApprovalRequest.approver_id == approver_id,
-            ApprovalRequest.status == ApprovalStatus.PENDING.value,
-        )
+        .where(*_pending_for_approver(approver_id))
         .order_by(ApprovalRequest.created_at, ApprovalRequest.id)
         .limit(MAX_LISTED_APPROVALS)
     ).all()
     return [
-        {
-            "approval_number": approval.number,
-            "ticket_number": ticket.number,
-            "requester_code": requester.code,
-            "requester_name": requester.full_name,
-            "requester_verification": ticket.requester_verification,
-            **action_for(approval).describe(session, approval),
-            "justification": approval.justification,
-            "created_at": local_iso(approval.created_at),
-            "expires_at": local_iso(approval.expires_at),
-        }
-        for approval, ticket, requester in rows
+        _approver_view(session, approval, ticket, requester) for approval, ticket, requester in rows
     ]
+
+
+def approval_id_by_number(session: Session, number: str) -> int | None:
+    return session.execute(
+        select(ApprovalRequest.id).where(ApprovalRequest.number == number)
+    ).scalar_one_or_none()
+
+
+def approval_detail(session: Session, ctx: ActionContext, number: str) -> dict[str, Any]:
+    """One request of the logged-in approver in any status; for anyone else it does not exist.
+
+    ``justification`` is the requester's own words; ``ticket_summary`` was written by the agent
+    and is not checked (FR-AGT-12), so the caller must label it.
+    """
+    row = session.execute(
+        select(ApprovalRequest, Ticket, Employee)
+        .join(Ticket, Ticket.id == ApprovalRequest.ticket_id)
+        .join(Employee, Employee.id == ApprovalRequest.requester_id)
+        .where(ApprovalRequest.number == number)
+    ).first()
+    if row is None or ctx.actor_employee_id != row[0].approver_id:
+        raise NotFoundError("approval_not_found", "Không tìm thấy yêu cầu phê duyệt.")
+    approval, ticket, requester = row
+    return {
+        **_approver_view(session, approval, ticket, requester),
+        "action_type": approval.action_type,
+        "status": approval.status,
+        "decision_note": approval.decision_note,
+        "decided_at": approval.decided_at,
+        "ticket_subject": ticket.subject,
+        "ticket_description": ticket.description,
+        "ticket_summary": ticket.agent_summary,
+    }
