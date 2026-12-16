@@ -18,3 +18,4 @@ Quy ước:
 | [HO-007](HO-007-api-fastapi.md) | REST API FastAPI: đăng nhập, hội thoại, SSE, ticket, phê duyệt, cổng IT, điện thoại mô phỏng | 2026-12-16 | M3 | Xong phần backend, chưa review |
 | [HO-008](HO-008-d2-probe.md) | Runner D2 (tiếp nhận) chế độ probe | 2026-12-16 | M2 | Xong một phần (chưa chạy LLM thật) |
 | [HO-009](HO-009-d3-truy-xuat.md) | Bộ kiểm tra D3 và đánh giá mức truy xuất | 2026-12-16 | M2 | Xong một phần |
+| [HO-010](HO-010-giao-dien-web.md) | Giao diện web React (cổng nhân viên, cổng IT); yêu cầu thiết kế ở `docs/design/UI_DESIGN.md` | 2026-12-17 | M3 | Xong bản đầu, đã review; chưa làm lại theo UI_DESIGN |

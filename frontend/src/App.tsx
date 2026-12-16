@@ -1,0 +1,30 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Layout } from "@/components/Layout";
+import { ApprovalPage, ApprovalsPage } from "@/features/approvals/ApprovalsPages";
+import { ChangePasswordPage } from "@/features/auth/ChangePasswordPage";
+import { LoginPage } from "@/features/auth/LoginPage";
+import { RequireIt, RequireUser } from "@/features/auth/session";
+import { ChatPage } from "@/features/chat/ChatPage";
+import { DeskQueuePage, DeskTicketPage } from "@/features/desk/DeskPages";
+import { PhonePage } from "@/features/phone/PhonePage";
+import { MyTicketPage, MyTicketsPage } from "@/features/tickets/TicketsPages";
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/phone/:token" element={<PhonePage />} />
+      <Route element={<Layout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/chat/:publicId?" element={<ChatPage />} />
+        <Route path="/change-password" element={<RequireUser><ChangePasswordPage /></RequireUser>} />
+        <Route path="/tickets" element={<RequireUser><MyTicketsPage /></RequireUser>} />
+        <Route path="/tickets/:number" element={<RequireUser><MyTicketPage /></RequireUser>} />
+        <Route path="/approvals" element={<RequireUser><ApprovalsPage /></RequireUser>} />
+        <Route path="/approvals/:number" element={<RequireUser><ApprovalPage /></RequireUser>} />
+        <Route path="/desk" element={<RequireUser><RequireIt><DeskQueuePage /></RequireIt></RequireUser>} />
+        <Route path="/desk/:number" element={<RequireUser><RequireIt><DeskTicketPage /></RequireIt></RequireUser>} />
+        <Route path="*" element={<Navigate to="/chat" replace />} />
+      </Route>
+    </Routes>
+  );
+}

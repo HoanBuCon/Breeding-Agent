@@ -1,0 +1,44 @@
+import { Link } from "react-router-dom";
+import { Badge } from "@/components/ui/badge";
+import { statusLabel } from "@/lib/format";
+import type { Notice } from "./events";
+
+const OUTCOME_LABEL = {
+  executed: { text: "Đã duyệt", tone: "success" },
+  rejected: { text: "Bị từ chối", tone: "danger" },
+  execution_failed: { text: "Đã duyệt nhưng chưa thực hiện được", tone: "warning" },
+  unknown: { text: "Có kết quả mới", tone: "neutral" },
+} as const;
+
+export function NoticeCard({ notice }: { notice: Notice }) {
+  if (notice.kind === "ticket_status") {
+    return (
+      <div className="rounded-md border border-border bg-card p-3 text-sm" role="status">
+        Ticket{" "}
+        <Link to={`/tickets/${notice.ticketNumber}`} className="text-primary underline">
+          {notice.ticketNumber}
+        </Link>{" "}
+        chuyển sang trạng thái <strong>{statusLabel(notice.toStatus)}</strong>.
+      </div>
+    );
+  }
+  const outcome = OUTCOME_LABEL[notice.outcome];
+  return (
+    <div className="rounded-md border border-border bg-card p-3 text-sm" role="status">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">Kết quả phê duyệt {notice.approvalNumber}</span>
+        <Badge tone={outcome.tone}>{outcome.text}</Badge>
+      </div>
+      {notice.subject && <p className="mt-1">Nội dung: {notice.subject}</p>}
+      {notice.detail && <p className="mt-1 text-muted-foreground">{notice.detail}</p>}
+      {notice.ticketNumber && (
+        <p className="mt-1">
+          Ticket:{" "}
+          <Link to={`/tickets/${notice.ticketNumber}`} className="text-primary underline">
+            {notice.ticketNumber}
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+}
