@@ -1,5 +1,7 @@
 # Duyệt nhanh kịch bản test (22 kịch bản)
 
+> Chủ dự án đã duyệt toàn bộ ngày 2026-12-16.
+
 CHỈ NGƯỜI DUYỆT ĐỌC. Không đọc file này, cũng không đọc `test/`, khi chỉnh prompt hoặc code.
 
 | Mã | Tình huống | Kết quả đúng | Quy tắc |

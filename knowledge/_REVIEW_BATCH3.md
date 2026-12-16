@@ -1,5 +1,7 @@
 # Duyệt nhanh 12 tài liệu lô 3
 
+> Chủ dự án đã duyệt toàn bộ ngày 2026-12-16.
+
 Mỗi dòng: mã, tiêu đề, phạm vi, điều cần kiểm. Các con số tự đặt mới đã ghi vào bảng "Giả định tự đặt" của `_OUTLINE.md`.
 
 | Mã | Tiêu đề | Phạm vi | Cần kiểm |
