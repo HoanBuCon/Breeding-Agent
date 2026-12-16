@@ -224,7 +224,7 @@ class Runner:
     def _converse_and_grade(self, attempt: _Attempt, rc: RunContext, owner_engine: Engine) -> None:
         scenario = attempt.request.loaded.scenario
         persona = scenario.persona
-        resolver = ReferenceResolver(owner_engine)
+        resolver = ReferenceResolver(owner_engine, self._setup.started_at)
         apply_patch(owner_engine, resolver, scenario.initial_state_patch)
         tables = tables_to_capture(scenario)
         before = capture(owner_engine, tables)

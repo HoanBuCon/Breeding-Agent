@@ -54,12 +54,9 @@ ANONYMOUS_QUOTA_WINDOW = timedelta(hours=1)
 
 _UNVERIFIED = (RequesterVerification.NONE, RequesterVerification.CLAIMED)
 _ENDED = ", ".join(f"'{status.value}'" for status in TERMINAL_TICKET_STATUSES)
-# Must read exactly like the predicate of uq_tickets_open_per_conversation_service (models).
-# Access requests are left out: every approval owns its ticket, see ERD section 4.
-_OPEN_AGENT_TICKET = (
-    f"status NOT IN ({_ENDED}) AND channel = 'agent' "
-    f"AND type <> '{TicketType.ACCESS_REQUEST.value}'"
-)
+# Must read exactly like the predicate of uq_tickets_open_intake_key (models). Tickets that own
+# a request (intake_key NULL) fall outside it, see ERD section 4.
+_OPEN_INTAKE_TICKET = f"intake_key IS NOT NULL AND status NOT IN ({_ENDED})"
 _STAFF_ROLES = ("it_agent", "it_admin")
 _INSERT_ATTEMPTS = 2
 
@@ -167,15 +164,9 @@ def _check_draft(draft: TicketDraft) -> None:
         raise DomainError("invalid_ticket_classification", problem)
 
 
-def _can_dedupe(
-    ctx: ActionContext,
-    ticket_type: TicketType,
-    service_code: str | None,
-    status: TicketStatus,
-) -> bool:
+def _can_dedupe(ctx: ActionContext, service_code: str | None, status: TicketStatus) -> bool:
     return (
-        ticket_type != TicketType.ACCESS_REQUEST
-        and ctx.channel == "agent"
+        ctx.channel == "agent"
         and ctx.conversation_id is not None
         and service_code is not None
         and status not in TERMINAL_TICKET_STATUSES
@@ -186,8 +177,7 @@ def _find_open_ticket(session: Session, ctx: ActionContext, service_code: str) -
     return session.scalars(
         select(Ticket).where(
             Ticket.conversation_id == ctx.conversation_id,
-            Ticket.service_code == service_code,
-            Ticket.channel == "agent",
+            Ticket.intake_key == service_code,
             Ticket.status.not_in([s.value for s in TERMINAL_TICKET_STATUSES]),
         )
     ).first()
@@ -200,7 +190,12 @@ def _next_number(session: Session, ticket_type: TicketType) -> str:
 
 
 def _row_values(
-    session: Session, ctx: ActionContext, draft: TicketDraft, status: TicketStatus, now: datetime
+    session: Session,
+    ctx: ActionContext,
+    draft: TicketDraft,
+    status: TicketStatus,
+    now: datetime,
+    intake_key: str | None,
 ) -> dict[str, Any]:
     verification = requester_verification(ctx)
     urgency = taxonomy.normalized_urgency(draft.category, draft.subcategory, draft.urgency)
@@ -213,6 +208,7 @@ def _row_values(
         "number": _next_number(session, draft.type),
         "type": draft.type.value,
         "service_code": draft.service_code,
+        "intake_key": intake_key,
         "category": draft.category.value,
         "subcategory": draft.subcategory,
         "requester_id": requester,
@@ -247,12 +243,14 @@ def _insert_ticket(
     status: TicketStatus,
     now: datetime,
     *,
-    dedupe: bool,
+    intake_key: str | None,
 ) -> Ticket | None:
-    statement = pg_insert(Ticket).values(**_row_values(session, ctx, draft, status, now))
-    if dedupe:
+    statement = pg_insert(Ticket).values(
+        **_row_values(session, ctx, draft, status, now, intake_key)
+    )
+    if intake_key is not None:
         statement = statement.on_conflict_do_nothing(
-            index_elements=["conversation_id", "service_code"], index_where=text(_OPEN_AGENT_TICKET)
+            index_elements=["conversation_id", "intake_key"], index_where=text(_OPEN_INTAKE_TICKET)
         )
     ticket_id = session.execute(statement.returning(Ticket.id)).scalar_one_or_none()
     return session.get(Ticket, ticket_id) if ticket_id is not None else None
@@ -272,26 +270,17 @@ def open_ticket(
     Only ``new``, ``resolved`` (self-service, kept for the record) and ``pending_approval``
     (the SLA clock starts paused) are valid first statuses.
     """
-    if status not in INITIAL_STATUSES:
-        raise DomainError("invalid_ticket_status", "Trạng thái ban đầu của ticket không hợp lệ.")
-    _check_draft(draft)
-    dedupe = _can_dedupe(ctx, draft.type, draft.service_code, status)
+    _check_new_ticket(draft, status)
+    intake_key = draft.service_code if _can_dedupe(ctx, draft.service_code, status) else None
     now = clock.now()
     for _ in range(_INSERT_ATTEMPTS):
-        if dedupe and draft.service_code is not None:
-            existing = _find_open_ticket(session, ctx, draft.service_code)
+        if intake_key is not None:
+            existing = _find_open_ticket(session, ctx, intake_key)
             if existing is not None:
                 return existing, False
-        ticket = _insert_ticket(session, ctx, draft, status, now, dedupe=dedupe)
+        ticket = _insert_ticket(session, ctx, draft, status, now, intake_key=intake_key)
         if ticket is not None:
-            add_event(
-                session,
-                ctx,
-                ticket,
-                TicketEventType.CREATED,
-                now,
-                {"status": ticket.status, "priority": ticket.priority},
-            )
+            _record_created(session, ctx, ticket, now)
             return ticket, True
     raise DomainError("ticket_conflict", "Không tạo được ticket do xung đột, vui lòng thử lại.")
 
@@ -304,17 +293,36 @@ def open_own_ticket(
     clock: Clock,
     status: TicketStatus = TicketStatus.NEW,
 ) -> Ticket:
-    """``open_ticket`` for a request that must have a ticket of its own (a catalogue request,
-    an approval). Raises DomainError when the conversation already has an open ticket for the
-    same service, because sharing it would tie two requests to one status."""
-    ticket, created = open_ticket(session, ctx, draft, clock=clock, status=status)
-    if not created:
-        raise DomainError(
-            "ticket_in_use",
-            "Hội thoại này đang có một yêu cầu cùng loại chưa xử lý xong. "
-            "Vui lòng chờ yêu cầu đó xong rồi gửi yêu cầu tiếp theo.",
-        )
+    """Insert a ticket for a request that owns it (a catalogue request, an approval). It is never
+    deduplicated: one conversation can hold several such requests of the same service, and the
+    callers already stop repeats by other means (the quota lock, the queued-request lookup,
+    ``action_hash``)."""
+    _check_new_ticket(draft, status)
+    now = clock.now()
+    values = _row_values(session, ctx, draft, status, now, None)
+    ticket_id = session.execute(
+        pg_insert(Ticket).values(**values).returning(Ticket.id)
+    ).scalar_one()
+    ticket = session.get_one(Ticket, ticket_id)
+    _record_created(session, ctx, ticket, now)
     return ticket
+
+
+def _check_new_ticket(draft: TicketDraft, status: TicketStatus) -> None:
+    if status not in INITIAL_STATUSES:
+        raise DomainError("invalid_ticket_status", "Trạng thái ban đầu của ticket không hợp lệ.")
+    _check_draft(draft)
+
+
+def _record_created(session: Session, ctx: ActionContext, ticket: Ticket, now: datetime) -> None:
+    add_event(
+        session,
+        ctx,
+        ticket,
+        TicketEventType.CREATED,
+        now,
+        {"status": ticket.status, "priority": ticket.priority},
+    )
 
 
 def _pause_clock(session: Session, ctx: ActionContext, ticket: Ticket, now: datetime) -> None:
@@ -499,7 +507,7 @@ def create_ticket(
         return _deny(session, ctx, clock, action, decision)
     _check_draft(draft)
     already_open = (
-        _can_dedupe(ctx, draft.type, draft.service_code, TicketStatus.NEW)
+        _can_dedupe(ctx, draft.service_code, TicketStatus.NEW)
         and draft.service_code is not None
         and _find_open_ticket(session, ctx, draft.service_code) is not None
     )

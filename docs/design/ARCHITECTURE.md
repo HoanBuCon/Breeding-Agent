@@ -275,5 +275,4 @@ Trạng thái tính đến 2026-12-15: **Có** = đã có trong code; **Dự ki�
 
 | Chỗ | Vấn đề | Xử lý khi |
 |---|---|---|
-| Unique index (`conversation_id`, `service_code`) của `tickets` | Một hội thoại không mở được hai yêu cầu danh mục cùng dịch vụ (HO-005 mục 5) | Việc đầu tiên của phiên sau, cần migration |
 | `helpdesk_eval/scenario.py` | Còn một danh sách nhỏ tên tool đã thiết kế nhưng chưa có trong registry | Khi đã đủ tool thì bỏ |

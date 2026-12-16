@@ -185,8 +185,6 @@ def create_request(
     A live (pending or approved) request for the same action and beneficiary is returned instead
     of a new one, also when two callers race: the unique index on ``action_hash`` decides and the
     loser's ticket is rolled back with its savepoint. The caller holds the requester's quota lock.
-    Raises DomainError when the conversation already has an open ticket for the same service
-    (``tickets.open_own_ticket``).
     """
     if decision.approver_id is None:
         raise DomainError("no_approver", "Chưa xác định được người duyệt cho yêu cầu này.")

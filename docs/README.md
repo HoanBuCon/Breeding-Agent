@@ -13,9 +13,13 @@
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
 | [decisions/](decisions/) | ADR-001..018: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.3 — Đề xuất, chờ duyệt** (2026-12-15).
+Trạng thái chung: **v0.5.4 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
+
+### v0.5.4 — 2026-12-16
+- ERD: cột `tickets.intake_key`; khóa tự nhiên của ticket đổi từ (`conversation_id`, `service_code`) sang (`conversation_id`, `intake_key`) để một hội thoại xin được nhiều món danh mục cùng dịch vụ. AGENT_AND_POLICY và ADR-017 mục 2 đổi tên khóa theo, không đổi quyết định. ARCHITECTURE §9.3 bỏ dòng hạn chế này.
+- Kịch bản: `initial_state_patch` nhận thời điểm tương đối `$now±N(m|h|d)`. Thêm `SV01-c-02`.
 
 ### v0.5.3 — 2026-12-15
 Khớp tài liệu với code của mốc M2; không đổi phạm vi.

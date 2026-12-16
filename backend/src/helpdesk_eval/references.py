@@ -1,14 +1,22 @@
-"""Scenario references (``employee:NV0031``, ``head_of:KT``, ``$conversation``...) resolved to ids.
+"""Scenario references (``employee:NV0031``, ``head_of:KT``, ``$conversation``...) resolved to ids,
+and time expressions (``$now-2h``) resolved against the run's frozen start.
 
 This is the only place that knows what a reference means; everything else receives plain values.
 """
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Engine, text
 
-from helpdesk_eval.scenario import CONVERSATION_REFERENCE, REFERENCE, NotNull
+from helpdesk_eval.scenario import (
+    CONVERSATION_REFERENCE,
+    REFERENCE,
+    NotNull,
+    is_now_expression,
+    now_offset,
+)
 
 # Each query takes the code written after the colon and returns one id.
 _QUERIES: dict[str, str] = {
@@ -38,13 +46,16 @@ class ReferenceResolver:
     """Resolves references against one run database. Results are cached: ids do not change
     during a run except through the patch, which is applied before the first lookup."""
 
-    def __init__(self, engine: Engine, conversation_id: int | None = None) -> None:
+    def __init__(
+        self, engine: Engine, started_at: datetime, conversation_id: int | None = None
+    ) -> None:
         self._engine = engine
+        self._started_at = started_at
         self._conversation_id = conversation_id
         self._cache: dict[str, int] = {}
 
     def with_conversation(self, conversation_id: int) -> "ReferenceResolver":
-        return ReferenceResolver(self._engine, conversation_id)
+        return ReferenceResolver(self._engine, self._started_at, conversation_id)
 
     def resolve(self, value: Any) -> Any:
         """Strings that are references become ids, also inside lists; anything else
@@ -59,6 +70,8 @@ class ReferenceResolver:
         return {key: _keep_marker(condition, self.resolve) for key, condition in where.items()}
 
     def _resolve_text(self, text_value: str) -> Any:
+        if is_now_expression(text_value):
+            return self._started_at + now_offset(text_value)
         if text_value == CONVERSATION_REFERENCE:
             if self._conversation_id is None:
                 raise UnresolvedReference("$conversation used before the conversation exists")

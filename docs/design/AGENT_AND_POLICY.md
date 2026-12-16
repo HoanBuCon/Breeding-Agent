@@ -241,7 +241,7 @@ finalize ──(xong)───────────────────�
 
 **Idempotency hai lớp (ADR-017):**
 1. *Kỹ thuật*: khóa (`conversation_id`, `tool_call_id`). Gateway INSERT dòng `tool_invocations` (`state=started`) rồi chạy service **trong cùng transaction**, cập nhật `state=done` + kết quả trước commit. Chạy lại gặp `done` → trả kết quả đã lưu.
-2. *Nghiệp vụ* (khi chạy lại node `agent` sinh `tool_call_id` mới): mỗi tool ghi có khóa tự nhiên — reset/unlock: một lần mỗi (`conversation_id`, `verified_employee_id`); request_access/catalog: `action_hash` có người thụ hưởng (với `request_access` do chính service nhận ra yêu cầu đang chờ hoặc đã có quyền, không lưu khóa ở `tool_invocations` để xin lại sau khi bị từ chối vẫn được); create_ticket/escalate: một ticket đang mở mỗi (`conversation_id`, `service_code`). Trùng → `status=already_done` + kết quả cũ.
+2. *Nghiệp vụ* (khi chạy lại node `agent` sinh `tool_call_id` mới): mỗi tool ghi có khóa tự nhiên — reset/unlock: một lần mỗi (`conversation_id`, `verified_employee_id`); request_access/catalog: `action_hash` có người thụ hưởng (với `request_access` do chính service nhận ra yêu cầu đang chờ hoặc đã có quyền, không lưu khóa ở `tool_invocations` để xin lại sau khi bị từ chối vẫn được); create_ticket/escalate: một ticket đang mở mỗi (`conversation_id`, `intake_key`), với `intake_key` là `service_code` của ticket mở qua đường chống trùng. Trùng → `status=already_done` + kết quả cũ.
 
 **Bất biến tool call khép kín:** trước mỗi lần gọi LLM, mọi message assistant có `tool_calls` đều đã có đủ `ToolMessage` (kiểm bằng assert trong `agent` + test routing cho các nhánh ngân sách, OTP, lỗi).
 

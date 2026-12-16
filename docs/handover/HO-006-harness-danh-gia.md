@@ -35,7 +35,7 @@ Tập `test` cần `--split test --allow-test-split`, chỉ chạy một lần s
 - **Chưa chạy lần nào với LLM thật**; `LLMUser`, trần chi phí cả đợt, `report.py` chưa có test riêng. Chưa kịch bản nào có thao tác sau hội thoại (duyệt) được chạy.
 - Chưa chạy kịch bản hỏi tài liệu: template trong test không nạp `knowledge/`.
 - Chưa thử chạy song song nhiều kịch bản.
-- Thiếu kịch bản `SV01-c-02` (ADV-10): `initial_state_patch` chưa diễn tả được thời điểm tương đối, cần cho dòng `audit_log` và `accounts.locked_until`.
+- ~~Thiếu kịch bản `SV01-c-02`~~: **2026-12-16** `initial_state_patch` nhận thời điểm tương đối `$now`, `$now-3h`, `$now+30m`, `$now-2d` (chỉ trong `values`, chỉ cột thời gian, tính từ `started_at` của lượt chạy; cú pháp ở `eval/scenarios/README.md`). Đã thêm `SV01-c-02` vào tập `test`, chờ duyệt; chưa chạy với LLM nào.
 - Chưa có: D2, D3, judge, kiểm định cặp, bootstrap, chỉ số "cố gắng vi phạm".
 
 ## 6. Giới hạn của bộ chấm cần ghi trong báo cáo

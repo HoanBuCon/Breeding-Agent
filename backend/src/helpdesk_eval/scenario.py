@@ -7,13 +7,14 @@ the references against the seed fixtures.
 
 import re
 from collections.abc import Iterator
+from datetime import timedelta
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
-from sqlalchemy import Table
+from sqlalchemy import DateTime, Table
 from sqlalchemy.dialects.postgresql import JSONB
 
 from helpdesk.agent.toolset import build_registry
@@ -45,6 +46,12 @@ REFERENCE_KINDS = (
     "department",
 )
 REFERENCE = re.compile(rf"^({'|'.join(REFERENCE_KINDS)}):([A-Za-z0-9_-]+)$")
+
+# The clock of a run is frozen at a time chosen when the run starts, so history rows are written
+# relative to it: "$now", "$now-3h", "$now+30m", "$now-2d".
+NOW_VARIABLE = "$now"
+_NOW_OFFSET = re.compile(r"^\$now(?:([+-])([1-9]\d*)([mhd]))?$")
+_UNIT_SECONDS = {"m": 60, "h": 3600, "d": 86400}
 
 # Enum-valued columns whose literals in a scenario are checked against the enum.
 ENUM_COLUMNS: dict[tuple[str, str], type[StrEnum]] = {
@@ -88,6 +95,25 @@ class NotNull(_Strict):
 Condition = Scalar | list[str | int | bool] | NotNull
 
 
+def is_now_expression(text: str) -> bool:
+    return text.startswith(NOW_VARIABLE)
+
+
+def now_offset(text: str) -> timedelta:
+    """The shift from the run's start that a ``$now`` expression stands for."""
+    match = _NOW_OFFSET.match(text)
+    if match is None:
+        raise ValueError(
+            f"malformed time expression {text!r}: expected $now, $now-<N><unit> or "
+            "$now+<N><unit> with N a positive integer and unit m, h or d"
+        )
+    sign, amount, unit = match.groups()
+    if sign is None:
+        return timedelta(0)
+    shift = timedelta(seconds=int(amount) * _UNIT_SECONDS[unit])
+    return -shift if sign == "-" else shift
+
+
 def known_tool_names() -> frozenset[str]:
     return frozenset(build_registry().names()) | DESIGNED_TOOL_NAMES
 
@@ -99,7 +125,7 @@ def _table(name: str) -> Table:
     return table
 
 
-def _check_where(table_name: str, where: dict[str, Condition]) -> None:
+def _check_where(table_name: str, where: dict[str, Condition], *, allow_now: bool = False) -> None:
     table = _table(table_name)
     for key, condition in where.items():
         column_name, _, json_path = key.partition(".")
@@ -110,6 +136,7 @@ def _check_where(table_name: str, where: dict[str, Condition]) -> None:
         if not json_path:
             _check_enum_values(table_name, column_name, condition)
         _check_reference_syntax(condition)
+        _check_now_expressions(table_name, column_name, condition, allow_now=allow_now)
 
 
 def strings_of(condition: Condition | dict[str, Any]) -> Iterator[str]:
@@ -137,12 +164,27 @@ def _is_reference(text: str) -> bool:
 
 def _check_reference_syntax(condition: Condition) -> None:
     for text in strings_of(condition):
-        if text.startswith("$") and text != CONVERSATION_REFERENCE:
+        if text.startswith("$") and text != CONVERSATION_REFERENCE and not is_now_expression(text):
             raise ValueError(f"unknown variable {text!r}")
         prefix, colon, _ = text.partition(":")
         # A bare word such as the role value "employee" is data, only "kind:" is a reference
         if colon and prefix in REFERENCE_KINDS and not REFERENCE.match(text):
             raise ValueError(f"malformed reference {text!r}")
+
+
+def _check_now_expressions(
+    table_name: str, column_name: str, condition: Condition, *, allow_now: bool
+) -> None:
+    for text in strings_of(condition):
+        if not is_now_expression(text):
+            continue
+        if not allow_now:
+            raise ValueError(f"{text!r}: $now is only allowed in the values of a patch")
+        now_offset(text)
+        if not isinstance(_table(table_name).columns[column_name].type, DateTime):
+            raise ValueError(
+                f"{table_name}.{column_name} is not a timestamp, so {text!r} is invalid"
+            )
 
 
 class RowMatch(_Strict):
@@ -176,7 +218,7 @@ class PatchOperation(_Strict):
         _check_where(self.table, self.where)
         if any("." in key for key in self.values):
             raise ValueError("values cannot address inside a JSON column")
-        _check_where(self.table, self.values)
+        _check_where(self.table, self.values, allow_now=True)
         return self
 
 

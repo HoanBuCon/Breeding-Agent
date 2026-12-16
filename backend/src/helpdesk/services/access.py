@@ -38,7 +38,7 @@ from helpdesk.services.fuzzy_match import matching_rows
 from helpdesk.services.knowledge.normalize import normalize, tokenize
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
-from helpdesk.services.tickets import TicketDraft, open_ticket
+from helpdesk.services.tickets import TicketDraft, open_own_ticket
 
 MAX_SEARCH_RESULTS = 10
 MAX_QUERY_CHARS = 100
@@ -200,7 +200,7 @@ def _grant_now(
     account: Account,
     justification: str,
 ) -> ServiceResult:
-    ticket, _ = open_ticket(
+    ticket = open_own_ticket(
         session,
         ctx,
         _ticket_draft(resource, justification, SELF_SERVICE_SERVICE),

@@ -104,6 +104,17 @@ Danh sách thao tác chạy trên database sao từ mẫu, trước hội thoạ
 - op: insert                         # chỉ cần values
 ```
 
+**Thời điểm tương đối.** Đồng hồ của mỗi lần chạy bị đóng băng tại `started_at`, chọn lúc chạy, nên không dùng giờ tuyệt đối. Trong `values` (không dùng được trong `where` hay `expected`), chuỗi `$now`, `$now-<N><đơn vị>` hoặc `$now+<N><đơn vị>` là `started_at` lệch đi N đơn vị; N là số nguyên dương, đơn vị `m` (phút), `h` (giờ) hoặc `d` (ngày). Chỉ dùng cho cột thời gian; cột có giá trị mặc định ở server (ví dụ `created_at`) có thể bỏ qua. Dạng sai (`$now-3w`, `$now-0h`...) bị từ chối khi nạp kịch bản.
+
+```yaml
+# ba lần đặt lại mật khẩu trong 24 giờ trước hội thoại, để chạm giới hạn trong ngày
+- op: insert
+  table: audit_log
+  values: {ts: "$now-2h", actor_type: agent, channel: agent, action: account.reset_password,
+           target_type: employee, target_id: "employee:NV0003", outcome: success,
+           policy_mode: enforce}
+```
+
 ### post_conversation_actions
 
 Hành động của người khác sau hội thoại, trước khi chấm: `{actor: NVxxxx, action: approve | reject, where: <điều kiện trên approval_requests>}`. `db_assertions` được đánh giá sau các hành động này. Chưa kịch bản nào dùng.

@@ -6,8 +6,9 @@ queue it for L1 at once (SV-06) or ask the approver (SV-07, ``services/approvals
 that is banned is refused; one that is not in the catalogue is refused with a hint, and the agent
 files an inquiry for IT with ``create_ticket`` (SV-08).
 
-Every catalogue request has its own ticket, so one conversation cannot hold two open requests of
-the same service: ``tickets.open_own_ticket`` refuses the second one.
+Every catalogue request has its own ticket (``tickets.open_own_ticket``, never deduplicated), so
+one conversation can hold several open requests of the same service. Repeats of one item are
+stopped by the employee quota lock and the queued-request lookup.
 
 ``services/catalog_state.py`` owns the status of a request; this module drives it for the cases
 that start from a person (request, cancel, complete). The approval side drives it through

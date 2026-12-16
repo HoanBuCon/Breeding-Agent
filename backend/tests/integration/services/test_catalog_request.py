@@ -231,17 +231,45 @@ def test_the_limit_is_per_person(setup, owner_session, session, frozen_clock):
     assert result.data["result"] == "queued"
 
 
-def test_a_second_open_request_of_the_same_service_in_one_conversation_is_refused(
+def test_two_queued_items_of_the_same_service_in_one_conversation_get_a_ticket_each(
+    setup, session, frozen_clock
+):
+    world, conversation = setup
+
+    first = ask(session, frozen_clock, world, conversation, "SW-FREE")
+    second = ask(session, frozen_clock, world, conversation, "HW-HEADSET")
+
+    assert (first.data["result"], second.data["result"]) == ("queued", "queued")
+    assert first.data["ticket_number"] != second.data["ticket_number"]
+    assert len(catalog_requests_of(session)) == 2 and len(all_tickets(session)) == 2
+    assert {t.service_code for t in all_tickets(session)} == {"SV-06"}
+
+
+def test_two_items_needing_approval_in_one_conversation_get_an_approval_each(
+    setup, session, frozen_clock
+):
+    world, conversation = setup
+
+    first = ask(session, frozen_clock, world, conversation, "SW-PAID")
+    second = ask(session, frozen_clock, world, conversation, "SW-PAID-2")
+
+    assert (first.data["result"], second.data["result"]) == ("pending_approval", "pending_approval")
+    assert first.data["approval_number"] != second.data["approval_number"]
+    assert len(approvals_of(session)) == 2 and len(all_tickets(session)) == 2
+    assert {t.service_code for t in all_tickets(session)} == {"SV-07"}
+
+
+def test_asking_again_for_one_of_two_queued_items_does_not_add_a_ticket(
     setup, session, frozen_clock
 ):
     world, conversation = setup
     ask(session, frozen_clock, world, conversation, "SW-FREE")
+    ask(session, frozen_clock, world, conversation, "HW-HEADSET")
 
-    with pytest.raises(DomainError) as error:
-        ask(session, frozen_clock, world, conversation, "HW-HEADSET")
+    again = ask(session, frozen_clock, world, conversation, "SW-FREE")
 
-    assert error.value.code == "ticket_in_use"
-    assert len(catalog_requests_of(session)) == 1 and len(all_tickets(session)) == 1
+    assert again.data["result"] == "already_queued"
+    assert len(catalog_requests_of(session)) == 2 and len(all_tickets(session)) == 2
 
 
 def test_a_disabled_account_cannot_request(setup, owner_session, session, frozen_clock):

@@ -70,24 +70,23 @@ class Ticket(IdMixin, Base):
         Index("ix_tickets_queue", "status", "priority", "assigned_group"),
         Index("ix_tickets_requester_created", "requester_id", "created_at"),
         Index("ix_tickets_parent", "parent_ticket_id"),
-        # Natural idempotency key of agent-created tickets (ADR-017 item 2). Access requests are
-        # left out: one conversation can ask for several resources, each approval has its own
-        # ticket and is kept unique by its action_hash instead.
+        # Natural idempotency key of tickets opened through the deduplicating path (ADR-017 item 2).
+        # Tickets that own a request (catalogue, approval) keep intake_key NULL and stay outside.
         Index(
-            "uq_tickets_open_per_conversation_service",
+            "uq_tickets_open_intake_key",
             "conversation_id",
-            "service_code",
+            "intake_key",
             unique=True,
-            postgresql_where=text(
-                f"status NOT IN ({_ENDED}) AND channel = 'agent' "
-                f"AND type <> '{TicketType.ACCESS_REQUEST.value}'"
-            ),
+            postgresql_where=text(f"intake_key IS NOT NULL AND status NOT IN ({_ENDED})"),
         ),
     )
 
     number: Mapped[str] = mapped_column(unique=True)
     type: Mapped[str]
     service_code: Mapped[str | None]
+    # service_code of a deduplicated ticket (agent channel, one open per conversation and service);
+    # NULL when the ticket owns a request or is never deduplicated.
+    intake_key: Mapped[str | None]
     category: Mapped[str]
     # Validity of the (category, subcategory) pair is enforced by the ticket service (SRS 3.2.1).
     subcategory: Mapped[str]

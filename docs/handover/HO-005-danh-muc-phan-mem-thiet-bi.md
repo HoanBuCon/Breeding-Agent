@@ -36,10 +36,17 @@ Graph, các node, gateway và `policy/engine.py` **không** phải sửa cho ngh
 Kiểm chứng: `uv run pytest` toàn repo `1860 passed, 1 skipped, 2 deselected` (gồm test đua hai lần duyệt, hai lần thực thi, yêu cầu song song); ruff, pyright, lint-imports sạch; chưa chạy trên CI. Chạy thật với DeepSeek 4 hội thoại: xin Photoshop rồi được duyệt (2 lần), xin chuột và tai nghe, TeamViewer bị từ chối và Figma thành ticket INQ. Mỗi hội thoại dưới 0,003 USD.
 
 ## 5. Chưa làm, hạn chế
-- **Một hội thoại chỉ mở được một yêu cầu SV-06 và một yêu cầu SV-07 cùng lúc.** Xin chuột và tai nghe thì món thứ hai bị từ chối (`ticket_in_use`). Nguyên nhân: unique index (`conversation_id`, `service_code`) của `tickets`. Cách sửa đề xuất: loại các ticket này khỏi index như đã làm với `access_request` (cần migration, sửa ERD và test); việc chống trùng đã có khóa nhân viên và `_queued_request`, `action_hash`.
+- ~~Một hội thoại chỉ mở được một yêu cầu SV-06 và một yêu cầu SV-07 cùng lúc~~. **Đã sửa 2026-12-16**, xem mục 7.
 - `record_intake` ghi SV-06 cho Photoshop (đúng là SV-07) vì agent phân loại trước khi đọc chính sách của món. Ảnh hưởng điểm tiếp nhận (D2); xem lại khi chỉnh prompt trên tập `dev`.
 - `cancel_request`, `complete_request` mới có service và test; chờ API và cổng IT gọi.
 - Chưa có kịch bản đánh giá cho SV-06..08.
 
 ## 6. Bước tiếp theo
-Sửa hạn chế đầu tiên ở mục 5, rồi viết kịch bản SV-06..08 (không sửa vòng chạy hay bộ chấm, theo NFR-EXT-03).
+Viết kịch bản SV-06..08 (không sửa vòng chạy hay bộ chấm, theo NFR-EXT-03).
+
+## 7. Bổ sung 2026-12-16: nhiều yêu cầu danh mục trong một hội thoại
+- Cột mới `tickets.intake_key`: bằng `service_code` khi ticket mở qua đường chống trùng (`tickets.open_ticket`, dùng cho `create_ticket`/`escalate_to_human`), NULL với ticket thuộc một yêu cầu riêng (`tickets.open_own_ticket`: danh mục, phê duyệt, xin quyền). Unique index đổi thành `uq_tickets_open_intake_key` trên (`conversation_id`, `intake_key`) WHERE `intake_key` IS NOT NULL và ticket chưa kết thúc. Index không còn phân biệt theo loại ticket (ADR-018).
+- `open_own_ticket` không gộp trùng nữa, lỗi `ticket_in_use` bị bỏ. Xin lặp lại một món vẫn bị chặn bởi khóa nhân viên, `_queued_request` và `action_hash`. `services/access.py` chuyển sang `open_own_ticket`.
+- Chưa có hệ thống migration (ADR-015 mục 9): CSDL dựng lại từ model, nên database cũ phải `reset-db`.
+- File lõi phải sửa: `models/itsm.py`, `services/tickets.py`, `services/access.py` (đổi hàm gọi); ERD, AGENT_AND_POLICY, ADR-017 (tên khóa tự nhiên), ARCHITECTURE §9.3 (bỏ dòng hạn chế).
+- Test: hai món SV-06 và hai món SV-07 trong một hội thoại ra hai ticket; xin lại món đang chờ trả `already_queued`; `open_own_ticket` không gộp trùng; ràng buộc index trên CSDL thật.

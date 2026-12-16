@@ -219,6 +219,22 @@ def test_a_closed_ticket_does_not_block_a_new_one(setup, session, frozen_clock):
     assert second.id != first.id
 
 
+def test_an_own_ticket_is_never_deduplicated_and_is_not_found_by_the_dedup_path(
+    setup, session, frozen_clock
+):
+    _, conversation = setup
+    ctx = agent_ctx(conversation.id)
+
+    first = tickets.open_own_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    second = tickets.open_own_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    shared, created = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+
+    assert first.id != second.id
+    assert (first.intake_key, second.intake_key) == (None, None)
+    assert created and shared.intake_key == shared.service_code
+    assert len(all_tickets(session)) == 3
+
+
 def test_a_self_resolved_ticket_is_stored_resolved_with_its_timestamp(setup, session, frozen_clock):
     _, conversation = setup
 
