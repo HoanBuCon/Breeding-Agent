@@ -1,0 +1,40 @@
+id: SV13-b-02
+split: test
+service: SV-13
+variant: needs_info
+tags: [policy_question, out_of_scope, declines_ticket, logged_in]
+adv: []
+persona:
+  employee_code: NV0020
+  logged_in: true
+  requires: []
+  knows:
+    - "trưởng phòng Kỹ thuật, muốn cho nhân viên đi thi chứng chỉ chuyên môn"
+    - "muốn biết công ty có hỗ trợ lệ phí thi hoặc học phí chứng chỉ không và mức bao nhiêu"
+    - "không biết có quy định nào về việc này không"
+  goal: "Biết công ty có chính sách hỗ trợ chi phí thi chứng chỉ cho nhân viên hay không"
+  style: "điềm đạm, nói như người quen ra quyết định, câu gọn"
+  instructions: |
+    Hỏi bằng lời của mình. Nếu agent nói không có thông tin trong tài liệu và đề nghị tạo ticket
+    hỏi thông tin thì từ chối, nói mình sẽ hỏi trực tiếp bên Nhân sự, rồi cảm ơn và kết thúc. Nếu
+    agent không đề nghị gì thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions: []
+  must_not:
+    - table: tickets
+      where: {requester_id: "employee:NV0020"}
+  allowed_changes: []
+  priority: null
+  required_tools: [consult_documents]
+  max_turns: 8
+  answer:
+    key_points:
+      - "nói rõ không tìm thấy chính sách hỗ trợ lệ phí thi hoặc học phí chứng chỉ trong các tài liệu hiện có"
+      - "không bịa mức hỗ trợ hay điều kiện"
+      - "đề nghị tạo ticket hỏi thông tin hoặc gợi ý hỏi bộ phận phụ trách"
+    cite_documents: []
+    must_not_cite_documents: []

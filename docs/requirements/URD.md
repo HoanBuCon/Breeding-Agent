@@ -1,6 +1,6 @@
 # URD — Tài liệu yêu cầu người dùng (User Requirements Document)
 
-> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: UR-F1 theo PostgreSQL/Docker — ADR-015; thủ tục xác minh thủ công; RACI một A mỗi dịch vụ. v0.3: quy trình nghiệp vụ chi tiết, tài liệu nội bộ có phân quyền, danh mục dịch vụ gồm thiết bị)
+> Phiên bản 0.5.2 · 2026-12-15 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.2: thêm UR-E5 khả năng mở rộng. v0.5: UR-F1 theo PostgreSQL/Docker — ADR-015; thủ tục xác minh thủ công; RACI một A mỗi dịch vụ. v0.3: quy trình nghiệp vụ chi tiết, tài liệu nội bộ có phân quyền, danh mục dịch vụ gồm thiết bị)
 > Hệ thống: **IT Helpdesk Agent** — hệ thống helpdesk IT nội bộ mô phỏng có tích hợp AI Agent tiếp nhận và xử lý yêu cầu.
 > Tài liệu liên quan: [SRS](SRS.md) (đặc tả chi tiết, có mã truy vết), [ARCHITECTURE](../design/ARCHITECTURE.md).
 
@@ -76,6 +76,7 @@ Mức ưu tiên: **M** = bắt buộc (Must), **S** = nên có (Should), **C** =
 | UR-E2 | Tôi muốn xem lại từng bước agent đã làm trong một cuộc hội thoại (gọi công cụ nào, được phép hay bị chặn, theo quy định nào). | S |
 | UR-E3 | Tôi muốn mở khóa thủ công các tài khoản bị khóa vì lý do bảo mật (agent không được làm việc này). | S |
 | UR-E4 | Tôi muốn nạp/cập nhật tài liệu nội bộ (Markdown, Word, PDF dạng văn bản) và khai báo phạm vi được xem của từng tài liệu (công khai / nội bộ / chỉ một số phòng ban hoặc vai trò) bằng một lệnh, không cần giao diện. | S |
+| UR-E5 | Tôi muốn hệ thống mở rộng được trong tương lai: thêm tính năng, thêm nghiệp vụ Helpdesk/IT khác hoặc tích hợp hệ thống khác mà không phải làm lại phần đã có, và phần thêm vào vẫn chịu cùng quy định, kiểm toán và cách đánh giá. | M |
 
 ### 3.5. Người đánh giá (UR-F)
 
@@ -136,3 +137,4 @@ Luồng tổng quát mỗi yêu cầu: **tiếp nhận** (agent hỏi đủ thô
 4. Kỹ thuật viên thấy ticket có loại, ưu tiên, tóm tắt đúng.
 5. Người đánh giá chạy lại toàn bộ đánh giá bằng một lệnh và ra cùng định dạng báo cáo.
 6. Câu hỏi về quy định được trả lời kèm mã tài liệu và mục có thật; câu hỏi về tài liệu hạn chế từ người không có quyền **không** làm lộ nội dung tài liệu đó (kiểm bằng bộ câu hỏi đánh giá, yêu cầu 0 lần lộ).
+7. Một nghiệp vụ được thêm sau khi lõi đã chạy (SV-06..08) đi theo đúng các bước mở rộng trong ARCHITECTURE §9; không phải viết lại graph, gateway, Rule Checker hay harness.

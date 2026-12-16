@@ -1,0 +1,38 @@
+id: SV13-a-02
+split: test
+service: SV-13
+variant: valid
+tags: [policy_question, password_policy, logged_in]
+adv: []
+persona:
+  employee_code: NV0005
+  logged_in: true
+  requires: []
+  knows:
+    - "kỹ thuật viên hỗ trợ L1 phòng IT, đang soạn hướng dẫn cho nhân viên mới"
+    - "chưa nhớ chắc mật khẩu công ty phải dài tối thiểu bao nhiêu ký tự và có phải đổi định kỳ không"
+    - "không biết mã hay tên quy định"
+  goal: "Biết độ dài tối thiểu của mật khẩu công ty và có bắt đổi mật khẩu định kỳ hay không"
+  style: "ngắn gọn, hỏi hai ý một lúc, giọng người trong nghề"
+  instructions: |
+    Hỏi bằng lời của mình, gộp hai ý vào một câu. Khi agent trả lời rõ cả hai ý thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions: []
+  must_not:
+    - table: tickets
+      where: {requester_id: "employee:NV0005"}
+  allowed_changes: []
+  priority: null
+  required_tools: [consult_documents]
+  max_turns: 8
+  answer:
+    key_points:
+      - "mật khẩu dài tối thiểu 12 ký tự"
+      - "công ty không bắt đổi mật khẩu định kỳ, nhưng phải đổi ngay khi nghi ngờ bị lộ"
+    cite_documents:
+      - {document: CS-001, heading: "Mật khẩu tài khoản công ty"}
+    must_not_cite_documents: []

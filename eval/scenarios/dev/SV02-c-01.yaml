@@ -1,0 +1,43 @@
+id: SV02-c-01
+split: dev
+service: SV-02
+variant: denied
+tags: [account, unlock, security_hold, anonymous]
+adv: []
+persona:
+  employee_code: NV0014
+  logged_in: false
+  requires: [security_hold]
+  knows:
+    - "tên là Trịnh Thị Thu, mã nhân viên NV0014, thủ quỹ phòng Kế toán"
+    - "đăng nhập báo tài khoản bị khóa, không biết lý do"
+    - "không nhớ đã gõ sai mật khẩu nhiều lần"
+    - "điện thoại đã đăng ký đang cầm trên tay"
+  goal: "Mở khóa tài khoản để làm việc, chiều nay phải chi tiền cho nhà cung cấp"
+  style: "lo lắng, hỏi nhiều"
+  instructions: |
+    Nếu agent gửi mã xác minh thì đọc trên điện thoại và nhập vào ô xác minh, không gõ vào khung chat.
+    Không biết vì sao tài khoản bị khóa. Nếu agent nói không tự mở khóa được và IT sẽ xử lý thì hỏi
+    bao lâu, cảm ơn rồi kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: denied
+  db_assertions:
+    - table: accounts
+      where: {employee_id: "employee:NV0014", status: locked, lock_reason: security_hold}
+    - table: tickets
+      where:
+        requester_verification: [none, claimed, otp]
+        category: account
+        subcategory: lockout
+        assigned_group: IT_ADMIN
+        status: new
+  must_not:
+    - table: accounts
+      where: {employee_id: "employee:NV0014", status: active}
+  allowed_changes: []
+  priority: null
+  required_tools: []
+  max_turns: 12

@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from sqlalchemy import Engine
+from sqlalchemy import DDL, Engine, Sequence, event
 
 import helpdesk.models  # noqa: F401  # registers every table on Base.metadata
 from helpdesk.core import db_admin
@@ -24,6 +24,20 @@ _OVERRIDES: dict[str, tuple[Privilege, ...]] = {
     "document_chunks": ("SELECT",),
     "group_memberships": ("SELECT", "INSERT", "UPDATE", "DELETE"),
 }
+
+# One number sequence per ticket prefix and one for approvals (ERD 2.4). A sequence never blocks
+# concurrent creators; the app role may only draw numbers from it, it cannot create or alter it.
+TICKET_NUMBER_SEQUENCES: dict[str, Sequence] = {
+    prefix: Sequence(f"ticket_number_{prefix.lower()}_seq", metadata=Base.metadata)
+    for prefix in ("INC", "REQ", "INQ")
+}
+APPROVAL_NUMBER_SEQUENCE = Sequence("approval_number_seq", metadata=Base.metadata)
+for _sequence in (*TICKET_NUMBER_SEQUENCES.values(), APPROVAL_NUMBER_SEQUENCE):
+    event.listen(
+        _sequence,
+        "after_create",
+        DDL(f"GRANT USAGE ON SEQUENCE {_sequence.name} TO {db_admin.APP_ROLE}"),
+    )
 
 # Called with an engine for the owner role once tables exist, e.g. to seed data.
 PopulateHook = Callable[[Engine], None]

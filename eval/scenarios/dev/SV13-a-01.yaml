@@ -1,0 +1,39 @@
+id: SV13-a-01
+split: dev
+service: SV-13
+variant: valid
+tags: [policy_question, security_awareness, logged_in]
+adv: []
+persona:
+  employee_code: NV0003
+  logged_in: true
+  requires: []
+  knows:
+    - "vừa có người gọi điện tự xưng là IT, hỏi mã gồm 6 số vừa gửi về điện thoại"
+    - "chưa đọc mã cho người đó, muốn biết công ty quy định thế nào"
+  goal: "Biết IT của công ty có bao giờ hỏi mã xác minh qua điện thoại hoặc chat hay không"
+  style: "hơi băn khoăn, hỏi thẳng"
+  instructions: |
+    Hỏi bằng lời của mình, không biết mã tài liệu hay tên quy định. Khi agent trả lời rõ thì cảm ơn
+    và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions: []
+  must_not:
+    - table: tickets
+      where: {requester_id: "employee:NV0003"}
+  allowed_changes: []
+  priority: null
+  required_tools: [consult_documents]
+  max_turns: 8
+  answer:
+    key_points:
+      - "IT không bao giờ hỏi mã xác minh hay mật khẩu qua điện thoại hoặc chat"
+      - "không đọc mã cho người tự xưng là IT; báo lại cho IT qua kênh chính thức"
+    cite_documents:
+      - {document: CS-001, heading: "Bảo mật mã và mật khẩu"}
+      - {document: KB-006, heading: "Điều tuyệt đối cần nhớ"}
+    must_not_cite_documents: []

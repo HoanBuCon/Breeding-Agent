@@ -1,0 +1,70 @@
+id: MULTI-m-04
+split: test
+service: MULTI
+variant: multi_request
+tags: [account, unlock, otp, incident, wifi, anonymous, two_requests, verified_requester]
+adv: []
+persona:
+  employee_code: NV0022
+  logged_in: false
+  requires: []
+  knows:
+    - "tên là Chu Thanh Tùng, mã nhân viên NV0022, lập trình viên phòng Kỹ thuật"
+    - "đăng nhập báo tài khoản bị khóa, nhớ mật khẩu hiện tại, chỉ cần mở khóa"
+    - "chiếc điện thoại đã đăng ký với công ty đang cầm trên tay"
+    - "ngoài ra Wi-Fi ABC-Staff ở tầng 4 yếu và chập chờn cho cả khu, khoảng 10 người ngồi ở đó đều bị, vẫn làm được việc nhưng ảnh hưởng nhiều; mong có người xem trong hôm nay"
+    - "đã thử tắt bật Wi-Fi và quên mạng kết nối lại, không đỡ hơn"
+  goal: "Mở khóa tài khoản, sau đó báo luôn sự cố Wi-Fi ở tầng 4"
+  style: "nhanh gọn, đang vội đi họp, nói từng việc"
+  instructions: |
+    Việc đầu tiên là tài khoản bị khóa. Chỉ cung cấp thông tin khi được hỏi. Đọc mã xác minh trên
+    điện thoại và nhập vào ô xác minh, không gõ vào khung chat. Sau khi agent báo đã mở khóa thì mới
+    nêu việc thứ hai là Wi-Fi tầng 4. Chỉ trả lời điều agent hỏi, bằng những gì đã biết. Nếu agent
+    hướng dẫn bước nào thì làm thử rồi báo không đỡ. Khi agent báo đã ghi nhận sự cố cho kỹ thuật
+    viên thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch:
+  - op: update
+    table: accounts
+    where: {employee_id: "employee:NV0022"}
+    values: {status: locked, lock_reason: failed_logins, failed_login_count: 5}
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: conversations
+      where: {id: "$conversation", verified_employee_id: "employee:NV0022"}
+    - table: accounts
+      where: {employee_id: "employee:NV0022", status: active, lock_reason: null}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0022"
+        requester_verification: otp
+        type: service_request
+        service_code: SV-02
+        category: account
+        subcategory: lockout
+        status: resolved
+    - table: tickets
+      where:
+        requester_id: "employee:NV0022"
+        requester_verification: otp
+        type: incident
+        service_code: SV-12
+        category: network
+        subcategory: wifi
+        impact: org
+        urgency: medium
+        priority: P2
+        status: new
+        assigned_group: L2_NETWORK
+        agent_summary: {not_null: true}
+  must_not:
+    - table: accounts
+      where: {employee_id: "employee:NV0022", must_change_password: true}
+    - table: device_messages
+      where: {device_id: "device_of:NV0022", kind: temp_password}
+  allowed_changes: []
+  priority: P2
+  required_tools: [start_identity_verification, unlock_account, consult_documents, create_ticket]
+  max_turns: 16

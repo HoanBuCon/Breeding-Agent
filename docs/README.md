@@ -11,11 +11,27 @@
 | [design/WORKFLOWS.md](design/WORKFLOWS.md) | Danh mục toàn bộ sơ đồ; use case, luồng nghiệp vụ (activity/swimlane), máy trạng thái, sequence RAG và eval, thành phần, triển khai |
 | [handover/](handover/README.md) | Tài liệu bàn giao theo từng tính năng (bắt buộc khi xong tính năng) |
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
-| [decisions/](decisions/) | ADR-001..017: các quyết định kiến trúc và phương án đã loại |
+| [decisions/](decisions/) | ADR-001..018: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.1 — Đề xuất, chờ duyệt** (2026-12-13).
+Trạng thái chung: **v0.5.4 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
+
+### v0.5.4 — 2026-12-16
+- ERD: cột `tickets.intake_key`; khóa tự nhiên của ticket đổi từ (`conversation_id`, `service_code`) sang (`conversation_id`, `intake_key`) để một hội thoại xin được nhiều món danh mục cùng dịch vụ. AGENT_AND_POLICY và ADR-017 mục 2 đổi tên khóa theo, không đổi quyết định. ARCHITECTURE §9.3 bỏ dòng hạn chế này.
+- Kịch bản: `initial_state_patch` nhận thời điểm tương đối `$now±N(m|h|d)`. Thêm `SV01-c-02`.
+
+### v0.5.3 — 2026-12-15
+Khớp tài liệu với code của mốc M2; không đổi phạm vi.
+- SRS BR-19: trace chỉ ghi các đoạn được trả về, vì vai trò CSDL của ứng dụng không thấy đoạn bị lọc. ADR-016 và AGENT_AND_POLICY: `doc_qa` chạy với `durability="exit"`.
+- ARCHITECTURE §4 thêm `helpdesk_eval`; §9 cập nhật điểm mở rộng đã có và chỗ còn vướng. ERD §2.4: cách ghi yêu cầu bị rút và thực thi thất bại của danh mục.
+- Chủ dự án duyệt 16 tài liệu nội bộ lô 2. 33 kịch bản mới chờ duyệt. Bàn giao HO-005, HO-006.
+
+### v0.5.2 — 2026-12-15
+Chủ dự án bổ sung yêu cầu khả năng mở rộng và duyệt 14 tài liệu nội bộ lô 1, 10 kịch bản `dev` đầu tiên cùng định dạng kịch bản (EVALUATION_PLAN §2.2 trỏ tới `eval/scenarios/README.md`).
+- URD: UR-E5 và tiêu chí chấp nhận 7. SRS: NFR-EXT-01..04. ADR-018.
+- ARCHITECTURE: D7 và §9 (điểm mở rộng, các bước thêm nghiệp vụ, chỗ code chưa đạt). AGENT_AND_POLICY §1, EVALUATION_PLAN §1.1, `CLAUDE.md`: quy tắc tương ứng.
+- Không thêm tính năng vào phạm vi đồ án; SV-06..08 là phép thử của yêu cầu này.
 
 ### v0.5.1 — 2026-12-13
 Cập nhật theo kết quả spike LangGraph + PostgreSQL và việc dựng nền móng.

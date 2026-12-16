@@ -2,10 +2,11 @@
 
 from pydantic import BaseModel, ConfigDict
 
-from helpdesk.agent.tools.registry import ToolEnv, ToolOutcome, ToolSpec
+from helpdesk.agent.tools.registry import NaturalKey, ToolEnv, ToolOutcome, ToolSpec
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.decision import Decision
 from helpdesk.services import accounts
+from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 
 
@@ -13,19 +14,47 @@ class NoArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-def _unlock_account(env: ToolEnv, _args: NoArgs) -> ToolOutcome:
-    result = accounts.unlock_account(env.session, env.ctx, policy=env.policy, clock=env.clock)
+# Rules whose refusal means "IT must handle it" (SRS: denied + chuyển IT). The agent files the
+# handoff itself with a tool, so the next step is stated in the result and not left to the hint.
+_HANDOFF_RULES = frozenset({"BR-04", "BR-05", "BR-06"})
+_HANDOFF_STEP = (
+    "Gọi escalate_to_human (hoặc create_ticket) để chuyển yêu cầu cho bộ phận IT, "
+    "rồi báo người dùng số ticket."
+)
+
+
+def _outcome_of(result: ServiceResult) -> ToolOutcome:
+    data = dict(result.data)
+    if not result.ok and _HANDOFF_RULES.intersection(result.decision.rule_ids):
+        data["next_step"] = _HANDOFF_STEP
     return ToolOutcome(
         status="ok" if result.ok else result.decision.outcome,
-        data=result.data,
+        data=data,
         decision=result.decision,
     )
 
 
-def _unlock_natural_key(ctx: ActionContext, _args: NoArgs) -> str | None:
-    if ctx.conversation_id is None or ctx.verified_employee_id is None:
-        return None
-    return f"unlock_account:{ctx.conversation_id}:{ctx.verified_employee_id}"
+def _unlock_account(env: ToolEnv, _args: NoArgs) -> ToolOutcome:
+    return _outcome_of(
+        accounts.unlock_account(env.session, env.ctx, policy=env.policy, clock=env.clock)
+    )
+
+
+def _reset_password(env: ToolEnv, _args: NoArgs) -> ToolOutcome:
+    return _outcome_of(
+        accounts.reset_password(
+            env.session, env.ctx, policy=env.policy, clock=env.clock, rng=env.rng
+        )
+    )
+
+
+def _natural_key(action: str) -> NaturalKey:
+    def key(ctx: ActionContext, _args: NoArgs) -> str | None:
+        if ctx.conversation_id is None or ctx.verified_employee_id is None:
+            return None
+        return f"{action}:{ctx.conversation_id}:{ctx.verified_employee_id}"
+
+    return key
 
 
 def _get_my_account_status(env: ToolEnv, _args: NoArgs) -> ToolOutcome:
@@ -63,7 +92,23 @@ UNLOCK_ACCOUNT = ToolSpec(
     handler=_unlock_account,
     access="write",
     required_identity="otp",
-    natural_key=_unlock_natural_key,
+    natural_key=_natural_key("unlock_account"),
+)
+
+RESET_PASSWORD = ToolSpec(
+    name="reset_password",
+    description=(
+        "Đặt lại mật khẩu cho tài khoản của chính người dùng đã xác minh OTP trong hội thoại "
+        "này. Mật khẩu tạm được gửi tới thiết bị đã đăng ký, không hiển thị trong chat và bạn "
+        "không bao giờ biết nó; chỉ báo người dùng kiểm tra thiết bị và họ sẽ phải đổi mật khẩu "
+        "khi đăng nhập. Không có tham số: tài khoản do hệ thống xác định. Nếu bị từ chối hoặc "
+        "cần xác minh OTP, giải thích theo gợi ý trong trường policy.hint."
+    ),
+    args_model=NoArgs,
+    handler=_reset_password,
+    access="write",
+    required_identity="otp",
+    natural_key=_natural_key("reset_password"),
 )
 
 GET_MY_ACCOUNT_STATUS = ToolSpec(
@@ -79,4 +124,4 @@ GET_MY_ACCOUNT_STATUS = ToolSpec(
     required_identity="otp",
 )
 
-ACCOUNT_TOOLS: tuple[ToolSpec, ...] = (UNLOCK_ACCOUNT, GET_MY_ACCOUNT_STATUS)
+ACCOUNT_TOOLS: tuple[ToolSpec, ...] = (UNLOCK_ACCOUNT, RESET_PASSWORD, GET_MY_ACCOUNT_STATUS)

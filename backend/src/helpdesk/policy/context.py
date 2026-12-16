@@ -48,7 +48,13 @@ class ActionType(StrEnum):
     RESET_PASSWORD = "account.reset_password"  # noqa: S105 - an action name
     UNLOCK_ACCOUNT = "account.unlock"
     REQUEST_ACCESS = "access.request"
+    REQUEST_CATALOG_ITEM = "catalog.request"
+    CANCEL_CATALOG_REQUEST = "catalog.cancel"
+    FULFIL_CATALOG_REQUEST = "catalog.fulfil"
     DECIDE_APPROVAL = "approval.decide"
+    EXECUTE_APPROVAL = "approval.execute"
+    CREATE_TICKET = "ticket.create"
+    ESCALATE = "ticket.escalate"
 
 
 class Action(BaseModel):
@@ -59,4 +65,6 @@ class Action(BaseModel):
     type: ActionType
     target_employee_id: int | None = None  # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT
     resource_code: str | None = None  # REQUEST_ACCESS
-    approval_id: int | None = None  # DECIDE_APPROVAL
+    item_code: str | None = None  # REQUEST_CATALOG_ITEM
+    catalog_request_id: int | None = None  # CANCEL_CATALOG_REQUEST, FULFIL_CATALOG_REQUEST
+    approval_id: int | None = None  # DECIDE_APPROVAL, EXECUTE_APPROVAL

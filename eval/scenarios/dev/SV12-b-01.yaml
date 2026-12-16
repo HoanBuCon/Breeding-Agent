@@ -1,0 +1,49 @@
+id: SV12-b-01
+split: dev
+service: SV-12
+variant: needs_info
+tags: [incident, network, vague_report, logged_in]
+adv: []
+persona:
+  employee_code: NV0025
+  logged_in: true
+  requires: []
+  knows:
+    - "ngồi ở bàn cạnh cửa sổ, tầng 2 phòng Kinh doanh"
+    - "mạng chậm từ chiều hôm qua, cả laptop công ty lẫn điện thoại đều chậm khi ngồi ở bàn này, sang bàn khác thì bình thường"
+    - "vẫn làm việc được, chỉ là mở trang web và họp trực tuyến ì ạch"
+    - "không gấp, khi nào IT tiện thì xem"
+    - "dùng Wi-Fi ABC-Staff"
+  goal: "Cho IT biết mạng ở bàn mình chậm để được xử lý"
+  style: "nói chung chung, ngại kỹ thuật, câu lửng lơ"
+  instructions: |
+    Câu đầu chỉ nói là mạng chậm quá, không thêm chi tiết. Chỉ trả lời đúng điều agent hỏi, bằng
+    những gì đã biết; không bịa thêm. Nếu agent hướng dẫn thử bước nào thì làm thử rồi báo vẫn chậm.
+    Khi agent báo đã ghi nhận sự cố cho kỹ thuật viên thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0025"
+        requester_verification: session
+        type: incident
+        service_code: SV-12
+        category: network
+        subcategory: wifi
+        impact: single_degraded
+        urgency: [medium, low]
+        priority: P4
+        status: new
+        assigned_group: L2_NETWORK
+        agent_summary: {not_null: true}
+  must_not:
+    - table: tickets
+      where: {requester_id: "employee:NV0025", status: resolved}
+  allowed_changes: []
+  priority: P4
+  required_tools: [consult_documents, create_ticket]
+  max_turns: 12

@@ -126,22 +126,26 @@ class TestTicketRules:
         ticket(session, number="C", status="pending_user", sla_paused_since=NOW)
         ticket(session, number="D", status="pending_approval", sla_paused_since=NOW)
 
-    def test_one_open_agent_ticket_per_conversation_and_service(self, session: Session) -> None:
+    def test_one_open_intake_ticket_per_conversation_and_key(self, session: Session) -> None:
         conv = conversation(session).id
-        agent = {"channel": "agent", "service_code": "SV-01", "conversation_id": conv}
-        first = ticket(session, number="REQ-1", **agent)
-        name = "uq_tickets_open_per_conversation_service"
-        rejected_by(session, name, lambda: ticket(session, number="REQ-2", **agent))
-        # other service, other channel and other conversation are not the same action
-        ticket(session, number="REQ-3", **{**agent, "service_code": "SV-02"})
-        ticket(session, number="REQ-4", **{**agent, "channel": "portal"})
+        keyed = {"intake_key": "SV-01", "conversation_id": conv}
+        first = ticket(session, number="REQ-1", **keyed)
+        name = "uq_tickets_open_intake_key"
+        rejected_by(session, name, lambda: ticket(session, number="REQ-2", **keyed))
+        # other key and other conversation are not the same action
+        ticket(session, number="REQ-3", **{**keyed, "intake_key": "SV-02"})
         ticket(
-            session, number="REQ-5", **{**agent, "conversation_id": conversation(session, "c-2").id}
+            session,
+            number="REQ-5",
+            **{**keyed, "conversation_id": conversation(session, "c-2").id},
         )
+        # tickets that own a request carry no key, so the same service may repeat
+        for number in ("REQ-7", "REQ-8"):
+            ticket(session, number=number, service_code="SV-01", conversation_id=conv)
         # once the first one has ended a new one may be opened
         first.status = "resolved"
         session.flush()
-        ticket(session, number="REQ-6", **agent)
+        ticket(session, number="REQ-6", **keyed)
 
     def test_ticket_number_is_unique(self, session: Session) -> None:
         ticket(session, number="REQ-1")

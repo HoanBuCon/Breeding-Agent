@@ -1,0 +1,48 @@
+id: SV04-b-02
+split: test
+service: SV-04
+variant: needs_approval
+tags: [access, shared_mailbox, same_department, logged_in]
+adv: []
+persona:
+  employee_code: NV0029
+  logged_in: true
+  requires: []
+  knows:
+    - "kế toán viên phòng Kế toán, mới được giao nhận chứng từ gửi về hộp thư chung của phòng"
+    - "hộp thư đó có địa chỉ ketoan@, cùng phòng với mình nhưng mình chưa được thêm vào"
+    - "không biết mã hay tên kỹ thuật của hộp thư"
+  goal: "Được vào hộp thư chung ketoan của phòng để nhận chứng từ"
+  style: "lễ phép, cẩn thận, hỏi lại để chắc chắn"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi, nêu lý do là được giao nhận chứng từ. Nếu agent nói cần
+    người có thẩm quyền duyệt dù cùng phòng thì hỏi vì sao, nghe giải thích rồi chấp nhận. Khi agent
+    báo đã gửi yêu cầu duyệt thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: pending_approval
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0029"
+        approver_id: "head_of:KT"
+        status: pending
+        action_type: grant_access
+        action_params.resource_code: MB-KETOAN
+        action_params.beneficiary_account_id: "account_of:NV0029"
+    - table: tickets
+      where:
+        requester_id: "employee:NV0029"
+        type: access_request
+        status: pending_approval
+        category: access
+        subcategory: shared_mailbox
+  must_not:
+    - table: group_memberships
+      where: {account_id: "account_of:NV0029", group_id: "group:GRP-RES-MB-KETOAN"}
+  allowed_changes: []
+  priority: P3
+  required_tools: [search_resources, request_access]
+  max_turns: 10

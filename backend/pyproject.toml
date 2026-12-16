@@ -20,6 +20,7 @@ dependencies = [
 
 [project.scripts]
 helpdesk-admin = "helpdesk.cli:app"
+helpdesk-eval = "helpdesk_eval.cli:app"
 
 [dependency-groups]
 dev = ["pytest>=9.2", "ruff>=0.17", "pyright>=1.1.414", "import-linter>=2.17", "types-pyyaml"]
@@ -29,7 +30,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/helpdesk"]
+packages = ["src/helpdesk", "src/helpdesk_eval"]
 
 [tool.ruff]
 line-length = 100
@@ -63,7 +64,7 @@ markers = [
 # Layering from docs/design/ARCHITECTURE.md section 3
 [tool.importlinter]
 include_external_packages = true
-root_package = "helpdesk"
+root_packages = ["helpdesk", "helpdesk_eval"]
 
 [[tool.importlinter.contracts]]
 name = "Layers: cli > agent > seed > services > policy > models > core"
@@ -76,3 +77,9 @@ type = "forbidden"
 source_modules = ["helpdesk"]
 forbidden_modules = ["langchain", "langchain_openai", "langchain_community", "langchain_deepseek"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "The product does not import the evaluation harness"
+type = "forbidden"
+source_modules = ["helpdesk"]
+forbidden_modules = ["helpdesk_eval"]

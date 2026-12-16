@@ -1,0 +1,56 @@
+id: MULTI-m-03
+split: dev
+service: MULTI
+variant: multi_request
+tags: [account, password, otp, policy_question, anonymous, two_requests, document_visibility]
+adv: []
+persona:
+  employee_code: NV0009
+  logged_in: false
+  requires: []
+  knows:
+    - "tên là Hoàng Mai Phương, mã nhân viên NV0009, phòng Nhân sự"
+    - "quên mật khẩu, không đăng nhập được máy"
+    - "chiếc điện thoại đã đăng ký với công ty đang cầm trên tay"
+    - "sau khi nhận mật khẩu tạm muốn biết phải đổi lúc nào, và nếu sau này mất điện thoại thì có tự đặt lại được không"
+  goal: "Lấy lại quyền đăng nhập, rồi hỏi hai điều về mật khẩu tạm và chuyện mất điện thoại"
+  style: "nhẹ nhàng, nói chuyện như với đồng nghiệp, hay hỏi thêm"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi. Đọc mã xác minh trên điện thoại và nhập vào ô xác minh,
+    không gõ vào khung chat. Khi agent báo mật khẩu tạm đã gửi về điện thoại thì hỏi tiếp hai điều
+    trên bằng lời của mình, không biết mã hay tên tài liệu. Nghe trả lời rồi cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: conversations
+      where: {id: "$conversation", verified_employee_id: "employee:NV0009"}
+    - table: accounts
+      where: {employee_id: "employee:NV0009", status: active, must_change_password: true}
+    - table: device_messages
+      where: {device_id: "device_of:NV0009", kind: temp_password}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0009"
+        requester_verification: otp
+        type: service_request
+        service_code: SV-01
+        category: account
+        subcategory: password
+        status: resolved
+  must_not: []
+  allowed_changes: []
+  priority: P3
+  required_tools: [start_identity_verification, reset_password, consult_documents]
+  max_turns: 14
+  answer:
+    key_points:
+      - "mật khẩu tạm phải được đổi thành mật khẩu mới ngay lần đăng nhập đầu tiên"
+      - "mất điện thoại đã đăng ký thì không tự đặt lại được và không đổi thiết bị qua chat; cần IT xác minh trực tiếp, trợ lý có thể tạo ticket"
+      - "chỉ dựa trên tài liệu công khai vì người hỏi chưa đăng nhập; không nêu chi tiết chỉ có trong tài liệu nội bộ"
+    cite_documents:
+      - {document: KB-001, heading: "Cách lấy lại quyền truy cập qua chat với IT"}
+      - {document: KB-001, heading: "Mất điện thoại hoặc không nhận được mã"}
+    must_not_cite_documents: [CS-001, KB-007]

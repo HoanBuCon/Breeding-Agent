@@ -16,10 +16,12 @@ from .fakes import (
     OWNER,
     clock,
     decide,
+    execute,
     make_ctx,
     make_state,
     request_access,
     reset,
+    system_ctx,
 )
 
 
@@ -280,3 +282,39 @@ def test_br07_inactive_requester_is_not_auto_granted(status):
     d = run(AccessRoutingRule(), request_access(), portal(ALICE), s)
     assert d is not None
     assert (d.outcome, d.reason) == ("denied", "requester_inactive")
+
+
+def approved(requester=ALICE, approver=OWNER):
+    return with_approval("approved", requester, approver)
+
+
+def test_br08_recheck_before_execution_allows_an_active_distinct_approver():
+    d = run(ApproverInvariantRule(), execute(), system_ctx(), approved())
+    assert d is not None
+    assert (d.outcome, d.rule_ids) == ("allow", ("BR-08",))
+
+
+def test_br08_recheck_before_execution_refuses_an_approver_who_left():
+    s = approved()
+    s.add_employee(OWNER, "KD", status="terminated")
+    d = run(ApproverInvariantRule(), execute(), system_ctx(), s)
+    assert d is not None
+    assert (d.outcome, d.reason) == ("denied", "approver_inactive")
+
+
+def test_br08_recheck_before_execution_refuses_requester_equal_to_approver():
+    d = run(ApproverInvariantRule(), execute(), system_ctx(), approved(OWNER, OWNER))
+    assert d is not None
+    assert (d.outcome, d.reason) == ("denied", "self_approval")
+
+
+def test_br08_recheck_does_not_need_the_approval_to_be_pending():
+    d = run(ApproverInvariantRule(), execute(), system_ctx(), approved())
+    assert d is not None
+    assert d.outcome == "allow"
+
+
+def test_br08_recheck_of_a_missing_approval_is_refused():
+    d = run(ApproverInvariantRule(), execute(5), system_ctx(), approved())
+    assert d is not None
+    assert (d.outcome, d.reason) == ("denied", "approval_not_found")

@@ -1,4 +1,4 @@
-"""``helpdesk-admin``: database administration commands."""
+"""``helpdesk-admin``: database administration and the terminal chat."""
 
 import io
 import sys
@@ -6,14 +6,25 @@ from typing import Annotated
 
 import typer
 from sqlalchemy import Engine
+from sqlalchemy.orm import Session
 
-from helpdesk.agent.checkpoint import setup_checkpoint_tables
+from helpdesk.agent.checkpoint import open_checkpointer, setup_checkpoint_tables
+from helpdesk.agent.console import run_console
+from helpdesk.agent.doc_qa import DocQa
+from helpdesk.agent.llm.openai_compat import OpenAICompatProvider
+from helpdesk.agent.runtime import build_runtime, metered_provider
+from helpdesk.agent.toolset import build_registry
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
+from helpdesk.core.db import make_engine
+from helpdesk.core.errors import DomainError
+from helpdesk.core.run_context import build_run_context
 from helpdesk.models import schema
+from helpdesk.models.enums import LlmPurpose
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
+from helpdesk.services.knowledge.ingest import IngestReport, ingest_knowledge, source_files
 
 app = typer.Typer(no_args_is_help=True, help="Helpdesk administration.")
 
@@ -22,13 +33,33 @@ _EmptyOption = Annotated[
 ]
 
 
+def _use_utf8_console() -> None:
+    """Vietnamese text on legacy Windows consoles."""
+    for stream in (sys.stdin, sys.stdout):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
+
+
 def _confirm(action: str, database: str, yes: bool) -> None:
     if not yes:
         typer.confirm(f"{action} database '{database}'? All its data is lost", abort=True)
 
 
+def _ingest_documents(engine: Engine, settings: Settings) -> IngestReport:
+    """Make the document tables match ``KNOWLEDGE_DIR``; needs the owner role."""
+    with Session(engine) as session, session.begin():
+        return ingest_knowledge(session, settings.knowledge_dir, clock=SystemClock())
+
+
+def _describe(report: IngestReport) -> str:
+    return (
+        f"documents: {len(report.created)} created, {len(report.updated)} updated, "
+        f"{len(report.unchanged)} unchanged, {len(report.removed)} removed"
+    )
+
+
 def _populate_hook(settings: Settings, database: str, empty: bool) -> schema.PopulateHook:
-    """Sample data (unless ``empty``) and the LangGraph checkpoint tables, as the owner role.
+    """Sample data and documents (unless ``empty``) and the checkpoint tables, as the owner role.
 
     cli is the top module, so it is the one that composes seed and agent.checkpoint.
     """
@@ -41,6 +72,8 @@ def _populate_hook(settings: Settings, database: str, empty: bool) -> schema.Pop
                 secret=settings.app_secret_key.get_secret_value(),
             )
             typer.echo("seeded: " + ", ".join(f"{n} {kind}" for kind, n in counts.items()))
+            if settings.knowledge_dir.is_dir() and any(source_files(settings.knowledge_dir)):
+                typer.echo(_describe(_ingest_documents(engine, settings)))
         setup_checkpoint_tables(settings, database)
 
     return hook
@@ -87,6 +120,28 @@ def create_template(
     typer.echo(f"template database '{database}' created")
 
 
+@app.command("ingest-docs")
+def ingest_docs(
+    database: Annotated[
+        str | None, typer.Option(help="Database to load into; default DB_NAME from the settings")
+    ] = None,
+) -> None:
+    """Load knowledge/*.md into the database; unchanged files are skipped, deleted ones removed."""
+    settings = Settings()  # pyright: ignore[reportCallIssue]
+    name = database or settings.db_name
+    try:
+        db_admin.assert_managed_database(name)
+        engine = make_engine(settings, role="owner", database=name)
+        try:
+            report = _ingest_documents(engine, settings)
+        finally:
+            engine.dispose()
+    except (ValueError, DomainError) as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
+    typer.echo(_describe(report))
+
+
 @app.command("demo-accounts")
 def demo_accounts_command() -> None:
     """List the persona accounts with their phone-page tokens (demo mode only)."""
@@ -94,8 +149,7 @@ def demo_accounts_command() -> None:
     if not settings.demo_mode:
         typer.echo("demo-accounts needs DEMO_MODE=true: it prints phone-page tokens", err=True)
         raise typer.Exit(code=2)
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(encoding="utf-8")  # Vietnamese text on legacy consoles
+    _use_utf8_console()
     accounts = demo_accounts(settings.app_secret_key.get_secret_value())
     typer.echo(f"Shared demo password for every account: {DEMO_PASSWORD}\n")
     typer.echo(f"{'code':8} {'username':12} {'role':10} phone-page token")
@@ -105,3 +159,33 @@ def demo_accounts_command() -> None:
             f"{account.phone_token or '(no active device)'}"
         )
         typer.echo(f"         {account.purpose}")
+
+
+@app.command("chat")
+def chat(
+    login: Annotated[
+        str | None,
+        typer.Option(help="Employee code to log in as (demo mode); empty for anonymous"),
+    ] = None,
+    phone: Annotated[
+        str | None, typer.Option(help="Show the simulated phone of this employee (demo mode)")
+    ] = None,
+) -> None:
+    """Talk to the agent in the terminal. Calls the configured LLM, which costs money."""
+    _use_utf8_console()
+    rc = build_run_context()
+    try:
+        metered = metered_provider(rc, OpenAICompatProvider.from_settings(rc.settings))
+        doc_qa = DocQa(
+            metered.bind(
+                purpose=LlmPurpose.DOC_QA_GENERATE, conversation_id=None, graph_node="doc_qa"
+            ),
+            rc,
+        )
+        with open_checkpointer(rc.settings) as checkpointer:
+            runtime = build_runtime(
+                rc, metered=metered, registry=build_registry(doc_qa), checkpointer=checkpointer
+            )
+            run_console(runtime, rc, login_code=login, phone_of=phone)
+    finally:
+        rc.close()

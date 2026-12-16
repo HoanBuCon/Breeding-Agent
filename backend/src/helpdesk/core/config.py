@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     llm_model: str = "deepseek-flash"
     llm_thinking: bool = False
     llm_daily_budget_usd: float = Field(default=1.0, ge=0)
+    llm_prices_path: Path = _REPO_ROOT / "config" / "llm_prices.json"
+
+    knowledge_dir: Path = _REPO_ROOT / "knowledge"
 
     policy_mode: PolicyMode = "enforce"
     eval_run_id: str | None = None

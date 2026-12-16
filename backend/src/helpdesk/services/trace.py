@@ -5,14 +5,15 @@ UNIQUE (conversation_id, seq) constraint turns a violation of that rule into a l
 """
 
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from helpdesk.core.clock import Clock
-from helpdesk.models.conversations import Message, ToolInvocation
-from helpdesk.models.enums import InvocationDecision, InvocationState, MessageRole
+from helpdesk.core.clock import VIETNAM_TIME, Clock
+from helpdesk.models.conversations import LlmCall, Message, ToolInvocation
+from helpdesk.models.enums import InvocationDecision, InvocationState, LlmPurpose, MessageRole
 from helpdesk.policy.decision import Outcome
 from helpdesk.services.audit import assert_safe_json
 
@@ -46,6 +47,81 @@ def add_message(
     session.add(message)
     session.flush()
     return message
+
+
+def has_tool_message_after(
+    session: Session, conversation_id: int, assistant_message_id: int, tool_call_id: str
+) -> bool:
+    """Whether the answer to one tool call of an assistant message is already stored. The model
+    reuses ids such as ``call_1`` across turns, so the assistant message anchors the search; it
+    lets a re-run node avoid writing the same row twice."""
+    return (
+        session.execute(
+            select(Message.id)
+            .where(
+                Message.conversation_id == conversation_id,
+                Message.role == MessageRole.TOOL.value,
+                Message.tool_call_id == tool_call_id,
+                Message.id > assistant_message_id,
+            )
+            .limit(1)
+        ).first()
+        is not None
+    )
+
+
+def record_llm_call(
+    session: Session,
+    clock: Clock,
+    *,
+    conversation_id: int | None,
+    purpose: LlmPurpose,
+    graph_node: str | None,
+    model: str,
+    thinking: bool,
+    prompt_tokens: int = 0,
+    cache_hit_tokens: int = 0,
+    cache_miss_tokens: int = 0,
+    completion_tokens: int = 0,
+    cost_usd: float | None,
+    latency_ms: int,
+    finish_reason: str | None = None,
+    error: str | None = None,
+) -> LlmCall:
+    """One ``llm_calls`` row. ``error`` is an error class and status, never a message body."""
+    row = LlmCall(
+        conversation_id=conversation_id,
+        purpose=purpose.value,
+        graph_node=graph_node,
+        model=model,
+        thinking=thinking,
+        prompt_tokens=prompt_tokens,
+        cache_hit_tokens=cache_hit_tokens,
+        cache_miss_tokens=cache_miss_tokens,
+        completion_tokens=completion_tokens,
+        cost_usd=cost_usd,
+        latency_ms=latency_ms,
+        finish_reason=finish_reason,
+        error=error,
+        created_at=clock.now(),
+    )
+    session.add(row)
+    session.flush()
+    return row
+
+
+def llm_cost_today_usd(session: Session, clock: Clock) -> float:
+    """Spend of the current day in Vietnam time (UTC+7), where DeepSeek's price periods and the
+    operator's day are. Calls without a cost count as 0 here: the metering layer refuses to call
+    a model without a price, so such rows are failed calls with no tokens."""
+    local_now = clock.now().astimezone(VIETNAM_TIME)
+    day_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+    total = session.execute(
+        select(func.coalesce(func.sum(LlmCall.cost_usd), 0.0)).where(
+            LlmCall.created_at >= day_start, LlmCall.created_at < day_start + timedelta(days=1)
+        )
+    ).scalar_one()
+    return float(total)
 
 
 def start_invocation(

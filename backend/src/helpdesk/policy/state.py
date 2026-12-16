@@ -4,9 +4,10 @@ Rules depend on this Protocol, not on SQLAlchemy, so they can be tested with pla
 The SQL implementation lives in ``services/state_view.py``.
 """
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +26,7 @@ class AccountView:
     status: str
     is_privileged: bool = False
     lock_reason: str | None = None
+    account_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,11 +39,25 @@ class ResourceView:
 
 
 @dataclass(frozen=True, slots=True)
+class CatalogItemView:
+    code: str
+    kind: str
+    name: str
+    policy: str
+    policy_note: str
+    limit_group: str | None = None
+    owner_employee_id: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class ApprovalView:
     id: int
     requester_id: int
     approver_id: int
     status: str
+    action_type: str = ""
+    action_params: Mapping[str, Any] = field(default_factory=dict)
+    action_hash: str = ""
 
 
 class StateView(Protocol):
@@ -51,11 +67,27 @@ class StateView(Protocol):
 
     def account(self, employee_id: int) -> AccountView | None: ...
 
+    def account_by_id(self, account_id: int) -> AccountView | None: ...
+
     def resource(self, code: str) -> ResourceView | None: ...
+
+    def catalog_item(self, code: str) -> CatalogItemView | None: ...
 
     def approval(self, approval_id: int) -> ApprovalView | None: ...
 
     def department_head_id(self, department_code: str) -> int | None: ...
+
+    def requests_in_limit_group(
+        self,
+        employee_id: int,
+        limit_group: str,
+        excluding_item_code: str,
+        delivered_since: datetime,
+    ) -> int:
+        """Catalogue requests of the employee in ``limit_group`` that use up the limit: open
+        ones and ones delivered since ``delivered_since``. Open requests for the item itself
+        are left out; they are the same request asked again, not a second device."""
+        ...
 
     def otp_sent_in_conversation(self, conversation_id: int) -> int: ...
 
