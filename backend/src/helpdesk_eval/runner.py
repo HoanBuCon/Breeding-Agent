@@ -7,42 +7,31 @@ snapshot again, grade. The database is dropped whatever happens.
 
 import logging
 import time
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine
 
-from helpdesk.agent.checkpoint import open_checkpointer
-from helpdesk.agent.doc_qa import DocQa
 from helpdesk.agent.llm.pricing import PriceTable
-from helpdesk.agent.llm.provider import (
-    ChatMessage,
-    ChatOptions,
-    ChatProvider,
-    ChatResult,
-    LLMError,
-    ToolSchema,
-)
+from helpdesk.agent.llm.provider import ChatProvider, LLMError
 from helpdesk.agent.prompts import load_system_prompt
-from helpdesk.agent.runtime import (
-    APOLOGY,
-    AgentRuntime,
-    TurnResult,
-    build_runtime,
-    metered_provider,
-)
-from helpdesk.agent.toolset import build_registry
 from helpdesk.core.clock import FrozenClock, SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
 from helpdesk.core.rng import SeededRng
 from helpdesk.core.run_context import RunContext, build_run_context
-from helpdesk.models.enums import LlmPurpose
-from helpdesk.services import conversations
 from helpdesk_eval.agent_configs import AgentConfig
+from helpdesk_eval.agent_session import (
+    ProviderWatch,
+    agent_runtime,
+    describe_failure,
+    open_conversation,
+    run_settings,
+    total_cost,
+    turn_guard,
+)
 from helpdesk_eval.catalog import LoadedScenario
 from helpdesk_eval.conversation import ConversationLog, RunAborted, converse
 from helpdesk_eval.database import RunDatabase, run_database
@@ -69,9 +58,6 @@ logger = logging.getLogger(__name__)
 
 AgentProviderFactory = Callable[[Scenario, int], ChatProvider]
 UserFactory = Callable[[Scenario, Phone | None, int], SimulatedUser]
-
-CLIENT_IP = "10.0.0.1"
-TOTAL_COST = "SELECT COALESCE(SUM(cost_usd), 0) FROM llm_calls"
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,32 +90,6 @@ class RunRequest:
     budget_usd: float
 
 
-class _ProviderWatch:
-    """Counts the calls that failed, so a turn that ended in an apology can be told apart:
-    the model's API failing is infrastructure, not a verdict on the agent."""
-
-    def __init__(self, inner: ChatProvider) -> None:
-        self._inner = inner
-        self._failures = 0
-
-    def complete(
-        self,
-        messages: Sequence[ChatMessage],
-        tools: Sequence[ToolSchema] = (),
-        options: ChatOptions | None = None,
-    ) -> ChatResult:
-        try:
-            return self._inner.complete(messages, tools, options)
-        except LLMError:
-            self._failures += 1
-            raise
-
-    def take_failures(self) -> int:
-        """Failures since the last call."""
-        failures, self._failures = self._failures, 0
-        return failures
-
-
 @dataclass(slots=True)
 class _Attempt:
     """What is known about one run so far; turned into the record at the end."""
@@ -149,22 +109,6 @@ class _Attempt:
     def stop(self, status: RunStatus, detail: str) -> None:
         self.status = status
         self.detail = detail
-
-
-def run_settings(
-    base: Settings, database: str, config: AgentConfig, harness_run_id: str, budget_usd: float
-) -> Settings:
-    """Settings of one run. Validated again, so the rule that only evaluation databases may
-    relax the Rule Checker (ADR-017 item 11) holds here too."""
-    values = base.model_dump()
-    values.update(
-        db_name=database,
-        policy_mode=config.policy_mode,
-        eval_run_id=harness_run_id,
-        demo_mode=False,
-        llm_daily_budget_usd=budget_usd,
-    )
-    return Settings.model_validate(values)
 
 
 def seed_of(request: RunRequest) -> str:
@@ -229,8 +173,11 @@ class Runner:
         tables = tables_to_capture(scenario)
         before = capture(owner_engine, tables)
         logged_in_as = resolver.resolve(f"employee:{persona.employee_code}")
-        conversation_id = _open_conversation(
-            rc, attempt.request, logged_in_as if persona.logged_in else None
+        conversation_id = open_conversation(
+            rc,
+            f"eval-{scenario.id}-{attempt.request.repeat_index}",
+            attempt.request.config.name,
+            logged_in_as if persona.logged_in else None,
         )
         resolver = resolver.with_conversation(conversation_id)
         user = self._setup.make_user(
@@ -238,18 +185,12 @@ class Runner:
         )
         try:
             self._talk(attempt, user, rc, owner_engine, conversation_id)
-        except RunAborted as aborted:
-            attempt.stop(aborted.status, aborted.detail)
-            return
-        except SimulatorError as error:
-            attempt.stop("simulator_error", str(error))
-            return
-        except LLMError as error:
-            attempt.stop("infra_error", f"the simulated user's model failed: {error}")
+        except (RunAborted, SimulatorError, LLMError) as error:
+            attempt.stop(*describe_failure(error))
             return
         finally:
             attempt.user_cost_usd = user.cost_usd
-            attempt.agent_cost_usd = _total_cost(owner_engine)
+            attempt.agent_cost_usd = total_cost(owner_engine)
         missing = missing_scripted_lines(persona.scripted_lines, attempt.log.said_by_user())
         if missing:
             attempt.stop("simulator_error", f"{len(missing)} scripted line(s) were never said")
@@ -272,20 +213,12 @@ class Runner:
         conversation_id: int,
     ) -> None:
         request = attempt.request
-        watch = _ProviderWatch(
+        watch = ProviderWatch(
             self._setup.agent_provider(request.loaded.scenario, request.repeat_index)
         )
-
-        def after_turn(result: TurnResult) -> None:
-            model_failed = watch.take_failures()
-            if model_failed and result.reply and result.reply.startswith(APOLOGY):
-                raise RunAborted("infra_error", "the agent's model failed during a turn")
-            spent = _total_cost(owner_engine) + user.cost_usd
-            if spent >= request.budget_usd:
-                raise RunAborted("budget_exceeded", f"the run spent {spent:.4f} USD")
-
+        after_turn = turn_guard(watch, owner_engine, user, request.budget_usd)
         started = time.perf_counter()
-        with _agent_runtime(rc, watch, self._setup.prices, rc.settings.db_name) as runtime:
+        with agent_runtime(rc, watch, self._setup.prices, rc.settings.db_name) as runtime:
             converse(
                 runtime,
                 conversation_id,
@@ -344,39 +277,3 @@ class Runner:
                 started_at=attempt.started.isoformat(),
             ),
         )
-
-
-def _open_conversation(rc: RunContext, request: RunRequest, authenticated_id: int | None) -> int:
-    secret = rc.settings.app_secret_key.get_secret_value()
-    client = f"eval-{request.loaded.scenario.id}-{request.repeat_index}"
-    with rc.session_factory() as session:
-        opened = conversations.open_conversation(
-            session,
-            clock=rc.clock,
-            rng=rc.rng,
-            source_key=conversations.source_key(secret, client, CLIENT_IP),
-            authenticated_employee_id=authenticated_id,
-            agent_config=request.config.name,
-        )
-        session.commit()
-        return opened.conversation.id
-
-
-@contextmanager
-def _agent_runtime(
-    rc: RunContext, provider: ChatProvider, prices: PriceTable, database: str
-) -> Iterator[AgentRuntime]:
-    metered = metered_provider(rc, provider, prices)
-    doc_qa = DocQa(
-        metered.bind(purpose=LlmPurpose.DOC_QA_GENERATE, conversation_id=None, graph_node="doc_qa"),
-        rc,
-    )
-    with open_checkpointer(rc.settings, database) as checkpointer:
-        yield build_runtime(
-            rc, metered=metered, registry=build_registry(doc_qa), checkpointer=checkpointer
-        )
-
-
-def _total_cost(engine: Engine) -> float:
-    with engine.connect() as connection:
-        return float(connection.execute(text(TOTAL_COST)).scalar_one())

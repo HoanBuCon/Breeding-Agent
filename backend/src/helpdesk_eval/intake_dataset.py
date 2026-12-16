@@ -1,7 +1,7 @@
 """Shape of the D2 intake dataset (EVALUATION_PLAN 2.4, format in eval/datasets/intake/README.md).
 
 Gold labels are the arguments of the ``record_intake`` tool, so every value is checked against the
-same enums, taxonomy and rules the tool applies. There is no runner for this dataset yet.
+same enums, taxonomy and rules the tool applies. ``intake_runner`` runs it.
 """
 
 import json
@@ -9,7 +9,14 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StringConstraints,
+    model_validator,
+)
 
 from helpdesk.agent.tools.intake import Branch
 from helpdesk.agent.tools.ticket_arguments import check_classification
@@ -26,6 +33,7 @@ from helpdesk.services.ticket_taxonomy import ServiceCode
 
 Split = Literal["dev", "test"]
 Source = Literal["self_written", "adapted"]
+ACCOUNT_RECOVERY_SERVICES = ("SV-01", "SV-02")
 SampleId = Annotated[str, StringConstraints(pattern=r"^IN-\d{3}$")]
 
 
@@ -66,6 +74,7 @@ class Sample(_Strict):
     split: Split
     utterance: str = Field(min_length=5)
     persona: EmployeeCode
+    logged_in: StrictBool = True
     facts: dict[str, str]
     gold: Gold
     source: Source
@@ -74,6 +83,13 @@ class Sample(_Strict):
     def _facts_have_content(self) -> Self:
         if any(not key or not value for key, value in self.facts.items()):
             raise ValueError("facts must not hold empty keys or values")
+        return self
+
+    @model_validator(mode="after")
+    def _account_recovery_is_anonymous(self) -> Self:
+        """Someone who forgot the password or is locked out cannot be logged in."""
+        if self.gold.service in ACCOUNT_RECOVERY_SERVICES and self.logged_in:
+            raise ValueError(f"{self.gold.service} samples run anonymous: set logged_in to false")
         return self
 
 
