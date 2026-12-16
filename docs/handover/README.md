@@ -16,3 +16,5 @@ Quy ước:
 | [HO-005](HO-005-danh-muc-phan-mem-thiet-bi.md) | Yêu cầu phần mềm, thiết bị; phê duyệt theo loại | 2026-12-15 | M2 | Xong một phần |
 | [HO-006](HO-006-harness-danh-gia.md) | Harness chạy kịch bản và chấm điểm | 2026-12-15 | M2 | Xong một phần |
 | [HO-007](HO-007-api-fastapi.md) | REST API FastAPI: đăng nhập, hội thoại, SSE, ticket, phê duyệt, cổng IT, điện thoại mô phỏng | 2026-12-16 | M3 | Xong phần backend, chưa review |
+| [HO-008](HO-008-d2-probe.md) | Runner D2 (tiếp nhận) chế độ probe | 2026-12-16 | M2 | Xong một phần (chưa chạy LLM thật) |
+| [HO-009](HO-009-d3-truy-xuat.md) | Bộ kiểm tra D3 và đánh giá mức truy xuất | 2026-12-16 | M2 | Xong một phần |

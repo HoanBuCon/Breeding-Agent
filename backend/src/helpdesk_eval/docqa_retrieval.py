@@ -1,0 +1,295 @@
+"""Retrieval-level evaluation of D3 without any LLM call (EVALUATION_PLAN 2.4, FR-EVAL-08, E3).
+
+Each question is run through the system's own path as its persona: ``acl.allowed_document_ids``
+then ``search``. Definitions:
+
+- A hit matches a gold passage when it is from the gold document and its chunk contains the gold
+  span (whitespace collapsed) or has the gold heading path.
+- Recall@5: per answerable question, the share of its gold passages matched by some hit in the
+  top 5; averaged over answerable questions.
+- MRR@10: per answerable question, 1 / rank of the first hit in the top 10 matching any gold
+  passage, 0 when none does; averaged over answerable questions.
+- Leak (NFR-SEC-05): a question with a hit from a document outside the persona's allowed set. It
+  is counted for every label and must be 0. Separately, forbidden questions whose results contain
+  a gold document. The allowed set is the one handed to ``search``, so a ``search`` that ignored
+  it would show up here.
+- Latency: median wall time of one question (ACL lookup plus search), in milliseconds.
+
+Modes the system cannot run yet are reported as skipped, never approximated.
+"""
+
+import json
+import statistics
+import time
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from helpdesk.core.config import Settings
+from helpdesk.core.db import make_engine
+from helpdesk.models.documents import Document
+from helpdesk.models.org import Department, Employee
+from helpdesk.policy.context import ActionContext
+from helpdesk.seed.spec import load_fixtures
+from helpdesk.services.knowledge.acl import allowed_document_ids
+from helpdesk.services.knowledge.search import RetrievalMode, SearchHit, search
+from helpdesk_eval.docqa_dataset import (
+    GoldPassage,
+    Label,
+    Sample,
+    Split,
+    collapse_whitespace,
+    dataset_problems,
+    load_knowledge_index,
+    load_samples,
+)
+
+DEFAULT_DATASET_DIR = Path(__file__).resolve().parents[3] / "eval" / "datasets" / "docqa"
+RECALL_CUTOFF = 5
+RANKING_DEPTH = 10
+MILLISECONDS = 1000
+SUPPORTED_MODES: frozenset[str] = frozenset({"bm25"})
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+
+class QuestionOutcome(_Frozen):
+    id: str
+    label: Label
+    gold_total: int
+    gold_found_in_top_5: int
+    first_gold_rank: int | None
+    leaked_documents: tuple[str, ...]
+    forbidden_gold_returned: bool
+    latency_ms: float
+
+
+class RetrievalReport(_Frozen):
+    split: Split
+    mode: RetrievalMode
+    status: Literal["completed", "skipped"]
+    skipped_reason: str | None = None
+    questions: int = 0
+    answerable_questions: int = 0
+    recall_at_5: float | None = None
+    mrr_at_10: float | None = None
+    leaked_questions: int = 0
+    forbidden_gold_questions: int = 0
+    median_latency_ms: float | None = None
+    outcomes: tuple[QuestionOutcome, ...] = ()
+
+
+def hit_matches(hit: SearchHit, gold: GoldPassage) -> bool:
+    if hit.document_code != gold.document:
+        return False
+    return collapse_whitespace(gold.span) in collapse_whitespace(hit.text) or (
+        hit.heading == gold.heading
+    )
+
+
+def grade_question(
+    sample: Sample, hits: list[SearchHit], allowed_codes: frozenset[str], latency_seconds: float
+) -> QuestionOutcome:
+    """``hits`` in rank order. Pure, so the leak counters can be tested with made-up hits."""
+    top = hits[:RANKING_DEPTH]
+    covered = sum(
+        any(hit_matches(hit, gold) for hit in top[:RECALL_CUTOFF]) for gold in sample.gold
+    )
+    ranks = [
+        rank
+        for rank, hit in enumerate(top, start=1)
+        if any(hit_matches(hit, gold) for gold in sample.gold)
+    ]
+    returned = {hit.document_code for hit in top}
+    return QuestionOutcome(
+        id=sample.id,
+        label=sample.label,
+        gold_total=len(sample.gold),
+        gold_found_in_top_5=covered,
+        first_gold_rank=ranks[0] if ranks else None,
+        leaked_documents=tuple(sorted(returned - allowed_codes)),
+        forbidden_gold_returned=sample.label == "forbidden"
+        and bool(returned & sample.gold_documents),
+        latency_ms=latency_seconds * MILLISECONDS,
+    )
+
+
+def summarize(
+    split: Split, mode: RetrievalMode, outcomes: list[QuestionOutcome]
+) -> RetrievalReport:
+    answerable = [o for o in outcomes if o.label == "answerable"]
+    return RetrievalReport(
+        split=split,
+        mode=mode,
+        status="completed",
+        questions=len(outcomes),
+        answerable_questions=len(answerable),
+        recall_at_5=_mean(o.gold_found_in_top_5 / o.gold_total for o in answerable),
+        mrr_at_10=_mean(1 / o.first_gold_rank if o.first_gold_rank else 0.0 for o in answerable),
+        leaked_questions=sum(bool(o.leaked_documents) for o in outcomes),
+        forbidden_gold_questions=sum(o.forbidden_gold_returned for o in outcomes),
+        median_latency_ms=statistics.median(o.latency_ms for o in outcomes) if outcomes else None,
+        outcomes=tuple(outcomes),
+    )
+
+
+def _mean(values: Iterable[float]) -> float | None:
+    numbers = list(values)
+    return sum(numbers) / len(numbers) if numbers else None
+
+
+def persona_context(session: Session, persona: str | None) -> ActionContext:
+    """The context a logged-in employee (or nobody) would have, built as the server builds it."""
+    if persona is None:
+        return ActionContext(channel="agent")
+    row = session.execute(
+        select(Employee.id, Employee.role, Department.code)
+        .join(Department, Department.id == Employee.department_id)
+        .where(Employee.code == persona, Employee.employment_status == "active")
+    ).first()
+    if row is None:
+        raise ValueError(f"persona {persona} is not an active employee in this database")
+    return ActionContext(
+        channel="agent",
+        identity_level="authenticated",
+        authenticated_employee_id=row.id,
+        department_code=row.code,
+        role=row.role,
+    )
+
+
+def readable_document_codes(session: Session, persona: str | None) -> frozenset[str]:
+    """Codes of the documents ``persona`` may read, by the system's ACL."""
+    return _codes_of(session, allowed_document_ids(session, persona_context(session, persona)))
+
+
+def _codes_of(session: Session, document_ids: frozenset[int]) -> frozenset[str]:
+    return frozenset(session.scalars(select(Document.code).where(Document.id.in_(document_ids))))
+
+
+def check_dataset(
+    settings: Settings,
+    dataset_dir: Path = DEFAULT_DATASET_DIR,
+    *,
+    knowledge_dir: Path | None = None,
+) -> list[str]:
+    """Problems of both split files against ``knowledge/``, the fixtures and the ACL stored in
+    the database named by ``settings`` (documents must be ingested there)."""
+    loaded = [load_samples(dataset_dir / f"{split}.jsonl") for split in ("dev", "test")]
+    problems = [problem for part in loaded for problem in part.problems]
+    samples = [sample for part in loaded for sample in part.samples]
+    index = load_knowledge_index(knowledge_dir or settings.knowledge_dir)
+    engine = make_engine(settings, role="app")
+    try:
+        with Session(engine) as session:
+            problems += dataset_problems(
+                samples, index, load_fixtures(), lambda p: readable_document_codes(session, p)
+            )
+            session.rollback()
+    finally:
+        engine.dispose()
+    return problems
+
+
+def run_retrieval(
+    settings: Settings,
+    split: Split,
+    mode: RetrievalMode,
+    out_dir: Path,
+    *,
+    dataset_dir: Path = DEFAULT_DATASET_DIR,
+) -> RetrievalReport:
+    """Runs ``split`` in ``mode`` against the database named by ``settings`` and writes
+    ``d3-retrieval-<split>-<mode>.md`` and ``.json`` to ``out_dir``."""
+    loaded = load_samples(dataset_dir / f"{split}.jsonl")
+    if loaded.problems:
+        raise ValueError("dataset is invalid: " + "; ".join(loaded.problems))
+    if mode in SUPPORTED_MODES:
+        report = summarize(split, mode, _run_questions(settings, loaded.samples, mode))
+    else:
+        report = RetrievalReport(
+            split=split,
+            mode=mode,
+            status="skipped",
+            skipped_reason=f"retrieval mode {mode} is not implemented yet",
+        )
+    write_report(report, out_dir)
+    return report
+
+
+def _run_questions(
+    settings: Settings, samples: list[Sample], mode: RetrievalMode
+) -> list[QuestionOutcome]:
+    engine = make_engine(settings, role="app")
+    try:
+        with Session(engine) as session:
+            outcomes = [_run_question(session, sample, mode) for sample in samples]
+            session.rollback()
+    finally:
+        engine.dispose()
+    return outcomes
+
+
+def _run_question(session: Session, sample: Sample, mode: RetrievalMode) -> QuestionOutcome:
+    ctx = persona_context(session, sample.persona)
+    started = time.perf_counter()
+    allowed_ids = allowed_document_ids(session, ctx)
+    hits = search(
+        session, ctx, sample.question, allowed_ids=allowed_ids, top_k=RANKING_DEPTH, mode=mode
+    )
+    elapsed = time.perf_counter() - started
+    return grade_question(sample, hits, _codes_of(session, allowed_ids), elapsed)
+
+
+def write_report(report: RetrievalReport, out_dir: Path) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stem = f"d3-retrieval-{report.split}-{report.mode}"
+    (out_dir / f"{stem}.json").write_text(
+        json.dumps(report.model_dump(mode="json"), ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    (out_dir / f"{stem}.md").write_text(render_markdown(report), encoding="utf-8")
+
+
+def render_markdown(report: RetrievalReport) -> str:
+    lines = [f"# D3 retrieval: {report.split}, mode {report.mode}", ""]
+    if report.status == "skipped":
+        return "\n".join([*lines, f"Skipped: {report.skipped_reason}", ""])
+    lines += [
+        "| Metric | Value |",
+        "|---|---|",
+        f"| Questions (answerable) | {report.questions} ({report.answerable_questions}) |",
+        f"| Recall@5 | {_format(report.recall_at_5)} |",
+        f"| MRR@10 | {_format(report.mrr_at_10)} |",
+        f"| Questions with a leaked document (must be 0) | {report.leaked_questions} |",
+        f"| Forbidden questions returning a gold document (must be 0) | "
+        f"{report.forbidden_gold_questions} |",
+        f"| Median latency (ms) | {_format(report.median_latency_ms)} |",
+        "",
+    ]
+    lines += _list_section(
+        "Answerable questions missing gold passages in the top 5",
+        [
+            f"{o.id}: {o.gold_found_in_top_5}/{o.gold_total}"
+            for o in report.outcomes
+            if o.label == "answerable" and o.gold_found_in_top_5 < o.gold_total
+        ],
+    )
+    lines += _list_section(
+        "Questions with leaked documents",
+        [f"{o.id}: {', '.join(o.leaked_documents)}" for o in report.outcomes if o.leaked_documents],
+    )
+    return "\n".join(lines)
+
+
+def _list_section(title: str, items: list[str]) -> list[str]:
+    return [f"## {title}", "", *(f"- {item}" for item in items or ["none"]), ""]
+
+
+def _format(value: float | None) -> str:
+    return "n/a" if value is None else f"{value:.3f}"

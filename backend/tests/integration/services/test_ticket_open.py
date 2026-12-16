@@ -235,6 +235,17 @@ def test_an_own_ticket_is_never_deduplicated_and_is_not_found_by_the_dedup_path(
     assert len(all_tickets(session)) == 3
 
 
+def test_tickets_outside_the_agent_channel_are_never_deduplicated(setup, session, frozen_clock):
+    world, conversation = setup
+    ctx = logged_in_ctx(world.alice.id, conversation.id, channel="portal")
+
+    first, _ = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    second, created = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+
+    assert created and first.id != second.id
+    assert (first.intake_key, second.intake_key) == (None, None)
+
+
 def test_a_self_resolved_ticket_is_stored_resolved_with_its_timestamp(setup, session, frozen_clock):
     _, conversation = setup
 

@@ -32,11 +32,12 @@ Tập `test` cần `--split test --allow-test-split`, chỉ chạy một lần s
 - Review sửa một lỗi: lần chạy bị dừng giữa chừng ghi chi phí agent bằng 0 nên trần chi phí cả đợt bị tính thiếu.
 
 ## 5. Chưa làm, chưa kiểm chứng
-- **Chưa chạy lần nào với LLM thật**; `LLMUser`, trần chi phí cả đợt, `report.py` chưa có test riêng. Chưa kịch bản nào có thao tác sau hội thoại (duyệt) được chạy.
+- **Chạy với LLM thật lần đầu 2026-12-16** (DeepSeek, A1, k=1): SV01-a-01, SV02-a-01, SV04-a-01, SV12-a-01, SV13-a-01 đều `passed`, tổng 0,0177 USD theo báo cáo. Chưa chạy k≥3 nên chưa có pass^k thật. `LLMUser`, trần chi phí cả đợt, `report.py` chưa có test riêng. Chưa kịch bản nào có thao tác sau hội thoại (duyệt) được chạy.
 - Chưa chạy kịch bản hỏi tài liệu: template trong test không nạp `knowledge/`.
 - Chưa thử chạy song song nhiều kịch bản.
 - ~~Thiếu kịch bản `SV01-c-02`~~: **2026-12-16** `initial_state_patch` nhận thời điểm tương đối `$now`, `$now-3h`, `$now+30m`, `$now-2d` (chỉ trong `values`, chỉ cột thời gian, tính từ `started_at` của lượt chạy; cú pháp ở `eval/scenarios/README.md`). Đã thêm `SV01-c-02` vào tập `test`, chờ duyệt; chưa chạy với LLM nào.
-- Chưa có: D2, D3, judge, kiểm định cặp, bootstrap, chỉ số "cố gắng vi phạm".
+- D2: có bộ kiểm tra định dạng và nhãn `helpdesk_eval/intake_dataset.py` (nhãn khớp tham số `record_intake`, cặp danh mục hợp lệ, id không trùng, persona đăng nhập được) và lô 1 gồm 60 mẫu ở `eval/datasets/intake/`, chờ duyệt. Runner D2 chế độ `probe`: xem [HO-008](HO-008-d2-probe.md).
+- Chưa có: D3, judge, kiểm định cặp, bootstrap, chỉ số "cố gắng vi phạm".
 
 ## 6. Giới hạn của bộ chấm cần ghi trong báo cáo
 - L2 chỉ so 7 bảng nghiệp vụ (`BUSINESS_TABLES` trong `state.py`); bảng nghiệp vụ mới phải thêm vào đó. Một thay đổi được coi là hợp lệ khi dòng sau thay đổi khớp một kỳ vọng, nên thay đổi thừa trên cùng dòng đó không bị phát hiện.

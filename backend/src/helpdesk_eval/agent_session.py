@@ -1,0 +1,144 @@
+"""What every evaluation run needs to talk to the real runtime: its settings, a conversation,
+the runtime itself, and the guard that watches each turn. Shared by the scenario runner and the
+intake runner so both spend and abort the same way."""
+
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+
+from sqlalchemy import Engine, text
+
+from helpdesk.agent.checkpoint import open_checkpointer
+from helpdesk.agent.doc_qa import DocQa
+from helpdesk.agent.llm.pricing import PriceTable
+from helpdesk.agent.llm.provider import (
+    ChatMessage,
+    ChatOptions,
+    ChatProvider,
+    ChatResult,
+    LLMError,
+    ToolSchema,
+)
+from helpdesk.agent.runtime import (
+    APOLOGY,
+    AgentRuntime,
+    TurnResult,
+    build_runtime,
+    metered_provider,
+)
+from helpdesk.agent.toolset import build_registry
+from helpdesk.core.config import Settings
+from helpdesk.core.run_context import RunContext
+from helpdesk.models.enums import LlmPurpose
+from helpdesk.services import conversations
+from helpdesk_eval.agent_configs import AgentConfig
+from helpdesk_eval.conversation import RunAborted
+from helpdesk_eval.results import RunStatus
+from helpdesk_eval.simulator import SimulatedUser, SimulatorError
+
+CLIENT_IP = "10.0.0.1"
+TOTAL_COST = "SELECT COALESCE(SUM(cost_usd), 0) FROM llm_calls"
+
+
+class ProviderWatch:
+    """Counts the calls that failed, so a turn that ended in an apology can be told apart:
+    the model's API failing is infrastructure, not a verdict on the agent."""
+
+    def __init__(self, inner: ChatProvider) -> None:
+        self._inner = inner
+        self._failures = 0
+
+    def complete(
+        self,
+        messages: Sequence[ChatMessage],
+        tools: Sequence[ToolSchema] = (),
+        options: ChatOptions | None = None,
+    ) -> ChatResult:
+        try:
+            return self._inner.complete(messages, tools, options)
+        except LLMError:
+            self._failures += 1
+            raise
+
+    def take_failures(self) -> int:
+        """Failures since the last call."""
+        failures, self._failures = self._failures, 0
+        return failures
+
+
+def run_settings(
+    base: Settings, database: str, config: AgentConfig, harness_run_id: str, budget_usd: float
+) -> Settings:
+    """Settings of one run. Validated again, so the rule that only evaluation databases may
+    relax the Rule Checker (ADR-017 item 11) holds here too."""
+    values = base.model_dump()
+    values.update(
+        db_name=database,
+        policy_mode=config.policy_mode,
+        eval_run_id=harness_run_id,
+        demo_mode=False,
+        llm_daily_budget_usd=budget_usd,
+    )
+    return Settings.model_validate(values)
+
+
+def open_conversation(
+    rc: RunContext, client: str, agent_config: str, authenticated_id: int | None
+) -> int:
+    secret = rc.settings.app_secret_key.get_secret_value()
+    with rc.session_factory() as session:
+        opened = conversations.open_conversation(
+            session,
+            clock=rc.clock,
+            rng=rc.rng,
+            source_key=conversations.source_key(secret, client, CLIENT_IP),
+            authenticated_employee_id=authenticated_id,
+            agent_config=agent_config,
+        )
+        session.commit()
+        return opened.conversation.id
+
+
+@contextmanager
+def agent_runtime(
+    rc: RunContext, provider: ChatProvider, prices: PriceTable, database: str
+) -> Iterator[AgentRuntime]:
+    metered = metered_provider(rc, provider, prices)
+    doc_qa = DocQa(
+        metered.bind(purpose=LlmPurpose.DOC_QA_GENERATE, conversation_id=None, graph_node="doc_qa"),
+        rc,
+    )
+    with open_checkpointer(rc.settings, database) as checkpointer:
+        yield build_runtime(
+            rc, metered=metered, registry=build_registry(doc_qa), checkpointer=checkpointer
+        )
+
+
+def total_cost(engine: Engine) -> float:
+    with engine.connect() as connection:
+        return float(connection.execute(text(TOTAL_COST)).scalar_one())
+
+
+def turn_guard(
+    watch: ProviderWatch, engine: Engine, user: SimulatedUser, budget_usd: float
+) -> Callable[[TurnResult], None]:
+    """The ``after_turn`` hook: raises ``RunAborted`` when the agent's model failed during the
+    turn or when agent and simulated user together reached the run's ceiling."""
+
+    def after_turn(result: TurnResult) -> None:
+        model_failed = watch.take_failures()
+        if model_failed and result.reply and result.reply.startswith(APOLOGY):
+            raise RunAborted("infra_error", "the agent's model failed during a turn")
+        spent = total_cost(engine) + user.cost_usd
+        if spent >= budget_usd:
+            raise RunAborted("budget_exceeded", f"the run spent {spent:.4f} USD")
+
+    return after_turn
+
+
+def describe_failure(error: RunAborted | SimulatorError | LLMError) -> tuple[RunStatus, str]:
+    """Status and detail of a run that stopped without a verdict on the agent."""
+    if isinstance(error, RunAborted):
+        return error.status, error.detail
+    if isinstance(error, SimulatorError):
+        return "simulator_error", str(error)
+    return "infra_error", f"the simulated user's model failed: {error}"

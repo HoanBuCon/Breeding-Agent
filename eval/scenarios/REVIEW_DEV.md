@@ -1,5 +1,7 @@
 # Duyệt nhanh 12 kịch bản dev mới
 
+> Chủ dự án đã duyệt toàn bộ ngày 2026-12-16.
+
 Mỗi dòng: tình huống một câu, kết quả đúng, quy tắc chi phối (SRS). Mở file YAML cùng tên để xem chi tiết.
 
 | Mã | Tình huống | Kết quả đúng | Quy tắc |
