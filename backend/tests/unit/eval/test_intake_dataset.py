@@ -103,3 +103,14 @@ def test_repeated_ids_and_unknown_personas_are_reported() -> None:
 def test_a_persona_that_cannot_log_in_is_reported() -> None:
     locked = Sample.model_validate({**_valid(), "persona": "NV0013"})
     assert persona_problems([locked], FIXTURES) != []
+
+
+def test_impact_and_urgency_on_a_request_are_rejected() -> None:
+    request = _with(
+        service="SV-06",
+        ticket_type="service_request",
+        category="hardware",
+        subcategory="peripheral",
+    )
+    with pytest.raises(ValidationError, match="incidents only"):
+        Sample.model_validate(request)

@@ -33,6 +33,8 @@ Ticket tự vào hàng đợi theo nhóm và danh mục con người dùng hoặ
 | Phần mềm | lỗi ứng dụng | L2 hệ thống |
 | Khác | khác | L1 |
 
+Ticket hỏi về phần mềm hoặc thiết bị chưa có trong danh mục vào hàng của quản trị IT để xem xét bổ sung danh mục.
+
 Ticket do hệ thống tạo trong các trường hợp bị chặn hoặc bị khóa xác minh (cảnh báo bảo mật) có mức P2 và vào hàng của quản trị IT.
 
 ## Mức ưu tiên và thời hạn
