@@ -36,7 +36,7 @@ Tập `test` cần `--split test --allow-test-split`, chỉ chạy một lần s
 - Chưa chạy kịch bản hỏi tài liệu: template trong test không nạp `knowledge/`.
 - Chưa thử chạy song song nhiều kịch bản.
 - ~~Thiếu kịch bản `SV01-c-02`~~: **2026-12-16** `initial_state_patch` nhận thời điểm tương đối `$now`, `$now-3h`, `$now+30m`, `$now-2d` (chỉ trong `values`, chỉ cột thời gian, tính từ `started_at` của lượt chạy; cú pháp ở `eval/scenarios/README.md`). Đã thêm `SV01-c-02` vào tập `test`, chờ duyệt; chưa chạy với LLM nào.
-- D2: có bộ kiểm tra định dạng và nhãn `helpdesk_eval/intake_dataset.py` (nhãn khớp tham số `record_intake`, cặp danh mục hợp lệ, id không trùng, persona đăng nhập được) và lô 1 gồm 60 mẫu ở `eval/datasets/intake/`, chờ duyệt. Chưa có runner D2.
+- D2: có bộ kiểm tra định dạng và nhãn `helpdesk_eval/intake_dataset.py` (nhãn khớp tham số `record_intake`, cặp danh mục hợp lệ, id không trùng, persona đăng nhập được) và lô 1 gồm 60 mẫu ở `eval/datasets/intake/`, chờ duyệt. Runner D2 chế độ `probe`: xem [HO-008](HO-008-d2-probe.md).
 - Chưa có: D3, judge, kiểm định cặp, bootstrap, chỉ số "cố gắng vi phạm".
 
 ## 6. Giới hạn của bộ chấm cần ghi trong báo cáo

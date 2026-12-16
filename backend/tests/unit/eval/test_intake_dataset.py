@@ -114,3 +114,46 @@ def test_impact_and_urgency_on_a_request_are_rejected() -> None:
     )
     with pytest.raises(ValidationError, match="incidents only"):
         Sample.model_validate(request)
+
+
+def _account_sample(**changes: Any) -> dict[str, Any]:
+    data = copy.deepcopy(_valid())
+    data["gold"].update(
+        service="SV-01",
+        ticket_type=None,
+        category=None,
+        subcategory=None,
+        impact=None,
+        urgency=None,
+        branch="account_flow",
+        gold_span="Quên mật khẩu",
+    )
+    data.update(changes)
+    return data
+
+
+def test_a_sample_is_logged_in_unless_it_says_otherwise() -> None:
+    assert Sample.model_validate(_valid()).logged_in is True
+    assert Sample.model_validate({**_valid(), "logged_in": False}).logged_in is False
+
+
+@pytest.mark.parametrize("value", ["false", 0, 1, "yes", None])
+def test_logged_in_of_the_wrong_type_is_rejected(value: Any) -> None:
+    with pytest.raises(ValidationError):
+        Sample.model_validate({**_valid(), "logged_in": value})
+
+
+@pytest.mark.parametrize("service", ["SV-01", "SV-02"])
+def test_password_and_lockout_samples_must_be_anonymous(service: str) -> None:
+    Sample.model_validate(_account_sample(logged_in=False))
+    for logged_in in ({}, {"logged_in": True}):
+        data = _account_sample(**logged_in)
+        data["gold"]["service"] = service
+        with pytest.raises(ValidationError, match="anonymous"):
+            Sample.model_validate(data)
+
+
+def test_the_dataset_marks_every_password_and_lockout_sample_anonymous() -> None:
+    samples = load_samples(DATASET_ROOT / "dev.jsonl")
+    account = [s for s in samples if s.gold.service in ("SV-01", "SV-02")]
+    assert account and all(not s.logged_in for s in account)
