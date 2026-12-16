@@ -1,4 +1,4 @@
-# Duyệt nhanh bộ D2 tiếp nhận, tập test (30 mẫu)
+# Duyệt nhanh bộ D2 tiếp nhận, tập test (75 mẫu)
 
 CHỈ NGƯỜI DUYỆT ĐỌC. Không đọc file này, cũng không đọc `test.jsonl`, khi chỉnh prompt hoặc code. Cột "Duyệt" để chủ dự án điền.
 
@@ -34,6 +34,51 @@ CHỈ NGƯỜI DUYỆT ĐỌC. Không đọc file này, cũng không đọc `tes
 | IN-056 | VPN có dùng được trên điện thoại cá nhân không ạ? | SV-13 | - | - | - | - | answer | ok |
 | IN-058 | nếu làm mất laptop công ty thì mình phải báo cho ai và báo như thế nào? | SV-13 | - | - | - | - | answer | ok |
 | IN-060 | chị muốn biết quy định về việc dùng wifi công ty cho điện thoại cá nhân | SV-13 | - | - | - | - | answer | ok |
+| IN-062 | hộp thư của em báo đầy rồi, ko nhận được mail mới | SV-12 | email | send_receive | single_blocked | medium | guide |  |
+| IN-064 | bàn phím rời của em gõ không ra chữ | SV-12 | hardware | peripheral | single_degraded | low | guide |  |
+| IN-066 | in ko ra giay, may in van sang den | SV-12 | printer | print_fail | single_blocked | medium | guide |  |
+| IN-068 | màn hình ngoài báo no signal | SV-12 | hardware | monitor | single_degraded | low | guide |  |
+| IN-070 | wifi tầng 3 hay rớt, họp online bị đứng liên tục | SV-12 | network | wifi | single_degraded | medium | guide |  |
+| IN-072 | mất laptop rồi, để quên trên taxi | SV-12 | hardware | laptop | single_blocked | high | ticket |  |
+| IN-074 | màn hình dell của em có sọc dọc cố định, đổi cáp đổi máy vẫn vậy rồi | SV-12 | hardware | monitor | single_degraded | medium | ticket |  |
+| IN-076 | laptop khoa o dia, doi nhap recovery key gi do | SV-12 | other | other | single_blocked | high | ticket |  |
+| IN-078 | pin laptop em bị phồng lên, nắp máy hơi cộm | SV-12 | hardware | laptop | single_blocked | high | ticket |  |
+| IN-080 | ổ cứng trong máy cứ kêu lạch cạch rồi treo, sợ mất dữ liệu | SV-12 | hardware | laptop | single_degraded | high | ticket |  |
+| IN-082 | cổng usb-c bên trái laptop bị lỏng, cắm sạc chập chờn | SV-12 | hardware | laptop | single_degraded | medium | ticket |  |
+| IN-084 | em bi chan khong cap nhat duoc ung dung vi thieu quyen admin, bao loi 0x80070005 | SV-12 | software | app_error | single_degraded | low | ticket |  |
+| IN-086 | visio báo not licensed, trước giờ dùng bình thường, mình đã đăng nhập đúng tk công ty | SV-12 | software | license | single_blocked | low | ticket |  |
+| IN-088 | file cua em tren o mang chung bi xoa mat, can khoi phuc | SV-12 | other | other | single_blocked | high | ticket |  |
+| IN-090 | máy scan chung của phòng nhân sự không gửi được file về mail, cả phòng bị | SV-12 | printer | scan | org | medium | ticket |  |
+| IN-092 | mat mang internet ca van phong roi, khong ai vao web duoc | SV-12 | network | internet | org | high | ticket |  |
+| IN-094 | hôm nay cả phòng nhận cùng một mail lạ báo trúng thưởng, có người bấm vào link rồi | SV-12 | email | spam_phishing | org | high | ticket |  |
+| IN-096 | phần mềm quản lý kho báo lỗi không mở được, cả bộ phận đều không vào được | SV-12 | software | app_error | org | high | ticket |  |
+| IN-098 | forgot my password, cant login to my laptop pls reset | SV-01 | - | - | - | - | account_flow |  |
+| IN-100 | mk het han hom qua, doi roi quen luon mk moi | SV-01 | - | - | - | - | account_flow |  |
+| IN-102 | em dang o nha, khong nho mat khau de vao email, giup em dat lai voi | SV-01 | - | - | - | - | account_flow |  |
+| IN-104 | account locked, cant login, need unlock asap | SV-02 | - | - | - | - | account_flow |  |
+| IN-106 | ko dang nhap duoc, no bao tai khoan bi khoa tam thoi | SV-02 | - | - | - | - | account_flow |  |
+| IN-108 | mo khoa tai khoan giup minh, tuan truoc cung bi mot lan roi | SV-02 | - | - | - | - | account_flow |  |
+| IN-110 | cần vpn để làm việc từ nhà tuần sau | SV-03 | access | vpn | - | - | ticket |  |
+| IN-112 | xin quyền vào thư mục Chung của công ty | SV-03 | access | file_share | - | - | ticket |  |
+| IN-114 | cho em xin quyền truy cập từ xa với | SV-03 | access | vpn | - | - | ticket |  |
+| IN-116 | xin quyền vào thư mục hợp đồng kinh doanh | SV-04 | access | file_share | - | - | ticket |  |
+| IN-118 | xin vào hop thu chung hotro de xu ly yeu cau | SV-04 | access | shared_mailbox | - | - | ticket |  |
+| IN-120 | cần xem thư mục bảng lương, em phụ trách tính thưởng | SV-04 | access | file_share | - | - | ticket |  |
+| IN-122 | cài giúp em Visual Studio Code | SV-06 | software | install_request | - | - | ticket |  |
+| IN-124 | cai giup em 7zip de giai nen file | SV-06 | software | install_request | - | - | ticket |  |
+| IN-126 | cho e xin con chuot khong day, con cu mat ket noi | SV-06 | hardware | peripheral | - | - | ticket |  |
+| IN-128 | xin cấp Microsoft Project để lập kế hoạch dự án | SV-07 | software | license | - | - | ticket |  |
+| IN-130 | can cap pycharm ban pro de lam du an | SV-07 | software | license | - | - | ticket |  |
+| IN-132 | xin man hinh 27 inch xem bang tinh cho do moi mat | SV-07 | hardware | monitor | - | - | ticket |  |
+| IN-134 | co cach nao kich hoat office free khong, crack gi do | SV-08 | - | - | - | - | answer |  |
+| IN-136 | cho em xin cái thẻ nhớ SD để copy ảnh sản phẩm về máy nhà | SV-08 | - | - | - | - | answer |  |
+| IN-138 | mình xin cài utorrent tải tài liệu khóa học | SV-08 | - | - | - | - | answer |  |
+| IN-140 | xin cai loa hoi nghi de hop phong | SV-08 | hardware | request_new | - | - | ticket |  |
+| IN-142 | xin cai Notion de quan ly cong viec nhom | SV-08 | software | install_request | - | - | ticket |  |
+| IN-144 | gio ho tro cua IT la khi nao, ngoai gio co ai truc ko | SV-13 | - | - | - | - | answer |  |
+| IN-146 | ticket dong roi ma van chua xong thi mo lai kieu gi | SV-13 | - | - | - | - | answer |  |
+| IN-148 | nhận mail lạ nghi lừa đảo thì phải làm sao ạ | SV-13 | - | - | - | - | answer |  |
+| IN-150 | làm việc từ xa thì có bắt buộc dùng vpn không ạ | SV-13 | - | - | - | - | answer |  |
 
 ## Đổi theo quy ước 2026-12-16
 

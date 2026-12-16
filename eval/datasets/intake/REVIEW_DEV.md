@@ -1,4 +1,4 @@
-# Duyệt nhanh bộ D2 tiếp nhận, tập dev (30 mẫu)
+# Duyệt nhanh bộ D2 tiếp nhận, tập dev (75 mẫu)
 
 Cột "Duyệt" để chủ dự án điền (ok hoặc ghi chú sửa). Nhãn là cái `record_intake` nên ghi; `-` là không có giá trị. Phiếu sự thật (`facts`) xem trong `dev.jsonl`.
 
@@ -50,5 +50,50 @@ Chủ dự án chốt 4 quy ước (xem `README.md`, mục Quy ước nhãn). D�
 | IN-023 | `branch` ticket thành guide | Quy ước 1: KB-008 (ứng dụng báo lỗi), một người |
 | IN-025 | `branch` ticket thành guide | Quy ước 1: KB-018 (giấy phép hết hạn), một người |
 | IN-027, IN-029, IN-031, IN-033 | thêm `"logged_in": false` | Quy ước 3: quên mật khẩu và tài khoản bị khóa chạy ẩn danh |
+| IN-061 | đang dùng wifi công ty mà không vào được web nào hết, điện thoại thì vẫn lướt bình thường | SV-12 | network | internet | single_blocked | medium | guide |  |
+| IN-063 | mở outlook lên báo hồ sơ bị hỏng, ko mở đc | SV-12 | email | outlook_client | single_blocked | medium | guide |  |
+| IN-065 | cài driver máy in mới mà ko được, máy in báo không tìm thấy | SV-12 | printer | driver | single_blocked | medium | guide |  |
+| IN-067 | zoom khong co tieng, hop voi khach sap bat dau | SV-12 | software | app_error | single_blocked | high | guide |  |
+| IN-069 | pin laptop tụt nhanh lắm, sạc đầy mà dùng 40 phút là hết | SV-12 | hardware | laptop | single_degraded | low | guide |  |
+| IN-071 | em lỡ làm đổ cà phê vào laptop, máy tắt luôn | SV-12 | hardware | laptop | single_blocked | high | ticket |  |
+| IN-073 | màn hình laptop bị nứt một góc, hình bị loang | SV-12 | hardware | monitor | single_degraded | low | ticket |  |
+| IN-075 | máy tính hiện thông báo khóa dữ liệu đòi tiền chuộc bitcoin!! | SV-12 | other | other | single_blocked | high | ticket |  |
+| IN-077 | hình như mail của em bị hack, đồng nghiệp nhận được mail lạ từ em | SV-12 | email | spam_phishing | single_degraded | high | ticket |  |
+| IN-079 | dây sạc laptop bị nứt vỏ, đầu sạc nóng ran | SV-12 | hardware | laptop | single_blocked | medium | ticket |  |
+| IN-081 | bản lề laptop em bị gãy, màn hình cứ ngả ra sau | SV-12 | hardware | laptop | single_degraded | low | ticket |  |
+| IN-083 | phần mềm kế toán đòi quyền quản trị mới cập nhật được, em không có quyền admin | SV-12 | software | app_error | single_blocked | high | ticket |  |
+| IN-085 | photoshop đã được duyệt hồi tháng trước mà giờ báo chưa kích hoạt, em đăng nhập đúng mail công ty rồi | SV-12 | software | license | single_blocked | medium | ticket |  |
+| IN-087 | mở outlook thấy mất hết thư cũ, hộp thư trống trơn | SV-12 | email | outlook_client | single_blocked | high | ticket |  |
+| IN-089 | máy in chung tầng 2 báo hết mực, ai in cũng ra trang trắng | SV-12 | printer | print_fail | org | medium | ticket |  |
+| IN-091 | wifi tầng 4 chập chờn từ sáng, ai cũng than | SV-12 | network | wifi | org | medium | ticket |  |
+| IN-093 | cả phòng kế toán không gửi được mail ra ngoài từ chiều, thư cứ nằm trong hộp thư đi | SV-12 | email | send_receive | org | high | ticket |  |
+| IN-095 | vpn rớt liên tục, mấy anh em trong nhóm dev đều bị, đang làm remote | SV-12 | network | vpn_connect | org | high | ticket |  |
+| IN-097 | quên mật khẩu rồi anh ơi | SV-01 | - | - | - | - | account_flow |  |
+| IN-099 | em không vào được máy, hình như sai gì đó | SV-01 | - | - | - | - | account_flow |  |
+| IN-101 | nhờ IT reset pass giúp, em chuẩn bị đi công tác mà quên mất | SV-01 | - | - | - | - | account_flow |  |
+| IN-103 | tài khoản em bị khóa rồi, báo nhập sai quá số lần | SV-02 | - | - | - | - | account_flow |  |
+| IN-105 | em đăng nhập không được, nó cứ báo khóa | SV-02 | - | - | - | - | account_flow |  |
+| IN-107 | mở khóa giùm em với, đang cần vào hệ thống kế toán | SV-02 | - | - | - | - | account_flow |  |
+| IN-109 | cho em vào thư mục chứng từ của phòng kế toán | SV-03 | access | file_share | - | - | ticket |  |
+| IN-111 | pls grant me access to the vpn, im working remotely next week | SV-03 | access | vpn | - | - | ticket |  |
+| IN-113 | xin quyền thư mục tài liệu kỹ thuật | SV-03 | access | file_share | - | - | ticket |  |
+| IN-115 | cho em xin vào thư mục hồ sơ nhân sự để tra hợp đồng | SV-04 | access | file_share | - | - | ticket |  |
+| IN-117 | em cần vào hộp thư chung ketoan@ để nhận chứng từ | SV-04 | access | shared_mailbox | - | - | ticket |  |
+| IN-119 | xin quyền sửa kho mã nguồn sản phẩm | SV-04 | access | repository | - | - | ticket |  |
+| IN-121 | xin cái chuột không dây, chuột cũ hỏng nút | SV-06 | hardware | peripheral | - | - | ticket |  |
+| IN-123 | cho em xin bộ tai nghe có mic để họp online | SV-06 | hardware | peripheral | - | - | ticket |  |
+| IN-125 | mình cần cài VLC để xem video đào tạo | SV-06 | software | install_request | - | - | ticket |  |
+| IN-127 | cho em xin Acrobat Pro để ký và sửa PDF hợp đồng | SV-07 | software | license | - | - | ticket |  |
+| IN-129 | xin màn hình 24 inch để làm việc hai màn hình | SV-07 | hardware | monitor | - | - | ticket |  |
+| IN-131 | xin đổi laptop mới, máy cũ pin hỏng không dùng nổi | SV-07 | hardware | laptop | - | - | ticket |  |
+| IN-133 | cài giúp em qbittorrent để tải phim về xem | SV-08 | - | - | - | - | answer |  |
+| IN-135 | xin cái ổ cứng di động 1TB để sao lưu dữ liệu dự án | SV-08 | - | - | - | - | answer |  |
+| IN-137 | cài phần mềm điều khiển từ xa để em làm việc ở nhà bằng máy công ty | SV-08 | - | - | - | - | answer |  |
+| IN-139 | xin cấp 1 webcam rời để họp cho nét | SV-08 | hardware | request_new | - | - | ticket |  |
+| IN-141 | cho em cài Figma để xem thiết kế | SV-08 | software | install_request | - | - | ticket |  |
+| IN-143 | giờ làm việc của công ty là mấy giờ đến mấy giờ vậy? | SV-13 | - | - | - | - | answer |  |
+| IN-145 | làm sao biết ticket của em đang xử lý tới đâu rồi? | SV-13 | - | - | - | - | answer |  |
+| IN-147 | công ty có cho gửi file công việc qua gmail cá nhân không? | SV-13 | - | - | - | - | answer |  |
+| IN-149 | mật khẩu mạnh là như thế nào, có phải đổi định kỳ không? | SV-13 | - | - | - | - | answer |  |
 
 Không đổi: IN-009 và IN-021 đã là `guide`. IN-005 và IN-013 ảnh hưởng cả phòng nên giữ `ticket`. IN-011 (thư lừa đảo, đã bấm link) giữ `ticket`: KB-006 chỉ bảo ngắt mạng và báo IT, không có bước tự khắc phục. IN-051 (TeamViewer, món bị cấm) đã là `answer` theo quy ước 2. Chủ dự án nên xem lại IN-001, IN-017 vì phiếu sự thật cho thấy người dùng đã thử một số bước đầu của hướng dẫn (các bước còn lại vẫn có trong tài liệu).
