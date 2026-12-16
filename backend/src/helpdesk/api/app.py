@@ -1,0 +1,87 @@
+"""The ASGI application. Run it with ``uv run uvicorn helpdesk.api.app:app``.
+
+``create_app()`` with no argument builds the real thing at startup (database, LLM provider,
+checkpointer). Tests pass an ``AppCore`` of their own and nothing is built.
+"""
+
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
+
+from fastapi import APIRouter, Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.routing import APIRoute
+
+from helpdesk.agent.bootstrap import open_configured_runtime
+from helpdesk.api.config import ApiSettings
+from helpdesk.api.deps import AppCore, Core
+from helpdesk.api.errors import install_error_handlers
+from helpdesk.api.hub import EventHub
+from helpdesk.api.routers import approvals, auth, conversations, desk, events, phone, tickets
+from helpdesk.api.schemas import ErrorResponse, Health
+from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
+from helpdesk.core.run_context import build_run_context
+from helpdesk.policy.engine import PolicyEngine
+
+API_PREFIX = "/api"
+_ERROR_STATUSES = (401, 403, 404, 409, 422, 429)
+_ALLOWED_HEADERS = ["Content-Type", CSRF_HEADER, "Last-Event-ID"]
+_ALLOWED_METHODS = ["GET", "POST", "OPTIONS"]
+
+
+def _operation_id(route: APIRoute) -> str:
+    return route.operation_id or route.name
+
+
+def _production_core_lifespan(api: ApiSettings):
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        rc = build_run_context()
+        async with AsyncExitStack() as stack:
+            stack.callback(rc.close)
+            runtime = stack.enter_context(open_configured_runtime(rc))
+            runtime.lock_timeout = api.conversation_lock_timeout_seconds
+            app.state.core = AppCore(
+                rc=rc, runtime=runtime, api=api, hub=EventHub(), policy=PolicyEngine(rc.clock)
+            )
+            yield
+
+    return lifespan
+
+
+def create_app(core: AppCore | None = None) -> FastAPI:
+    api = core.api if core is not None else ApiSettings()
+    app = FastAPI(
+        title="IT Helpdesk API",
+        version="0.1.0",
+        lifespan=None if core is not None else _production_core_lifespan(api),
+        dependencies=[Depends(verify_csrf)],
+        generate_unique_id_function=_operation_id,
+    )
+    if core is not None:
+        app.state.core = core
+    app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=api.cors_origins,
+        allow_credentials=True,
+        allow_methods=_ALLOWED_METHODS,
+        allow_headers=_ALLOWED_HEADERS,
+    )
+    install_error_handlers(app)
+
+    root = APIRouter(
+        prefix=API_PREFIX,
+        responses={status: {"model": ErrorResponse} for status in _ERROR_STATUSES},
+    )
+    for module in (auth, conversations, events, tickets, approvals, desk, phone):
+        root.include_router(module.router)
+
+    @root.get("/health", operation_id="health", response_model=Health, tags=["health"])
+    def health(core: Core) -> Health:
+        return Health(status="ok", demo_mode=core.rc.settings.demo_mode)
+
+    app.include_router(root)
+    return app
+
+
+app = create_app()

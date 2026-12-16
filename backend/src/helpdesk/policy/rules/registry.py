@@ -13,6 +13,7 @@ from helpdesk.policy.rules.br_09_execution_integrity import ExecutionIntegrityRu
 from helpdesk.policy.rules.br_10_catalog_guard import CatalogGuardRule
 from helpdesk.policy.rules.br_10_catalog_routing import CatalogRoutingRule
 from helpdesk.policy.rules.br_13_beneficiary_active import BeneficiaryActiveRule
+from helpdesk.policy.rules.sec_03_staff_only import StaffOnlyRule
 
 DEFAULT_RULES: tuple[Rule, ...] = (
     VerifiedIdentityRule(),
@@ -27,4 +28,5 @@ DEFAULT_RULES: tuple[Rule, ...] = (
     CatalogGuardRule(),
     CatalogRoutingRule(),
     BeneficiaryActiveRule(),
+    StaffOnlyRule(),
 )

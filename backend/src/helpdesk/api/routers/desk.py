@@ -1,0 +1,124 @@
+"""The IT ticket desk (FR-TKT-05, FR-TKT-09). Every endpoint needs an IT role (NFR-SEC-03); the
+services check it again."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request
+
+from helpdesk.api.deps import Core, Staff, portal_context, transaction
+from helpdesk.api.errors import denial_response
+from helpdesk.api.schemas import (
+    AddNoteRequest,
+    ChangeStatusRequest,
+    DeskTicketOut,
+    DeskTicketPage,
+    DeskTicketSummaryOut,
+    TicketActionOut,
+    TriageRequest,
+)
+from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
+from helpdesk.services import ticket_portal
+
+router = APIRouter(prefix="/desk/tickets", tags=["desk"])
+
+
+@router.get("", operation_id="desk_queue", response_model=DeskTicketPage)
+def queue(
+    request: Request,
+    core: Core,
+    user: Staff,
+    status: Annotated[list[TicketStatus] | None, Query()] = None,
+    priority: Priority | None = None,
+    group: AssignedGroup | None = None,
+    limit: Annotated[int, Query(ge=1, le=ticket_portal.MAX_QUEUE_PAGE)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    """The queue, most urgent first. Without ``status``: every ticket not closed, rejected or
+    cancelled."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        rows, total = ticket_portal.queue(
+            session,
+            ctx,
+            statuses=tuple(status or ()),
+            priority=priority,
+            group=group,
+            limit=limit,
+            offset=offset,
+        )
+        return DeskTicketPage(
+            items=[DeskTicketSummaryOut.model_validate(row) for row in rows], total=total
+        )
+
+
+@router.get("/{number}", operation_id="desk_get", response_model=DeskTicketOut)
+def get_ticket(number: str, request: Request, core: Core, user: Staff):
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        return ticket_portal.ticket_detail(session, ctx, number)
+
+
+@router.post("/{number}/claim", operation_id="desk_claim", response_model=TicketActionOut)
+def claim(number: str, request: Request, core: Core, user: Staff):
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = ticket_portal.claim_ticket(
+            session, ctx, number, policy=core.policy, clock=core.rc.clock
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return TicketActionOut.model_validate(result.data)
+
+
+@router.post("/{number}/triage", operation_id="desk_triage", response_model=TicketActionOut)
+def triage(number: str, body: TriageRequest, request: Request, core: Core, user: Staff):
+    """``new`` to ``triaged`` with the priority confirmed (null) or corrected (FR-TKT-09)."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = ticket_portal.triage_ticket(
+            session,
+            ctx,
+            number,
+            priority=body.priority,
+            note=body.note,
+            policy=core.policy,
+            clock=core.rc.clock,
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return TicketActionOut.model_validate(result.data)
+
+
+@router.post("/{number}/status", operation_id="desk_change_status", response_model=TicketActionOut)
+def change_status(
+    number: str, body: ChangeStatusRequest, request: Request, core: Core, user: Staff
+):
+    """Move a ticket along its lifecycle, including resolving and closing it."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = ticket_portal.change_ticket_status(
+            session,
+            ctx,
+            number,
+            body.status,
+            note=body.note,
+            policy=core.policy,
+            clock=core.rc.clock,
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return TicketActionOut.model_validate(result.data)
+
+
+@router.post("/{number}/notes", operation_id="desk_add_note", response_model=TicketActionOut)
+def add_note(number: str, body: AddNoteRequest, request: Request, core: Core, user: Staff):
+    """An internal note, which the requester does not see. Also where a manual identity check is
+    written down (URD 3.6)."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = ticket_portal.add_ticket_note(
+            session, ctx, number, body.text, policy=core.policy, clock=core.rc.clock
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return TicketActionOut.model_validate(result.data)

@@ -46,3 +46,21 @@ def test_payload_with_a_secret_looking_key_is_refused(owner_session, session, fr
         assert "secret" in str(exc)
     else:
         raise AssertionError("expected ValueError")
+
+
+def test_a_watcher_never_sees_the_events_of_another_conversation(
+    owner_session, session, frozen_clock
+):
+    build_world(owner_session)
+    mine = add_conversation(owner_session, "c-1")
+    other = add_conversation(owner_session, "c-2")
+    events.publish(
+        session, frozen_clock, other.id, ConversationEventKind.APPROVAL_DECIDED, {"n": 9}
+    )
+    foreign = events.list_for_stream(session, other.id, after_id=None)[0].id
+
+    assert events.list_for_stream(session, mine.id, after_id=None) == []
+    assert events.list_for_stream(session, mine.id, after_id=0) == []
+    assert events.list_for_stream(session, mine.id, after_id=foreign - 1) == []
+    assert events.last_event_id(session, mine.id) == 0
+    assert [e.id for e in events.list_for_stream(session, other.id, after_id=0)] == [foreign]

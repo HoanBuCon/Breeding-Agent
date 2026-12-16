@@ -8,12 +8,9 @@ import typer
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.checkpoint import open_checkpointer, setup_checkpoint_tables
+from helpdesk.agent.bootstrap import open_configured_runtime
+from helpdesk.agent.checkpoint import setup_checkpoint_tables
 from helpdesk.agent.console import run_console
-from helpdesk.agent.doc_qa import DocQa
-from helpdesk.agent.llm.openai_compat import OpenAICompatProvider
-from helpdesk.agent.runtime import build_runtime, metered_provider
-from helpdesk.agent.toolset import build_registry
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
@@ -21,7 +18,6 @@ from helpdesk.core.db import make_engine
 from helpdesk.core.errors import DomainError
 from helpdesk.core.run_context import build_run_context
 from helpdesk.models import schema
-from helpdesk.models.enums import LlmPurpose
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
 from helpdesk.services.knowledge.ingest import IngestReport, ingest_knowledge, source_files
@@ -175,17 +171,7 @@ def chat(
     _use_utf8_console()
     rc = build_run_context()
     try:
-        metered = metered_provider(rc, OpenAICompatProvider.from_settings(rc.settings))
-        doc_qa = DocQa(
-            metered.bind(
-                purpose=LlmPurpose.DOC_QA_GENERATE, conversation_id=None, graph_node="doc_qa"
-            ),
-            rc,
-        )
-        with open_checkpointer(rc.settings) as checkpointer:
-            runtime = build_runtime(
-                rc, metered=metered, registry=build_registry(doc_qa), checkpointer=checkpointer
-            )
+        with open_configured_runtime(rc) as runtime:
             run_console(runtime, rc, login_code=login, phone_of=phone)
     finally:
         rc.close()

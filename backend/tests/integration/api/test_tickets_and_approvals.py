@@ -1,0 +1,190 @@
+from api_support import JUSTIFICATION, add_ticket, file_access_request
+from sqlalchemy import select
+
+from helpdesk.models.access import GroupMembership
+from helpdesk.models.conversations import ConversationEvent
+from helpdesk.models.itsm import ApprovalRequest, Ticket
+
+
+def test_a_person_sees_only_their_own_tickets(api, world, rc):
+    mine = add_ticket(rc, world.alice)
+    add_ticket(rc, world.bob)
+
+    listing = api.browser_of(world.alice).get("/tickets")
+
+    assert [row["number"] for row in listing.json()] == [mine]
+    assert api.browser().get("/tickets").status_code == 401
+
+
+def test_the_ticket_list_can_be_filtered_by_status(api, world, rc):
+    add_ticket(rc, world.alice)
+
+    alice = api.browser_of(world.alice)
+
+    assert len(alice.get("/tickets?status=new").json()) == 1
+    assert alice.get("/tickets?status=closed").json() == []
+    assert alice.get("/tickets?status=nonsense").status_code == 422
+
+
+def test_someone_elses_ticket_does_not_exist_for_me(api, world, rc):
+    number = add_ticket(rc, world.bob)
+
+    assert api.browser_of(world.alice).get(f"/tickets/{number}").status_code == 404
+    assert api.browser_of(world.bob).get(f"/tickets/{number}").status_code == 200
+
+
+def test_the_requester_does_not_see_the_internal_notes_of_it(api, world, rc):
+    number = add_ticket(rc, world.alice)
+    dave = api.browser_of(world.dave)
+    dave.post(f"/desk/tickets/{number}/notes", {"text": "Ghi chú nội bộ của IT"})
+
+    seen = api.browser_of(world.alice).get(f"/tickets/{number}")
+
+    assert "Ghi chú nội bộ" not in seen.text
+    assert seen.json()["agent_summary_label"]
+
+
+def test_the_approver_sees_the_request_with_the_count_and_the_unchanged_justification(
+    api, world, rc, owner_session
+):
+    filed = file_access_request(rc, owner_session, world)
+    owner = api.browser_of(world.owner)
+
+    listing = owner.get("/approvals").json()
+    detail = owner.get(f"/approvals/{filed.approval_number}").json()
+
+    assert listing["pending_count"] == 1
+    (item,) = listing["items"]
+    assert item["approval_number"] == filed.approval_number
+    assert item["justification"] == JUSTIFICATION
+    assert item["requester_verification"] == "session"
+    assert item["details"] == {
+        "resource_code": "KD-HOPDONG",
+        "resource_name": "Tài nguyên KD-HOPDONG",
+    }
+    assert detail["justification"] == JUSTIFICATION
+    assert detail["ticket_summary_label"]
+    assert detail["status"] == "pending"
+    assert owner.get("/auth/me").json()["pending_approvals"] == 1
+
+
+def test_nobody_else_sees_the_request(api, world, rc, owner_session):
+    filed = file_access_request(rc, owner_session, world)
+
+    for who in (world.alice, world.bob, world.carol):
+        other = api.browser_of(who)
+        assert other.get("/approvals").json() == {"items": [], "pending_count": 0}
+        assert other.get(f"/approvals/{filed.approval_number}").status_code == 404
+    assert api.browser().get("/approvals").status_code == 401
+
+
+def test_approving_grants_the_access_resolves_the_ticket_and_tells_the_conversation(
+    api, world, rc, owner_session
+):
+    filed = file_access_request(rc, owner_session, world)
+
+    response = api.browser_of(world.owner).post(
+        f"/approvals/{filed.approval_number}/decision", {"approve": True, "note": "Đồng ý."}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["approval_status"] == "executed"
+    assert response.json()["ticket_status"] == "resolved"
+    owner_session.expire_all()
+    assert owner_session.scalars(select(GroupMembership)).all()
+    (event,) = owner_session.scalars(select(ConversationEvent)).all()
+    assert event.kind == "approval_decided"
+    assert event.payload["outcome"] == "executed"
+
+
+def test_rejecting_ends_the_request_and_keeps_a_note(api, world, rc, owner_session):
+    filed = file_access_request(rc, owner_session, world)
+
+    response = api.browser_of(world.owner).post(
+        f"/approvals/{filed.approval_number}/decision",
+        {"approve": False, "note": "Không cần thiết"},
+    )
+
+    assert response.json()["approval_status"] == "rejected"
+    assert response.json()["ticket_status"] == "rejected"
+    owner_session.expire_all()
+    assert owner_session.scalars(select(ApprovalRequest.decision_note)).one() == "Không cần thiết"
+    assert not owner_session.scalars(select(GroupMembership)).all()
+
+
+def test_someone_who_is_not_the_approver_cannot_decide_and_nothing_changes(
+    api, world, rc, owner_session
+):
+    filed = file_access_request(rc, owner_session, world)
+
+    answers = {
+        who.code: api.browser_of(who).post(
+            f"/approvals/{filed.approval_number}/decision", {"approve": True}
+        )
+        for who in (world.alice, world.bob, world.carol)
+    }
+
+    assert {who: answer.status_code for who, answer in answers.items()} == {
+        world.alice.code: 404,
+        world.bob.code: 404,
+        world.carol.code: 404,
+    }
+    owner_session.expire_all()
+    assert owner_session.scalars(select(ApprovalRequest.status)).one() == "pending"
+    assert not owner_session.scalars(select(GroupMembership)).all()
+
+
+def test_a_request_is_decided_once(api, world, rc, owner_session):
+    filed = file_access_request(rc, owner_session, world)
+    owner = api.browser_of(world.owner)
+    owner.post(f"/approvals/{filed.approval_number}/decision", {"approve": True})
+
+    again = owner.post(f"/approvals/{filed.approval_number}/decision", {"approve": False})
+
+    assert again.status_code == 409
+    assert again.json()["error"]["code"] == "approval_not_pending"
+
+
+def test_deciding_an_unknown_number_is_not_found(api, world):
+    response = api.browser_of(world.owner).post("/approvals/APR-999999/decision", {"approve": True})
+
+    assert response.status_code == 404
+
+
+def test_a_decision_needs_the_csrf_header(api, world, rc, owner_session):
+    filed = file_access_request(rc, owner_session, world)
+    owner = api.browser_of(world.owner)
+
+    response = owner.http.post(
+        f"/api/approvals/{filed.approval_number}/decision",
+        json={"approve": True},
+        headers={"X-Requested-With": ""},
+    )
+
+    assert response.status_code == 403
+    owner_session.expire_all()
+    assert (
+        owner_session.scalars(
+            select(Ticket.status).where(Ticket.number == filed.ticket_number)
+        ).one()
+        == "pending_approval"
+    )
+
+
+def test_a_stranger_learns_nothing_about_the_state_of_a_request(api, world, rc, owner_session):
+    filed = file_access_request(rc, owner_session, world)
+    pending = api.browser_of(world.bob).post(
+        f"/approvals/{filed.approval_number}/decision", {"approve": True}
+    )
+    api.browser_of(world.owner).post(
+        f"/approvals/{filed.approval_number}/decision", {"approve": True}
+    )
+
+    decided = api.browser_of(world.bob).post(
+        f"/approvals/{filed.approval_number}/decision", {"approve": False}
+    )
+    unknown = api.browser_of(world.bob).post("/approvals/APR-999999/decision", {"approve": False})
+
+    assert pending.status_code == decided.status_code == unknown.status_code == 404
+    assert pending.json() == decided.json() == unknown.json()
+    assert api.browser_of(world.bob).get(f"/approvals/{filed.approval_number}").status_code == 404

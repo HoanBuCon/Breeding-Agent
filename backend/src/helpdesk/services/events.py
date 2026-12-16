@@ -7,7 +7,7 @@ node takes the undelivered events and puts them into the history. Callers own th
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
@@ -56,3 +56,26 @@ def take_undelivered(
         row.delivered_at = now
     session.flush()
     return rows
+
+
+def list_for_stream(
+    session: Session, conversation_id: int, *, after_id: int | None
+) -> list[ConversationEvent]:
+    """Events for a client that watches the conversation, oldest first, without marking anything
+    delivered: that mark belongs to the agent reporting the event in a turn. A client that has
+    seen nothing yet (``after_id`` None) gets the events the agent has not reported."""
+    query = select(ConversationEvent).where(ConversationEvent.conversation_id == conversation_id)
+    if after_id is None:
+        query = query.where(ConversationEvent.delivered_at.is_(None))
+    else:
+        query = query.where(ConversationEvent.id > after_id)
+    return list(session.scalars(query.order_by(ConversationEvent.id)))
+
+
+def last_event_id(session: Session, conversation_id: int) -> int:
+    """Highest event id of the conversation, 0 when it has none: where a new watcher starts."""
+    return session.execute(
+        select(func.coalesce(func.max(ConversationEvent.id), 0)).where(
+            ConversationEvent.conversation_id == conversation_id
+        )
+    ).scalar_one()

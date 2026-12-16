@@ -28,6 +28,7 @@ from helpdesk.agent.nodes.common import AgentDeps, close_open_tool_calls, databa
 from helpdesk.agent.nodes.handoff import (
     HANDOFF_WITH_TICKET,
     escalate_conversation,
+    handoff_text,
     summarize_for_handoff,
 )
 from helpdesk.agent.prompts import load_system_prompt
@@ -40,7 +41,7 @@ from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import MessageRole, OtpStatus
 from helpdesk.models.org import OtpChallenge
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import identity, trace
+from helpdesk.services import identity, tickets, trace
 from helpdesk.services.context import build_action_context
 from helpdesk.services.secret_filter import redact_secrets
 
@@ -56,6 +57,7 @@ REASON_LLM_ERROR = "llm_error"
 REASON_LLM_BUDGET = "llm_budget"
 REASON_RECURSION = "recursion_limit"
 REASON_INTERRUPTED = "interrupted"
+REASON_USER_REQUESTED = "user_requested"
 
 _STREAM_MODES: list[StreamMode] = ["custom", "updates"]
 _PORTAL = "portal"
@@ -69,6 +71,15 @@ class TurnResult:
     reply: str | None
     ui_action: str | None = None
     events: tuple[dict[str, Any], ...] = field(default_factory=tuple)
+
+
+@dataclass(frozen=True, slots=True)
+class HumanHandoff:
+    """What the "talk to a technician" button answers. ``ticket_number`` is None when the ticket
+    service declined, in which case the text tells the person to call IT."""
+
+    text: str
+    ticket_number: str | None
 
 
 class _Events:
@@ -94,16 +105,31 @@ class AgentRuntime:
         self._graph = graph
         self._policy = policy
         self._on_event = on_event
+        # None waits for the lock for ever (terminal chat). The API sets a few seconds so that
+        # parallel requests on one conversation answer ``conversation_busy`` instead of piling up.
+        self.lock_timeout: float | None = None
+
+    def _lock(self, conversation_id: int):
+        return conversation_lock(self._rc.engine, conversation_id, timeout=self.lock_timeout)
 
     def send_message(
-        self, conversation_id: int, text: str, on_event: EventCallback | None = None
+        self,
+        conversation_id: int,
+        text: str,
+        on_event: EventCallback | None = None,
+        admit: Callable[[], None] | None = None,
     ) -> TurnResult:
         """One user message. When the thread waits for an OTP, the message cancels that wait
-        and is answered in the same turn."""
+        and is answered in the same turn.
+
+        ``admit`` runs once the conversation lock is held, before anything is stored; it raises
+        to refuse the turn. It is where a limit that counts turns can be checked without a race."""
         if not text.strip():
             return TurnResult(EMPTY_MESSAGE_REPLY)
         events = _Events(on_event or self._on_event)
-        with conversation_lock(self._rc.engine, conversation_id):
+        with self._lock(conversation_id):
+            if admit is not None:
+                admit()
             thread_id = self._thread_id(conversation_id)
             shown = self._store_user_message(conversation_id, text)
             if self._waiting_for_otp(thread_id):
@@ -123,7 +149,7 @@ class AgentRuntime:
         """The code from the OTP box. It is checked here, outside the graph and the model; only
         a final outcome resumes the thread, a wrong code leaves the box open."""
         events = _Events(on_event or self._on_event)
-        with conversation_lock(self._rc.engine, conversation_id):
+        with self._lock(conversation_id):
             thread_id = self._thread_id(conversation_id)
             if not self._waiting_for_otp(thread_id):
                 return TurnResult(NO_PENDING_VERIFICATION_REPLY)
@@ -133,6 +159,69 @@ class AgentRuntime:
                 return TurnResult(reply, OTP_INPUT)
             resume = Command(resume={"status": outcome.status})
             return self._run(conversation_id, thread_id, resume, events)
+
+    def pending_ui_action(self, conversation_id: int) -> str | None:
+        """``otp_input`` while the thread waits for a code, so a reloaded page can show the box."""
+        return OTP_INPUT if self._waiting_for_otp(self._thread_id(conversation_id)) else None
+
+    def request_human(self, conversation_id: int) -> HumanHandoff:
+        """The "talk to a technician" button (FR-CHAT-03): flag or open the handoff ticket as the
+        person and record the answer in the history. A second press changes nothing.
+
+        While the thread waits for an OTP the answer stays out of the graph state, because
+        writing to it would drop the wait; the next turn then resumes as usual.
+        """
+        with self._lock(conversation_id):
+            thread_id = self._thread_id(conversation_id)
+            config = self._config(thread_id)
+            messages = self._graph.get_state(config).values.get("messages", [])
+            ticket = self._handoff_ticket(
+                conversation_id, summarize_for_handoff(messages, REASON_USER_REQUESTED)
+            )
+            text = handoff_text(ticket)
+            with self._rc.session_factory() as session:
+                trace.add_message(
+                    session,
+                    self._rc.clock,
+                    conversation_id,
+                    role=MessageRole.ASSISTANT,
+                    content=text,
+                )
+                session.commit()
+            if not self._waiting_for_otp(thread_id):
+                self._close_interrupted_turn(conversation_id, config)
+                self._graph.update_state(
+                    config, {"messages": [AIMessage(text)], "reply": text}, as_node="finalize"
+                )
+            number = ticket.get("ticket_number") if ticket is not None else None
+            return HumanHandoff(text, number)
+
+    def _handoff_ticket(self, conversation_id: int, summary: str) -> dict[str, Any] | None:
+        rc = self._rc
+        with rc.session_factory() as session:
+            ctx = build_action_context(
+                session,
+                conversation_id,
+                channel=_PORTAL,
+                policy_mode=rc.settings.policy_mode,
+                request_id=f"{conversation_id}:handoff",
+            )
+            set_rls_context(
+                session,
+                authenticated=ctx.identity_level == "authenticated",
+                department=ctx.department_code,
+                role=ctx.role,
+            )
+            result = tickets.escalate_to_human(
+                session,
+                ctx,
+                summary=summary,
+                reason=REASON_USER_REQUESTED,
+                policy=self._policy,
+                clock=rc.clock,
+            )
+            session.commit()
+        return result.data if result.ok else None
 
     def _config(self, thread_id: str) -> Any:
         # Only the thread id is configurable: other keys are copied into checkpoint metadata.

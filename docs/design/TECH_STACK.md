@@ -30,7 +30,11 @@
 | argon2-cffi | 25.1.0 | Băm mật khẩu | Đang dùng | — |
 | Typer | 0.29.3 | Lệnh `helpdesk-admin` | Đang dùng | — |
 | Faker, PyYAML | 40.69.0 (ghim cứng) / 6.0.4 | Dữ liệu mẫu tất định, fixture persona | Đang dùng | — |
-| FastAPI, uvicorn | chốt khi cài (T3) | REST, SSE, phục vụ giao diện đã build | Dự kiến | 002 |
+| FastAPI | 0.168.1 | REST, SSE theo hội thoại, sinh OpenAPI cho kiểu TypeScript | Đang dùng | 002 |
+| Starlette | 1.10.0 | Nền của FastAPI: cookie, CORS, `StreamingResponse` | Đang dùng (kèm FastAPI) | 002 |
+| uvicorn | 0.57.0 | Chạy ứng dụng ASGI: `uvicorn helpdesk.api.app:app` | Đang dùng | 002 |
+| itsdangerous | 2.2.0 | Ký cookie phiên và cookie hội thoại | Đang dùng | — |
+| httpx | 0.29 (nhóm dev) | Máy khách của `TestClient` trong test API | Đang dùng (dev) | — |
 
 ## 3. Agent và LLM
 

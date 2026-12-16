@@ -572,9 +572,9 @@ sequenceDiagram
   participant S as services.identity
   participant P as Điện thoại mô phỏng
 
-  W->>API: GET /conversations/{id}/events (SSE theo hội thoại)
+  W->>API: GET /api/conversations/{id}/events (SSE theo hội thoại)
   U->>W: "Tôi bị khóa tài khoản, mã NV0123"
-  W->>API: POST /chat (cookie hội thoại)
+  W->>API: POST /api/conversations/{id}/messages (cookie hội thoại)
   API->>API: khóa advisory hội thoại, lọc bí mật
   API->>GR: invoke(thread_id)
   GR->>S: gateway: start_identity_verification (hạn mức theo nguồn)
@@ -582,7 +582,7 @@ sequenceDiagram
   GR->>GR: await_otp: interrupt (checkpoint lưu trạng thái chờ)
   API-->>W: SSE ui_action = otp_input, nhả khóa
   U->>W: nhập OTP vào ô riêng
-  W->>API: POST /identity/verify (không qua LLM, không vào state)
+  W->>API: POST /api/conversations/{id}/otp (không qua LLM, không vào state)
   API->>API: khóa advisory hội thoại
   API->>S: xác minh, ghi verified_employee_id một lần
   API->>GR: server resume: Command(resume = verified)

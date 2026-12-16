@@ -421,7 +421,7 @@ CREATE POLICY doc_visible ON documents FOR SELECT TO helpdesk_app USING (
 Thiếu biến phiên → `current_setting(..., true)` trả NULL → chỉ thấy `public` (fail-closed). Câu lệnh trên là phác thảo thiết kế, hoàn thiện và test khi cài đặt.
 
 **Khóa (ADR-017):**
-- Theo hội thoại: `pg_advisory_lock(<ns_conversation>, <conversation_id>)` mức **session** trên một kết nối riêng, giữ suốt lượt graph (kể cả resume sau OTP) và suốt request `/identity/verify`; nhả bằng `pg_advisory_unlock` trong `finally`. (`pg_advisory_xact_lock` của v0.4 nhả ngay khi transaction đầu commit nên không dùng được cho cả lượt.)
+- Theo hội thoại: `pg_advisory_lock(<ns_conversation>, <conversation_id>)` mức **session** trên một kết nối riêng, giữ suốt lượt graph (kể cả resume sau OTP) và suốt request `/otp`; nhả bằng `pg_advisory_unlock` trong `finally`. (`pg_advisory_xact_lock` của v0.4 nhả ngay khi transaction đầu commit nên không dùng được cho cả lượt.)
 - Theo hạn mức nhân viên: `pg_advisory_xact_lock(<ns_employee_quota>, <employee_id>)` bên trong transaction của service đếm-rồi-ghi (BR-02, 06, 10).
 - Thông báo phê duyệt không cần khóa hội thoại: ghi `conversation_events` (outbox).
 
