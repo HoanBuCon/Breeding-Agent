@@ -17,7 +17,7 @@ def test_a_person_sees_only_their_own_tickets(api, world, rc):
 
     listing = api.browser_of(world.alice).get("/tickets")
 
-    assert [row["number"] for row in listing.json()] == [mine]
+    assert [row["number"] for row in listing.json()["items"]] == [mine]
     assert api.browser().get("/tickets").status_code == 401
 
 
@@ -26,8 +26,8 @@ def test_the_ticket_list_can_be_filtered_by_status(api, world, rc):
 
     alice = api.browser_of(world.alice)
 
-    assert len(alice.get("/tickets?status=new").json()) == 1
-    assert alice.get("/tickets?status=closed").json() == []
+    assert len(alice.get("/tickets?status=new").json()["items"]) == 1
+    assert alice.get("/tickets?status=closed").json() == {"items": [], "total": 0}
     assert alice.get("/tickets?status=nonsense").status_code == 422
 
 
@@ -78,7 +78,7 @@ def test_nobody_else_sees_the_request(api, world, rc, owner_session):
 
     for who in (world.alice, world.bob, world.carol):
         other = api.browser_of(who)
-        assert other.get("/approvals").json() == {"items": [], "pending_count": 0}
+        assert other.get("/approvals").json() == {"items": [], "total": 0, "pending_count": 0}
         assert other.get(f"/approvals/{filed.approval_number}").status_code == 404
     assert api.browser().get("/approvals").status_code == 401
 

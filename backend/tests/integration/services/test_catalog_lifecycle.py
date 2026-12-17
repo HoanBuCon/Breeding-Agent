@@ -45,7 +45,7 @@ def decide(session, clock, approval, who, *, approve=True):
         portal_ctx(who),
         approval.id,
         approve=approve,
-        note=None,
+        note=None if approve else "Không phù hợp.",
         policy=PolicyEngine(clock),
         clock=clock,
     )

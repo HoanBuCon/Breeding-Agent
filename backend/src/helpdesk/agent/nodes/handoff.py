@@ -14,6 +14,20 @@ from helpdesk.services import tickets
 from helpdesk.services.context import build_action_context
 
 BUDGET_EXCEEDED = "budget_exceeded"
+REASON_LLM_ERROR = "llm_error"
+REASON_LLM_BUDGET = "llm_budget"
+REASON_RECURSION = "recursion_limit"
+REASON_INTERRUPTED = "interrupted"
+REASON_USER_REQUESTED = "user_requested"
+# The summary is read by IT on the ticket; the codes stay in the escalation event for machines.
+_REASON_WORDS = {
+    REASON_LLM_ERROR: "hệ thống AI gặp lỗi",
+    REASON_LLM_BUDGET: "đã hết ngân sách gọi hệ thống AI",
+    REASON_RECURSION: "agent xử lý quá số bước cho phép",
+    REASON_INTERRUPTED: "lượt xử lý trước bị gián đoạn",
+    REASON_USER_REQUESTED: "người dùng yêu cầu gặp nhân viên IT",
+    BUDGET_EXCEEDED: "agent vượt giới hạn số lượt xử lý",
+}
 SUMMARY_QUOTE_CHARS = 500
 _AGENT_CHANNEL = "agent"
 
@@ -34,7 +48,8 @@ def summarize_for_handoff(messages: list[AnyMessage], reason: str) -> str:
         (str(m.content) for m in reversed(messages) if isinstance(m, HumanMessage)), "(không có)"
     )
     return (
-        f"Chuyển người do: {reason}. Người dùng tự khai, chưa xác minh, tin nhắn gần nhất: "
+        f"Chuyển người do: {_REASON_WORDS.get(reason, reason)}. "
+        "Người dùng tự khai, chưa xác minh, tin nhắn gần nhất: "
         f"«{quote[:SUMMARY_QUOTE_CHARS]}»"
     )
 

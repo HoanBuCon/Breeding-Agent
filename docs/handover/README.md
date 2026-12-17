@@ -19,3 +19,4 @@ Quy ước:
 | [HO-008](HO-008-d2-probe.md) | Runner D2 (tiếp nhận) chế độ probe | 2026-12-16 | M2 | Xong một phần (chưa chạy LLM thật) |
 | [HO-009](HO-009-d3-truy-xuat.md) | Bộ kiểm tra D3 và đánh giá mức truy xuất | 2026-12-16 | M2 | Xong một phần |
 | [HO-011](HO-011-tu-dong-dong-va-mo-lai-ticket.md) | Tự đóng ticket sau 3 ngày làm việc, tự giải quyết khi chờ người dùng quá 5 ngày, mở lại ticket | 2026-12-17 | M3 | Xong, đã review |
+| [HO-013](HO-013-api-cho-giao-dien.md) | API cho giao diện: trích dẫn có cấu trúc, enum, SSE trong OpenAPI, lịch sử phê duyệt, tìm kiếm và phân trang | 2026-12-18 | M3 | Xong, chưa review |

@@ -18,8 +18,13 @@ from helpdesk.api.schemas import (
 )
 from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
 from helpdesk.services import ticket_portal
+from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE
 
 router = APIRouter(prefix="/desk/tickets", tags=["desk"])
+
+MAX_SEARCH_CHARS = 100
+# NUL makes PostgreSQL reject the value; the other control characters are never typed in a search.
+NO_CONTROL_CHARACTERS = r"^[^\x00-\x1f\x7f]*$"
 
 
 @router.get("", operation_id="desk_queue", response_model=DeskTicketPage)
@@ -30,11 +35,20 @@ def queue(
     status: Annotated[list[TicketStatus] | None, Query()] = None,
     priority: Priority | None = None,
     group: AssignedGroup | None = None,
-    limit: Annotated[int, Query(ge=1, le=ticket_portal.MAX_QUEUE_PAGE)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    q: Annotated[
+        str | None,
+        Query(
+            max_length=MAX_SEARCH_CHARS,
+            pattern=NO_CONTROL_CHARACTERS,
+            description="Part of the ticket number or the subject",
+        ),
+    ] = None,
+    mine: Annotated[bool, Query(description="Only tickets assigned to me")] = False,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
 ):
     """The queue, most urgent first. Without ``status``: every ticket not closed, rejected or
-    cancelled."""
+    cancelled. ``q`` is plain text (case is ignored, ``%`` and ``_`` are ordinary characters)."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         rows, total = ticket_portal.queue(
@@ -43,6 +57,8 @@ def queue(
             statuses=tuple(status or ()),
             priority=priority,
             group=group,
+            text=q,
+            mine=mine,
             limit=limit,
             offset=offset,
         )
