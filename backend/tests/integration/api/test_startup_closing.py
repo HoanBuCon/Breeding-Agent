@@ -1,0 +1,105 @@
+"""FR-TKT-08 without a scheduler: the API closes due tickets once at startup, the CLI on demand."""
+
+import asyncio
+import logging
+from contextlib import contextmanager
+from datetime import timedelta
+from types import SimpleNamespace
+
+import pytest
+from api_support import add_resolved_ticket
+from fastapi import FastAPI
+from sqlalchemy import select
+from typer.testing import CliRunner
+
+from helpdesk.api import app as api_app
+from helpdesk.api.config import ApiSettings
+from helpdesk.api.deps import AppCore
+from helpdesk.cli import app as cli_app
+from helpdesk.models.itsm import Ticket
+
+pytestmark = pytest.mark.db
+
+
+def status_of(owner_session, number: str) -> str:
+    owner_session.expire_all()
+    return owner_session.scalars(select(Ticket.status).where(Ticket.number == number)).one()
+
+
+def test_the_api_closes_due_tickets_when_it_starts(api, world, rc, owner_session, frozen_clock):
+    due = add_resolved_ticket(rc, world.alice)
+    frozen_clock.advance(timedelta(days=10))
+    fresh = add_resolved_ticket(rc, world.bob)
+
+    api_app._run_ticket_lifecycle_at_startup(api.core)
+
+    assert (status_of(owner_session, due), status_of(owner_session, fresh)) == (
+        "closed",
+        "resolved",
+    )
+
+
+def test_a_failure_at_startup_is_logged_and_does_not_stop_the_api(
+    api, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+    def broken(*_: object) -> list[str]:
+        raise RuntimeError("database gone")
+
+    monkeypatch.setattr(api_app, "run_ticket_lifecycle", broken)
+
+    with caplog.at_level(logging.ERROR):
+        api_app._run_ticket_lifecycle_at_startup(api.core)
+
+    assert "ticket lifecycle at startup failed" in caplog.text
+
+
+def test_the_admin_command_closes_due_tickets_of_the_given_database(
+    world, rc, owner_session, test_database: str, monkeypatch: pytest.MonkeyPatch
+):
+    # The CLI reads the real clock; the ticket was resolved on the frozen test date, long ago.
+    number = add_resolved_ticket(rc, world.alice)
+    monkeypatch.setenv("DB_NAME", test_database)
+
+    first = CliRunner().invoke(cli_app, ["close-resolved-tickets", "--database", test_database])
+    second = CliRunner().invoke(cli_app, ["close-resolved-tickets", "--database", test_database])
+
+    assert first.exit_code == 0, first.output
+    assert f"closed 1 ticket(s): {number}" in first.output
+    assert "closed 0 ticket(s)" in second.output
+    assert status_of(owner_session, number) == "closed"
+
+
+def test_the_admin_command_refuses_a_database_that_is_not_managed():
+    result = CliRunner().invoke(cli_app, ["close-resolved-tickets", "--database", "postgres"])
+
+    assert result.exit_code == 2
+
+
+def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
+    api, monkeypatch: pytest.MonkeyPatch
+):
+    real = api.core
+    calls: list[tuple[object, object]] = []
+    closed_with: list[object] = []
+
+    @contextmanager
+    def fake_runtime(rc):
+        yield SimpleNamespace(lock_timeout=None)
+
+    fake_rc = SimpleNamespace(clock=real.rc.clock, close=lambda: closed_with.append(True))
+    monkeypatch.setattr(api_app, "build_run_context", lambda: fake_rc)
+    monkeypatch.setattr(api_app, "open_configured_runtime", fake_runtime)
+    monkeypatch.setattr(
+        api_app, "run_ticket_lifecycle", lambda rc, policy: calls.append((rc, policy)) or {}
+    )
+    application = FastAPI()
+
+    async def start_and_stop() -> AppCore:
+        async with api_app._production_core_lifespan(ApiSettings())(application):
+            return application.state.core
+
+    core = asyncio.run(start_and_stop())
+
+    assert len(calls) == 1
+    assert calls[0][0] is fake_rc and calls[0][1] is core.policy
+    assert closed_with == [True]

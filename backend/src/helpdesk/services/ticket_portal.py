@@ -30,7 +30,7 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
-from helpdesk.services import audit, sla, tickets
+from helpdesk.services import audit, sla, ticket_lifecycle, tickets
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 
@@ -45,6 +45,7 @@ _REQUESTER_EVENTS = (
     TicketEventType.APPROVAL_REQUESTED,
     TicketEventType.APPROVAL_DECIDED,
     TicketEventType.REOPENED,
+    TicketEventType.AUTO_CLOSED,
 )
 
 
@@ -63,9 +64,10 @@ def _ticket_by_number(session: Session, number: str, *, lock: bool = False) -> T
 # the payload of ``status_changed`` also carries the note IT wrote for the change.
 _REQUESTER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
     TicketEventType.CREATED.value: ("status", "priority"),
-    TicketEventType.STATUS_CHANGED.value: ("from", "to"),
+    TicketEventType.STATUS_CHANGED.value: ("from", "to", "public_note"),
     TicketEventType.APPROVAL_REQUESTED.value: ("approval_number",),
     TicketEventType.APPROVAL_DECIDED.value: ("approval_number", "outcome"),
+    TicketEventType.REOPENED.value: ("reason",),
 }
 
 
@@ -142,6 +144,7 @@ def my_ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
     return {
         **_summary(ticket),
+        "reopen_until": ticket_lifecycle.reopen_until(ticket),
         "description": ticket.description,
         "requester_verification": ticket.requester_verification,
         "agent_summary": ticket.agent_summary,

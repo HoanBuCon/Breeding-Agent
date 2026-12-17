@@ -4,6 +4,7 @@
 checkpointer). Tests pass an ``AppCore`` of their own and nothing is built.
 """
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 
@@ -12,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 
 from helpdesk.agent.bootstrap import open_configured_runtime
+from helpdesk.agent.housekeeping import run_ticket_lifecycle
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.deps import AppCore, Core
 from helpdesk.api.errors import install_error_handlers
@@ -21,6 +23,8 @@ from helpdesk.api.schemas import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
 from helpdesk.core.run_context import build_run_context
 from helpdesk.policy.engine import PolicyEngine
+
+logger = logging.getLogger(__name__)
 
 API_PREFIX = "/api"
 _ERROR_STATUSES = (401, 403, 404, 409, 422, 429)
@@ -32,6 +36,14 @@ def _operation_id(route: APIRoute) -> str:
     return route.operation_id or route.name
 
 
+def _run_ticket_lifecycle_at_startup(core: AppCore) -> None:
+    """FR-TKT-08 without a scheduler. A failure is logged and must not keep the API down."""
+    try:
+        run_ticket_lifecycle(core.rc, core.policy)
+    except Exception:
+        logger.exception("ticket lifecycle at startup failed")
+
+
 def _production_core_lifespan(api: ApiSettings):
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -40,9 +52,11 @@ def _production_core_lifespan(api: ApiSettings):
             stack.callback(rc.close)
             runtime = stack.enter_context(open_configured_runtime(rc))
             runtime.lock_timeout = api.conversation_lock_timeout_seconds
-            app.state.core = AppCore(
+            core = AppCore(
                 rc=rc, runtime=runtime, api=api, hub=EventHub(), policy=PolicyEngine(rc.clock)
             )
+            _run_ticket_lifecycle_at_startup(core)
+            app.state.core = core
             yield
 
     return lifespan

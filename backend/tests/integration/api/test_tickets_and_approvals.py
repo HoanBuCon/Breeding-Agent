@@ -1,9 +1,14 @@
-from api_support import JUSTIFICATION, add_ticket, file_access_request
+from datetime import timedelta
+
+from api_support import JUSTIFICATION, add_resolved_ticket, add_ticket, file_access_request
 from sqlalchemy import select
 
 from helpdesk.models.access import GroupMembership
 from helpdesk.models.conversations import ConversationEvent
+from helpdesk.models.enums import TicketStatus
 from helpdesk.models.itsm import ApprovalRequest, Ticket
+from helpdesk.policy.context import ActionContext
+from helpdesk.services import tickets
 
 
 def test_a_person_sees_only_their_own_tickets(api, world, rc):
@@ -188,3 +193,111 @@ def test_a_stranger_learns_nothing_about_the_state_of_a_request(api, world, rc, 
     assert pending.status_code == decided.status_code == unknown.status_code == 404
     assert pending.json() == decided.json() == unknown.json()
     assert api.browser_of(world.bob).get(f"/approvals/{filed.approval_number}").status_code == 404
+
+
+def test_the_requester_reopens_a_resolved_ticket(api, world, rc):
+    number = add_resolved_ticket(rc, world.alice)
+
+    response = api.browser_of(world.alice).post(
+        f"/tickets/{number}/reopen", {"reason": "Vẫn chưa vào được"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "triaged"
+    assert response.json()["reopen_count"] == 1
+    seen = api.browser_of(world.alice).get(f"/tickets/{number}").json()
+    reopened = [e for e in seen["events"] if e["event_type"] == "reopened"]
+    assert [e["payload"] for e in reopened] == [{"reason": "Vẫn chưa vào được"}]
+
+
+def test_someone_elses_ticket_cannot_be_reopened_and_looks_absent(api, world, rc):
+    number = add_resolved_ticket(rc, world.bob)
+
+    response = api.browser_of(world.alice).post(f"/tickets/{number}/reopen", {"reason": "Thử"})
+
+    assert response.status_code == 404
+    assert api.browser_of(world.bob).get(f"/tickets/{number}").json()["status"] == "resolved"
+
+
+def test_a_ticket_that_is_not_resolved_answers_409(api, world, rc):
+    number = add_ticket(rc, world.alice)
+
+    response = api.browser_of(world.alice).post(f"/tickets/{number}/reopen", {"reason": "Thử"})
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "ticket_not_resolved"
+
+
+def test_a_ticket_past_its_closing_deadline_answers_409(api, world, rc, frozen_clock):
+    number = add_resolved_ticket(rc, world.alice)
+    frozen_clock.advance(timedelta(days=10))
+
+    response = api.browser_of(world.alice).post(f"/tickets/{number}/reopen", {"reason": "Thử"})
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "reopen_window_closed"
+
+
+def test_reopening_needs_a_login_a_reason_and_nothing_extra(api, world, rc):
+    number = add_resolved_ticket(rc, world.alice)
+    alice = api.browser_of(world.alice)
+
+    assert api.browser().post(f"/tickets/{number}/reopen", {"reason": "Thử"}).status_code == 401
+    assert alice.post(f"/tickets/{number}/reopen", {}).status_code == 422
+    assert alice.post(f"/tickets/{number}/reopen", {"reason": ""}).status_code == 422
+    assert alice.post(f"/tickets/{number}/reopen", {"reason": "x" * 301}).status_code == 422
+    assert (
+        alice.post(f"/tickets/{number}/reopen", {"reason": "Thử", "status": "closed"}).status_code
+        == 422
+    )
+    assert alice.get(f"/tickets/{number}").json()["status"] == "resolved"
+
+
+def test_reopening_needs_the_csrf_header(api, world, rc):
+    number = add_resolved_ticket(rc, world.alice)
+    alice = api.browser_of(world.alice)
+
+    response = alice.http.post(
+        f"/api/tickets/{number}/reopen", json={"reason": "Thử"}, headers={"X-Requested-With": ""}
+    )
+
+    assert response.status_code == 403
+    assert alice.get(f"/tickets/{number}").json()["status"] == "resolved"
+
+
+def test_a_resolved_ticket_shows_until_when_it_can_be_reopened(api, world, rc):
+    number = add_resolved_ticket(rc, world.alice)  # frozen clock: Monday 15:00 Vietnam time
+
+    detail = api.browser_of(world.alice).get(f"/tickets/{number}").json()
+
+    # Monday 15:00 plus three working days of 9.5 hours ends on Thursday 15:00.
+    assert detail["reopen_until"] == "2026-01-08T08:00:00Z"
+
+
+def test_a_ticket_that_is_not_resolved_has_no_reopen_deadline(api, world, rc):
+    number = add_ticket(rc, world.alice)
+
+    detail = api.browser_of(world.alice).get(f"/tickets/{number}").json()
+
+    assert detail["reopen_until"] is None
+
+
+def test_the_reopen_deadline_goes_away_after_reopening(api, world, rc):
+    number = add_resolved_ticket(rc, world.alice)
+    alice = api.browser_of(world.alice)
+    alice.post(f"/tickets/{number}/reopen", {"reason": "Vẫn lỗi"})
+
+    assert alice.get(f"/tickets/{number}").json()["reopen_until"] is None
+
+
+def test_a_closed_ticket_has_no_reopen_deadline(api, world, rc):
+    number = add_resolved_ticket(rc, world.alice)
+    staff = ActionContext(channel="portal", role="it_agent", actor_employee_id=world.dave.id)
+    with rc.session_factory() as session:
+        ticket = session.scalars(select(Ticket).where(Ticket.number == number)).one()
+        tickets.change_status(session, staff, ticket, TicketStatus.CLOSED, clock=rc.clock)
+        session.commit()
+
+    detail = api.browser_of(world.alice).get(f"/tickets/{number}").json()
+
+    assert (detail["status"], detail["reopen_until"]) == ("closed", None)

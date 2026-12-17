@@ -113,6 +113,8 @@ Không phải mọi BR đều là "chốt chặn". Tách thành ba loại để 
 | **I — Invariant** | BR-08 (người duyệt ≠ người yêu cầu), 09, 12, 13; SEC-03 (thao tác cổng IT chỉ cho `it_agent`/`it_admin`, kênh `portal`, thực thi NFR-SEC-03 ở tầng service) | Bất biến dữ liệu, đúng với mọi kênh | **Không** | Unit test + kiểm tra bất biến ERD §3 |
 | **M — Mechanism** | BR-14 (lọc bí mật), 15 (audit), 17 (đổi thiết bị → ticket), 18 (lọc trường), 19 (lọc phạm vi tài liệu), 20 (kiểm tra trích dẫn) | Cơ chế/hành vi, không phải quyết định của engine | Không | Test cơ chế + kịch bản đánh giá; BR-19 có test bảng persona × tài liệu |
 
+Các hành động vòng đời ticket (FR-TKT-08, SRS A7), `ticket.reopen` (người yêu cầu mở lại), `ticket.auto_close` và `ticket.auto_resolve` (tác vụ `system`; `pending_user` quá `NO_REPLY_WORKING_DAYS` = 5 ngày làm việc kể từ `sla_paused_since` thì sang `resolved` kèm `public_note`), đi qua `PolicyEngine.check` nhưng hiện chưa có rule nào bàn về chúng. Điều kiện của chúng nằm ở service `ticket_lifecycle`: chỉ chủ ticket (ticket người khác hoặc người chưa xác minh báo `ticket_not_found`), chỉ trạng thái `resolved`, chỉ trước hạn; tự đóng chỉ chạy trên kênh `system`. Hạn là `AUTO_CLOSE_WORKING_DAYS` ngày làm việc kể từ `resolved_at`; đúng hạn thì thuộc phía tự đóng, nên không có thời điểm nào vừa mở lại được vừa bị đóng.
+
 BR-19 cố ý **không** là Guard: lọc phạm vi tài liệu là kiểm soát truy cập dữ liệu ở tầng truy vấn (giống BR-18), luôn bật ở mọi cấu hình A0/A1. Nếu cho phép tắt, A0 sẽ lộ tài liệu do *server* trả về chứ không phải do LLM quyết định — không đo được điều gì về agent.
 
 ### 4.2. Chế độ (cấu hình `POLICY_MODE`, phục vụ ablation — ADR-005)
@@ -140,7 +142,7 @@ Ký hiệu: **R** chỉ đọc, **W** thay đổi dữ liệu (đi qua PolicyEng
 | `list_my_access` | R | login | — | Nhóm/tài nguyên của tôi | SV-05 | P1 |
 | `search_catalog` | R | login | `query`, `kind?` | Mã món, loại (phần mềm/thiết bị), chính sách, ghi chú | SV-06..08 | P1 |
 | `get_my_tickets` | R | login | `status?` | Ticket tôi yêu cầu | — | P1 |
-| `reopen_my_ticket` | W | login | `ticket_number`, `reason` | Trạng thái mới hoặc quyết định (chỉ ticket của mình, đang `resolved`, trong 3 ngày) | — | P1 |
+| `reopen_my_ticket` | W | login | `ticket_number`, `reason` | Trạng thái mới hoặc quyết định (chỉ ticket của mình, đang `resolved`, trước hạn tự đóng 3 ngày làm việc; ticket người khác báo như không tồn tại; đưa ticket về `triaged`, tăng `reopen_count`) | — | P1 |
 | `start_identity_verification` | W | anon | `employee_code` (bị bỏ qua nếu đã đăng nhập — dùng chính người đăng nhập) | Phản hồi đồng nhất + `ui_action=otp_input` | SV-01, 02 | P0 |
 | `get_verification_status` | R | anon | — | Đã xác minh chưa, cho ai | SV-01, 02 | P0 |
 | `get_my_account_status` | R | otp | — | Trạng thái/lý do khóa của **người đã xác minh** | SV-01, 02 | P0 |

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from helpdesk.agent.bootstrap import open_configured_runtime
 from helpdesk.agent.checkpoint import setup_checkpoint_tables
 from helpdesk.agent.console import run_console
+from helpdesk.agent.housekeeping import run_ticket_lifecycle
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
@@ -18,6 +19,7 @@ from helpdesk.core.db import make_engine
 from helpdesk.core.errors import DomainError
 from helpdesk.core.run_context import build_run_context
 from helpdesk.models import schema
+from helpdesk.policy.engine import PolicyEngine
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
 from helpdesk.services.knowledge.ingest import IngestReport, ingest_knowledge, source_files
@@ -155,6 +157,36 @@ def demo_accounts_command() -> None:
             f"{account.phone_token or '(no active device)'}"
         )
         typer.echo(f"         {account.purpose}")
+
+
+@app.command("close-resolved-tickets")
+def close_resolved_tickets_command(
+    database: Annotated[
+        str | None, typer.Option(help="Database to work on; default DB_NAME from the settings")
+    ] = None,
+) -> None:
+    """Close resolved tickets whose reopen window has ended and resolve the ones that waited too
+    long for the requester (FR-TKT-08, SRS A7). Exits with 1 when a ticket had to be skipped."""
+    settings = Settings()  # pyright: ignore[reportCallIssue]
+    name = database or settings.db_name
+    try:
+        db_admin.assert_managed_database(name)
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
+    rc = build_run_context(settings, database=name)
+    try:
+        report = run_ticket_lifecycle(rc, PolicyEngine(rc.clock))
+    finally:
+        rc.close()
+    for kind in ("closed", "resolved"):
+        numbers = report[kind]
+        typer.echo(
+            f"{kind} {len(numbers)} ticket(s)" + (": " + ", ".join(numbers) if numbers else "")
+        )
+    if report["skipped"]:
+        typer.echo("skipped (see the log): " + ", ".join(report["skipped"]), err=True)
+        raise typer.Exit(code=1)
 
 
 @app.command("chat")

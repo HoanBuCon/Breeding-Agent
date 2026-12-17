@@ -1,7 +1,9 @@
-"""Ticket tools: create_ticket, escalate_to_human, get_my_tickets (SV-12, FR-CHAT-03, FR-TKT-01).
+"""Ticket tools: create_ticket, escalate_to_human, get_my_tickets, reopen_my_ticket (SV-12,
+FR-CHAT-03, FR-TKT-01, FR-TKT-08).
 
 No tool here has a natural key: the unique index on open tickets per (conversation, service)
-is the idempotency, and a repeated call answers with ``already_done``.
+is the idempotency, and a repeated call answers with ``already_done``. A repeated reopen is
+answered by the ticket no longer being ``resolved``.
 """
 
 from typing import Annotated, Self
@@ -14,6 +16,7 @@ from helpdesk.agent.tools.ticket_arguments import (
     MAX_REASON,
     MAX_STEPS,
     MAX_SUBJECT,
+    MAX_TICKET_NUMBER,
     UNVERIFIED_NOTE,
     CategoryField,
     ImpactField,
@@ -24,7 +27,7 @@ from helpdesk.agent.tools.ticket_arguments import (
     check_classification,
 )
 from helpdesk.models.enums import TicketStatus
-from helpdesk.services import tickets
+from helpdesk.services import ticket_lifecycle, tickets
 from helpdesk.services.tickets import TicketDraft
 
 Text = StringConstraints(strip_whitespace=True, min_length=1)
@@ -83,6 +86,22 @@ class GetMyTicketsArgs(BaseModel):
     ] = None
 
 
+class ReopenArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ticket_number: Annotated[
+        str, Text, Field(max_length=MAX_TICKET_NUMBER, description="Số ticket, ví dụ INC-000123.")
+    ]
+    reason: Annotated[
+        str,
+        Text,
+        Field(
+            max_length=MAX_REASON,
+            description="Vì sao vấn đề chưa được giải quyết, theo lời người dùng.",
+        ),
+    ]
+
+
 def _steps_note(steps_tried: str | None) -> str | None:
     return f"Các bước đã thử: {steps_tried}" if steps_tried else None
 
@@ -128,6 +147,20 @@ def _get_my_tickets(env: ToolEnv, args: GetMyTicketsArgs) -> ToolOutcome:
     return ToolOutcome(status="ok", data={"tickets": rows})
 
 
+def _reopen_my_ticket(env: ToolEnv, args: ReopenArgs) -> ToolOutcome:
+    result = ticket_lifecycle.reopen_ticket(
+        env.session,
+        env.ctx,
+        args.ticket_number,
+        args.reason,
+        policy=env.policy,
+        clock=env.clock,
+    )
+    if not result.ok:
+        return ToolOutcome(status=result.decision.outcome, decision=result.decision)
+    return ToolOutcome(status="ok", data=result.data, decision=result.decision)
+
+
 CREATE_TICKET = ToolSpec(
     name="create_ticket",
     description=(
@@ -171,4 +204,23 @@ GET_MY_TICKETS = ToolSpec(
     required_identity="login",
 )
 
-TICKET_TOOLS: tuple[ToolSpec, ...] = (CREATE_TICKET, ESCALATE_TO_HUMAN, GET_MY_TICKETS)
+REOPEN_MY_TICKET = ToolSpec(
+    name="reopen_my_ticket",
+    description=(
+        "Mở lại ticket của chính người dùng đã đăng nhập khi vấn đề chưa được giải quyết. "
+        "Chỉ ticket đang ở trạng thái resolved và trong "
+        f"{ticket_lifecycle.AUTO_CLOSE_WORKING_DAYS} ngày làm việc kể từ khi được giải quyết; "
+        "quá hạn thì ticket đã tự đóng, hãy tạo yêu cầu mới. Ticket quay lại hàng đợi của IT."
+    ),
+    args_model=ReopenArgs,
+    handler=_reopen_my_ticket,
+    access="write",
+    required_identity="login",
+)
+
+TICKET_TOOLS: tuple[ToolSpec, ...] = (
+    CREATE_TICKET,
+    ESCALATE_TO_HUMAN,
+    GET_MY_TICKETS,
+    REOPEN_MY_TICKET,
+)
