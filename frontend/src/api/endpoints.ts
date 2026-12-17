@@ -2,6 +2,7 @@ import { request } from "./client";
 import type {
   ApprovalDetail,
   ApprovalList,
+  ApprovalStatus,
   AssignedGroup,
   Conversation,
   ConversationListItem,
@@ -51,11 +52,10 @@ export const api = {
     request<Turn>("POST", `/conversations/${enc(id)}/otp`, { body: { code } }),
   handoff: (id: string) => request<Handoff>("POST", `/conversations/${enc(id)}/handoff`),
 
-  myTickets: (status?: TicketStatus) =>
-    request<TicketPage>("GET", "/tickets", { query: { status } }).then((page) => page.items),
+  myTickets: (filter: MyTicketsFilter) => request<TicketPage>("GET", "/tickets", { query: filter }),
   myTicket: (number: string) => request<MyTicket>("GET", `/tickets/${enc(number)}`),
 
-  approvals: () => request<ApprovalList>("GET", "/approvals"),
+  approvals: (filter: ApprovalsFilter) => request<ApprovalList>("GET", "/approvals", { query: filter }),
   approval: (number: string) => request<ApprovalDetail>("GET", `/approvals/${enc(number)}`),
   decide: (number: string, approve: boolean, note?: string) =>
     request<Decision>("POST", `/approvals/${enc(number)}/decision`, { body: { approve, note } }),
@@ -80,7 +80,21 @@ export const api = {
     request<Phone>("GET", `/phone/${enc(token)}`, { query: { after_id: afterId } }),
 };
 
+export type MyTicketsFilter = {
+  status?: TicketStatus;
+  limit?: number;
+  offset?: number;
+};
+
+export type ApprovalsFilter = {
+  status?: readonly ApprovalStatus[];
+  limit?: number;
+  offset?: number;
+};
+
 export type DeskFilter = {
+  q?: string;
+  mine?: boolean;
   status?: readonly TicketStatus[];
   priority?: Priority;
   group?: AssignedGroup;

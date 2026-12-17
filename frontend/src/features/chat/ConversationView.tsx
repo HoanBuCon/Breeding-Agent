@@ -3,13 +3,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import type { StreamEvent } from "@/api/sse";
-import type { Handoff } from "@/api/types";
+import type { Citation, Handoff } from "@/api/types";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { ErrorState, InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { noticeFromEvent, wantsOtp, type Notice } from "./events";
+import { noticeFromEvent, streamStartAfter, wantsOtp, type Notice } from "./events";
 import { NoticeCard } from "./Notices";
 import { OtpBox } from "./OtpBox";
 import { useConversationStream } from "./useConversationStream";
@@ -17,11 +17,6 @@ import { useConversationStream } from "./useConversationStream";
 const messagesKey = (id: string) => ["conversation", id, "messages"] as const;
 const conversationKey = (id: string) => ["conversation", id] as const;
 const CONVERSATIONS_KEY = ["conversations"] as const;
-
-/** The API also returns assistant turns that only called tools and have no text. */
-export function visibleMessages<T extends { content: string }>(messages: readonly T[]): T[] {
-  return messages.filter((message) => message.content.trim() !== "");
-}
 
 export function ConversationView({ publicId, loggedIn }: { publicId: string; loggedIn: boolean }) {
   const queryClient = useQueryClient();
@@ -68,7 +63,11 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
       }
     }
   };
-  const { lost } = useConversationStream(publicId, onStreamEvent);
+  const { lost } = useConversationStream(
+    publicId,
+    onStreamEvent,
+    conversation.data ? streamStartAfter(conversation.data) : undefined,
+  );
 
   const send = useMutation({
     mutationFn: (text: string) => api.sendMessage(publicId, text),
@@ -117,7 +116,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
   };
 
   const endRef = useRef<HTMLDivElement>(null);
-  const shown = visibleMessages(messages.data ?? []);
+  const shown = messages.data ?? [];
   const messageCount = shown.length;
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: "end" });
@@ -147,7 +146,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
           </p>
         )}
         {shown.map((message) => (
-          <Bubble key={message.seq} role={message.role} content={message.content} />
+          <Bubble key={message.seq} role={message.role} content={message.content} citations={message.citations} />
         ))}
         {pendingText && <Bubble role="user" content={pendingText} />}
         {send.isPending && (
@@ -223,7 +222,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
   );
 }
 
-function Bubble({ role, content }: { role: string; content: string }) {
+function Bubble({ role, content, citations = [] }: { role: string; content: string; citations?: readonly Citation[] }) {
   const mine = role === "user";
   return (
     <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
@@ -235,11 +234,34 @@ function Bubble({ role, content }: { role: string; content: string }) {
         )}
       >
         {role === "assistant" ? (
-          <SafeMarkdown text={content} />
+          <>
+            <SafeMarkdown text={content} citations={citations} />
+            <Sources citations={citations} />
+          </>
         ) : (
           <p className="whitespace-pre-wrap break-words">{content}</p>
         )}
       </div>
     </div>
+  );
+}
+
+function Sources({ citations }: { citations: readonly Citation[] }) {
+  if (citations.length === 0) return null;
+  return (
+    <section aria-label="Nguồn trích dẫn" className="mt-2 border-t border-border pt-2">
+      <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Nguồn</h3>
+      <ul className="flex flex-col gap-1">
+        {citations.map((citation) => (
+          <li key={citation.ref} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+            <span className="rounded-sm border border-border bg-muted px-1 tabular-nums">
+              {citation.document_code} · mục {citation.ord}
+            </span>
+            <span className="font-medium">{citation.document_title}</span>
+            {citation.heading && <span className="text-muted-foreground">{citation.heading}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

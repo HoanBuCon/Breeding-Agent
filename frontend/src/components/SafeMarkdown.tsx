@@ -10,13 +10,19 @@ import { isAllowedLink } from "@/lib/safeLinks";
  * only when it points at a route of this app; any other link shows as its text.
  */
 /** A document label next to the text, never a link: the passage code only names a source. */
-function CitationLabel({ refs }: { refs: { ref: string; documentCode: string; passage: number }[] }) {
+function CitationLabel({
+  refs,
+  known,
+}: {
+  refs: { ref: string; documentCode: string; passage: number }[];
+  known: ReadonlyMap<string, Citation>;
+}) {
   return (
     <>
       {refs.map((item) => (
         <span
           key={item.ref}
-          title={`Nguồn: tài liệu ${item.documentCode}, mục ${item.passage}`}
+          title={sourceTitle(item, known.get(item.ref))}
           data-citation={item.ref}
           className="mx-0.5 inline-block rounded-sm border border-border bg-muted px-1 py-px align-baseline text-xs text-muted-foreground"
         >
@@ -27,14 +33,14 @@ function CitationLabel({ refs }: { refs: { ref: string; documentCode: string; pa
   );
 }
 
-function withCitations(children: ReactNode): ReactNode {
+function withCitations(children: ReactNode, known: ReadonlyMap<string, Citation>): ReactNode {
   return Children.map(children, (child, index) =>
     typeof child === "string"
       ? splitCitations(child).map((part, i) =>
           part.kind === "text" ? (
             <Fragment key={`${index}-${i}`}>{part.value}</Fragment>
           ) : (
-            <CitationLabel key={`${index}-${i}`} refs={part.refs} />
+            <CitationLabel key={`${index}-${i}`} refs={part.refs} known={known} />
           ),
         )
       : child,

@@ -111,3 +111,20 @@ Những mục của UI_DESIGN chưa đạt:
 3. Sắp xếp, chip bộ lọc, phân trang có chọn cỡ trang cho bảng (§7.2); quay lại giữ bộ lọc.
 4. Chat §7.7: tự cuộn có điều kiện, nút Dừng, lỗi theo loại.
 5. CI cho frontend.
+
+## 8. Tích hợp API của HO-013 (2026-12-18): dừng giữa chừng, chưa xong
+Đã gộp `origin/develop` vào nhánh này (mới giải xung đột, chưa commit merge): xung đột duy nhất ở `docs/handover/README.md` đã giải (giữ HO-011, HO-012, HO-013). `npm run api:sync` đã chạy; `openapi.json` và `schema.d.ts` khớp backend.
+
+Đã làm (chưa có test, chưa chạy thật trên trình duyệt):
+- `api/endpoints.ts`: `myTickets(filter)` trả cả `TicketPage`; `approvals(filter)` nhận `status[]`, `limit`, `offset`; `DeskFilter` có `q`, `mine`. `api/types.ts`: thêm `ApprovalStatus`, `ApprovalActionType`, `Citation`.
+- `api/sse.ts`: tùy chọn `afterId` (gửi `?after_id=` ở lần nối đầu). `useConversationStream` chờ có `afterId` mới mở; `features/chat/events.ts`: `streamStartAfter` (`first_unreported_event_id - 1`, nếu null thì `last_event_id`).
+- `ConversationView`: bỏ `visibleMessages`, truyền `citations` vào `Bubble`, thêm khối `Sources` ("Nguồn") dưới câu trả lời.
+
+Dở dang, trạng thái code hiện **không biên dịch được** ở `components/SafeMarkdown.tsx`: đã sửa `CitationLabel` và `withCitations` nhận `known`, nhưng còn thiếu import `Citation`, hàm `sourceTitle`, prop `citations` của `SafeMarkdown` và các chỗ gọi `withCitations(children)` trong bảng `components` (cần tạo bảng theo `citations`).
+
+Chưa làm:
+- Cập nhật `ConversationView`/test và fixture hội thoại (`last_event_id`, `first_unreported_event_id`); xóa test về tin assistant rỗng.
+- "Ticket của tôi": phân trang `page` trong URL, đổi bộ lọc về trang 1 (hàm `myTickets` đã đổi chữ ký nên trang hiện không biên dịch).
+- Phê duyệt: phân trang, tab "Đã xử lý" (`status` lặp), cột loại/trạng thái/tiêu đề ticket bằng nhãn tiếng Việt, hiển thị lỗi 422 `invalid_rejection_reason` từ máy chủ.
+- Cổng IT: ô tìm kiếm `q` (tối đa 100 ký tự), công tắc "Của tôi" (`mine`).
+- Thành phần `Pager` dùng chung, test cho từng hành vi, thử làm sai code, chạy thật, ảnh chụp.
