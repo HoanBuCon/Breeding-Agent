@@ -17,6 +17,12 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.6 — 2026-12-18
+API cho giao diện (HO-013); chủ dự án chốt hai điểm ngày 2026-12-18.
+- SRS FR-APR-02: duyệt kèm ghi chú tùy chọn; **từ chối bắt buộc ghi lý do**, kiểm ở service `approvals.decide` (422 `invalid_rejection_reason`), không chỉ ở giao diện.
+- Hội thoại ẩn danh không có danh sách: `GET /conversations` chỉ trả hội thoại của nhân viên đã đăng nhập; hội thoại ẩn danh chỉ mở được bằng mã của nó.
+- `GET /tickets` đổi sang `{items, total}` (phá tương thích, giao diện đã cập nhật); `/approvals` có phân trang và `total`; `ConversationOut.first_unreported_event_id`.
+
 ### v0.5.5 — 2026-12-16
 Khớp tài liệu với REST API của mốc M3 (HO-007); không đổi phạm vi.
 - TECH_STACK: FastAPI 0.168.1, uvicorn 0.57.0, itsdangerous, httpx (dev) chuyển sang "Đang dùng". ARCHITECTURE §4 liệt kê các router thật; §6 ghi cách chống CSRF (header tùy biến + kiểm `Origin`), cách cookie phiên chết theo mật khẩu, và vai trò của `api/hub.py` trong SSE.
