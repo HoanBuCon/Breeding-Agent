@@ -21,7 +21,7 @@ Mỗi dòng của `dev.jsonl` và `test.jsonl` là một mẫu:
 - `facts`: phiếu sự thật. Simulator chỉ trả lời câu hỏi làm rõ bằng các ý trong đây (tối đa 3 lượt).
 - `gold`: đúng tên và giá trị của các tham số tool `record_intake`. `null` nghĩa là nhánh đó không ghi trường này.
 - `gold_span`: nhãn đọc được cho người duyệt, không dùng để chấm.
-- `source`: `self_written` (tự viết) hoặc `adapted` (chuyển thể từ bộ công khai). Lô 1 chỉ có `self_written`.
+- `source`: `self_written` (tự viết) hoặc `adapted` (chuyển thể từ bộ công khai). Lô 1 và lô 2 chỉ có `self_written`.
 
 ## Quy ước nhãn
 
@@ -48,8 +48,27 @@ Phân tầng theo (dịch vụ, nhánh): mỗi tầng được viết thành t�
 
 ## Trạng thái
 
-- Lô 1: 60 mẫu (30 `dev`, 30 `test`), tự viết, mục tiêu cuối cùng 150–200 mẫu (EVALUATION_PLAN mục 2.4).
-- **Chờ chủ dự án duyệt** từng mẫu (quy tắc dữ liệu 6): `REVIEW_DEV.md`, `REVIEW_TEST.md`. Chưa ghi hash tập `test`.
+- Lô 1: 60 mẫu (IN-001..IN-060). Lô 2: 90 mẫu (IN-061..IN-150), tự viết. Tổng 150 mẫu (75 `dev`, 75 `test`), đạt cận dưới của mục tiêu 150–200 (EVALUATION_PLAN mục 2.4). Lô 2 chia theo cùng cách: mã lẻ là `dev`, mã chẵn là `test`, từng cặp cùng tầng (dịch vụ, nhánh).
+- Lô 2 bổ sung: sự cố một người nhưng không tự khắc phục được (hỏng phần cứng, mất hoặc đổ nước vào máy, nghi mã độc, mất dữ liệu, giấy phép đã duyệt nhưng vẫn báo hết hạn, cần quyền quản trị) gán `ticket`; sự cố một người có hướng dẫn trong `knowledge/` gán `guide`; thêm mẫu SV-01/02 ẩn danh, món bị cấm, món ngoài danh mục, câu mở đầu thiếu thông tin cần hỏi làm rõ. Chưa có mẫu SV-05 và SV-09..SV-11 (P2, mô tả công cụ `record_intake` không liệt kê các mã này).
+- Chủ dự án đã duyệt toàn bộ 150 mẫu (quy tắc dữ liệu 6) ngày 2026-12-18, kể cả các dòng đổi nhãn theo quy ước 2026-12-16: `REVIEW_DEV.md`, `REVIEW_TEST.md`. Chưa ghi hash tập `test`.
+
+### Phân bố (tính bằng script từ `dev.jsonl`, `test.jsonl`)
+
+| Dịch vụ | Nhánh | Lô 1 dev/test | Lô 2 dev/test | Tổng dev/test |
+|---|---|---|---|---|
+| SV-12 | guide | 10/10 | 5/5 | 15/15 |
+| SV-12 | ticket | 3/3 | 13/13 | 16/16 |
+| SV-01 | account_flow | 2/2 | 3/3 | 5/5 |
+| SV-02 | account_flow | 2/2 | 3/3 | 5/5 |
+| SV-03 | ticket | 2/2 | 3/3 | 5/5 |
+| SV-04 | ticket | 2/2 | 3/3 | 5/5 |
+| SV-06 | ticket | 2/2 | 3/3 | 5/5 |
+| SV-07 | ticket | 2/2 | 3/3 | 5/5 |
+| SV-08 | answer | 1/1 | 3/3 | 4/4 |
+| SV-08 | ticket | 1/1 | 2/2 | 3/3 |
+| SV-13 | answer | 3/3 | 4/4 | 7/7 |
+
+Sự cố ảnh hưởng một người (`impact` khác `org`): lô 1 có 21 (1 `ticket`, 20 `guide`); lô 2 có 28 (18 `ticket`, 10 `guide`, 64,3% `ticket`); toàn bộ có 49 (19 `ticket`, 30 `guide`, 38,8% `ticket`). Một số mẫu `ticket` lô 2 mà tài liệu có nhắc đường lui (ví dụ KB-018) dựa trên phiếu sự thật ghi người dùng đã thử hết các bước; xem các dòng này khi duyệt.
 - Chưa có mẫu chuyển thể từ bộ công khai và chưa có người gán nhãn thứ hai (không báo được Cohen's kappa).
 - Nhãn `branch` của sự cố, nhánh khi từ chối món bị cấm và chế độ ẩn danh đã được chủ dự án chốt (mục Quy ước nhãn) nhưng chưa kiểm chứng với agent thật; danh mục của ticket cho món ngoài danh mục cũng chưa. Các dòng `dev` đổi nhãn theo quy ước đang chờ duyệt lại (`REVIEW_DEV.md`).
 
