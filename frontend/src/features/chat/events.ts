@@ -1,0 +1,50 @@
+import type { StreamEvent } from "@/api/sse";
+
+export const OTP_INPUT = "otp_input";
+
+export type Notice =
+  | {
+      key: string;
+      kind: "approval";
+      approvalNumber: string;
+      ticketNumber: string | null;
+      outcome: "executed" | "rejected" | "execution_failed" | "unknown";
+      subject: string | null;
+      detail: string | null;
+    }
+  | { key: string; kind: "ticket_status"; ticketNumber: string; toStatus: string };
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+/** A card for an outbox event (FR-CHAT-05, FR-APR-03); other events produce none. */
+export function noticeFromEvent(event: StreamEvent): Notice | null {
+  const key = event.id ?? `${event.name}-${JSON.stringify(event.data)}`;
+  const data = event.data;
+  if (event.name === "approval_decided") {
+    const outcome = data.outcome;
+    return {
+      key,
+      kind: "approval",
+      approvalNumber: text(data.approval_number) ?? "",
+      ticketNumber: text(data.ticket_number),
+      outcome:
+        outcome === "executed" || outcome === "rejected" || outcome === "execution_failed"
+          ? outcome
+          : "unknown",
+      subject: text(data.item_name) ?? text(data.resource_name),
+      detail: text(data.note) ?? text(data.reason),
+    };
+  }
+  if (event.name === "ticket_status_changed") {
+    const ticketNumber = text(data.ticket_number);
+    const toStatus = text(data.to_status);
+    return ticketNumber && toStatus ? { key, kind: "ticket_status", ticketNumber, toStatus } : null;
+  }
+  return null;
+}
+
+export function wantsOtp(uiAction: unknown): boolean {
+  return uiAction === OTP_INPUT;
+}
