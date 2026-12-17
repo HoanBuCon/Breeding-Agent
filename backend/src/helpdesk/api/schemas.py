@@ -10,6 +10,7 @@ from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
 
 MAX_MESSAGE_CHARS = 4000
 MAX_NOTE_CHARS = 1000
+MAX_REOPEN_REASON_CHARS = 300  # services.tickets.MAX_REASON_CHARS
 OTP_PATTERN = r"^[0-9]{6}$"
 AGENT_SUMMARY_LABEL = "AI tóm tắt, chưa kiểm chứng"
 
@@ -137,6 +138,9 @@ class TicketEventOut(BaseModel):
 
 
 class MyTicketOut(TicketSummaryOut):
+    reopen_until: datetime | None = Field(
+        description="Until when the requester can reopen it (FR-TKT-08); null unless resolved"
+    )
     description: str
     requester_verification: str
     agent_summary: str | None
@@ -187,11 +191,19 @@ class AddNoteRequest(Body):
     text: str = Field(min_length=1, max_length=MAX_NOTE_CHARS)
 
 
+class ReopenRequest(Body):
+    reason: str = Field(min_length=1, max_length=MAX_REOPEN_REASON_CHARS)
+
+
 class TicketActionOut(BaseModel):
     ticket_number: str
     status: str
     priority: str
     assigned_group: AssignedGroup
+
+
+class ReopenedTicketOut(TicketActionOut):
+    reopen_count: int
 
 
 class ApprovalSummaryOut(BaseModel):

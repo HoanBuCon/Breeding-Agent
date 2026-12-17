@@ -61,6 +61,9 @@ class ActionType(StrEnum):
     CHANGE_TICKET_STATUS = "ticket.change_status"
     TRIAGE_TICKET = "ticket.triage"
     ADD_TICKET_NOTE = "ticket.add_note"
+    REOPEN_TICKET = "ticket.reopen"
+    AUTO_CLOSE_TICKETS = "ticket.auto_close"
+    AUTO_RESOLVE_TICKETS = "ticket.auto_resolve"
 
 
 class Action(BaseModel):

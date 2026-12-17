@@ -9,6 +9,7 @@ from helpdesk.agent.tools.tickets import (
     CREATE_TICKET,
     ESCALATE_TO_HUMAN,
     GET_MY_TICKETS,
+    REOPEN_MY_TICKET,
     TICKET_TOOLS,
 )
 from helpdesk.services import ticket_taxonomy as taxonomy
@@ -38,6 +39,7 @@ def test_all_tools_pass_the_registry_checks() -> None:
         "create_ticket",
         "escalate_to_human",
         "get_my_tickets",
+        "reopen_my_ticket",
         "record_intake",
     )
 
@@ -51,6 +53,7 @@ def test_access_and_identity_levels_follow_the_tool_table() -> None:
         "create_ticket": ("write", "anon"),
         "escalate_to_human": ("write", "anon"),
         "get_my_tickets": ("read", "login"),
+        "reopen_my_ticket": ("write", "login"),
         "record_intake": ("meta", "anon"),
     }
     assert all(spec.natural_key is None for spec in (CREATE_TICKET, ESCALATE_TO_HUMAN))
@@ -161,3 +164,26 @@ def test_valid_intake_decisions(arguments: dict) -> None:
 )
 def test_invalid_intake_decisions_are_refused(arguments: dict) -> None:
     assert errors_of(RECORD_INTAKE, arguments)
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"reason": "Vẫn lỗi"},
+        {"ticket_number": "INC-000001"},
+        {"ticket_number": "INC-000001", "reason": "  "},
+        {"ticket_number": "INC-000001", "reason": "x" * 301},
+        {"ticket_number": "INC-000001", "reason": "Vẫn lỗi", "employee_id": 7},
+    ],
+    ids=["no_number", "no_reason", "blank_reason", "long_reason", "extra_field"],
+)
+def test_reopen_my_ticket_rejects_incomplete_or_extra_arguments(arguments: dict) -> None:
+    assert errors_of(REOPEN_MY_TICKET, arguments)
+
+
+def test_reopen_my_ticket_accepts_a_number_and_a_reason() -> None:
+    parsed, errors = parse_arguments(
+        REOPEN_MY_TICKET, json.dumps({"ticket_number": "INC-000001", "reason": "Vẫn lỗi"})
+    )
+
+    assert errors == [] and parsed is not None
