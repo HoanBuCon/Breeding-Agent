@@ -47,4 +47,4 @@ Tập `test` cần `--split test --allow-test-split`, chỉ chạy một lần s
 
 ## 7. Cần chú ý
 - `eval/scenarios/test/` và `REVIEW_TEST.md`: người chỉnh prompt hoặc code không đọc. Báo cáo của phiên viết kịch bản có nhắc một số chi tiết của tập `test` (mã ADV, vài kỳ vọng); không dùng các chi tiết đó khi chỉnh agent.
-- Tập `test` chưa ghi hash, chờ chủ dự án duyệt.
+- Hash tập `test` ghi ở `eval/TEST_LOCK.json` (D1 và D3 đã khóa 2026-12-16; D2 chưa khóa); kiểm bằng `helpdesk-eval check-test-lock`, chỉ khóa lại bằng `--relock <tên> --reason "..."`. Bản ghi D2 có `dataset_sha256`; kịch bản có `scenario_sha256` (đã chuẩn hóa CRLF thành LF). Datasheet: `eval/datasets/DATASHEET.md`.

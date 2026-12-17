@@ -148,6 +148,7 @@ class IntakeSetup:
     prices: PriceTable
     repository: Path
     simulator_model: str | None = None
+    dataset_sha256: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,6 +290,7 @@ class IntakeRunner:
         commit, dirty = git_revision(self._setup.repository)
         return IntakeRecord(
             harness_run_id=request.harness_run_id,
+            dataset_sha256=self._setup.dataset_sha256,
             sample_id=sample.id,
             split=sample.split,
             source=sample.source,

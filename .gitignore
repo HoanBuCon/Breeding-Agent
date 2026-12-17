@@ -24,6 +24,7 @@ eval/results/
 # Frontend
 node_modules/
 web/dist/
+frontend/dist/
 
 # Hệ điều hành / editor
 Thumbs.db

@@ -57,7 +57,7 @@ flowchart LR
 ## 3. Phân tầng và quy tắc phụ thuộc
 
 ```
- interfaces   │ api/ (FastAPI routers, SSE)        eval/ (CLI)            web/ (React SPA, tách riêng)
+ interfaces   │ api/ (FastAPI routers, SSE)        eval/ (CLI)            frontend/ (React SPA, tách riêng)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  agent        │ agent/ (LangGraph: graph/ state, nodes, routing, doc_qa; llm provider; prompts; tool registry; gateway; guards)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ helpdesk-agent/
 │  │  ├─ docqa/{dev,test}.jsonl   # D3 — hỏi đáp tài liệu
 │  │  └─ DATASHEET.md             # nguồn, giấy phép, cách xây, hash split test
 │  └─ results/                    # (gitignore) kết quả từng lần chạy
-├─ web/                           # React + Vite + TypeScript + Tailwind + shadcn/ui
+├─ frontend/                      # React + Vite + TypeScript + Tailwind + shadcn/ui
 ├─ knowledge/                     # tài liệu nội bộ giả lập: kb/*.md, policies/*.md|docx|pdf,
 │                                 # procedures/*; _catalog.yaml (metadata + phạm vi cho docx/pdf)
 ├─ docs/                          # tài liệu này
@@ -221,7 +221,7 @@ sequenceDiagram
 |---|---|
 | CSDL | `docker compose up -d db` (PostgreSQL 17 + pgvector); `uv run helpdesk-admin reset-db` tạo schema, role, RLS, seed, nạp tài liệu, database mẫu cho eval |
 | Phát triển | `uv run uvicorn helpdesk.api.app:app --reload` + `npm run dev` (Vite proxy tới API) |
-| Demo/nộp bài | `npm run build` → FastAPI phục vụ `web/dist` tại `/`; cần Docker Desktop (cho PostgreSQL) + Python + `.env`; sinh viên chạy demo trên máy mình |
+| Demo/nộp bài | `npm run build` → FastAPI phục vụ `frontend/dist` tại `/`; cần Docker Desktop (cho PostgreSQL) + Python + `.env`; sinh viên chạy demo trên máy mình |
 | Tùy chọn | Thêm service ứng dụng vào `docker-compose.yml` để chạy cả hệ thống bằng một lệnh (P2) |
 | Nạp tài liệu | `uv run helpdesk-kb ingest knowledge/` (chạy trong bước seed; chỉ tính lại embedding cho tài liệu đổi `content_hash`) |
 | Đánh giá | `uv run helpdesk-eval run --split dev --agent-config A1 --trials 3`; truy xuất: `uv run helpdesk-eval retrieval --split dev --mode hybrid_rerank` |

@@ -24,6 +24,8 @@ class IntakeRecord(BaseModel):
 
     schema_version: int = INTAKE_SCHEMA_VERSION
     harness_run_id: str
+    # Hash of the split file the sample came from (test_lock.hash_file); None in older records
+    dataset_sha256: str | None = None
     sample_id: str
     split: str
     source: str

@@ -51,7 +51,9 @@ def vpn_sample(sample_id: str = "IN-901") -> Sample:
     )
 
 
-def make_intake_runner(settings: Settings, playbook: Playbook, template: str) -> IntakeRunner:
+def make_intake_runner(
+    settings: Settings, playbook: Playbook, template: str, *, dataset_sha256: str | None = None
+) -> IntakeRunner:
     def agent(sample: Sample) -> FakeProvider:
         return FakeProvider(playbook.agent())
 
@@ -67,6 +69,7 @@ def make_intake_runner(settings: Settings, playbook: Playbook, template: str) ->
             started_at=RUN_STARTED,
             prices=PRICES,
             repository=Path(__file__).resolve().parents[3],
+            dataset_sha256=dataset_sha256,
         )
     )
 
