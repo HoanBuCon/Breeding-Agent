@@ -19,3 +19,4 @@ Quy ước:
 | [HO-008](HO-008-d2-probe.md) | Runner D2 (tiếp nhận) chế độ probe | 2026-12-16 | M2 | Xong một phần (chưa chạy LLM thật) |
 | [HO-009](HO-009-d3-truy-xuat.md) | Bộ kiểm tra D3 và đánh giá mức truy xuất | 2026-12-16 | M2 | Xong một phần |
 | [HO-010](HO-010-giao-dien-web.md) | Giao diện web React (cổng nhân viên, cổng IT); yêu cầu thiết kế ở `docs/design/UI_DESIGN.md` | 2026-12-17 | M3 | Xong bản đầu, đã review; chưa làm lại theo UI_DESIGN |
+| [HO-012](HO-012-nen-giao-dien-erp.md) | Nền giao diện chuẩn ERP: token sáng/tối, Inter, khung ứng dụng, badge, khối trạng thái, script kiểm luật, test tương phản, axe | 2026-12-18 | M3 | Xong một phần (bước 1-2 của UI_DESIGN §11; danh sách chưa đạt ở mục 5) |

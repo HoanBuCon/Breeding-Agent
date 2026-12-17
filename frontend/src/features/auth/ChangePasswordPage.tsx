@@ -36,18 +36,18 @@ export function ChangePasswordPage() {
   };
 
   return (
-    <main className="mx-auto max-w-md p-6">
+    <div className="mx-auto max-w-md p-4">
       <Card>
         <CardHeader>
-          <CardTitle>Đổi mật khẩu</CardTitle>
+          <CardTitle as="h1">Đổi mật khẩu</CardTitle>
         </CardHeader>
         <CardContent>
           {me.data?.must_change_password && (
-            <p role="status" className="mb-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+            <p role="status" className="mb-3 rounded-md border border-border-strong bg-warning-subtle p-3 text-warning">
               Bạn đang dùng mật khẩu tạm. Hãy đặt mật khẩu mới trước khi tiếp tục.
             </p>
           )}
-          <form onSubmit={submit} className="space-y-3">
+          <form onSubmit={submit} className="flex flex-col gap-3">
             <label className="block text-sm">
               Mật khẩu hiện tại
               <Input className="mt-1" type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />
@@ -62,12 +62,12 @@ export function ChangePasswordPage() {
             </label>
             {mismatch && <p role="alert" className="text-sm text-destructive">Hai mật khẩu mới chưa khớp.</p>}
             <InlineError error={change.error} />
-            <Button type="submit" className="w-full" disabled={change.isPending || mismatch}>
+            <Button type="submit" className="w-full" loading={change.isPending} disabled={mismatch}>
               Đổi mật khẩu
             </Button>
           </form>
         </CardContent>
       </Card>
-    </main>
+    </div>
   );
 }

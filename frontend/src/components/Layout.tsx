@@ -1,17 +1,109 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { ChevronDown, LogOut, KeyRound, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Fragment, useState } from "react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { BottomNav, Sidebar } from "@/components/Sidebar";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { ME_KEY, useMe } from "@/features/auth/session";
-import { cn } from "@/lib/utils";
+import { breadcrumbFor } from "@/lib/breadcrumb";
+import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  cn("rounded-md px-3 py-1.5 text-sm hover:bg-muted", isActive && "bg-muted font-medium");
+const SIDEBAR_STORAGE_KEY = "sidebar-collapsed";
+const IT_PORTAL_PREFIX = "/desk";
+const LOGIN_PATH = "/login";
+
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function Breadcrumb({ pathname }: { pathname: string }) {
+  const crumbs = breadcrumbFor(pathname);
+  if (crumbs.length === 0) return null;
+  return (
+    <nav aria-label="Đường dẫn" className="border-b border-border bg-card px-4 py-2 text-sm">
+      <ol className="flex flex-wrap items-center gap-2 text-muted-foreground">
+        {crumbs.map((crumb, index) => {
+          const last = index === crumbs.length - 1;
+          return (
+            <Fragment key={crumb.label}>
+              {index > 0 && <li aria-hidden>/</li>}
+              <li className={last ? "font-medium text-foreground tabular-nums" : undefined} aria-current={last ? "page" : undefined}>
+                {crumb.to ? (
+                  <Link to={crumb.to} className="text-primary hover:underline">
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  crumb.label
+                )}
+              </li>
+            </Fragment>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean }) {
+  const session = useMe();
+  const me = session.data;
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  if (session.isPending) return null;
+  if (!me) {
+    if (pathname === LOGIN_PATH) return null;
+    return (
+      <Button asChild variant="outline" size="sm">
+        <Link to="/login">Đăng nhập</Link>
+      </Button>
+    );
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm" aria-label={`Tài khoản ${me.full_name}`}>
+          <span className="max-w-40 truncate">{me.full_name}</span>
+          <ChevronDown className="size-4" aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuLabel>
+          {me.full_name} <span className="tabular-nums">({me.employee_code})</span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate("/change-password")}>
+          <KeyRound className="size-4" aria-hidden /> Đổi mật khẩu
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={loggingOut} onSelect={onLogout}>
+          <LogOut className="size-4" aria-hidden /> Đăng xuất
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 export function Layout() {
-  const me = useMe().data;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const me = useMe();
+  const narrow = useMediaQuery(NARROW_QUERY);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   const logout = useMutation({
     mutationFn: api.logout,
     onSettled: () => {
@@ -21,43 +113,56 @@ export function Layout() {
     },
   });
 
+  const toggleSidebar = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+    } catch {
+      // Storage can be refused; the sidebar then resets on reload.
+    }
+  };
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  const toggleLabel = collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
+  const density = pathname.startsWith(IT_PORTAL_PREFIX) ? "compact" : "comfortable";
+  const visitorOnLogin = pathname === LOGIN_PATH && !me.data;
+  const showSidebar = !narrow && !visitorOnLogin;
+  const showBottomNav = narrow && !visitorOnLogin;
+
   return (
-    <>
-      <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b border-border bg-card px-4">
-        <span className="mr-4 font-semibold">IT Helpdesk</span>
-        <nav aria-label="Chính" className="flex flex-1 items-center gap-1">
-          <NavLink to="/chat" className={linkClass}>Chat</NavLink>
-          {me && (
-            <>
-              <NavLink to="/tickets" className={linkClass}>Ticket của tôi</NavLink>
-              <NavLink to="/approvals" className={linkClass}>
-                Phê duyệt
-                {me.pending_approvals > 0 && (
-                  <span
-                    aria-label={`${me.pending_approvals} yêu cầu chờ duyệt`}
-                    className="ml-1.5 rounded-full bg-destructive px-1.5 py-0.5 text-xs text-white"
-                  >
-                    {me.pending_approvals}
-                  </span>
-                )}
-              </NavLink>
-              {me.is_it_staff && <NavLink to="/desk" className={linkClass}>Cổng IT</NavLink>}
-            </>
+    <TooltipProvider>
+      <div className="flex min-h-dvh flex-col">
+        <a
+          href="#main-content"
+          className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        >
+          Bỏ qua điều hướng
+        </a>
+        <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-border bg-card px-3">
+          {showSidebar && (
+            <Tooltip content={toggleLabel}>
+              <Button variant="ghost" size="icon" aria-label={toggleLabel} aria-expanded={!collapsed} onClick={toggleSidebar}>
+                <ToggleIcon className="size-5" aria-hidden />
+              </Button>
+            </Tooltip>
           )}
-        </nav>
-        {me ? (
-          <div className="flex items-center gap-3 text-sm">
-            <span>{me.full_name} <span className="text-muted-foreground">({me.employee_code})</span></span>
-            <NavLink to="/change-password" className={linkClass}>Đổi mật khẩu</NavLink>
-            <Button variant="outline" size="sm" disabled={logout.isPending} onClick={() => logout.mutate()}>
-              Đăng xuất
-            </Button>
+          <span className="font-semibold">IT Helpdesk</span>
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle />
+            <AccountMenu onLogout={() => logout.mutate()} loggingOut={logout.isPending} />
           </div>
-        ) : (
-          <NavLink to="/login" className={linkClass}>Đăng nhập</NavLink>
-        )}
-      </header>
-      <Outlet />
-    </>
+        </header>
+        <div className="flex flex-1">
+          {showSidebar && <Sidebar collapsed={collapsed} />}
+          <div className="min-w-0 flex-1" data-density={density}>
+            <Breadcrumb pathname={pathname} />
+            <main id="main-content" tabIndex={-1} className="outline-none">
+              <Outlet />
+            </main>
+          </div>
+        </div>
+        {showBottomNav && <BottomNav />}
+      </div>
+    </TooltipProvider>
   );
 }

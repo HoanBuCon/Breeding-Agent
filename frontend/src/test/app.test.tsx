@@ -57,7 +57,7 @@ describe("session", () => {
   it("sends a visitor to the login page", async () => {
     mockBackend({ "GET /api/auth/me": () => apiError(401, "not_authenticated", "Cần đăng nhập") });
     renderApp("/tickets");
-    expect(await screen.findByRole("heading", { name: /Đăng nhập cổng IT Helpdesk/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Đăng nhập" })).toBeInTheDocument();
   });
 
   it("forces the password change before anything else", async () => {
@@ -86,7 +86,7 @@ describe("session", () => {
       "GET /api/auth/demo-accounts": () => apiError(404, "not_found", "x"),
     });
     renderApp("/login");
-    await screen.findByRole("heading", { name: /Đăng nhập cổng/ });
+    await screen.findByRole("heading", { name: "Đăng nhập" });
     await waitFor(() => expect(screen.queryByText(/Chế độ demo/)).toBeNull());
   });
 
@@ -221,7 +221,7 @@ describe("approvals", () => {
     expect(await screen.findByText("AI tóm tắt — chưa kiểm chứng")).toBeInTheDocument();
     expect(screen.getByText(/tự khai là trưởng phòng/)).toBeInTheDocument();
     expect(container.querySelector("script")).toBeNull();
-    expect(screen.getByRole("button", { name: "Duyệt" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Phê duyệt yêu cầu" })).toBeInTheDocument();
   });
 
   it("shows the pending count as a badge on the navigation", async () => {
@@ -230,7 +230,7 @@ describe("approvals", () => {
       "GET /api/tickets": () => [],
     });
     renderApp("/tickets");
-    expect(await screen.findByLabelText("3 yêu cầu chờ duyệt")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Phê duyệt 3 yêu cầu chờ duyệt" })).toBeInTheDocument();
   });
 });
 
@@ -248,7 +248,7 @@ describe("chat: empty frames and the side list", () => {
     await screen.findByText("Quy định mật khẩu?");
     await screen.findByText(/Tối thiểu 12 ký tự/);
     // one bubble per visible message: user + the one real answer
-    expect(view.container.querySelectorAll("div.max-w-\\[85\\%\\]")).toHaveLength(2);
+    expect(view.container.querySelectorAll("[data-message]")).toHaveLength(2);
     expect(view.container.querySelector("[data-citation='KB-023#2']")).not.toBeNull();
   });
 
@@ -266,7 +266,7 @@ describe("chat: empty frames and the side list", () => {
     await user.type(await screen.findByLabelText("Tin nhắn"), "Quy định mật khẩu?{Enter}");
     await screen.findByText(/Tối thiểu 12 ký tự/);
     await waitFor(() => expect(screen.queryByText("Trợ lý đang xử lý...")).toBeNull());
-    const bubbles = [...view.container.querySelectorAll("div.max-w-\\[85\\%\\]")];
+    const bubbles = [...view.container.querySelectorAll("[data-message]")];
     expect(bubbles).toHaveLength(2);
     expect(bubbles.every((b) => (b.textContent ?? "").trim() !== "")).toBe(true);
   });

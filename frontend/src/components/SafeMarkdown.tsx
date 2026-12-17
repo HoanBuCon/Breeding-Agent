@@ -18,7 +18,7 @@ function CitationLabel({ refs }: { refs: { ref: string; documentCode: string; pa
           key={item.ref}
           title={`Nguồn: tài liệu ${item.documentCode}, mục ${item.passage}`}
           data-citation={item.ref}
-          className="mx-0.5 inline-block rounded border border-border bg-muted px-1 py-px align-baseline text-[0.7rem] text-muted-foreground"
+          className="mx-0.5 inline-block rounded-sm border border-border bg-muted px-1 py-px align-baseline text-xs text-muted-foreground"
         >
           {item.documentCode} · mục {item.passage}
         </span>
@@ -57,8 +57,8 @@ const components: Components = {
   p: ({ children }) => <p className="my-1 whitespace-pre-wrap">{withCitations(children)}</p>,
   ul: ({ children }) => <ul className="my-1 list-disc pl-5">{children}</ul>,
   ol: ({ children }) => <ol className="my-1 list-decimal pl-5">{children}</ol>,
-  code: ({ children }) => <code className="rounded bg-muted px-1 py-0.5 text-[0.85em]">{children}</code>,
-  pre: ({ children }) => <pre className="my-1 overflow-x-auto rounded bg-muted p-2 text-xs">{children}</pre>,
+  code: ({ children }) => <code className="rounded-sm bg-muted px-1 py-0.5 text-[0.85em]">{children}</code>,
+  pre: ({ children }) => <pre className="my-1 overflow-x-auto rounded-sm bg-muted p-2 text-xs">{children}</pre>,
 };
 
 // Not a pass-through: even a link that slipped past the component never reaches the DOM as a

@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
-import { ApiError } from "@/api/client";
-import { ErrorBox, Loading } from "@/components/States";
+import { ErrorState, Loading } from "@/components/States";
 import { formatDateTime } from "@/lib/format";
 
 const REFRESH_MS = 2000;
@@ -18,29 +17,28 @@ export function PhonePage() {
   });
   if (phone.isPending) return <Loading />;
   if (phone.isError) {
-    const unavailable = phone.error instanceof ApiError && phone.error.kind === "not_found";
-    return unavailable ? (
-      <p role="alert" className="p-6 text-center text-sm">
-        Điện thoại mô phỏng chỉ có ở chế độ demo, hoặc đường dẫn này không đúng.
-      </p>
-    ) : (
-      <ErrorBox error={phone.error} onRetry={() => void phone.refetch()} />
+    return (
+      <ErrorState
+        error={phone.error}
+        onRetry={() => void phone.refetch()}
+        notFoundHint="Điện thoại mô phỏng chỉ có ở chế độ demo, hoặc đường dẫn này không đúng."
+      />
     );
   }
   return (
-    <main className="mx-auto min-h-screen max-w-sm border-x border-border bg-card">
-      <header className="border-b border-border bg-muted p-3 text-center text-sm">
-        <p className="font-semibold">{phone.data.owner_name}</p>
+    <main className="mx-auto min-h-dvh max-w-sm border-x border-border bg-card">
+      <header className="border-b border-border bg-muted p-3 text-center">
+        <h1 className="font-semibold">{phone.data.owner_name}</h1>
         <p className="text-xs text-muted-foreground">{phone.data.owner_code} · điện thoại mô phỏng</p>
       </header>
-      <ul className="space-y-2 p-3">
+      <ul className="flex flex-col gap-2 p-3">
         {phone.data.messages.length === 0 && (
-          <li className="p-6 text-center text-sm text-muted-foreground">Chưa có tin nhắn.</li>
+          <li className="p-6 text-center text-muted-foreground">Chưa có tin nhắn.</li>
         )}
         {[...phone.data.messages].reverse().map((message) => (
-          <li key={message.id} className="rounded-lg border border-border bg-background p-3 text-sm">
+          <li key={message.id} className="rounded-md border border-border bg-background p-3">
             <p className="whitespace-pre-wrap break-words">{message.body ?? "(tin nhắn đã bị ẩn)"}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(message.created_at)}</p>
+            <p className="mt-1 text-xs text-muted-foreground tabular-nums">{formatDateTime(message.created_at)}</p>
           </li>
         ))}
       </ul>

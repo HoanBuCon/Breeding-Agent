@@ -4,7 +4,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError, onApiSignal } from "@/api/client";
 import type { User } from "@/api/types";
-import { ErrorBox, Loading } from "@/components/States";
+import { ErrorState, RestrictedState, Loading } from "@/components/States";
 
 export const ME_KEY = ["me"] as const;
 const PENDING_APPROVALS_REFRESH_MS = 30_000;
@@ -51,7 +51,7 @@ export function RequireUser({ children }: { children: ReactNode }) {
   const me = useMe();
   const location = useLocation();
   if (me.isPending) return <Loading />;
-  if (me.isError) return <ErrorBox error={me.error} onRetry={() => void me.refetch()} />;
+  if (me.isError) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
   if (me.data === null) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
@@ -67,8 +67,12 @@ export function RequireIt({ children }: { children: ReactNode }) {
   if (me.isPending) return <Loading />;
   if (!me.data?.is_it_staff) {
     return (
-      <div role="alert" className="m-6 rounded-md border border-border bg-card p-6 text-sm">
-        Khu vực này chỉ dành cho nhân viên IT.
+      <div className="mx-auto max-w-2xl p-4">
+        <RestrictedState
+          title="Khu vực này chỉ dành cho nhân viên IT."
+          hint="Nếu cần quyền truy cập, hãy nhờ trợ lý chuyển yêu cầu cho kỹ thuật viên."
+          backTo={{ to: "/chat", label: "Quay lại chat" }}
+        />
       </div>
     );
   }

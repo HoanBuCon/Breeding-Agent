@@ -1,0 +1,77 @@
+const WHEN = "2026-12-16T08:00:00Z";
+
+export const deskSummary = (overrides: Record<string, unknown> = {}) => ({
+  number: "INC-000123",
+  type: "incident",
+  subject: "Không vào được VPN từ nhà",
+  category: "network",
+  subcategory: "vpn",
+  priority: "P2",
+  status: "in_progress",
+  assigned_group: "L1",
+  escalated: false,
+  sla_breached: false,
+  sla_resolve_due: "2026-12-17T08:00:00Z",
+  created_at: WHEN,
+  updated_at: WHEN,
+  assignee_code: "NV0100",
+  assignee_name: "Nhân viên IT",
+  ...overrides,
+});
+
+export const deskTicket = (overrides: Record<string, unknown> = {}) => ({
+  ...deskSummary(),
+  description: "Đã thử khởi động lại máy nhưng vẫn báo lỗi xác thực.",
+  agent_summary: "Người dùng báo mất kết nối VPN từ sáng nay",
+  agent_summary_label: "AI tóm tắt — chưa kiểm chứng",
+  requester_verification: "session",
+  requester_code: "NV0001",
+  requester_name: "Nhân viên thường",
+  impact: "medium",
+  urgency: "high",
+  priority_confirmed: true,
+  channel: "chat",
+  sla_response_due: "2026-12-16T10:00:00Z",
+  sla_paused_since: null,
+  reopen_count: 0,
+  events: [{ event_type: "created", actor_type: "agent", payload: {}, created_at: WHEN }],
+  ...overrides,
+});
+
+export const myTicket = (overrides: Record<string, unknown> = {}) => {
+  return {
+    ...deskSummary({ assignee_code: undefined, assignee_name: undefined }),
+    description: "Đã thử khởi động lại máy nhưng vẫn báo lỗi xác thực.",
+    requester_verification: "session",
+    agent_summary: null,
+    agent_summary_label: "AI tóm tắt — chưa kiểm chứng",
+    events: [{ event_type: "created", actor_type: "agent", payload: {}, created_at: WHEN }],
+    ...overrides,
+  };
+};
+
+export const approvalSummary = {
+  approval_number: "APR-000045",
+  ticket_number: "INC-000123",
+  requester_code: "NV0002",
+  requester_name: "Người xin",
+  requester_verification: "none",
+  justification: "Cần quyền truy cập thư mục Kế toán để đối soát cuối tháng",
+  created_at: WHEN,
+  expires_at: "2026-12-23T08:00:00Z",
+  details: {},
+};
+
+export const approvalDetail = {
+  ...approvalSummary,
+  action_type: "grant_access",
+  status: "pending",
+  decision_note: null,
+  decided_at: null,
+  ticket_subject: "Xin quyền thư mục Kế toán",
+  ticket_description: "Cần đối soát cuối tháng",
+  ticket_summary: "Người dùng tự khai là nhân viên kế toán",
+  ticket_summary_label: "AI tóm tắt — chưa kiểm chứng",
+};
+
+export const conversationItem = { public_id: "c1", status: "active", started_at: WHEN, preview: "Quy định mật khẩu?" };

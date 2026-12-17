@@ -21,8 +21,8 @@ export function OtpBox({ pending, error, onSubmit }: OtpBoxProps) {
     onSubmit(trimmed);
   };
   return (
-    <form onSubmit={submit} className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3" aria-label="Nhập mã OTP">
-      <label htmlFor="otp-code" className="block text-sm font-medium">
+    <form onSubmit={submit} className="flex flex-col gap-2 rounded-md border border-border-strong bg-warning-subtle p-3" aria-label="Nhập mã OTP">
+      <label htmlFor="otp-code" className="block font-medium">
         Nhập mã xác minh (OTP) đã gửi tới điện thoại của bạn
       </label>
       <div className="flex gap-2">
@@ -36,7 +36,7 @@ export function OtpBox({ pending, error, onSubmit }: OtpBoxProps) {
           className="max-w-48"
           autoFocus
         />
-        <Button type="submit" disabled={pending || code.trim() === ""}>
+        <Button type="submit" loading={pending} disabled={code.trim() === ""}>
           Xác minh
         </Button>
       </div>
