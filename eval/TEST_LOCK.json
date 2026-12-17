@@ -14,11 +14,11 @@
     "d2-intake-test": {
       "kind": "file",
       "path": "eval/datasets/intake/test.jsonl",
-      "status": "unlocked",
-      "count": null,
-      "sha256": null,
-      "locked_on": null,
-      "reason": "12 samples wait for the project owner to review again, and batch 2 is being written",
+      "status": "locked",
+      "count": 75,
+      "sha256": "5e53b4b03e61fe1919e5cb9cac0e13f75d34a1cf52ec72a7d42ea10ba0fbd621",
+      "locked_on": "2026-12-17",
+      "reason": "Chu du an da duyet 150 mau D2 (gom 24 mau doi nhan va lo 2) ngay 2026-12-18; khoa lan dau",
       "history": []
     },
     "d3-docqa-test": {
