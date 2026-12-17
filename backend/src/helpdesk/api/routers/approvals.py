@@ -5,7 +5,9 @@ The decision goes through ``approvals.decide``: it checks that the caller is the
 through the outbox.
 """
 
-from fastapi import APIRouter, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from helpdesk.api.deps import Core, LoggedIn, portal_context, transaction
@@ -18,7 +20,9 @@ from helpdesk.api.schemas import (
     DecisionRequest,
 )
 from helpdesk.core.errors import NotFoundError
+from helpdesk.models.enums import ApprovalStatus
 from helpdesk.services import approvals
+from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 
@@ -32,13 +36,27 @@ def _with_details[Model: BaseModel](model: type[Model], data: dict) -> Model:
 
 
 @router.get("", operation_id="approvals_list", response_model=ApprovalList)
-def list_pending(request: Request, core: Core, user: LoggedIn):
-    """Requests waiting for me, oldest first, with the count for the navigation badge."""
+def list_pending(
+    request: Request,
+    core: Core,
+    user: LoggedIn,
+    status: Annotated[list[ApprovalStatus] | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+):
+    """Requests waiting for me, oldest first, with the count for the navigation badge.
+
+    With ``status`` the list holds my requests in those statuses instead (the history of what I
+    decided), newest first; only the assigned approver sees a request in either case. ``total`` is
+    the number of requests that match, before ``limit`` and ``offset``."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        rows = approvals.list_pending_for(session, ctx)
+        rows, total = approvals.list_pending_for(
+            session, ctx, statuses=tuple(status or ()), limit=limit, offset=offset
+        )
         return ApprovalList(
             items=[_with_details(ApprovalSummaryOut, row) for row in rows],
+            total=total,
             pending_count=approvals.count_pending_for(session, ctx),
         )
 

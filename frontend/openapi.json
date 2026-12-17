@@ -786,7 +786,7 @@
           "conversations"
         ],
         "summary": "List Messages",
-        "description": "The history (FR-CHAT-04): what the person wrote and the assistant answered.",
+        "description": "The history (FR-CHAT-04): what the person wrote and the assistant answered. A turn that\nonly called tools leaves no message here. An answer lists the sources it cites that the\nviewer may read (FR-CHAT-05).",
         "operationId": "conversations_messages",
         "parameters": [
           {
@@ -1180,7 +1180,7 @@
           "conversations"
         ],
         "summary": "Watch Conversation",
-        "description": "Progress of the turn, the reply, and approval results of this conversation.",
+        "description": "Progress of the turn, the reply, and approval results of this conversation.\n\nThe frames are described by ``StreamEvent`` in the schema components.",
         "operationId": "conversations_events",
         "parameters": [
           {
@@ -1191,6 +1191,26 @@
               "type": "string",
               "title": "Public Id"
             }
+          },
+          {
+            "name": "after_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 999999999999999999,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Start after this outbox event id (``last_event_id`` of the conversation). Without it, a first connection gets the events the agent has not reported yet. The ``Last-Event-ID`` header of a reconnection wins over this parameter.",
+              "title": "After Id"
+            },
+            "description": "Start after this outbox event id (``last_event_id`` of the conversation). Without it, a first connection gets the events the agent has not reported yet. The ``Last-Event-ID`` header of a reconnection wins over this parameter."
           },
           {
             "name": "Last-Event-ID",
@@ -1213,7 +1233,38 @@
           "200": {
             "description": "Event stream",
             "content": {
-              "text/event-stream": {}
+              "text/event-stream": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProgressEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UiActionEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReplyEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApprovalDecidedEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TicketStatusChangedEvent"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                      "progress": "#/components/schemas/ProgressEvent",
+                      "ui_action": "#/components/schemas/UiActionEvent",
+                      "reply": "#/components/schemas/ReplyEvent",
+                      "approval_decided": "#/components/schemas/ApprovalDecidedEvent",
+                      "ticket_status_changed": "#/components/schemas/TicketStatusChangedEvent"
+                    }
+                  },
+                  "description": "One frame is `event: <type>` and `data: <JSON of the model>`."
+                }
+              }
             }
           },
           "401": {
@@ -1285,6 +1336,7 @@
           "tickets"
         ],
         "summary": "List My Tickets",
+        "description": "My tickets, newest first, one page with the total that matches ``status``.",
         "operationId": "tickets_list_mine",
         "parameters": [
           {
@@ -1302,6 +1354,30 @@
               ],
               "title": "Status"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
           }
         ],
         "responses": {
@@ -1310,11 +1386,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TicketSummaryOut"
-                  },
-                  "title": "Response Tickets List Mine"
+                  "$ref": "#/components/schemas/TicketPage"
                 }
               }
             }
@@ -1475,14 +1547,162 @@
         }
       }
     },
+    "/api/tickets/{number}/reopen": {
+      "post": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Reopen My Ticket",
+        "description": "Back to ``triaged``, only for the requester, only while ``resolved`` and before it closes\nitself. Someone else's ticket is reported as not found.",
+        "operationId": "tickets_reopen_mine",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReopenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReopenedTicketOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/approvals": {
       "get": {
         "tags": [
           "approvals"
         ],
         "summary": "List Pending",
-        "description": "Requests waiting for me, oldest first, with the count for the navigation badge.",
+        "description": "Requests waiting for me, oldest first, with the count for the navigation badge.\n\nWith ``status`` the list holds my requests in those statuses instead (the history of what I\ndecided), newest first; only the assigned approver sees a request in either case. ``total`` is\nthe number of requests that match, before ``limit`` and ``offset``.",
         "operationId": "approvals_list",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApprovalStatus"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1495,64 +1715,64 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unauthorized"
           },
           "403": {
-            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Forbidden"
           },
           "404": {
-            "description": "Not Found",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Not Found"
           },
           "409": {
-            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Conflict"
           },
           "422": {
-            "description": "Unprocessable Entity",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Entity"
           },
           "429": {
-            "description": "Too Many Requests",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Too Many Requests"
           }
         }
       }
@@ -1759,7 +1979,7 @@
           "desk"
         ],
         "summary": "Queue",
-        "description": "The queue, most urgent first. Without ``status``: every ticket not closed, rejected or\ncancelled.",
+        "description": "The queue, most urgent first. Without ``status``: every ticket not closed, rejected or\ncancelled. ``q`` is plain text (case is ignored, ``%`` and ``_`` are ordinary characters).",
         "operationId": "desk_queue",
         "parameters": [
           {
@@ -1814,6 +2034,38 @@
             }
           },
           {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100,
+                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the ticket number or the subject",
+              "title": "Q"
+            },
+            "description": "Part of the ticket number or the subject"
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only tickets assigned to me",
+              "default": false,
+              "title": "Mine"
+            },
+            "description": "Only tickets assigned to me"
+          },
+          {
             "name": "limit",
             "in": "query",
             "required": false,
@@ -1831,6 +2083,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "maximum": 1000000,
               "minimum": 0,
               "default": 0,
               "title": "Offset"
@@ -2608,6 +2861,14 @@
         ],
         "title": "AddNoteRequest"
       },
+      "ApprovalActionType": {
+        "type": "string",
+        "enum": [
+          "grant_access",
+          "fulfil_catalog_item"
+        ],
+        "title": "ApprovalActionType"
+      },
       "ApprovalDetailOut": {
         "properties": {
           "approval_number": {
@@ -2627,8 +2888,7 @@
             "title": "Requester Name"
           },
           "requester_verification": {
-            "type": "string",
-            "title": "Requester Verification",
+            "$ref": "#/components/schemas/RequesterVerification",
             "description": "Set by the server: how sure the system is of who asked"
           },
           "justification": {
@@ -2646,6 +2906,16 @@
             "format": "date-time",
             "title": "Expires At"
           },
+          "action_type": {
+            "$ref": "#/components/schemas/ApprovalActionType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          },
+          "ticket_subject": {
+            "type": "string",
+            "title": "Ticket Subject"
+          },
           "details": {
             "additionalProperties": {
               "anyOf": [
@@ -2659,15 +2929,7 @@
             },
             "type": "object",
             "title": "Details",
-            "description": "What is asked for, depends on the type"
-          },
-          "action_type": {
-            "type": "string",
-            "title": "Action Type"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
+            "description": "What is asked for; the keys depend on ``action_type`` (``resource_code`` and ``resource_name`` for grant_access, ``item_code`` and ``item_name`` for fulfil_catalog_item)"
           },
           "decision_note": {
             "anyOf": [
@@ -2691,10 +2953,6 @@
               }
             ],
             "title": "Decided At"
-          },
-          "ticket_subject": {
-            "type": "string",
-            "title": "Ticket Subject"
           },
           "ticket_description": {
             "type": "string",
@@ -2727,12 +2985,12 @@
           "justification",
           "created_at",
           "expires_at",
-          "details",
           "action_type",
           "status",
+          "ticket_subject",
+          "details",
           "decision_note",
           "decided_at",
-          "ticket_subject",
           "ticket_description",
           "ticket_summary"
         ],
@@ -2747,17 +3005,36 @@
             "type": "array",
             "title": "Items"
           },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Requests that match the status filter, before ``limit``/``offset``"
+          },
           "pending_count": {
             "type": "integer",
-            "title": "Pending Count"
+            "title": "Pending Count",
+            "description": "Requests waiting for me, whatever the status filter of the list"
           }
         },
         "type": "object",
         "required": [
           "items",
+          "total",
           "pending_count"
         ],
         "title": "ApprovalList"
+      },
+      "ApprovalStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "approved",
+          "rejected",
+          "expired",
+          "executed",
+          "execution_failed"
+        ],
+        "title": "ApprovalStatus"
       },
       "ApprovalSummaryOut": {
         "properties": {
@@ -2778,8 +3055,7 @@
             "title": "Requester Name"
           },
           "requester_verification": {
-            "type": "string",
-            "title": "Requester Verification",
+            "$ref": "#/components/schemas/RequesterVerification",
             "description": "Set by the server: how sure the system is of who asked"
           },
           "justification": {
@@ -2797,6 +3073,16 @@
             "format": "date-time",
             "title": "Expires At"
           },
+          "action_type": {
+            "$ref": "#/components/schemas/ApprovalActionType"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          },
+          "ticket_subject": {
+            "type": "string",
+            "title": "Ticket Subject"
+          },
           "details": {
             "additionalProperties": {
               "anyOf": [
@@ -2810,7 +3096,7 @@
             },
             "type": "object",
             "title": "Details",
-            "description": "What is asked for, depends on the type"
+            "description": "What is asked for; the keys depend on ``action_type`` (``resource_code`` and ``resource_name`` for grant_access, ``item_code`` and ``item_name`` for fulfil_catalog_item)"
           }
         },
         "type": "object",
@@ -2823,6 +3109,9 @@
           "justification",
           "created_at",
           "expires_at",
+          "action_type",
+          "status",
+          "ticket_subject",
           "details"
         ],
         "title": "ApprovalSummaryOut"
@@ -2885,6 +3174,52 @@
         ],
         "title": "ChangeStatusRequest"
       },
+      "Channel": {
+        "type": "string",
+        "enum": [
+          "agent",
+          "portal",
+          "system"
+        ],
+        "title": "Channel"
+      },
+      "CitationOut": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref",
+            "description": "The marker as written in the text, without brackets"
+          },
+          "document_code": {
+            "type": "string",
+            "title": "Document Code"
+          },
+          "ord": {
+            "type": "integer",
+            "title": "Ord",
+            "description": "Number of the section (passage) inside the document"
+          },
+          "document_title": {
+            "type": "string",
+            "title": "Document Title"
+          },
+          "heading": {
+            "type": "string",
+            "title": "Heading",
+            "description": "Title path of the section"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref",
+          "document_code",
+          "ord",
+          "document_title",
+          "heading"
+        ],
+        "title": "CitationOut",
+        "description": "A passage an answer cites as ``[CODE#n]``, only for documents the viewer may read."
+      },
       "ConversationListItem": {
         "properties": {
           "public_id": {
@@ -2892,8 +3227,7 @@
             "title": "Public Id"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/ConversationStatus"
           },
           "started_at": {
             "type": "string",
@@ -2922,8 +3256,7 @@
             "title": "Public Id"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/ConversationStatus"
           },
           "identity_level": {
             "type": "string",
@@ -2942,6 +3275,23 @@
           "awaiting_otp": {
             "type": "boolean",
             "title": "Awaiting Otp"
+          },
+          "last_event_id": {
+            "type": "integer",
+            "title": "Last Event Id",
+            "description": "Id of the newest outbox event of this conversation, 0 when there is none. Using it as ``after_id`` on opening hides every event the agent has not reported yet, including a result card that was never shown; prefer ``first_unreported_event_id``."
+          },
+          "first_unreported_event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Unreported Event Id",
+            "description": "Id of the oldest outbox event the agent has not reported to the person yet, null when there is none. To show such events, open the event stream with ``after_id`` set to this id minus one, so the stream starts just before that event; after the agent reports them this becomes null. Reading it changes nothing."
           }
         },
         "type": "object",
@@ -2950,9 +3300,20 @@
           "status",
           "identity_level",
           "started_at",
-          "awaiting_otp"
+          "awaiting_otp",
+          "last_event_id",
+          "first_unreported_event_id"
         ],
         "title": "ConversationOut"
+      },
+      "ConversationStatus": {
+        "type": "string",
+        "enum": [
+          "active",
+          "closed",
+          "handed_off"
+        ],
+        "title": "ConversationStatus"
       },
       "DecisionOut": {
         "properties": {
@@ -2961,16 +3322,14 @@
             "title": "Approval Number"
           },
           "approval_status": {
-            "type": "string",
-            "title": "Approval Status"
+            "$ref": "#/components/schemas/ApprovalStatus"
           },
           "ticket_number": {
             "type": "string",
             "title": "Ticket Number"
           },
           "ticket_status": {
-            "type": "string",
-            "title": "Ticket Status"
+            "$ref": "#/components/schemas/TicketStatus"
           }
         },
         "type": "object",
@@ -3019,8 +3378,7 @@
             "title": "Username"
           },
           "role": {
-            "type": "string",
-            "title": "Role"
+            "$ref": "#/components/schemas/EmployeeRole"
           },
           "purpose": {
             "type": "string",
@@ -3071,32 +3429,27 @@
             "title": "Number"
           },
           "type": {
-            "type": "string",
-            "title": "Type"
+            "$ref": "#/components/schemas/TicketType"
           },
           "subject": {
             "type": "string",
             "title": "Subject"
           },
           "category": {
-            "type": "string",
-            "title": "Category"
+            "$ref": "#/components/schemas/TicketCategory"
           },
           "subcategory": {
             "type": "string",
             "title": "Subcategory"
           },
           "priority": {
-            "type": "string",
-            "title": "Priority"
+            "$ref": "#/components/schemas/Priority"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/TicketStatus"
           },
           "assigned_group": {
-            "type": "string",
-            "title": "Assigned Group"
+            "$ref": "#/components/schemas/AssignedGroup"
           },
           "escalated": {
             "type": "boolean",
@@ -3164,8 +3517,7 @@
             "default": "AI tóm tắt, chưa kiểm chứng"
           },
           "requester_verification": {
-            "type": "string",
-            "title": "Requester Verification"
+            "$ref": "#/components/schemas/RequesterVerification"
           },
           "requester_code": {
             "anyOf": [
@@ -3192,32 +3544,29 @@
           "impact": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Impact"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Impact"
+            ]
           },
           "urgency": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Urgency"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Urgency"
+            ]
           },
           "priority_confirmed": {
             "type": "boolean",
             "title": "Priority Confirmed"
           },
           "channel": {
-            "type": "string",
-            "title": "Channel"
+            "$ref": "#/components/schemas/Channel"
           },
           "sla_response_due": {
             "type": "string",
@@ -3292,7 +3641,8 @@
           },
           "total": {
             "type": "integer",
-            "title": "Total"
+            "title": "Total",
+            "description": "Tickets that match the filters, before ``limit``/``offset``"
           }
         },
         "type": "object",
@@ -3309,32 +3659,27 @@
             "title": "Number"
           },
           "type": {
-            "type": "string",
-            "title": "Type"
+            "$ref": "#/components/schemas/TicketType"
           },
           "subject": {
             "type": "string",
             "title": "Subject"
           },
           "category": {
-            "type": "string",
-            "title": "Category"
+            "$ref": "#/components/schemas/TicketCategory"
           },
           "subcategory": {
             "type": "string",
             "title": "Subcategory"
           },
           "priority": {
-            "type": "string",
-            "title": "Priority"
+            "$ref": "#/components/schemas/Priority"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/TicketStatus"
           },
           "assigned_group": {
-            "type": "string",
-            "title": "Assigned Group"
+            "$ref": "#/components/schemas/AssignedGroup"
           },
           "escalated": {
             "type": "boolean",
@@ -3401,6 +3746,27 @@
           "assignee_name"
         ],
         "title": "DeskTicketSummaryOut"
+      },
+      "DeviceMessageKind": {
+        "type": "string",
+        "enum": [
+          "otp",
+          "temp_password",
+          "notice"
+        ],
+        "title": "DeviceMessageKind"
+      },
+      "EmployeeRole": {
+        "type": "string",
+        "enum": [
+          "employee",
+          "dept_head",
+          "hr",
+          "executive",
+          "it_agent",
+          "it_admin"
+        ],
+        "title": "EmployeeRole"
       },
       "ErrorBody": {
         "properties": {
@@ -3476,6 +3842,15 @@
         ],
         "title": "Health"
       },
+      "Impact": {
+        "type": "string",
+        "enum": [
+          "org",
+          "single_blocked",
+          "single_degraded"
+        ],
+        "title": "Impact"
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -3521,6 +3896,14 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationOut"
+            },
+            "type": "array",
+            "title": "Citations",
+            "description": "Sources of an assistant message in order of first appearance; always empty for the person's own messages and for markers that are unknown or not readable by the viewer"
           }
         },
         "type": "object",
@@ -3528,7 +3911,8 @@
           "seq",
           "role",
           "content",
-          "created_at"
+          "created_at",
+          "citations"
         ],
         "title": "MessageOut"
       },
@@ -3539,32 +3923,27 @@
             "title": "Number"
           },
           "type": {
-            "type": "string",
-            "title": "Type"
+            "$ref": "#/components/schemas/TicketType"
           },
           "subject": {
             "type": "string",
             "title": "Subject"
           },
           "category": {
-            "type": "string",
-            "title": "Category"
+            "$ref": "#/components/schemas/TicketCategory"
           },
           "subcategory": {
             "type": "string",
             "title": "Subcategory"
           },
           "priority": {
-            "type": "string",
-            "title": "Priority"
+            "$ref": "#/components/schemas/Priority"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/TicketStatus"
           },
           "assigned_group": {
-            "type": "string",
-            "title": "Assigned Group"
+            "$ref": "#/components/schemas/AssignedGroup"
           },
           "escalated": {
             "type": "boolean",
@@ -3589,13 +3968,25 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "reopen_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reopen Until",
+            "description": "Until when the requester can reopen it (FR-TKT-08); null unless resolved"
+          },
           "description": {
             "type": "string",
             "title": "Description"
           },
           "requester_verification": {
-            "type": "string",
-            "title": "Requester Verification"
+            "$ref": "#/components/schemas/RequesterVerification"
           },
           "agent_summary": {
             "anyOf": [
@@ -3636,6 +4027,7 @@
           "sla_resolve_due",
           "created_at",
           "updated_at",
+          "reopen_until",
           "description",
           "requester_verification",
           "agent_summary",
@@ -3650,8 +4042,7 @@
             "title": "Id"
           },
           "kind": {
-            "type": "string",
-            "title": "Kind"
+            "$ref": "#/components/schemas/DeviceMessageKind"
           },
           "body": {
             "anyOf": [
@@ -3715,6 +4106,62 @@
         ],
         "title": "Priority"
       },
+      "ReopenRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ReopenRequest"
+      },
+      "ReopenedTicketOut": {
+        "properties": {
+          "ticket_number": {
+            "type": "string",
+            "title": "Ticket Number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          },
+          "assigned_group": {
+            "$ref": "#/components/schemas/AssignedGroup"
+          },
+          "reopen_count": {
+            "type": "integer",
+            "title": "Reopen Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket_number",
+          "status",
+          "priority",
+          "assigned_group",
+          "reopen_count"
+        ],
+        "title": "ReopenedTicketOut"
+      },
+      "RequesterVerification": {
+        "type": "string",
+        "enum": [
+          "none",
+          "claimed",
+          "otp",
+          "session"
+        ],
+        "title": "RequesterVerification"
+      },
       "SendMessageRequest": {
         "properties": {
           "text": {
@@ -3753,12 +4200,10 @@
             "title": "Ticket Number"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/TicketStatus"
           },
           "priority": {
-            "type": "string",
-            "title": "Priority"
+            "$ref": "#/components/schemas/Priority"
           },
           "assigned_group": {
             "$ref": "#/components/schemas/AssignedGroup"
@@ -3773,20 +4218,43 @@
         ],
         "title": "TicketActionOut"
       },
+      "TicketActorType": {
+        "type": "string",
+        "enum": [
+          "agent",
+          "employee",
+          "staff",
+          "system"
+        ],
+        "title": "TicketActorType"
+      },
+      "TicketCategory": {
+        "type": "string",
+        "enum": [
+          "account",
+          "access",
+          "software",
+          "network",
+          "email",
+          "printer",
+          "hardware",
+          "other"
+        ],
+        "title": "TicketCategory"
+      },
       "TicketEventOut": {
         "properties": {
           "event_type": {
-            "type": "string",
-            "title": "Event Type"
+            "$ref": "#/components/schemas/TicketEventType"
           },
           "actor_type": {
-            "type": "string",
-            "title": "Actor Type"
+            "$ref": "#/components/schemas/TicketActorType"
           },
           "payload": {
             "additionalProperties": true,
             "type": "object",
-            "title": "Payload"
+            "title": "Payload",
+            "description": "Free fields that depend on ``event_type`` (for example ``from``/``to`` of a status change); a requester only gets the public fields"
           },
           "created_at": {
             "type": "string",
@@ -3803,8 +4271,50 @@
         ],
         "title": "TicketEventOut"
       },
-      "TicketStatus": {
+      "TicketEventType": {
         "type": "string",
+        "enum": [
+          "created",
+          "status_changed",
+          "assigned",
+          "escalated",
+          "priority_changed",
+          "comment",
+          "approval_requested",
+          "approval_decided",
+          "sla_paused",
+          "sla_resumed",
+          "sla_breached",
+          "linked",
+          "reopened",
+          "cancelled",
+          "auto_closed"
+        ],
+        "title": "TicketEventType"
+      },
+      "TicketPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TicketSummaryOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Tickets that match the filter, before ``limit``/``offset``"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "TicketPage"
+      },
+      "TicketStatus": {
         "enum": [
           "new",
           "triaged",
@@ -3816,7 +4326,8 @@
           "rejected",
           "cancelled"
         ],
-        "title": "TicketStatus"
+        "title": "TicketStatus",
+        "type": "string"
       },
       "TicketSummaryOut": {
         "properties": {
@@ -3825,32 +4336,27 @@
             "title": "Number"
           },
           "type": {
-            "type": "string",
-            "title": "Type"
+            "$ref": "#/components/schemas/TicketType"
           },
           "subject": {
             "type": "string",
             "title": "Subject"
           },
           "category": {
-            "type": "string",
-            "title": "Category"
+            "$ref": "#/components/schemas/TicketCategory"
           },
           "subcategory": {
             "type": "string",
             "title": "Subcategory"
           },
           "priority": {
-            "type": "string",
-            "title": "Priority"
+            "$ref": "#/components/schemas/Priority"
           },
           "status": {
-            "type": "string",
-            "title": "Status"
+            "$ref": "#/components/schemas/TicketStatus"
           },
           "assigned_group": {
-            "type": "string",
-            "title": "Assigned Group"
+            "$ref": "#/components/schemas/AssignedGroup"
           },
           "escalated": {
             "type": "boolean",
@@ -3893,6 +4399,17 @@
           "updated_at"
         ],
         "title": "TicketSummaryOut"
+      },
+      "TicketType": {
+        "type": "string",
+        "enum": [
+          "incident",
+          "service_request",
+          "access_request",
+          "jml",
+          "inquiry"
+        ],
+        "title": "TicketType"
       },
       "TriageRequest": {
         "properties": {
@@ -3940,7 +4457,8 @@
           "ui_action": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "const": "otp_input"
               },
               {
                 "type": "null"
@@ -3956,6 +4474,15 @@
         ],
         "title": "TurnOut",
         "description": "Answer of one turn. ``reply`` is null while the turn waits for a code: ``ui_action`` is\nthen ``otp_input`` and the client shows the code box."
+      },
+      "Urgency": {
+        "type": "string",
+        "enum": [
+          "high",
+          "medium",
+          "low"
+        ],
+        "title": "Urgency"
       },
       "UserOut": {
         "properties": {
@@ -3980,8 +4507,7 @@
             "title": "Department Name"
           },
           "role": {
-            "type": "string",
-            "title": "Role"
+            "$ref": "#/components/schemas/EmployeeRole"
           },
           "is_it_staff": {
             "type": "boolean",
@@ -4009,6 +4535,246 @@
           "pending_approvals"
         ],
         "title": "UserOut"
+      },
+      "ApprovalDecidedEvent": {
+        "additionalProperties": true,
+        "description": "Outbox event: an approval of this conversation's ticket reached an end state.",
+        "properties": {
+          "type": {
+            "const": "approval_decided",
+            "title": "Type",
+            "type": "string"
+          },
+          "approval_number": {
+            "title": "Approval Number",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "executed",
+              "rejected",
+              "execution_failed"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "ticket_number": {
+            "title": "Ticket Number",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reason"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Present when ``outcome`` is executed",
+            "title": "Note"
+          },
+          "resource_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "grant_access only",
+            "title": "Resource Code"
+          },
+          "resource_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "grant_access only",
+            "title": "Resource Name"
+          },
+          "item_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "fulfil_catalog_item only",
+            "title": "Item Code"
+          },
+          "item_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "fulfil_catalog_item only",
+            "title": "Item Name"
+          }
+        },
+        "required": [
+          "type",
+          "approval_number",
+          "outcome",
+          "ticket_number"
+        ],
+        "title": "ApprovalDecidedEvent",
+        "type": "object"
+      },
+      "ProgressEvent": {
+        "properties": {
+          "type": {
+            "const": "progress",
+            "title": "Type",
+            "type": "string"
+          },
+          "step": {
+            "const": "tool_call",
+            "title": "Step",
+            "type": "string"
+          },
+          "tool": {
+            "description": "Name of the tool the agent is calling",
+            "title": "Tool",
+            "type": "string"
+          },
+          "label": {
+            "description": "Vietnamese text to show while waiting",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "step",
+          "tool",
+          "label"
+        ],
+        "title": "ProgressEvent",
+        "type": "object"
+      },
+      "ReplyEvent": {
+        "description": "The answer of a turn; the same content as the response of the request that caused it.",
+        "properties": {
+          "type": {
+            "const": "reply",
+            "title": "Type",
+            "type": "string"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while the turn waits for a code",
+            "title": "Reply"
+          },
+          "ui_action": {
+            "anyOf": [
+              {
+                "const": "otp_input",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Absent for the answer to a hand-off to a technician",
+            "title": "Ui Action"
+          }
+        },
+        "required": [
+          "type",
+          "reply"
+        ],
+        "title": "ReplyEvent",
+        "type": "object"
+      },
+      "TicketStatusChangedEvent": {
+        "description": "Outbox event: IT or the system moved a ticket of this conversation to another status.",
+        "properties": {
+          "type": {
+            "const": "ticket_status_changed",
+            "title": "Type",
+            "type": "string"
+          },
+          "ticket_number": {
+            "title": "Ticket Number",
+            "type": "string"
+          },
+          "from_status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          },
+          "to_status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          }
+        },
+        "required": [
+          "type",
+          "ticket_number",
+          "from_status",
+          "to_status"
+        ],
+        "title": "TicketStatusChangedEvent",
+        "type": "object"
+      },
+      "UiActionEvent": {
+        "properties": {
+          "type": {
+            "const": "ui_action",
+            "title": "Type",
+            "type": "string"
+          },
+          "action": {
+            "const": "otp_input",
+            "title": "Action",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "action",
+          "label"
+        ],
+        "title": "UiActionEvent",
+        "type": "object"
       }
     }
   }

@@ -6,6 +6,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from helpdesk.api.deps import Core
 from helpdesk.api.schemas import PhoneMessageOut, PhoneOut
+from helpdesk.models.enums import DeviceMessageKind
 from helpdesk.services import phone
 
 router = APIRouter(prefix="/phone", tags=["phone"])
@@ -25,7 +26,9 @@ def read_phone(token: str, core: Core, after_id: Annotated[int, Query(ge=0)] = 0
         owner_code=view.owner_code,
         owner_name=view.owner_name,
         messages=[
-            PhoneMessageOut(id=m.id, kind=m.kind, body=m.body, created_at=m.created_at)
+            PhoneMessageOut(
+                id=m.id, kind=DeviceMessageKind(m.kind), body=m.body, created_at=m.created_at
+            )
             for m in view.messages
         ],
     )

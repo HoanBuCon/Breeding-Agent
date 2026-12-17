@@ -18,6 +18,7 @@ from helpdesk.api.config import ApiSettings
 from helpdesk.api.deps import AppCore, Core
 from helpdesk.api.errors import install_error_handlers
 from helpdesk.api.hub import EventHub
+from helpdesk.api.openapi import install_stream_schema
 from helpdesk.api.routers import approvals, auth, conversations, desk, events, phone, tickets
 from helpdesk.api.schemas import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
@@ -95,6 +96,7 @@ def create_app(core: AppCore | None = None) -> FastAPI:
         return Health(status="ok", demo_mode=core.rc.settings.demo_mode)
 
     app.include_router(root)
+    install_stream_schema(app)
     return app
 
 

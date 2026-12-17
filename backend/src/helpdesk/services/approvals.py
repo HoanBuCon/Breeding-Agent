@@ -47,6 +47,7 @@ from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit, events, tickets
 from helpdesk.services.approval_actions import action_for
+from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 from helpdesk.services.tickets import TicketDraft
@@ -54,7 +55,6 @@ from helpdesk.services.tickets import TicketDraft
 APPROVAL_VALIDITY = timedelta(days=7)  # BR-09
 MAX_JUSTIFICATION_CHARS = 1000
 MAX_NOTE_CHARS = 500
-MAX_LISTED_APPROVALS = 50
 NUMBER_PREFIX = "APR"
 WITHDRAWN_NOTE = "withdrawn_by_requester"
 
@@ -363,7 +363,9 @@ def decide(
     """The approver's decision (portal channel; the approver is ``ctx.actor_employee_id``).
 
     Approve runs ``execute`` in the same transaction; reject ends the request and the ticket.
-    Raises DomainError for a request past its expiry or whose ticket is no longer waiting.
+    A rejection needs a written reason (FR-APR-02); an approval does not. Raises DomainError for a
+    missing reason, a request past its expiry or whose ticket is no longer waiting. Only this entry
+    point demands the reason: closing a request by expiry or withdrawal does not pass through it.
     """
     cleaned_note = _check_note(note)
     approval = _lock_approval(session, approval_id)
@@ -375,6 +377,8 @@ def decide(
     now = clock.now()
     if now >= approval.expires_at:
         raise DomainError("approval_expired", "Yêu cầu phê duyệt đã quá hạn, không thể xử lý.")
+    if not approve and cleaned_note is None:
+        raise DomainError("invalid_rejection_reason", "Cần ghi lý do khi từ chối yêu cầu.")
     ticket = session.get_one(Ticket, approval.ticket_id)
     if ticket.status != TicketStatus.PENDING_APPROVAL.value:
         raise DomainError(
@@ -547,6 +551,9 @@ def _approver_view(
         "requester_code": requester.code,
         "requester_name": requester.full_name,
         "requester_verification": ticket.requester_verification,
+        "action_type": approval.action_type,
+        "status": approval.status,
+        "ticket_subject": ticket.subject,
         **action_for(approval).describe(session, approval),
         "justification": approval.justification,
         "created_at": local_iso(approval.created_at),
@@ -571,26 +578,55 @@ def count_pending_for(session: Session, ctx: ActionContext) -> int:
     ).scalar_one()
 
 
-def list_pending_for(session: Session, ctx: ActionContext) -> list[dict[str, Any]]:
-    """Requests waiting for the logged-in approver (portal), oldest first (FR-APR-02).
+def list_pending_for(
+    session: Session,
+    ctx: ActionContext,
+    *,
+    statuses: tuple[ApprovalStatus, ...] = (),
+    limit: int = MAX_PAGE_SIZE,
+    offset: int = 0,
+) -> tuple[list[dict[str, Any]], int]:
+    """Requests of the logged-in approver (portal) (FR-APR-02): the ones waiting, oldest first.
+
+    With ``statuses`` the list holds requests in those statuses instead, newest first, unless
+    only ``pending`` was asked for. They are the approver's own requests only, so a decided
+    request stays visible to the person who decided it and to nobody else. The second value is
+    how many requests match, before ``limit`` and ``offset``.
 
     The justification is the requester's own text; ``requester_verification`` is what the server
     recorded on the ticket, so the approver can tell a verified requester from a claimed one.
     """
     approver_id = ctx.actor_employee_id
     if approver_id is None:
-        return []
+        return [], 0
+    wanted = statuses or (ApprovalStatus.PENDING,)
+    only_pending = set(wanted) == {ApprovalStatus.PENDING}
+    conditions = (
+        ApprovalRequest.approver_id == approver_id,
+        ApprovalRequest.status.in_([status.value for status in wanted]),
+    )
+    total = session.execute(
+        select(func.count()).select_from(ApprovalRequest).where(*conditions)
+    ).scalar_one()
     rows = session.execute(
         select(ApprovalRequest, Ticket, Employee)
         .join(Ticket, Ticket.id == ApprovalRequest.ticket_id)
         .join(Employee, Employee.id == ApprovalRequest.requester_id)
-        .where(*_pending_for_approver(approver_id))
-        .order_by(ApprovalRequest.created_at, ApprovalRequest.id)
-        .limit(MAX_LISTED_APPROVALS)
+        .where(*conditions)
+        .order_by(
+            *(
+                (ApprovalRequest.created_at, ApprovalRequest.id)
+                if only_pending
+                else (ApprovalRequest.created_at.desc(), ApprovalRequest.id.desc())
+            )
+        )
+        .limit(min(limit, MAX_PAGE_SIZE))
+        .offset(offset)
     ).all()
-    return [
+    views = [
         _approver_view(session, approval, ticket, requester) for approval, ticket, requester in rows
     ]
+    return views, total
 
 
 def approval_id_by_number(session: Session, number: str) -> int | None:

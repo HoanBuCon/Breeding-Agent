@@ -6,23 +6,36 @@ from fastapi import APIRouter, Query, Request
 
 from helpdesk.api.deps import Core, LoggedIn, portal_context, transaction
 from helpdesk.api.errors import denial_response
-from helpdesk.api.schemas import MyTicketOut, ReopenedTicketOut, ReopenRequest, TicketSummaryOut
+from helpdesk.api.schemas import (
+    MyTicketOut,
+    ReopenedTicketOut,
+    ReopenRequest,
+    TicketPage,
+    TicketSummaryOut,
+)
 from helpdesk.models.enums import TicketStatus
 from helpdesk.services import ticket_lifecycle, ticket_portal
+from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
 
-@router.get("", operation_id="tickets_list_mine", response_model=list[TicketSummaryOut])
+@router.get("", operation_id="tickets_list_mine", response_model=TicketPage)
 def list_my_tickets(
     request: Request,
     core: Core,
     user: LoggedIn,
     status: Annotated[TicketStatus | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
 ):
+    """My tickets, newest first, one page with the total that matches ``status``."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        return ticket_portal.my_tickets(session, ctx, status=status)
+        rows, total = ticket_portal.my_tickets(
+            session, ctx, status=status, limit=limit, offset=offset
+        )
+        return TicketPage(items=[TicketSummaryOut.model_validate(row) for row in rows], total=total)
 
 
 @router.get("/{number}", operation_id="tickets_get_mine", response_model=MyTicketOut)

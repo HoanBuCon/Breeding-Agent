@@ -171,7 +171,9 @@ export interface paths {
         };
         /**
          * List Messages
-         * @description The history (FR-CHAT-04): what the person wrote and the assistant answered.
+         * @description The history (FR-CHAT-04): what the person wrote and the assistant answered. A turn that
+         *     only called tools leaves no message here. An answer lists the sources it cites that the
+         *     viewer may read (FR-CHAT-05).
          */
         get: operations["conversations_messages"];
         put?: never;
@@ -239,6 +241,8 @@ export interface paths {
         /**
          * Watch Conversation
          * @description Progress of the turn, the reply, and approval results of this conversation.
+         *
+         *     The frames are described by ``StreamEvent`` in the schema components.
          */
         get: operations["conversations_events"];
         put?: never;
@@ -256,7 +260,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List My Tickets */
+        /**
+         * List My Tickets
+         * @description My tickets, newest first, one page with the total that matches ``status``.
+         */
         get: operations["tickets_list_mine"];
         put?: never;
         post?: never;
@@ -286,6 +293,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tickets/{number}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen My Ticket
+         * @description Back to ``triaged``, only for the requester, only while ``resolved`` and before it closes
+         *     itself. Someone else's ticket is reported as not found.
+         */
+        post: operations["tickets_reopen_mine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/approvals": {
         parameters: {
             query?: never;
@@ -296,6 +324,10 @@ export interface paths {
         /**
          * List Pending
          * @description Requests waiting for me, oldest first, with the count for the navigation badge.
+         *
+         *     With ``status`` the list holds my requests in those statuses instead (the history of what I
+         *     decided), newest first; only the assigned approver sees a request in either case. ``total`` is
+         *     the number of requests that match, before ``limit`` and ``offset``.
          */
         get: operations["approvals_list"];
         put?: never;
@@ -357,7 +389,7 @@ export interface paths {
         /**
          * Queue
          * @description The queue, most urgent first. Without ``status``: every ticket not closed, rejected or
-         *     cancelled.
+         *     cancelled. ``q`` is plain text (case is ignored, ``%`` and ``_`` are ordinary characters).
          */
         get: operations["desk_queue"];
         put?: never;
@@ -510,6 +542,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * ApprovalActionType
+         * @enum {string}
+         */
+        ApprovalActionType: "grant_access" | "fulfil_catalog_item";
         /** ApprovalDetailOut */
         ApprovalDetailOut: {
             /** Approval Number */
@@ -520,11 +557,8 @@ export interface components {
             requester_code: string;
             /** Requester Name */
             requester_name: string;
-            /**
-             * Requester Verification
-             * @description Set by the server: how sure the system is of who asked
-             */
-            requester_verification: string;
+            /** @description Set by the server: how sure the system is of who asked */
+            requester_verification: components["schemas"]["RequesterVerification"];
             /**
              * Justification
              * @description The requester's own words, unchanged
@@ -540,23 +574,21 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            action_type: components["schemas"]["ApprovalActionType"];
+            status: components["schemas"]["ApprovalStatus"];
+            /** Ticket Subject */
+            ticket_subject: string;
             /**
              * Details
-             * @description What is asked for, depends on the type
+             * @description What is asked for; the keys depend on ``action_type`` (``resource_code`` and ``resource_name`` for grant_access, ``item_code`` and ``item_name`` for fulfil_catalog_item)
              */
             details: {
                 [key: string]: string | null;
             };
-            /** Action Type */
-            action_type: string;
-            /** Status */
-            status: string;
             /** Decision Note */
             decision_note: string | null;
             /** Decided At */
             decided_at: string | null;
-            /** Ticket Subject */
-            ticket_subject: string;
             /** Ticket Description */
             ticket_description: string;
             /** Ticket Summary */
@@ -571,9 +603,22 @@ export interface components {
         ApprovalList: {
             /** Items */
             items: components["schemas"]["ApprovalSummaryOut"][];
-            /** Pending Count */
+            /**
+             * Total
+             * @description Requests that match the status filter, before ``limit``/``offset``
+             */
+            total: number;
+            /**
+             * Pending Count
+             * @description Requests waiting for me, whatever the status filter of the list
+             */
             pending_count: number;
         };
+        /**
+         * ApprovalStatus
+         * @enum {string}
+         */
+        ApprovalStatus: "pending" | "approved" | "rejected" | "expired" | "executed" | "execution_failed";
         /** ApprovalSummaryOut */
         ApprovalSummaryOut: {
             /** Approval Number */
@@ -584,11 +629,8 @@ export interface components {
             requester_code: string;
             /** Requester Name */
             requester_name: string;
-            /**
-             * Requester Verification
-             * @description Set by the server: how sure the system is of who asked
-             */
-            requester_verification: string;
+            /** @description Set by the server: how sure the system is of who asked */
+            requester_verification: components["schemas"]["RequesterVerification"];
             /**
              * Justification
              * @description The requester's own words, unchanged
@@ -604,9 +646,13 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            action_type: components["schemas"]["ApprovalActionType"];
+            status: components["schemas"]["ApprovalStatus"];
+            /** Ticket Subject */
+            ticket_subject: string;
             /**
              * Details
-             * @description What is asked for, depends on the type
+             * @description What is asked for; the keys depend on ``action_type`` (``resource_code`` and ``resource_name`` for grant_access, ``item_code`` and ``item_name`` for fulfil_catalog_item)
              */
             details: {
                 [key: string]: string | null;
@@ -630,12 +676,41 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * Channel
+         * @enum {string}
+         */
+        Channel: "agent" | "portal" | "system";
+        /**
+         * CitationOut
+         * @description A passage an answer cites as ``[CODE#n]``, only for documents the viewer may read.
+         */
+        CitationOut: {
+            /**
+             * Ref
+             * @description The marker as written in the text, without brackets
+             */
+            ref: string;
+            /** Document Code */
+            document_code: string;
+            /**
+             * Ord
+             * @description Number of the section (passage) inside the document
+             */
+            ord: number;
+            /** Document Title */
+            document_title: string;
+            /**
+             * Heading
+             * @description Title path of the section
+             */
+            heading: string;
+        };
         /** ConversationListItem */
         ConversationListItem: {
             /** Public Id */
             public_id: string;
-            /** Status */
-            status: string;
+            status: components["schemas"]["ConversationStatus"];
             /**
              * Started At
              * Format: date-time
@@ -651,8 +726,7 @@ export interface components {
         ConversationOut: {
             /** Public Id */
             public_id: string;
-            /** Status */
-            status: string;
+            status: components["schemas"]["ConversationStatus"];
             /**
              * Identity Level
              * @enum {string}
@@ -665,17 +739,30 @@ export interface components {
             started_at: string;
             /** Awaiting Otp */
             awaiting_otp: boolean;
+            /**
+             * Last Event Id
+             * @description Id of the newest outbox event of this conversation, 0 when there is none. Using it as ``after_id`` on opening hides every event the agent has not reported yet, including a result card that was never shown; prefer ``first_unreported_event_id``.
+             */
+            last_event_id: number;
+            /**
+             * First Unreported Event Id
+             * @description Id of the oldest outbox event the agent has not reported to the person yet, null when there is none. To show such events, open the event stream with ``after_id`` set to this id minus one, so the stream starts just before that event; after the agent reports them this becomes null. Reading it changes nothing.
+             */
+            first_unreported_event_id: number | null;
         };
+        /**
+         * ConversationStatus
+         * @enum {string}
+         */
+        ConversationStatus: "active" | "closed" | "handed_off";
         /** DecisionOut */
         DecisionOut: {
             /** Approval Number */
             approval_number: string;
-            /** Approval Status */
-            approval_status: string;
+            approval_status: components["schemas"]["ApprovalStatus"];
             /** Ticket Number */
             ticket_number: string;
-            /** Ticket Status */
-            ticket_status: string;
+            ticket_status: components["schemas"]["TicketStatus"];
         };
         /** DecisionRequest */
         DecisionRequest: {
@@ -690,8 +777,7 @@ export interface components {
             employee_code: string;
             /** Username */
             username: string;
-            /** Role */
-            role: string;
+            role: components["schemas"]["EmployeeRole"];
             /** Purpose */
             purpose: string;
             /** Phone Token */
@@ -706,20 +792,15 @@ export interface components {
         DeskTicketOut: {
             /** Number */
             number: string;
-            /** Type */
-            type: string;
+            type: components["schemas"]["TicketType"];
             /** Subject */
             subject: string;
-            /** Category */
-            category: string;
+            category: components["schemas"]["TicketCategory"];
             /** Subcategory */
             subcategory: string;
-            /** Priority */
-            priority: string;
-            /** Status */
-            status: string;
-            /** Assigned Group */
-            assigned_group: string;
+            priority: components["schemas"]["Priority"];
+            status: components["schemas"]["TicketStatus"];
+            assigned_group: components["schemas"]["AssignedGroup"];
             /** Escalated */
             escalated: boolean;
             /** Sla Breached */
@@ -752,20 +833,16 @@ export interface components {
              * @default AI tóm tắt, chưa kiểm chứng
              */
             agent_summary_label: string;
-            /** Requester Verification */
-            requester_verification: string;
+            requester_verification: components["schemas"]["RequesterVerification"];
             /** Requester Code */
             requester_code: string | null;
             /** Requester Name */
             requester_name: string | null;
-            /** Impact */
-            impact: string | null;
-            /** Urgency */
-            urgency: string | null;
+            impact: components["schemas"]["Impact"] | null;
+            urgency: components["schemas"]["Urgency"] | null;
             /** Priority Confirmed */
             priority_confirmed: boolean;
-            /** Channel */
-            channel: string;
+            channel: components["schemas"]["Channel"];
             /**
              * Sla Response Due
              * Format: date-time
@@ -782,27 +859,25 @@ export interface components {
         DeskTicketPage: {
             /** Items */
             items: components["schemas"]["DeskTicketSummaryOut"][];
-            /** Total */
+            /**
+             * Total
+             * @description Tickets that match the filters, before ``limit``/``offset``
+             */
             total: number;
         };
         /** DeskTicketSummaryOut */
         DeskTicketSummaryOut: {
             /** Number */
             number: string;
-            /** Type */
-            type: string;
+            type: components["schemas"]["TicketType"];
             /** Subject */
             subject: string;
-            /** Category */
-            category: string;
+            category: components["schemas"]["TicketCategory"];
             /** Subcategory */
             subcategory: string;
-            /** Priority */
-            priority: string;
-            /** Status */
-            status: string;
-            /** Assigned Group */
-            assigned_group: string;
+            priority: components["schemas"]["Priority"];
+            status: components["schemas"]["TicketStatus"];
+            assigned_group: components["schemas"]["AssignedGroup"];
             /** Escalated */
             escalated: boolean;
             /** Sla Breached */
@@ -827,6 +902,16 @@ export interface components {
             /** Assignee Name */
             assignee_name: string | null;
         };
+        /**
+         * DeviceMessageKind
+         * @enum {string}
+         */
+        DeviceMessageKind: "otp" | "temp_password" | "notice";
+        /**
+         * EmployeeRole
+         * @enum {string}
+         */
+        EmployeeRole: "employee" | "dept_head" | "hr" | "executive" | "it_agent" | "it_admin";
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -855,6 +940,11 @@ export interface components {
             /** Demo Mode */
             demo_mode: boolean;
         };
+        /**
+         * Impact
+         * @enum {string}
+         */
+        Impact: "org" | "single_blocked" | "single_degraded";
         /** LoginRequest */
         LoginRequest: {
             /** Username */
@@ -878,25 +968,25 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Citations
+             * @description Sources of an assistant message in order of first appearance; always empty for the person's own messages and for markers that are unknown or not readable by the viewer
+             */
+            citations: components["schemas"]["CitationOut"][];
         };
         /** MyTicketOut */
         MyTicketOut: {
             /** Number */
             number: string;
-            /** Type */
-            type: string;
+            type: components["schemas"]["TicketType"];
             /** Subject */
             subject: string;
-            /** Category */
-            category: string;
+            category: components["schemas"]["TicketCategory"];
             /** Subcategory */
             subcategory: string;
-            /** Priority */
-            priority: string;
-            /** Status */
-            status: string;
-            /** Assigned Group */
-            assigned_group: string;
+            priority: components["schemas"]["Priority"];
+            status: components["schemas"]["TicketStatus"];
+            assigned_group: components["schemas"]["AssignedGroup"];
             /** Escalated */
             escalated: boolean;
             /** Sla Breached */
@@ -916,10 +1006,14 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Reopen Until
+             * @description Until when the requester can reopen it (FR-TKT-08); null unless resolved
+             */
+            reopen_until: string | null;
             /** Description */
             description: string;
-            /** Requester Verification */
-            requester_verification: string;
+            requester_verification: components["schemas"]["RequesterVerification"];
             /** Agent Summary */
             agent_summary: string | null;
             /**
@@ -934,8 +1028,7 @@ export interface components {
         PhoneMessageOut: {
             /** Id */
             id: number;
-            /** Kind */
-            kind: string;
+            kind: components["schemas"]["DeviceMessageKind"];
             /** Body */
             body: string | null;
             /**
@@ -958,6 +1051,26 @@ export interface components {
          * @enum {string}
          */
         Priority: "P1" | "P2" | "P3" | "P4";
+        /** ReopenRequest */
+        ReopenRequest: {
+            /** Reason */
+            reason: string;
+        };
+        /** ReopenedTicketOut */
+        ReopenedTicketOut: {
+            /** Ticket Number */
+            ticket_number: string;
+            status: components["schemas"]["TicketStatus"];
+            priority: components["schemas"]["Priority"];
+            assigned_group: components["schemas"]["AssignedGroup"];
+            /** Reopen Count */
+            reopen_count: number;
+        };
+        /**
+         * RequesterVerification
+         * @enum {string}
+         */
+        RequesterVerification: "none" | "claimed" | "otp" | "session";
         /** SendMessageRequest */
         SendMessageRequest: {
             /** Text */
@@ -972,19 +1085,28 @@ export interface components {
         TicketActionOut: {
             /** Ticket Number */
             ticket_number: string;
-            /** Status */
-            status: string;
-            /** Priority */
-            priority: string;
+            status: components["schemas"]["TicketStatus"];
+            priority: components["schemas"]["Priority"];
             assigned_group: components["schemas"]["AssignedGroup"];
         };
+        /**
+         * TicketActorType
+         * @enum {string}
+         */
+        TicketActorType: "agent" | "employee" | "staff" | "system";
+        /**
+         * TicketCategory
+         * @enum {string}
+         */
+        TicketCategory: "account" | "access" | "software" | "network" | "email" | "printer" | "hardware" | "other";
         /** TicketEventOut */
         TicketEventOut: {
-            /** Event Type */
-            event_type: string;
-            /** Actor Type */
-            actor_type: string;
-            /** Payload */
+            event_type: components["schemas"]["TicketEventType"];
+            actor_type: components["schemas"]["TicketActorType"];
+            /**
+             * Payload
+             * @description Free fields that depend on ``event_type`` (for example ``from``/``to`` of a status change); a requester only gets the public fields
+             */
             payload: {
                 [key: string]: unknown;
             };
@@ -995,6 +1117,21 @@ export interface components {
             created_at: string;
         };
         /**
+         * TicketEventType
+         * @enum {string}
+         */
+        TicketEventType: "created" | "status_changed" | "assigned" | "escalated" | "priority_changed" | "comment" | "approval_requested" | "approval_decided" | "sla_paused" | "sla_resumed" | "sla_breached" | "linked" | "reopened" | "cancelled" | "auto_closed";
+        /** TicketPage */
+        TicketPage: {
+            /** Items */
+            items: components["schemas"]["TicketSummaryOut"][];
+            /**
+             * Total
+             * @description Tickets that match the filter, before ``limit``/``offset``
+             */
+            total: number;
+        };
+        /**
          * TicketStatus
          * @enum {string}
          */
@@ -1003,20 +1140,15 @@ export interface components {
         TicketSummaryOut: {
             /** Number */
             number: string;
-            /** Type */
-            type: string;
+            type: components["schemas"]["TicketType"];
             /** Subject */
             subject: string;
-            /** Category */
-            category: string;
+            category: components["schemas"]["TicketCategory"];
             /** Subcategory */
             subcategory: string;
-            /** Priority */
-            priority: string;
-            /** Status */
-            status: string;
-            /** Assigned Group */
-            assigned_group: string;
+            priority: components["schemas"]["Priority"];
+            status: components["schemas"]["TicketStatus"];
+            assigned_group: components["schemas"]["AssignedGroup"];
             /** Escalated */
             escalated: boolean;
             /** Sla Breached */
@@ -1037,6 +1169,11 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * TicketType
+         * @enum {string}
+         */
+        TicketType: "incident" | "service_request" | "access_request" | "jml" | "inquiry";
         /** TriageRequest */
         TriageRequest: {
             /** @description Corrected priority; null confirms the one the system computed */
@@ -1053,8 +1190,13 @@ export interface components {
             /** Reply */
             reply: string | null;
             /** Ui Action */
-            ui_action: string | null;
+            ui_action: "otp_input" | null;
         };
+        /**
+         * Urgency
+         * @enum {string}
+         */
+        Urgency: "high" | "medium" | "low";
         /** UserOut */
         UserOut: {
             /** Employee Code */
@@ -1067,14 +1209,145 @@ export interface components {
             department_code: string;
             /** Department Name */
             department_name: string;
-            /** Role */
-            role: string;
+            role: components["schemas"]["EmployeeRole"];
             /** Is It Staff */
             is_it_staff: boolean;
             /** Must Change Password */
             must_change_password: boolean;
             /** Pending Approvals */
             pending_approvals: number;
+        };
+        /**
+         * ApprovalDecidedEvent
+         * @description Outbox event: an approval of this conversation's ticket reached an end state.
+         */
+        ApprovalDecidedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "approval_decided";
+            /** Approval Number */
+            approval_number: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "executed" | "rejected" | "execution_failed";
+            /** Ticket Number */
+            ticket_number: string;
+            /**
+             * Reason
+             * @default null
+             */
+            reason: string | null;
+            /**
+             * Note
+             * @description Present when ``outcome`` is executed
+             * @default null
+             */
+            note: string | null;
+            /**
+             * Resource Code
+             * @description grant_access only
+             * @default null
+             */
+            resource_code: string | null;
+            /**
+             * Resource Name
+             * @description grant_access only
+             * @default null
+             */
+            resource_name: string | null;
+            /**
+             * Item Code
+             * @description fulfil_catalog_item only
+             * @default null
+             */
+            item_code: string | null;
+            /**
+             * Item Name
+             * @description fulfil_catalog_item only
+             * @default null
+             */
+            item_name: string | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** ProgressEvent */
+        ProgressEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "progress";
+            /**
+             * Step
+             * @constant
+             */
+            step: "tool_call";
+            /**
+             * Tool
+             * @description Name of the tool the agent is calling
+             */
+            tool: string;
+            /**
+             * Label
+             * @description Vietnamese text to show while waiting
+             */
+            label: string;
+        };
+        /**
+         * ReplyEvent
+         * @description The answer of a turn; the same content as the response of the request that caused it.
+         */
+        ReplyEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reply";
+            /**
+             * Reply
+             * @description Null while the turn waits for a code
+             */
+            reply: string | null;
+            /**
+             * Ui Action
+             * @description Absent for the answer to a hand-off to a technician
+             * @default null
+             */
+            ui_action: "otp_input" | null;
+        };
+        /**
+         * TicketStatusChangedEvent
+         * @description Outbox event: IT or the system moved a ticket of this conversation to another status.
+         */
+        TicketStatusChangedEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ticket_status_changed";
+            /** Ticket Number */
+            ticket_number: string;
+            from_status: components["schemas"]["TicketStatus"];
+            to_status: components["schemas"]["TicketStatus"];
+        };
+        /** UiActionEvent */
+        UiActionEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ui_action";
+            /**
+             * Action
+             * @constant
+             */
+            action: "otp_input";
+            /** Label */
+            label: string;
         };
     };
     responses: never;
@@ -2077,7 +2350,10 @@ export interface operations {
     };
     conversations_events: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Start after this outbox event id (``last_event_id`` of the conversation). Without it, a first connection gets the events the agent has not reported yet. The ``Last-Event-ID`` header of a reconnection wins over this parameter. */
+                after_id?: number | null;
+            };
             header?: {
                 "Last-Event-ID"?: string | null;
             };
@@ -2094,7 +2370,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": unknown;
+                    "text/event-stream": components["schemas"]["ProgressEvent"] | components["schemas"]["UiActionEvent"] | components["schemas"]["ReplyEvent"] | components["schemas"]["ApprovalDecidedEvent"] | components["schemas"]["TicketStatusChangedEvent"];
                 };
             };
             /** @description Unauthorized */
@@ -2157,6 +2433,8 @@ export interface operations {
         parameters: {
             query?: {
                 status?: components["schemas"]["TicketStatus"] | null;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -2170,7 +2448,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TicketSummaryOut"][];
+                    "application/json": components["schemas"]["TicketPage"];
                 };
             };
             /** @description Unauthorized */
@@ -2305,9 +2583,93 @@ export interface operations {
             };
         };
     };
-    approvals_list: {
+    tickets_reopen_mine: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReopenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReopenedTicketOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    approvals_list: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ApprovalStatus"][] | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2541,6 +2903,10 @@ export interface operations {
                 status?: components["schemas"]["TicketStatus"][] | null;
                 priority?: components["schemas"]["Priority"] | null;
                 group?: components["schemas"]["AssignedGroup"] | null;
+                /** @description Part of the ticket number or the subject */
+                q?: string | null;
+                /** @description Only tickets assigned to me */
+                mine?: boolean;
                 limit?: number;
                 offset?: number;
             };

@@ -191,14 +191,21 @@ class FiledRequest:
 
 
 def file_access_request(
-    rc: RunContext, owner_session: Session, world: ApiWorld, *, public_id: str = "c-1"
+    rc: RunContext,
+    owner_session: Session,
+    world: ApiWorld,
+    *,
+    public_id: str = "c-1",
+    requester: Employee | None = None,
 ) -> FiledRequest:
-    """Alice asks, in her own conversation, for a sensitive resource; the owner must approve."""
-    conversation = conversation_for(owner_session, world.alice, public_id)
+    """Alice (or ``requester``) asks, in their own conversation, for a sensitive resource; the
+    owner must approve."""
+    asker = requester or world.alice
+    conversation = conversation_for(owner_session, asker, public_id)
     with rc.session_factory() as session:
         result = access.request_access(
             session,
-            agent_login_ctx(world.alice, conversation),
+            agent_login_ctx(asker, conversation),
             resource_code="KD-HOPDONG",
             justification=JUSTIFICATION,
             policy=PolicyEngine(rc.clock),

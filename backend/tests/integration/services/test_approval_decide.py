@@ -43,13 +43,17 @@ def setup(owner_session, session, frozen_clock):
     return aw, conversation, approval
 
 
+REJECTION_REASON = "Không phù hợp với vai trò."
+
+
 def decide(session, clock, approval, who, *, approve=True, note=None):
+    """A rejection gets a reason unless ``note`` says otherwise (pass "" to leave it blank)."""
     return approvals.decide(
         session,
         portal_ctx(who),
         approval.id,
         approve=approve,
-        note=note,
+        note=REJECTION_REASON if note is None and not approve else note,
         policy=PolicyEngine(clock),
         clock=clock,
     )
@@ -412,7 +416,7 @@ def test_system_execution_of_a_pending_request_is_refused(setup, session, frozen
 def test_pending_list_shows_what_the_approver_needs(setup, session, frozen_clock):
     aw, _, approval = setup
 
-    rows = approvals.list_pending_for(session, portal_ctx(aw.owner))
+    rows, _ = approvals.list_pending_for(session, portal_ctx(aw.owner))
 
     assert rows == [
         {
@@ -421,6 +425,9 @@ def test_pending_list_shows_what_the_approver_needs(setup, session, frozen_clock
             "requester_code": aw.alice.code,
             "requester_name": aw.alice.full_name,
             "requester_verification": "session",
+            "action_type": "grant_access",
+            "status": "pending",
+            "ticket_subject": all_tickets(session)[0].subject,
             "resource_code": "KD-HOPDONG",
             "resource_name": "Tài nguyên KD-HOPDONG",
             "justification": WHY,
@@ -433,15 +440,18 @@ def test_pending_list_shows_what_the_approver_needs(setup, session, frozen_clock
 def test_pending_list_is_empty_for_everyone_else(setup, session, frozen_clock):
     aw, conversation, _ = setup
 
-    assert approvals.list_pending_for(session, portal_ctx(aw.alice)) == []
-    assert approvals.list_pending_for(session, agent_login_ctx(aw.owner, conversation)) == []
+    assert approvals.list_pending_for(session, portal_ctx(aw.alice)) == ([], 0)
+    assert approvals.list_pending_for(session, agent_login_ctx(aw.owner, conversation)) == (
+        [],
+        0,
+    )
 
 
 def test_pending_list_drops_a_request_once_decided(setup, session, frozen_clock):
     aw, _, approval = setup
     decide(session, frozen_clock, approval, aw.owner, approve=False)
 
-    assert approvals.list_pending_for(session, portal_ctx(aw.owner)) == []
+    assert approvals.list_pending_for(session, portal_ctx(aw.owner)) == ([], 0)
 
 
 def test_rolling_back_the_transaction_leaves_no_event_and_no_grant(
@@ -475,3 +485,53 @@ def test_rolling_back_the_transaction_leaves_no_event_and_no_grant(
     assert [e.kind for e in conversation_events(owner_session, conversation)].count(
         "approval_decided"
     ) == 1
+
+
+@pytest.mark.parametrize("note", ["", "  \n "])
+def test_a_rejection_needs_a_written_reason_and_changes_nothing_without_one(
+    setup, session, frozen_clock, note
+):
+    aw, _, approval = setup
+
+    with pytest.raises(DomainError) as error:
+        decide(session, frozen_clock, approval, aw.owner, approve=False, note=note)
+
+    assert error.value.code == "invalid_rejection_reason"
+    session.refresh(approval)
+    assert approval.status == "pending"
+    assert audit_rows(session, "approval.decide") == []
+
+
+def test_a_rejection_with_no_note_at_all_is_refused_too(setup, session, frozen_clock):
+    aw, _, approval = setup
+
+    with pytest.raises(DomainError) as error:
+        approvals.decide(
+            session,
+            portal_ctx(aw.owner),
+            approval.id,
+            approve=False,
+            note=None,
+            policy=PolicyEngine(frozen_clock),
+            clock=frozen_clock,
+        )
+
+    assert error.value.code == "invalid_rejection_reason"
+
+
+def test_an_approval_needs_no_reason(setup, session, frozen_clock):
+    aw, _, approval = setup
+
+    result = decide(session, frozen_clock, approval, aw.owner, approve=True, note=None)
+
+    assert result.data["approval_status"] == "executed"
+
+
+def test_a_stranger_is_denied_before_the_reason_is_looked_at(setup, session, frozen_clock):
+    aw, _, approval = setup
+
+    result = decide(session, frozen_clock, approval, aw.alice, approve=False, note="")
+
+    assert result.decision.outcome == "denied"
+    session.refresh(approval)
+    assert approval.status == "pending"

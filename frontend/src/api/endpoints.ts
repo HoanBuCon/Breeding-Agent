@@ -17,7 +17,7 @@ import type {
   Priority,
   TicketAction,
   TicketStatus,
-  TicketSummary,
+  TicketPage,
   Turn,
   User,
 } from "./types";
@@ -52,7 +52,7 @@ export const api = {
   handoff: (id: string) => request<Handoff>("POST", `/conversations/${enc(id)}/handoff`),
 
   myTickets: (status?: TicketStatus) =>
-    request<TicketSummary[]>("GET", "/tickets", { query: { status } }),
+    request<TicketPage>("GET", "/tickets", { query: { status } }).then((page) => page.items),
   myTicket: (number: string) => request<MyTicket>("GET", `/tickets/${enc(number)}`),
 
   approvals: () => request<ApprovalList>("GET", "/approvals"),
