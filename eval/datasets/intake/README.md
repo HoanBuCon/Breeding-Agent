@@ -50,7 +50,7 @@ Phân tầng theo (dịch vụ, nhánh): mỗi tầng được viết thành t�
 
 - Lô 1: 60 mẫu (IN-001..IN-060). Lô 2: 90 mẫu (IN-061..IN-150), tự viết. Tổng 150 mẫu (75 `dev`, 75 `test`), đạt cận dưới của mục tiêu 150–200 (EVALUATION_PLAN mục 2.4). Lô 2 chia theo cùng cách: mã lẻ là `dev`, mã chẵn là `test`, từng cặp cùng tầng (dịch vụ, nhánh).
 - Lô 2 bổ sung: sự cố một người nhưng không tự khắc phục được (hỏng phần cứng, mất hoặc đổ nước vào máy, nghi mã độc, mất dữ liệu, giấy phép đã duyệt nhưng vẫn báo hết hạn, cần quyền quản trị) gán `ticket`; sự cố một người có hướng dẫn trong `knowledge/` gán `guide`; thêm mẫu SV-01/02 ẩn danh, món bị cấm, món ngoài danh mục, câu mở đầu thiếu thông tin cần hỏi làm rõ. Chưa có mẫu SV-05 và SV-09..SV-11 (P2, mô tả công cụ `record_intake` không liệt kê các mã này).
-- **Chờ chủ dự án duyệt** từng mẫu (quy tắc dữ liệu 6): `REVIEW_DEV.md`, `REVIEW_TEST.md`; ô "Duyệt" của 90 dòng lô 2 để trống. Chưa ghi hash tập `test`.
+- Chủ dự án đã duyệt toàn bộ 150 mẫu (quy tắc dữ liệu 6) ngày 2026-12-18, kể cả các dòng đổi nhãn theo quy ước 2026-12-16: `REVIEW_DEV.md`, `REVIEW_TEST.md`. Chưa ghi hash tập `test`.
 
 ### Phân bố (tính bằng script từ `dev.jsonl`, `test.jsonl`)
 
