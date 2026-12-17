@@ -11,7 +11,7 @@ text written by the agent (``agent_summary``) is always shown apart from what th
 
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
@@ -30,11 +30,11 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
-from helpdesk.services import audit, sla, tickets
+from helpdesk.services import audit, sla, ticket_lifecycle, tickets
+from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 
-MAX_QUEUE_PAGE = 100
 MAX_NOTE_CHARS = tickets.MAX_TEXT_CHARS
 
 _CLOSED_FOR_DESK = (TicketStatus.CLOSED, TicketStatus.REJECTED, TicketStatus.CANCELLED)
@@ -45,6 +45,7 @@ _REQUESTER_EVENTS = (
     TicketEventType.APPROVAL_REQUESTED,
     TicketEventType.APPROVAL_DECIDED,
     TicketEventType.REOPENED,
+    TicketEventType.AUTO_CLOSED,
 )
 
 
@@ -63,9 +64,10 @@ def _ticket_by_number(session: Session, number: str, *, lock: bool = False) -> T
 # the payload of ``status_changed`` also carries the note IT wrote for the change.
 _REQUESTER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
     TicketEventType.CREATED.value: ("status", "priority"),
-    TicketEventType.STATUS_CHANGED.value: ("from", "to"),
+    TicketEventType.STATUS_CHANGED.value: ("from", "to", "public_note"),
     TicketEventType.APPROVAL_REQUESTED.value: ("approval_number",),
     TicketEventType.APPROVAL_DECIDED.value: ("approval_number", "outcome"),
+    TicketEventType.REOPENED.value: ("reason",),
 }
 
 
@@ -116,19 +118,31 @@ def _summary(ticket: Ticket) -> dict[str, Any]:
 
 
 def my_tickets(
-    session: Session, ctx: ActionContext, *, status: TicketStatus | None = None, limit: int = 50
-) -> list[dict[str, Any]]:
-    """Tickets whose requester is the logged-in employee, newest first."""
+    session: Session,
+    ctx: ActionContext,
+    *,
+    status: TicketStatus | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[dict[str, Any]], int]:
+    """Tickets whose requester is the logged-in employee, newest first, and how many match."""
     requester = ctx.actor_employee_id
     if requester is None:
-        return []
-    query = select(Ticket).where(Ticket.requester_id == requester)
+        return [], 0
+    conditions: list[ColumnElement[bool]] = [Ticket.requester_id == requester]
     if status is not None:
-        query = query.where(Ticket.status == status.value)
+        conditions.append(Ticket.status == status.value)
+    total = session.execute(
+        select(func.count()).select_from(Ticket).where(*conditions)
+    ).scalar_one()
     rows = session.scalars(
-        query.order_by(Ticket.created_at.desc(), Ticket.id.desc()).limit(min(limit, MAX_QUEUE_PAGE))
+        select(Ticket)
+        .where(*conditions)
+        .order_by(Ticket.created_at.desc(), Ticket.id.desc())
+        .limit(min(limit, MAX_PAGE_SIZE))
+        .offset(offset)
     )
-    return [_summary(row) for row in rows]
+    return [_summary(row) for row in rows], total
 
 
 def my_ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str, Any]:
@@ -142,6 +156,7 @@ def my_ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
     return {
         **_summary(ticket),
+        "reopen_until": ticket_lifecycle.reopen_until(ticket),
         "description": ticket.description,
         "requester_verification": ticket.requester_verification,
         "agent_summary": ticket.agent_summary,
@@ -156,18 +171,32 @@ def queue(
     statuses: tuple[TicketStatus, ...] = (),
     priority: Priority | None = None,
     group: AssignedGroup | None = None,
-    limit: int = MAX_QUEUE_PAGE,
+    text: str | None = None,
+    mine: bool = False,
+    limit: int = MAX_PAGE_SIZE,
     offset: int = 0,
 ) -> tuple[list[dict[str, Any]], int]:
     """The IT queue and the number of tickets that match, most urgent first: priority, then the
-    resolution deadline. Without ``statuses`` every ticket not yet closed, rejected or cancelled."""
-    _require_staff(ctx)
+    resolution deadline. Without ``statuses`` every ticket not yet closed, rejected or cancelled.
+    ``text`` matches part of the number or the subject, ignoring case, and is never a pattern;
+    ``mine`` keeps the tickets assigned to the caller."""
+    staff_id = _require_staff(ctx)
     wanted = statuses or tuple(s for s in TicketStatus if s not in _CLOSED_FOR_DESK)
     conditions: list[ColumnElement[bool]] = [Ticket.status.in_([s.value for s in wanted])]
     if priority is not None:
         conditions.append(Ticket.priority == priority.value)
     if group is not None:
         conditions.append(Ticket.assigned_group == group.value)
+    if mine:
+        conditions.append(Ticket.assignee_id == staff_id)
+    if text is not None and text.strip():
+        pattern = f"%{_escape_like(text.strip())}%"
+        conditions.append(
+            or_(
+                Ticket.number.ilike(pattern, escape=_LIKE_ESCAPE),
+                Ticket.subject.ilike(pattern, escape=_LIKE_ESCAPE),
+            )
+        )
     total = session.execute(
         select(func.count()).select_from(Ticket).where(*conditions)
     ).scalar_one()
@@ -175,10 +204,22 @@ def queue(
         select(Ticket)
         .where(*conditions)
         .order_by(Ticket.priority, Ticket.sla_resolve_due, Ticket.id)
-        .limit(min(limit, MAX_QUEUE_PAGE))
+        .limit(min(limit, MAX_PAGE_SIZE))
         .offset(offset)
     )
     return [_with_assignee(session, row) for row in rows], total
+
+
+_LIKE_ESCAPE = "\\"
+
+
+def _escape_like(text: str) -> str:
+    """``text`` as literal characters inside a LIKE pattern."""
+    return (
+        text.replace(_LIKE_ESCAPE, _LIKE_ESCAPE * 2)
+        .replace("%", _LIKE_ESCAPE + "%")
+        .replace("_", _LIKE_ESCAPE + "_")
+    )
 
 
 def _with_assignee(session: Session, ticket: Ticket) -> dict[str, Any]:

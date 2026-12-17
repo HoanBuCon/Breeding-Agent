@@ -24,6 +24,7 @@ from helpdesk.api.schemas import (
 )
 from helpdesk.api.security import SESSION_COOKIE, SessionClaims
 from helpdesk.core.errors import DomainError
+from helpdesk.models.enums import EmployeeRole
 from helpdesk.policy.context import ActionContext
 from helpdesk.seed.demo import demo_accounts
 from helpdesk.services import approvals, auth, conversations
@@ -87,7 +88,7 @@ def user_out(session: Session, ctx: ActionContext, user: CurrentUser) -> UserOut
         title=user.title,
         department_code=user.department_code,
         department_name=user.department_name,
-        role=user.role,
+        role=EmployeeRole(user.role),
         is_it_staff=user.is_it_staff,
         must_change_password=user.must_change_password,
         pending_approvals=approvals.count_pending_for(session, ctx),
@@ -133,7 +134,7 @@ def list_demo_accounts(core: Core):
         DemoAccountOut(
             employee_code=account.code,
             username=account.username,
-            role=account.role,
+            role=EmployeeRole(account.role),
             purpose=account.purpose,
             phone_token=account.phone_token,
         )

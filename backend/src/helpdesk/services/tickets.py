@@ -144,7 +144,7 @@ def add_event(
     session.flush()
 
 
-def _check_text(value: str | None, field: str, limit: int, *, required: bool = True) -> None:
+def check_text(value: str | None, field: str, limit: int, *, required: bool = True) -> None:
     if value is None or not value.strip():
         if required:
             raise DomainError("invalid_ticket_text", f"Thiếu nội dung: {field}.")
@@ -154,9 +154,9 @@ def _check_text(value: str | None, field: str, limit: int, *, required: bool = T
 
 
 def _check_draft(draft: TicketDraft) -> None:
-    _check_text(draft.subject, "tiêu đề", MAX_SUBJECT_CHARS)
-    _check_text(draft.description, "mô tả", MAX_TEXT_CHARS)
-    _check_text(draft.agent_summary, "tóm tắt", MAX_TEXT_CHARS, required=False)
+    check_text(draft.subject, "tiêu đề", MAX_SUBJECT_CHARS)
+    check_text(draft.description, "mô tả", MAX_TEXT_CHARS)
+    check_text(draft.agent_summary, "tóm tắt", MAX_TEXT_CHARS, required=False)
     problem = taxonomy.classification_error(
         draft.category, draft.subcategory
     ) or taxonomy.incident_error(draft.type, draft.impact, draft.urgency)
@@ -371,12 +371,17 @@ def change_status(
     clock: Clock,
     note: str | None = None,
     announce: bool = True,
+    reopen_reason: str | None = None,
+    public_note: str | None = None,
 ) -> None:
     """Validated transition (WORKFLOWS 3.1) with SLA pause or resume, timestamps and events.
 
     A change that does not come from the agent channel is also published to the conversation
     that owns the ticket, so the agent can tell the user on the next turn. ``announce=False``
-    is for a caller that publishes a more specific event for the same change.
+    is for a caller that publishes a more specific event for the same change. ``reopen_reason`` is
+    the requester's own words; it goes to the ``reopened`` event, which the requester can read
+    (``note`` is for IT and does not). ``public_note`` is likewise for the requester: a reason the
+    system gives for a change nobody asked for.
     """
     session.refresh(ticket, with_for_update=True)
     current = TicketStatus(ticket.status)
@@ -394,7 +399,7 @@ def change_status(
         _resume_clock(session, ctx, ticket, ticket.sla_paused_since, now)
     elif paused_after and not paused_before:
         _pause_clock(session, ctx, ticket, now)
-    _apply_timestamps(session, ctx, ticket, current, to, now)
+    _apply_timestamps(session, ctx, ticket, current, to, now, reopen_reason)
     if to not in (TicketStatus.CLOSED, TicketStatus.REJECTED, TicketStatus.CANCELLED) and (
         _overdue_while_running(ticket, now)
     ):
@@ -402,6 +407,8 @@ def change_status(
     payload: dict[str, Any] = {"from": current.value, "to": to.value}
     if note:
         payload["note"] = note
+    if public_note:
+        payload["public_note"] = public_note
     add_event(session, ctx, ticket, TicketEventType.STATUS_CHANGED, now, payload)
     session.flush()
     if announce and ticket.conversation_id is not None and ctx.channel != "agent":
@@ -421,6 +428,7 @@ def _apply_timestamps(
     current: TicketStatus,
     to: TicketStatus,
     now: datetime,
+    reopen_reason: str | None,
 ) -> None:
     if to == TicketStatus.RESOLVED:
         ticket.resolved_at = now
@@ -429,7 +437,8 @@ def _apply_timestamps(
     elif current == TicketStatus.RESOLVED and to == TicketStatus.TRIAGED:
         ticket.resolved_at = None
         ticket.reopen_count += 1
-        add_event(session, ctx, ticket, TicketEventType.REOPENED, now)
+        payload = {"reason": reopen_reason} if reopen_reason else None
+        add_event(session, ctx, ticket, TicketEventType.REOPENED, now, payload)
 
 
 def mark_overdue_tickets(session: Session, ctx: ActionContext, *, clock: Clock) -> int:
@@ -587,8 +596,8 @@ def escalate_to_human(
     call changes nothing. The quota is skipped on the system channel: a handoff caused by a
     failure must still work.
     """
-    _check_text(summary, "tóm tắt", MAX_TEXT_CHARS)
-    _check_text(reason, "lý do", MAX_REASON_CHARS)
+    check_text(summary, "tóm tắt", MAX_TEXT_CHARS)
+    check_text(reason, "lý do", MAX_REASON_CHARS)
     action = Action(type=ActionType.ESCALATE)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":

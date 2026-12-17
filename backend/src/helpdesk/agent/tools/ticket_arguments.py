@@ -16,6 +16,7 @@ MAX_SUBJECT = 200
 MAX_DESCRIPTION = 4000
 MAX_STEPS = 2000
 MAX_REASON = 300
+MAX_TICKET_NUMBER = 20
 
 TICKET_TYPE_HELP = (
     "Loại ticket: incident = dịch vụ đang hỏng hoặc trục trặc; service_request = xin một thứ "

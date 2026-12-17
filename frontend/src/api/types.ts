@@ -10,6 +10,7 @@ export type Message = Schemas["MessageOut"];
 export type Turn = Schemas["TurnOut"];
 export type Handoff = Schemas["HandoffOut"];
 export type TicketSummary = Schemas["TicketSummaryOut"];
+export type TicketPage = Schemas["TicketPage"];
 export type MyTicket = Schemas["MyTicketOut"];
 export type TicketEvent = Schemas["TicketEventOut"];
 export type ApprovalList = Schemas["ApprovalList"];

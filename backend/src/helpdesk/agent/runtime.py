@@ -27,6 +27,11 @@ from helpdesk.agent.llm.provider import ChatProvider, LLMError
 from helpdesk.agent.nodes.common import AgentDeps, close_open_tool_calls, database_text
 from helpdesk.agent.nodes.handoff import (
     HANDOFF_WITH_TICKET,
+    REASON_INTERRUPTED,
+    REASON_LLM_BUDGET,
+    REASON_LLM_ERROR,
+    REASON_RECURSION,
+    REASON_USER_REQUESTED,
     escalate_conversation,
     handoff_text,
     summarize_for_handoff,
@@ -53,11 +58,6 @@ WRONG_CODE_REPLY = "Mã chưa đúng. Bạn còn {attempts_left} lần thử."
 APOLOGY = "Xin lỗi, hệ thống gặp sự cố khi xử lý yêu cầu của bạn. "
 APOLOGY_WITHOUT_TICKET = APOLOGY + "Bạn vui lòng liên hệ trực tiếp bộ phận IT để được hỗ trợ."
 
-REASON_LLM_ERROR = "llm_error"
-REASON_LLM_BUDGET = "llm_budget"
-REASON_RECURSION = "recursion_limit"
-REASON_INTERRUPTED = "interrupted"
-REASON_USER_REQUESTED = "user_requested"
 
 _STREAM_MODES: list[StreamMode] = ["custom", "updates"]
 _PORTAL = "portal"

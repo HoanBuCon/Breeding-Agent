@@ -13,7 +13,7 @@ import re
 from collections.abc import AsyncGenerator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Query
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
@@ -27,6 +27,7 @@ DEFAULT_EVENT = "message"
 _EVENT_ID = re.compile(r"[0-9]{1,18}")
 KEEP_ALIVE_EVERY_POLLS = 15
 RECONNECT_DELAY_MS = 3000
+MAX_EVENT_ID = 10**18 - 1  # what ``_EVENT_ID`` accepts; fits BIGINT
 
 
 def parse_last_event_id(value: str | None) -> int | None:
@@ -109,9 +110,22 @@ def watch_conversation(
     conversation: Owned,
     core: Core,
     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
+    after_id: Annotated[
+        int | None,
+        Query(
+            ge=0,
+            le=MAX_EVENT_ID,
+            description="Start after this outbox event id (``last_event_id`` of the conversation). "
+            "Without it, a first connection gets the events the agent has not reported yet. "
+            "The ``Last-Event-ID`` header of a reconnection wins over this parameter.",
+        ),
+    ] = None,
 ) -> StreamingResponse:
-    """Progress of the turn, the reply, and approval results of this conversation."""
-    after_id = parse_last_event_id(last_event_id)
+    """Progress of the turn, the reply, and approval results of this conversation.
+
+    The frames are described by ``StreamEvent`` in the schema components."""
+    from_header = parse_last_event_id(last_event_id)
+    after_id = from_header if from_header is not None else after_id
     return StreamingResponse(
         event_stream(core, conversation, after_id),
         media_type="text/event-stream",

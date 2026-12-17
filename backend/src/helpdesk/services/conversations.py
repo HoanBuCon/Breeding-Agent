@@ -183,11 +183,16 @@ def is_access_token(conversation: Conversation, token: str) -> bool:
 
 def shown_messages(session: Session, conversation_id: int) -> list[Message]:
     """What the person said and the assistant answered, in order. Tool calls and results stay in
-    the trace; user messages were already stripped of secrets when they were stored."""
+    the trace; user messages were already stripped of secrets when they were stored. An assistant
+    message without text (a turn that only called tools) is not shown."""
     return list(
         session.scalars(
             select(Message)
-            .where(Message.conversation_id == conversation_id, Message.role.in_(_SHOWN_ROLES))
+            .where(
+                Message.conversation_id == conversation_id,
+                Message.role.in_(_SHOWN_ROLES),
+                Message.content.op("~")(r"\S"),  # some character that is not whitespace
+            )
             .order_by(Message.seq)
         )
     )

@@ -10,7 +10,9 @@ is the thread resumed; no endpoint takes a resume value from the client.
 """
 
 from fastapi import APIRouter, Request, Response
+from sqlalchemy.orm import Session
 
+from helpdesk.agent.nodes.citations import cited_refs
 from helpdesk.agent.runtime import TurnResult
 from helpdesk.api.deps import (
     AppCore,
@@ -23,6 +25,7 @@ from helpdesk.api.deps import (
 )
 from helpdesk.api.errors import error_response
 from helpdesk.api.schemas import (
+    CitationOut,
     ConversationListItem,
     ConversationOut,
     HandoffOut,
@@ -40,8 +43,11 @@ from helpdesk.api.security import (
 )
 from helpdesk.core.errors import DomainError
 from helpdesk.models.conversations import Conversation
-from helpdesk.models.enums import ConversationStatus
-from helpdesk.services import conversations
+from helpdesk.models.enums import ConversationStatus, MessageRole
+from helpdesk.policy.context import ActionContext
+from helpdesk.services import conversations, events
+from helpdesk.services.context import build_portal_context
+from helpdesk.services.knowledge import citations
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -56,13 +62,21 @@ def _identity_level(conversation: Conversation) -> IdentityLevelName:
     return "verified" if conversation.verified_employee_id is not None else "anonymous"
 
 
-def _conversation_out(conversation: Conversation, *, awaiting_otp: bool) -> ConversationOut:
+def _conversation_out(
+    conversation: Conversation,
+    *,
+    awaiting_otp: bool,
+    last_event_id: int = 0,
+    first_unreported_event_id: int | None = None,
+) -> ConversationOut:
     return ConversationOut(
         public_id=conversation.public_id,
-        status=conversation.status,
+        status=ConversationStatus(conversation.status),
         identity_level=_identity_level(conversation),
         started_at=conversation.started_at,
         awaiting_otp=awaiting_otp,
+        last_event_id=last_event_id,
+        first_unreported_event_id=first_unreported_event_id,
     )
 
 
@@ -136,7 +150,7 @@ def list_my_conversations(core: Core, user: LoggedIn):
     return [
         ConversationListItem(
             public_id=row.public_id,
-            status=row.status,
+            status=ConversationStatus(row.status),
             started_at=row.started_at,
             preview=preview,
         )
@@ -148,21 +162,66 @@ def list_my_conversations(core: Core, user: LoggedIn):
 def get_conversation(conversation: Owned, core: Core):
     with core.rc.session_factory() as session:
         row = session.get_one(Conversation, conversation.id)
+        last_event_id = events.last_event_id(session, conversation.id)
+        first_unreported = events.first_unreported_event_id(session, conversation.id)
     awaiting = core.runtime.pending_ui_action(conversation.id) is not None
-    return _conversation_out(row, awaiting_otp=awaiting)
+    return _conversation_out(
+        row,
+        awaiting_otp=awaiting,
+        last_event_id=last_event_id,
+        first_unreported_event_id=first_unreported,
+    )
 
 
 @router.get(
     "/{public_id}/messages", operation_id="conversations_messages", response_model=list[MessageOut]
 )
 def list_messages(conversation: Owned, core: Core):
-    """The history (FR-CHAT-04): what the person wrote and the assistant answered."""
+    """The history (FR-CHAT-04): what the person wrote and the assistant answered. A turn that
+    only called tools leaves no message here. An answer lists the sources it cites that the
+    viewer may read (FR-CHAT-05)."""
     with core.rc.session_factory() as session:
         rows = conversations.shown_messages(session, conversation.id)
+        answers = [row for row in rows if row.role == MessageRole.ASSISTANT.value]
+        refs_of = {row.seq: cited_refs(row.content) for row in answers}
+        found = citations.resolve(
+            session,
+            _viewer_context(session, conversation.id),
+            [ref for refs in refs_of.values() for ref in refs],
+        )
     return [
-        MessageOut(seq=row.seq, role=row.role, content=row.content, created_at=row.created_at)  # pyright: ignore[reportArgumentType]
+        MessageOut(
+            seq=row.seq,
+            role=row.role,  # pyright: ignore[reportArgumentType]
+            content=row.content,
+            created_at=row.created_at,
+            citations=[
+                CitationOut(
+                    ref=passage.ref,
+                    document_code=passage.document_code,
+                    ord=passage.ord,
+                    document_title=passage.document_title,
+                    heading=passage.heading,
+                )
+                for ref in refs_of.get(row.seq, ())
+                if (passage := found.get(ref)) is not None
+            ],
+        )
         for row in rows
     ]
+
+
+def _viewer_context(session: Session, conversation_id: int) -> ActionContext:
+    """Whose rights decide which documents a citation may name: the employee the conversation
+    belongs to, anonymous when there is none (BR-19). ``Owned`` has already shown that the caller
+    is that employee and that the account is still active; an employee deactivated in the instant
+    between the two reads gets ``not_authenticated`` (401) from here, which fails closed."""
+    row = session.get_one(Conversation, conversation_id)
+    if row.authenticated_employee_id is not None:
+        return build_portal_context(
+            session, row.authenticated_employee_id, policy_mode="enforce", request_id="citations"
+        )
+    return ActionContext(channel="portal", identity_level="anonymous", policy_mode="enforce")
 
 
 def _require_active(conversation_status: str) -> None:
@@ -171,7 +230,7 @@ def _require_active(conversation_status: str) -> None:
 
 
 def _publish_turn(core: AppCore, public_id: str, result: TurnResult) -> TurnOut:
-    out = TurnOut(reply=result.reply, ui_action=result.ui_action)
+    out = TurnOut.model_validate({"reply": result.reply, "ui_action": result.ui_action})
     core.hub.publish(public_id, {"type": REPLY_EVENT, **out.model_dump()})
     return out
 

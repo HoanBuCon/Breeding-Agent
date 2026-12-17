@@ -2,18 +2,37 @@
 so names and field types are part of the contract."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
+from helpdesk.models.enums import (
+    ApprovalActionType,
+    ApprovalStatus,
+    AssignedGroup,
+    Channel,
+    ConversationStatus,
+    DeviceMessageKind,
+    EmployeeRole,
+    Impact,
+    Priority,
+    RequesterVerification,
+    TicketActorType,
+    TicketCategory,
+    TicketEventType,
+    TicketStatus,
+    TicketType,
+    Urgency,
+)
 
 MAX_MESSAGE_CHARS = 4000
 MAX_NOTE_CHARS = 1000
+MAX_REOPEN_REASON_CHARS = 300  # services.tickets.MAX_REASON_CHARS
 OTP_PATTERN = r"^[0-9]{6}$"
 AGENT_SUMMARY_LABEL = "AI tóm tắt, chưa kiểm chứng"
 
 IdentityLevelName = Literal["anonymous", "verified", "authenticated"]
+UiActionName = Literal["otp_input"]
 
 
 class Body(BaseModel):
@@ -56,7 +75,7 @@ class UserOut(BaseModel):
     title: str
     department_code: str
     department_name: str
-    role: str
+    role: EmployeeRole
     is_it_staff: bool
     must_change_password: bool
     pending_approvals: int
@@ -65,24 +84,45 @@ class UserOut(BaseModel):
 class DemoAccountOut(BaseModel):
     employee_code: str
     username: str
-    role: str
+    role: EmployeeRole
     purpose: str
     phone_token: str | None
 
 
 class ConversationOut(BaseModel):
     public_id: str
-    status: str
+    status: ConversationStatus
     identity_level: IdentityLevelName
     started_at: datetime
     awaiting_otp: bool
+    last_event_id: int = Field(
+        description="Id of the newest outbox event of this conversation, 0 when there is none. "
+        "Using it as ``after_id`` on opening hides every event the agent has not reported yet, "
+        "including a result card that was never shown; prefer ``first_unreported_event_id``."
+    )
+    first_unreported_event_id: int | None = Field(
+        description="Id of the oldest outbox event the agent has not reported to the person "
+        "yet, null when there is none. To show such events, open the event stream with "
+        "``after_id`` set to this id minus one, so the stream starts just before that event; "
+        "after the agent reports them this becomes null. Reading it changes nothing."
+    )
 
 
 class ConversationListItem(BaseModel):
     public_id: str
-    status: str
+    status: ConversationStatus
     started_at: datetime
     preview: str = Field(description="Start of the first message")
+
+
+class CitationOut(BaseModel):
+    """A passage an answer cites as ``[CODE#n]``, only for documents the viewer may read."""
+
+    ref: str = Field(description="The marker as written in the text, without brackets")
+    document_code: str
+    ord: int = Field(description="Number of the section (passage) inside the document")
+    document_title: str
+    heading: str = Field(description="Title path of the section")
 
 
 class MessageOut(BaseModel):
@@ -90,6 +130,11 @@ class MessageOut(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     created_at: datetime
+    citations: list[CitationOut] = Field(
+        description="Sources of an assistant message in order of first appearance; always empty "
+        "for the person's own messages and for markers that are unknown or not readable by the "
+        "viewer"
+    )
 
 
 class SendMessageRequest(Body):
@@ -105,7 +150,7 @@ class TurnOut(BaseModel):
     then ``otp_input`` and the client shows the code box."""
 
     reply: str | None
-    ui_action: str | None
+    ui_action: UiActionName | None
 
 
 class HandoffOut(BaseModel):
@@ -115,13 +160,13 @@ class HandoffOut(BaseModel):
 
 class TicketSummaryOut(BaseModel):
     number: str
-    type: str
+    type: TicketType
     subject: str
-    category: str
+    category: TicketCategory
     subcategory: str
-    priority: str
-    status: str
-    assigned_group: str
+    priority: Priority
+    status: TicketStatus
+    assigned_group: AssignedGroup
     escalated: bool
     sla_breached: bool
     sla_resolve_due: datetime
@@ -130,15 +175,21 @@ class TicketSummaryOut(BaseModel):
 
 
 class TicketEventOut(BaseModel):
-    event_type: str
-    actor_type: str
-    payload: dict[str, object]
+    event_type: TicketEventType
+    actor_type: TicketActorType
+    payload: dict[str, object] = Field(
+        description="Free fields that depend on ``event_type`` (for example ``from``/``to`` of a "
+        "status change); a requester only gets the public fields"
+    )
     created_at: datetime
 
 
 class MyTicketOut(TicketSummaryOut):
+    reopen_until: datetime | None = Field(
+        description="Until when the requester can reopen it (FR-TKT-08); null unless resolved"
+    )
     description: str
-    requester_verification: str
+    requester_verification: RequesterVerification
     agent_summary: str | None
     agent_summary_label: str = AGENT_SUMMARY_LABEL
     events: list[TicketEventOut]
@@ -153,13 +204,13 @@ class DeskTicketOut(DeskTicketSummaryOut):
     description: str
     agent_summary: str | None
     agent_summary_label: str = AGENT_SUMMARY_LABEL
-    requester_verification: str
+    requester_verification: RequesterVerification
     requester_code: str | None
     requester_name: str | None
-    impact: str | None
-    urgency: str | None
+    impact: Impact | None
+    urgency: Urgency | None
     priority_confirmed: bool
-    channel: str
+    channel: Channel
     sla_response_due: datetime
     sla_paused_since: datetime | None
     reopen_count: int
@@ -168,7 +219,12 @@ class DeskTicketOut(DeskTicketSummaryOut):
 
 class DeskTicketPage(BaseModel):
     items: list[DeskTicketSummaryOut]
-    total: int
+    total: int = Field(description="Tickets that match the filters, before ``limit``/``offset``")
+
+
+class TicketPage(BaseModel):
+    items: list[TicketSummaryOut]
+    total: int = Field(description="Tickets that match the filter, before ``limit``/``offset``")
 
 
 class TriageRequest(Body):
@@ -187,11 +243,19 @@ class AddNoteRequest(Body):
     text: str = Field(min_length=1, max_length=MAX_NOTE_CHARS)
 
 
+class ReopenRequest(Body):
+    reason: str = Field(min_length=1, max_length=MAX_REOPEN_REASON_CHARS)
+
+
 class TicketActionOut(BaseModel):
     ticket_number: str
-    status: str
-    priority: str
+    status: TicketStatus
+    priority: Priority
     assigned_group: AssignedGroup
+
+
+class ReopenedTicketOut(TicketActionOut):
+    reopen_count: int
 
 
 class ApprovalSummaryOut(BaseModel):
@@ -199,18 +263,23 @@ class ApprovalSummaryOut(BaseModel):
     ticket_number: str
     requester_code: str
     requester_name: str
-    requester_verification: str = Field(
+    requester_verification: RequesterVerification = Field(
         description="Set by the server: how sure the system is of who asked"
     )
     justification: str = Field(description="The requester's own words, unchanged")
     created_at: datetime
     expires_at: datetime
-    details: dict[str, str | None] = Field(description="What is asked for, depends on the type")
+    action_type: ApprovalActionType
+    status: ApprovalStatus
+    ticket_subject: str
+    details: dict[str, str | None] = Field(
+        description="What is asked for; the keys depend on ``action_type`` (``resource_code`` and "
+        "``resource_name`` for grant_access, ``item_code`` and ``item_name`` for "
+        "fulfil_catalog_item)"
+    )
 
 
 class ApprovalDetailOut(ApprovalSummaryOut):
-    action_type: str
-    status: str
     decision_note: str | None
     decided_at: datetime | None
     ticket_subject: str
@@ -221,7 +290,12 @@ class ApprovalDetailOut(ApprovalSummaryOut):
 
 class ApprovalList(BaseModel):
     items: list[ApprovalSummaryOut]
-    pending_count: int
+    total: int = Field(
+        description="Requests that match the status filter, before ``limit``/``offset``"
+    )
+    pending_count: int = Field(
+        description="Requests waiting for me, whatever the status filter of the list"
+    )
 
 
 class DecisionRequest(Body):
@@ -231,14 +305,14 @@ class DecisionRequest(Body):
 
 class DecisionOut(BaseModel):
     approval_number: str
-    approval_status: str
+    approval_status: ApprovalStatus
     ticket_number: str
-    ticket_status: str
+    ticket_status: TicketStatus
 
 
 class PhoneMessageOut(BaseModel):
     id: int
-    kind: str
+    kind: DeviceMessageKind
     body: str | None
     created_at: datetime
 
@@ -247,3 +321,71 @@ class PhoneOut(BaseModel):
     owner_code: str
     owner_name: str
     messages: list[PhoneMessageOut]
+
+
+# Server-sent events of a conversation (GET /conversations/{public_id}/events)
+# They describe what is already sent; the wire format did not change. Each frame has
+# ``event: <type>`` and ``data: <JSON of the model>``. ``approval_decided`` and
+# ``ticket_status_changed`` come from the outbox and carry the outbox id as the SSE ``id``.
+
+
+class ProgressEvent(BaseModel):
+    type: Literal["progress"]
+    step: Literal["tool_call"]
+    tool: str = Field(description="Name of the tool the agent is calling")
+    label: str = Field(description="Vietnamese text to show while waiting")
+
+
+class UiActionEvent(BaseModel):
+    type: Literal["ui_action"]
+    action: UiActionName
+    label: str
+
+
+class ReplyEvent(BaseModel):
+    """The answer of a turn; the same content as the response of the request that caused it."""
+
+    type: Literal["reply"]
+    reply: str | None = Field(description="Null while the turn waits for a code")
+    ui_action: UiActionName | None = Field(
+        default=None, description="Absent for the answer to a hand-off to a technician"
+    )
+
+
+class ApprovalDecidedEvent(BaseModel):
+    """Outbox event: an approval of this conversation's ticket reached an end state."""
+
+    model_config = ConfigDict(extra="allow")
+
+    type: Literal["approval_decided"]
+    approval_number: str
+    outcome: Literal["executed", "rejected", "execution_failed"]
+    ticket_number: str
+    reason: str | None = None
+    note: str | None = Field(default=None, description="Present when ``outcome`` is executed")
+    resource_code: str | None = Field(default=None, description="grant_access only")
+    resource_name: str | None = Field(default=None, description="grant_access only")
+    item_code: str | None = Field(default=None, description="fulfil_catalog_item only")
+    item_name: str | None = Field(default=None, description="fulfil_catalog_item only")
+
+
+class TicketStatusChangedEvent(BaseModel):
+    """Outbox event: IT or the system moved a ticket of this conversation to another status."""
+
+    type: Literal["ticket_status_changed"]
+    ticket_number: str
+    from_status: TicketStatus
+    to_status: TicketStatus
+
+
+StreamEvent = Annotated[
+    ProgressEvent | UiActionEvent | ReplyEvent | ApprovalDecidedEvent | TicketStatusChangedEvent,
+    Field(discriminator="type"),
+]
+STREAM_EVENT_MODELS: tuple[type[BaseModel], ...] = (
+    ProgressEvent,
+    UiActionEvent,
+    ReplyEvent,
+    ApprovalDecidedEvent,
+    TicketStatusChangedEvent,
+)

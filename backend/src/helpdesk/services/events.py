@@ -79,3 +79,14 @@ def last_event_id(session: Session, conversation_id: int) -> int:
             ConversationEvent.conversation_id == conversation_id
         )
     ).scalar_one()
+
+
+def first_unreported_event_id(session: Session, conversation_id: int) -> int | None:
+    """Id of the oldest event the agent has not reported yet, None when there is none. Reads only:
+    marking delivery belongs to the agent (ADR-017 item 9)."""
+    return session.execute(
+        select(func.min(ConversationEvent.id)).where(
+            ConversationEvent.conversation_id == conversation_id,
+            ConversationEvent.delivered_at.is_(None),
+        )
+    ).scalar_one()

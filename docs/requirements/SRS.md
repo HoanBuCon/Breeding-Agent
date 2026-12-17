@@ -67,7 +67,7 @@ Trong phạm vi: 13 dịch vụ ở §3.1, kho tài liệu nội bộ có phân 
 - A4. Yêu cầu theo danh mục (phần mềm, thiết bị) chỉ tạo bản ghi yêu cầu và ticket cho IT; không cài/giao thật, không quản lý kho.
 - A5. Phòng IT có 3 người (1 `it_admin`, 2 `it_agent`); một người có thể nhận ticket của nhiều hàng đợi (L1, L2_NETWORK, L2_SYSTEM).
 - A6. Tài liệu nội bộ là tài liệu **giả lập** do đồ án soạn (có thể chuyển thể từ mẫu chính sách công khai sau khi kiểm tra điều khoản sử dụng, ghi nguồn trong metadata tài liệu); phân quyền khai báo tĩnh lúc nạp.
-- A7. Ngưỡng tự đóng ticket `resolved` là 3 ngày; người yêu cầu được mở lại trong thời gian đó. Ticket `pending_user` không có phản hồi sau 5 ngày làm việc → `resolved` kèm ghi chú (rồi tự đóng như trên).
+- A7. Ngưỡng tự đóng ticket `resolved` là 3 ngày làm việc (lịch SLA, chủ dự án chốt 2026-12-16); người yêu cầu được mở lại trong thời gian đó. Ticket `pending_user` không có phản hồi sau 5 ngày làm việc (lịch SLA, tính từ lúc vào `pending_user`) → `resolved` kèm ghi chú người yêu cầu đọc được, rồi tự đóng như trên; cùng tác vụ `system` với FR-TKT-08, một lần chạy không đóng ngay ticket vừa chuyển.
 - A8. **Mức đảm bảo danh tính của mô phỏng**: đăng nhập một yếu tố (mật khẩu); xác minh tự phục vụ bằng OTP gửi tới thiết bị đã đăng ký (điện thoại/email cá nhân mô phỏng). Kênh OTP qua SMS/email bị coi là yếu hơn ứng dụng xác thực hay khóa phần cứng (dễ bị SIM swap, lừa đọc mã); mật khẩu tạm gửi cùng kênh nên chiếm thiết bị là chiếm tài khoản. Đây là giới hạn được ghi nhận, không phải khuyến nghị cho triển khai thật. Tin OTP luôn kèm câu "IT không bao giờ hỏi mã này".
 - A9. **Không quản lý sự cố lớn/vấn đề (problem management)**: nhiều người báo cùng một sự cố tạo nhiều ticket; L1 liên kết chúng bằng ticket cha (`parent_ticket_id`, P1). Agent không tự gộp.
 - A10. Mọi dữ liệu ngữ cảnh của hội thoại (kể cả đoạn tài liệu được xem và danh bạ) được gửi tới nhà cung cấp LLM đã cấu hình. Triển khai thật cần LLM nội bộ hoặc thỏa thuận xử lý dữ liệu — ghi là hạn chế trong báo cáo.
@@ -217,7 +217,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
 |---|---|---|---|
 | FR-APR-01 | Tạo yêu cầu duyệt gắn với hành động (BR-09), xác định người duyệt (BR-07, BR-08, BR-10) | UR-B1 | P0 |
-| FR-APR-02 | Người duyệt thấy danh sách chờ duyệt trên cổng nhân viên (kèm số chờ duyệt trên thanh điều hướng); mỗi yêu cầu hiển thị `requester_verification`, lý do người xin **nguyên văn** và nhãn cho phần AI tóm tắt; duyệt/từ chối kèm ghi chú | UR-B1 | P0 |
+| FR-APR-02 | Người duyệt thấy danh sách chờ duyệt trên cổng nhân viên (kèm số chờ duyệt trên thanh điều hướng); mỗi yêu cầu hiển thị `requester_verification`, lý do người xin **nguyên văn** và nhãn cho phần AI tóm tắt; duyệt kèm ghi chú tùy chọn; từ chối bắt buộc ghi lý do | UR-B1 | P0 |
 | FR-APR-03 | Duyệt → hệ thống (kênh `system`) kiểm tra lại quy tắc và thực thi hành động; thông báo người yêu cầu qua outbox `conversation_events` (hội thoại) và trạng thái ticket (ADR-017) | UR-A3 | P0 |
 | FR-APR-04 | Yêu cầu quá hạn 7 ngày tự chuyển `expired` | — | P2 |
 
@@ -238,7 +238,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-TKT-02 | Vòng đời theo WORKFLOWS §3.1: `new → triaged → in_progress ⇄ pending_user → resolved → closed`; `pending_approval` → (duyệt, cần IT làm) `triaged` / (duyệt, tự thực thi) `resolved` / (từ chối) `rejected`; `cancelled` từ mọi trạng thái mở (người yêu cầu hủy, ticket trùng); mở lại `resolved → triaged`. **Escalation không phải trạng thái**: đổi `assigned_group` + cờ `escalated` + sự kiện | UR-D2 | P0 |
 | FR-TKT-03 | Định tuyến hàng đợi theo danh mục con (bảng §3.2.1) | UR-D1 | P0 |
 | FR-TKT-07 | Đồng hồ SLA giải quyết **tạm dừng** khi ticket ở `pending_user`/`pending_approval` và chạy lại khi rời trạng thái đó; hạn SLA được tính lại tương ứng; mỗi lần dừng/chạy ghi sự kiện; quá hạn → `sla_breached` (v0.5: nâng lên P0 vì SV-04 tạo ticket ở `pending_approval` ngay từ đầu và ràng buộc CSDL cần nó) | UR-D1 | P0 |
-| FR-TKT-08 | Ticket `resolved` tự chuyển `closed` sau 3 ngày (tác vụ kênh `system`, chạy khi khởi động và theo lệnh — không cần bộ lập lịch); người yêu cầu mở lại được trong thời hạn đó (qua agent hoặc cổng), đếm số lần mở lại | UR-A6 | P1 |
+| FR-TKT-08 | Ticket `resolved` tự chuyển `closed` sau **3 ngày làm việc (lịch SLA)** kể từ lúc sang `resolved` (tác vụ kênh `system`, chạy khi API khởi động và theo lệnh `helpdesk-admin close-resolved-tickets` — không cần bộ lập lịch); người yêu cầu mở lại được trước hạn đó (qua agent hoặc cổng), ticket về `triaged`, đếm số lần mở lại (không giới hạn số lần) | UR-A6 | P1 |
 | FR-TKT-04 | Mọi thay đổi trạng thái/ghi chú lưu thành sự kiện ticket | UR-D2 | P0 |
 | FR-TKT-05 | Cổng IT: hàng đợi lọc theo trạng thái/ưu tiên/nhóm, chi tiết ticket, nhận/cập nhật/đóng | UR-D1, UR-D2 | P0 |
 | FR-TKT-06 | Ticket do agent tự giải quyết (reset thành công, sự cố người dùng tự khắc phục theo hướng dẫn) được tạo ở trạng thái `resolved` để lưu vết | UR-E1 | P0 |

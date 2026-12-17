@@ -33,11 +33,13 @@ from helpdesk_eval.results import RunRecord, read_records
 from helpdesk_eval.runner import Runner, RunnerSetup
 from helpdesk_eval.scenario import Scenario
 from helpdesk_eval.simulator import SimulatedUser
+from helpdesk_eval.test_lock import LockError, check_lock, hash_file, relock
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 DEFAULT_SCENARIOS = REPOSITORY / "eval" / "scenarios"
 DEFAULT_INTAKE = REPOSITORY / "eval" / "datasets" / "intake"
 DEFAULT_RESULTS = REPOSITORY / "eval" / "results"
+DEFAULT_LOCK = REPOSITORY / "eval" / "TEST_LOCK.json"
 DEFAULT_SEED = 20261215
 REPORT_FILE = "report.md"
 CSV_FILE = "runs.csv"
@@ -134,7 +136,12 @@ def intake(
         typer.echo("no sample matches the selection", err=True)
         raise typer.Exit(code=2)
     settings = Settings()  # pyright: ignore[reportCallIssue]
-    runner = _intake_runner(settings, template, simulator_model or settings.llm_model)
+    runner = _intake_runner(
+        settings,
+        template,
+        simulator_model or settings.llm_model,
+        hash_file(dataset_dir / f"{split}.jsonl").sha256,
+    )
     harness_run_id = new_harness_run_id()
     typer.echo(f"{len(samples)} sample(s), run {harness_run_id}")
     records = run_intake_batch(
@@ -156,6 +163,34 @@ def intake_report(
 ) -> None:
     """Rebuild the intake report files from the sample files in a results directory."""
     _write_intake_report(directory, read_intake_records(directory))
+
+
+@app.command("check-test-lock")
+def check_test_lock(
+    relock_name: Annotated[
+        str | None, typer.Option("--relock", help="Lock or replace the lock of this test split")
+    ] = None,
+    reason: Annotated[str, typer.Option(help="Why; required with --relock")] = "",
+    lock_file: Path = DEFAULT_LOCK,
+    root: Path = REPOSITORY,
+) -> None:
+    """Compare every test split with the hash in eval/TEST_LOCK.json; exit 1 on a difference."""
+    if relock_name is not None:
+        try:
+            entry = relock(lock_file, root, relock_name, reason, SystemClock().now().date())
+        except LockError as error:
+            typer.echo(str(error), err=True)
+            raise typer.Exit(code=2) from error
+        typer.echo(f"locked {relock_name}: {entry.sha256} ({entry.count})")
+    elif reason:
+        typer.echo("--reason only goes with --relock", err=True)
+        raise typer.Exit(code=2)
+    results = check_lock(lock_file, root)
+    for result in results:
+        label = {"match": "OK", "mismatch": "MISMATCH", "unlocked": "NOT LOCKED"}[result.state]
+        typer.echo(f"{label} {result.name}: {result.detail}")
+    if any(result.failed for result in results):
+        raise typer.Exit(code=1)
 
 
 @app.command("check-docqa")
@@ -221,7 +256,9 @@ def _runner(settings: Settings, template: str, simulator_model: str) -> Runner:
     )
 
 
-def _intake_runner(settings: Settings, template: str, simulator_model: str) -> IntakeRunner:
+def _intake_runner(
+    settings: Settings, template: str, simulator_model: str, dataset_sha256: str
+) -> IntakeRunner:
     prices, agent_llm, simulator_llm = _providers(settings, simulator_model)
 
     def make_user(sample: Sample, phone: Phone | None) -> SimulatedUser:
@@ -239,6 +276,7 @@ def _intake_runner(settings: Settings, template: str, simulator_model: str) -> I
             prices=prices,
             simulator_model=simulator_model,
             repository=REPOSITORY,
+            dataset_sha256=dataset_sha256,
         )
     )
 

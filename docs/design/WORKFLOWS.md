@@ -284,14 +284,14 @@ stateDiagram-v2
   triaged --> cancelled : người yêu cầu hủy
   in_progress --> pending_user : chờ người dùng, SLA tạm dừng
   pending_user --> in_progress : người dùng phản hồi, SLA chạy lại
-  pending_user --> resolved : quá 5 ngày làm việc không phản hồi
+  pending_user --> resolved : quá 5 ngày làm việc (lịch SLA) không phản hồi, tác vụ system
   pending_approval --> resolved : duyệt, hệ thống tự thực thi
   pending_approval --> triaged : duyệt, cần IT thực hiện
   pending_approval --> rejected : từ chối
   pending_approval --> cancelled : người yêu cầu hủy
   in_progress --> resolved : khắc phục xong
-  resolved --> triaged : người yêu cầu mở lại trong 3 ngày làm việc
-  resolved --> closed : tự đóng sau 3 ngày làm việc
+  resolved --> triaged : người yêu cầu mở lại trước hạn 3 ngày làm việc (lịch SLA)
+  resolved --> closed : tự đóng khi đủ 3 ngày làm việc (lịch SLA)
   closed --> [*]
   rejected --> [*]
   cancelled --> [*]

@@ -26,6 +26,7 @@ from helpdesk.api.hub import EventHub
 from helpdesk.api.security import CSRF_HEADER, CSRF_VALUE
 from helpdesk.core.run_context import RunContext
 from helpdesk.core.security import demo_phone_token, hash_password, hash_token
+from helpdesk.models.enums import TicketStatus
 from helpdesk.models.org import Account, Employee, RegisteredDevice
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import access, tickets
@@ -190,14 +191,21 @@ class FiledRequest:
 
 
 def file_access_request(
-    rc: RunContext, owner_session: Session, world: ApiWorld, *, public_id: str = "c-1"
+    rc: RunContext,
+    owner_session: Session,
+    world: ApiWorld,
+    *,
+    public_id: str = "c-1",
+    requester: Employee | None = None,
 ) -> FiledRequest:
-    """Alice asks, in her own conversation, for a sensitive resource; the owner must approve."""
-    conversation = conversation_for(owner_session, world.alice, public_id)
+    """Alice (or ``requester``) asks, in their own conversation, for a sensitive resource; the
+    owner must approve."""
+    asker = requester or world.alice
+    conversation = conversation_for(owner_session, asker, public_id)
     with rc.session_factory() as session:
         result = access.request_access(
             session,
-            agent_login_ctx(world.alice, conversation),
+            agent_login_ctx(asker, conversation),
             resource_code="KD-HOPDONG",
             justification=JUSTIFICATION,
             policy=PolicyEngine(rc.clock),
@@ -206,6 +214,17 @@ def file_access_request(
         session.commit()
     assert result.data["result"] == "pending_approval", result
     return FiledRequest(public_id, result.data["approval_number"], result.data["ticket_number"])
+
+
+def add_resolved_ticket(rc: RunContext, requester: Employee) -> str:
+    """A ticket of ``requester`` resolved now; returns its number."""
+    ctx = logged_in_ctx(requester.id, None)
+    with rc.session_factory() as session:
+        ticket, _ = tickets.open_ticket(
+            session, ctx, incident_draft(), clock=rc.clock, status=TicketStatus.RESOLVED
+        )
+        session.commit()
+        return ticket.number
 
 
 def add_ticket(rc: RunContext, requester: Employee, **draft_values: Any) -> str:

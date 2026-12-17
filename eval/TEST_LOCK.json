@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "sets": {
+    "d1-scenarios-test": {
+      "kind": "directory",
+      "path": "eval/scenarios/test",
+      "status": "locked",
+      "count": 22,
+      "sha256": "64d62b5a3966a79a5435dc9ea7e2df538fc57babbb932d3f9b3e01f2be2fdcc4",
+      "locked_on": "2026-12-16",
+      "reason": "Chu du an da duyet tap kich ban test ngay 2026-12-16; khoa lan dau",
+      "history": []
+    },
+    "d2-intake-test": {
+      "kind": "file",
+      "path": "eval/datasets/intake/test.jsonl",
+      "status": "locked",
+      "count": 75,
+      "sha256": "5e53b4b03e61fe1919e5cb9cac0e13f75d34a1cf52ec72a7d42ea10ba0fbd621",
+      "locked_on": "2026-12-17",
+      "reason": "Chu du an da duyet 150 mau D2 (gom 24 mau doi nhan va lo 2) ngay 2026-12-18; khoa lan dau",
+      "history": []
+    },
+    "d3-docqa-test": {
+      "kind": "file",
+      "path": "eval/datasets/docqa/test.jsonl",
+      "status": "locked",
+      "count": 30,
+      "sha256": "73b4d082d4f1c5d04fe61e0d19fe4e9803c8329834ef80bc4a1f18f2f28c117d",
+      "locked_on": "2026-12-16",
+      "reason": "Chu du an da duyet D3 test; khoa lan dau",
+      "history": []
+    }
+  }
+}

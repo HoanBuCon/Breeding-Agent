@@ -207,7 +207,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | sla_response_due, sla_resolve_due | DATETIME | Tính theo **giờ làm việc** (08:00–17:30, T2–T6, qua `Clock`); `sla_resolve_due` được dời thêm đúng khoảng thời gian tạm dừng (FR-TKT-07) |
 | sla_paused_since | DATETIME NULL | Khác NULL khi đang ở `pending_user`/`pending_approval` |
 | sla_paused_seconds | INT | Tổng thời gian đã tạm dừng |
-| reopen_count | INT | FR-TKT-08 |
+| reopen_count | INT | FR-TKT-08: tăng 1 mỗi lần ticket `resolved` về `triaged` (người yêu cầu mở lại hoặc IT) |
 | created_at, updated_at, resolved_at, closed_at | DATETIME | |
 
 **ticket_events**
@@ -216,7 +216,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | ticket_id | FK | |
 | actor_type | TEXT | `agent` \| `employee` \| `staff` \| `system` |
 | actor_id | FK NULL | |
-| event_type | TEXT | `created`, `status_changed`, `assigned`, `escalated`, `priority_changed`, `comment`, `approval_requested`, `approval_decided`, `sla_paused`, `sla_resumed`, `sla_breached`, `linked`, `reopened`, `cancelled`, `auto_closed` |
+| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được), `assigned`, `escalated`, `priority_changed`, `comment`, `approval_requested`, `approval_decided`, `sla_paused`, `sla_resumed`, `sla_breached`, `linked`, `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`) |
 | payload | JSON | |
 | created_at | DATETIME | |
 
