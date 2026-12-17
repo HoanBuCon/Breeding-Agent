@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from helpdesk_eval.scenario import Scenario, load_scenario
+from helpdesk_eval.test_lock import normalize
 
 DEV_SPLIT = "dev"
 TEST_SPLIT = "test"
@@ -18,7 +19,8 @@ class FrozenSplitError(RuntimeError):
 class LoadedScenario:
     scenario: Scenario
     path: Path
-    # Of the file bytes, so the value can be compared with the hash recorded for the test split
+    # Of the file bytes with LF line endings (as in test_lock), so the value can be compared
+    # with the hash recorded for the test split
     sha256: str
 
 
@@ -55,6 +57,8 @@ def load_scenarios(
                 raise ValueError(f"{path}: id and split must match the file name and folder")
             if selection.accepts(scenario):
                 loaded.append(
-                    LoadedScenario(scenario, path, hashlib.sha256(path.read_bytes()).hexdigest())
+                    LoadedScenario(
+                        scenario, path, hashlib.sha256(normalize(path.read_bytes())).hexdigest()
+                    )
                 )
     return sorted(loaded, key=lambda item: item.scenario.id)

@@ -47,6 +47,7 @@ from helpdesk_eval.docqa_dataset import (
     load_knowledge_index,
     load_samples,
 )
+from helpdesk_eval.test_lock import hash_file
 
 DEFAULT_DATASET_DIR = Path(__file__).resolve().parents[3] / "eval" / "datasets" / "docqa"
 RECALL_CUTOFF = 5
@@ -74,6 +75,8 @@ class RetrievalReport(_Frozen):
     split: Split
     mode: RetrievalMode
     status: Literal["completed", "skipped"]
+    # Hash of the split file (test_lock.hash_file); None when not computed
+    dataset_sha256: str | None = None
     skipped_reason: str | None = None
     questions: int = 0
     answerable_questions: int = 0
@@ -210,13 +213,16 @@ def run_retrieval(
     loaded = load_samples(dataset_dir / f"{split}.jsonl")
     if loaded.problems:
         raise ValueError("dataset is invalid: " + "; ".join(loaded.problems))
+    dataset_sha256 = hash_file(dataset_dir / f"{split}.jsonl").sha256
     if mode in SUPPORTED_MODES:
         report = summarize(split, mode, _run_questions(settings, loaded.samples, mode))
+        report = report.model_copy(update={"dataset_sha256": dataset_sha256})
     else:
         report = RetrievalReport(
             split=split,
             mode=mode,
             status="skipped",
+            dataset_sha256=dataset_sha256,
             skipped_reason=f"retrieval mode {mode} is not implemented yet",
         )
     write_report(report, out_dir)

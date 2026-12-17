@@ -15,7 +15,8 @@ Quy ước:
 | [HO-004](HO-004-services-agent-graph.md) | Nghiệp vụ lõi và graph hội thoại | 2026-12-14 | M2 | Xong, đã review phần nghiệp vụ và graph; phần cập nhật ở đầu HO-004 |
 | [HO-005](HO-005-danh-muc-phan-mem-thiet-bi.md) | Yêu cầu phần mềm, thiết bị; phê duyệt theo loại | 2026-12-15 | M2 | Xong một phần |
 | [HO-006](HO-006-harness-danh-gia.md) | Harness chạy kịch bản và chấm điểm | 2026-12-15 | M2 | Xong một phần |
-| [HO-007](HO-007-api-fastapi.md) | REST API FastAPI: đăng nhập, hội thoại, SSE, ticket, phê duyệt, cổng IT, điện thoại mô phỏng | 2026-12-16 | M3 | Xong phần backend, chưa review |
+| [HO-007](HO-007-api-fastapi.md) | REST API FastAPI: đăng nhập, hội thoại, SSE, ticket, phê duyệt, cổng IT, điện thoại mô phỏng | 2026-12-16 | M3 | Xong phần backend, đã review |
 | [HO-008](HO-008-d2-probe.md) | Runner D2 (tiếp nhận) chế độ probe | 2026-12-16 | M2 | Xong một phần (chưa chạy LLM thật) |
 | [HO-009](HO-009-d3-truy-xuat.md) | Bộ kiểm tra D3 và đánh giá mức truy xuất | 2026-12-16 | M2 | Xong một phần |
+| [HO-010](HO-010-giao-dien-web.md) | Giao diện web React (cổng nhân viên, cổng IT); yêu cầu thiết kế ở `docs/design/UI_DESIGN.md` | 2026-12-17 | M3 | Xong bản đầu, đã review; chưa làm lại theo UI_DESIGN |
 | [HO-011](HO-011-tu-dong-dong-va-mo-lai-ticket.md) | Tự đóng ticket sau 3 ngày làm việc, tự giải quyết khi chờ người dùng quá 5 ngày, mở lại ticket | 2026-12-17 | M3 | Xong, đã review |

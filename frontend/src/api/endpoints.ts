@@ -1,0 +1,89 @@
+import { request } from "./client";
+import type {
+  ApprovalDetail,
+  ApprovalList,
+  AssignedGroup,
+  Conversation,
+  ConversationListItem,
+  Decision,
+  DemoAccount,
+  DeskTicket,
+  DeskTicketPage,
+  Handoff,
+  Health,
+  Message,
+  MyTicket,
+  Phone,
+  Priority,
+  TicketAction,
+  TicketStatus,
+  TicketSummary,
+  Turn,
+  User,
+} from "./types";
+
+const enc = encodeURIComponent;
+
+export const api = {
+  health: () => request<Health>("GET", "/health"),
+
+  me: () => request<User>("GET", "/auth/me", { expectUnauthorized: true }),
+  login: (username: string, password: string) =>
+    request<User>("POST", "/auth/login", {
+      body: { username, password },
+      expectUnauthorized: true,
+    }),
+  logout: () => request<void>("POST", "/auth/logout"),
+  changePassword: (current_password: string, new_password: string) =>
+    request<User>("POST", "/auth/change-password", { body: { current_password, new_password } }),
+  demoAccounts: () => request<DemoAccount[]>("GET", "/auth/demo-accounts"),
+  demoLogin: (employee_code: string) =>
+    request<User>("POST", "/auth/demo-login", { body: { employee_code } }),
+
+  openConversation: () => request<Conversation>("POST", "/conversations"),
+  listConversations: () => request<ConversationListItem[]>("GET", "/conversations"),
+  getConversation: (id: string) => request<Conversation>("GET", `/conversations/${enc(id)}`),
+  listMessages: (id: string) => request<Message[]>("GET", `/conversations/${enc(id)}/messages`),
+  sendMessage: (id: string, text: string) =>
+    request<Turn>("POST", `/conversations/${enc(id)}/messages`, { body: { text } }),
+  // The code goes only here, never through sendMessage (FR-CHAT-02).
+  submitOtp: (id: string, code: string) =>
+    request<Turn>("POST", `/conversations/${enc(id)}/otp`, { body: { code } }),
+  handoff: (id: string) => request<Handoff>("POST", `/conversations/${enc(id)}/handoff`),
+
+  myTickets: (status?: TicketStatus) =>
+    request<TicketSummary[]>("GET", "/tickets", { query: { status } }),
+  myTicket: (number: string) => request<MyTicket>("GET", `/tickets/${enc(number)}`),
+
+  approvals: () => request<ApprovalList>("GET", "/approvals"),
+  approval: (number: string) => request<ApprovalDetail>("GET", `/approvals/${enc(number)}`),
+  decide: (number: string, approve: boolean, note?: string) =>
+    request<Decision>("POST", `/approvals/${enc(number)}/decision`, { body: { approve, note } }),
+
+  deskQueue: (filter: DeskFilter) =>
+    request<DeskTicketPage>("GET", "/desk/tickets", { query: filter }),
+  deskTicket: (number: string) => request<DeskTicket>("GET", `/desk/tickets/${enc(number)}`),
+  deskClaim: (number: string) =>
+    request<TicketAction>("POST", `/desk/tickets/${enc(number)}/claim`),
+  deskTriage: (number: string, priority?: Priority, note?: string) =>
+    request<TicketAction>("POST", `/desk/tickets/${enc(number)}/triage`, {
+      body: { priority, note },
+    }),
+  deskChangeStatus: (number: string, status: TicketStatus, note?: string) =>
+    request<TicketAction>("POST", `/desk/tickets/${enc(number)}/status`, {
+      body: { status, note },
+    }),
+  deskAddNote: (number: string, text: string) =>
+    request<TicketAction>("POST", `/desk/tickets/${enc(number)}/notes`, { body: { text } }),
+
+  phone: (token: string, afterId?: number) =>
+    request<Phone>("GET", `/phone/${enc(token)}`, { query: { after_id: afterId } }),
+};
+
+export type DeskFilter = {
+  status?: readonly TicketStatus[];
+  priority?: Priority;
+  group?: AssignedGroup;
+  limit?: number;
+  offset?: number;
+};

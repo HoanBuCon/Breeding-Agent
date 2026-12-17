@@ -1,6 +1,6 @@
 # TECH_STACK — Công nghệ sử dụng
 
-> Phiên bản 1.0 · 2026-12-13 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` (sau này thêm `web/package.json`). Lý do chọn và phương án đã loại nằm trong ADR.
+> Phiên bản 1.0 · 2026-12-13 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` và `frontend/package-lock.json`. Lý do chọn và phương án đã loại nằm trong ADR.
 >
 > Trạng thái: **Đang dùng** = đã cài và có code/test chạy qua · **Dự kiến** = đã chốt trong thiết kế, chưa cài · **Tùy chọn** = P2 hoặc chờ quyết định.
 
@@ -75,15 +75,22 @@ Chưa dùng Alembic: CSDL dựng lại từ models và seed.
 
 ## 6. Giao diện
 
-Chưa cài gì; phiên bản ghim trong `web/package.json` khi dựng ở T3.
+Thư mục `frontend/`, phiên bản ghim trong `frontend/package.json` và `package-lock.json`.
 
-| Công nghệ | Dùng để | Trạng thái | ADR |
-|---|---|---|---|
-| React + Vite + TypeScript | Cổng nhân viên, cổng IT, điện thoại mô phỏng | Dự kiến (T3) | 002 |
-| Tailwind CSS + shadcn/ui | Giao diện | Dự kiến (T3) | 002 |
-| TanStack Query | Gọi API, cache phía client | Dự kiến (T3) | 002 |
-| openapi-typescript | Sinh kiểu TypeScript từ OpenAPI | Dự kiến (T3) | 002 |
-| Node.js | Chỉ cần khi build giao diện | Dự kiến (T3) | 002 |
+| Công nghệ | Phiên bản | Dùng để | Trạng thái | ADR |
+|---|---|---|---|---|
+| React + React DOM | 19.3.1 | Cổng nhân viên, cổng IT, điện thoại mô phỏng | Đang dùng | 002 |
+| Vite | 8.4.4 | Dev server (proxy `/api`), build | Đang dùng | 002 |
+| TypeScript | 5.9.3 (strict) | Ngôn ngữ giao diện; 5.x vì `openapi-typescript` và `typescript-eslint` chưa nhận 6/7 | Đang dùng | 002 |
+| Tailwind CSS | 4.3.5 (`@tailwindcss/vite`) | Giao diện | Đang dùng | 002 |
+| shadcn/ui | không có phiên bản (mã chép vào `src/components/ui/`) | Button, Input, Card, Badge viết theo kiểu shadcn: `@radix-ui/react-slot` 1.5.3, `class-variance-authority` 0.7.1, `clsx` 2.1.1, `tailwind-merge` 3.7.3, `lucide-react` 1.93.0 | Đang dùng (viết tay, chưa chạy CLI shadcn) | 002 |
+| TanStack Query | 5.108.7 | Gọi API, cache phía client | Đang dùng | 002 |
+| React Router | 7.18.7 (`react-router-dom`) | Định tuyến phía client | Đang dùng | — |
+| react-markdown | 10.1.0 | Hiển thị câu trả lời của agent; không HTML thô, không ảnh, link theo allowlist (NFR-SEC-07) | Đang dùng | — |
+| openapi-typescript | 7.13.0 | Sinh kiểu TypeScript từ OpenAPI (`src/api/schema.d.ts`) | Đang dùng | 002 |
+| Vitest + Testing Library + jsdom | 5.1.2 / 16.3.3 / 31.3.0 | Test giao diện | Đang dùng | — |
+| ESLint + typescript-eslint | 10.17.0 / 8.76.0 | Lint | Đang dùng | — |
+| Node.js | 24.22 (máy phát triển) | Chỉ cần khi chạy hoặc build giao diện | Đang dùng | 002 |
 
 ## 7. Chất lượng và vận hành
 

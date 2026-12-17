@@ -42,6 +42,16 @@ def test_the_right_record_in_the_first_turn_passes_and_ends_the_conversation(
     assert all(correct is True for correct in record.field_correct.values())
 
 
+def test_the_record_carries_the_hash_of_the_dataset_it_came_from(settings, eval_template) -> None:
+    playbook = Playbook(agent=lambda: [record_now(), text_reply("Đã ghi.")], user=[])
+
+    record = make_intake_runner(settings, playbook, eval_template, dataset_sha256="ab" * 32).run(
+        intake_request(vpn_sample())
+    )
+
+    assert record.dataset_sha256 == "ab" * 32
+
+
 def test_a_clarifying_question_is_answered_before_the_record(settings, eval_template) -> None:
     playbook = Playbook(
         agent=lambda: [
