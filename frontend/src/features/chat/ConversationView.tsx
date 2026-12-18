@@ -9,6 +9,7 @@ import { ErrorState, InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { ME_KEY } from "@/features/auth/session";
 import { noticeFromEvent, streamStartAfter, wantsOtp, type Notice } from "./events";
 import { NoticeCard } from "./Notices";
 import { OtpBox } from "./OtpBox";
@@ -58,7 +59,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
       const notice = noticeFromEvent(event);
       if (notice) {
         setNotices((current) => (current.some((n) => n.key === notice.key) ? current : [...current, notice]));
-        void queryClient.invalidateQueries({ queryKey: ["me"] });
+        void queryClient.invalidateQueries({ queryKey: ME_KEY });
         void queryClient.invalidateQueries({ queryKey: ["tickets"] });
       }
     }

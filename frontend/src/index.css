@@ -5,6 +5,8 @@
   --radius: 6px;
   --header-height: 3rem;
   --bottom-nav-height: 3.5rem;
+  --breadcrumb-height: 2.5rem;
+  --page-height: calc(100dvh - var(--header-height) - var(--breadcrumb-height));
   --control-height: 2.5rem;
   --row-height: 3rem;
   --cell-font-size: 0.875rem;
@@ -75,6 +77,10 @@
   --destructive-subtle: #3a1519;
   --info: #7fb0ff;
   --info-subtle: #14284a;
+}
+
+[data-bottom-nav] {
+  --page-height: calc(100dvh - var(--header-height) - var(--breadcrumb-height) - var(--bottom-nav-height));
 }
 
 [data-density="compact"] {

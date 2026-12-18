@@ -78,3 +78,12 @@ describe("theme token sets", () => {
     expect(Object.keys(modes.dark).sort()).toEqual(Object.keys(modes.light).sort());
   });
 });
+
+describe("height of a list page", () => {
+  it("leaves room for the header and breadcrumb, and for the bottom bar where there is one", () => {
+    expect(css).toMatch(/:root\s*\{[^}]*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--breadcrumb-height\)\);/);
+    expect(css).toMatch(
+      /\[data-bottom-nav\]\s*\{\s*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--breadcrumb-height\) - var\(--bottom-nav-height\)\);/,
+    );
+  });
+});

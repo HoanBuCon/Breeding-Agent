@@ -6,7 +6,6 @@ import {
   MAX_PAGE_OFFSET,
   parsePage,
   useClearFilters,
-  useClearSearchParams,
   useFilterUpdate,
   usePage,
   useSearchParam,
@@ -26,18 +25,6 @@ describe("query-string hooks", () => {
     expect(result.current.params.get("status")).toBe("closed");
     act(() => result.current.value[1](""));
     expect(result.current.params.has("status")).toBe(false);
-  });
-
-  it("clears two parameters in one update and keeps the others", () => {
-    const names = ["status", "priority"];
-    const { result } = renderHook(() => ({ clear: useClearSearchParams(names), params: useSearchParams()[0] }), {
-      wrapper: wrap("/?status=new&priority=P1&page=3&keep=1"),
-    });
-    act(() => result.current.clear());
-    expect(result.current.params.has("status")).toBe(false);
-    expect(result.current.params.has("priority")).toBe(false);
-    expect(result.current.params.get("page")).toBe("3");
-    expect(result.current.params.get("keep")).toBe("1");
   });
 
   it("sets and removes several values at once", () => {
@@ -100,5 +87,6 @@ describe("paging in the URL", () => {
     });
     act(() => result.current.clear());
     expect([...result.current.params.keys()]).toEqual(["keep"]);
+    expect(result.current.params.get("keep")).toBe("1");
   });
 });

@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import type { DeskFilter } from "@/api/endpoints";
-import type { AssignedGroup, DeskTicket, DeskTicketSummary, Priority, TicketStatus } from "@/api/types";
+import type { AssignedGroup, DeskTicket, DeskTicketPage, DeskTicketSummary, Priority, TicketStatus } from "@/api/types";
 import { Pager } from "@/components/Pager";
 import { AiSummary, DetailHeader, EventList, FieldHeading, PageShell } from "@/components/Shared";
 import { DetailSkeleton, EmptyState, ErrorState, InlineError, NoMatchState, TableSkeleton } from "@/components/States";
@@ -27,6 +27,7 @@ import {
   urgencyLabel,
   verificationLabel,
 } from "@/lib/format";
+import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { cleanSearchText, MAX_SEARCH_CHARS } from "@/lib/search";
 import { useClearFilters, useFilterUpdate, usePage, useSearchParam } from "@/lib/useSearchParam";
 
@@ -52,23 +53,29 @@ interface FilterBarProps {
 }
 
 function FilterBar({ status, priority, group, q, mine, filtered, onChange, onClear }: FilterBarProps) {
+  const [draft, setDraft] = useState(q);
+  const [syncedQ, setSyncedQ] = useState(q);
+  if (q !== syncedQ) {
+    // The address changed from outside (clear filters, back, forward): the field follows it.
+    setSyncedQ(q);
+    setDraft(q);
+  }
   const search = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const text = new FormData(event.currentTarget).get("q");
-    onChange("q", typeof text === "string" ? text : "");
+    onChange("q", draft);
   };
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-4">
+    <div className="mb-3 flex shrink-0 flex-wrap items-center gap-4">
       <form role="search" aria-label="Tìm ticket" className="flex items-center gap-2" onSubmit={search}>
         <Input
-          key={q}
           name="q"
           type="search"
           aria-label="Tìm theo mã hoặc tiêu đề"
           placeholder="Tìm theo mã hoặc tiêu đề"
           className="w-64"
           maxLength={MAX_SEARCH_CHARS}
-          defaultValue={q}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
         />
         <Button type="submit" variant="outline">
           Tìm
@@ -140,14 +147,17 @@ export function DeskQueuePage() {
     limit: PAGE_SIZE,
     offset,
   };
-  const queue = useQuery({ queryKey: ["desk", "queue", filter], queryFn: () => api.deskQueue(filter), refetchInterval: 20_000 });
+  const queue = useQuery({ queryKey: ["desk", "queue", filter], queryFn: () => api.deskQueue(filter),
+    placeholderData: keepRowsOfSameList<DeskTicketPage>(filter),
+    refetchInterval: 20_000,
+  });
   const filtered = Boolean(status || priority || group || q || mine);
   const total = queue.data?.total ?? 0;
   const items = queue.data?.items ?? [];
   const hasNothingYet = queue.isSuccess && total === 0 && !filtered;
 
   return (
-    <PageShell title="Hàng đợi IT" wide>
+    <PageShell title="Hàng đợi IT" wide fill>
       {!hasNothingYet && (
         <FilterBar
           status={status}
@@ -169,15 +179,15 @@ export function DeskQueuePage() {
           <EmptyState title="Hàng đợi trống." hint="Chưa có ticket nào cần xử lý." />
         )
       )}
-      {items.length > 0 && <QueueTable items={items} />}
-      {queue.isSuccess && <Pager page={page} pageSize={PAGE_SIZE} total={total} onPageChange={goToPage} />}
+      {items.length > 0 && <QueueTable items={items} busy={queue.isPlaceholderData} />}
+      {queue.isSuccess && <Pager page={page} pageSize={PAGE_SIZE} total={total} onPageChange={goToPage} loading={queue.isPlaceholderData} />}
     </PageShell>
   );
 }
 
-function QueueTable({ items }: { items: readonly DeskTicketSummary[] }) {
+function QueueTable({ items, busy }: { items: readonly DeskTicketSummary[]; busy: boolean }) {
   return (
-    <Table label="Danh sách ticket trong hàng đợi">
+    <Table label="Danh sách ticket trong hàng đợi" busy={busy}>
       <thead>
         <tr>
           <TableHead>Mã</TableHead>

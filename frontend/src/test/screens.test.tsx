@@ -68,6 +68,20 @@ describe("narrow screens", () => {
     expect(screen.queryByRole("button", { name: /thanh điều hướng/ })).toBeNull();
   });
 
+  it("subtracts the bottom bar from the height a list page may use, and only on narrow screens", async () => {
+    stubNarrowScreen();
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]) });
+    const narrow = renderApp("/tickets");
+    await screen.findByRole("link", { name: "Phê duyệt" });
+    expect(narrow.container.querySelector("[data-bottom-nav]")).not.toBeNull();
+    narrow.unmount();
+    vi.unstubAllGlobals();
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]) });
+    const wide = renderApp("/tickets");
+    await screen.findByRole("link", { name: "Phê duyệt" });
+    expect(wide.container.querySelector("[data-bottom-nav]")).toBeNull();
+  });
+
   it("shows my tickets as cards instead of a table", async () => {
     stubNarrowScreen();
     mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([deskSummary()]) });
@@ -323,15 +337,16 @@ describe("approval decision", () => {
     await user.click(await screen.findByRole("button", { name: "Từ chối yêu cầu" }));
     const note = screen.getByLabelText(/Ghi chú quyết định/);
     expect(note).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("alert")).toHaveTextContent("lý do từ chối");
+    expect(screen.getByRole("alert")).toHaveTextContent("Hãy nhập lý do từ chối.");
     expect(note).toHaveFocus();
     expect(backend.calls.some((call) => call.method === "POST")).toBe(false);
 
-    await user.type(note, "Không đủ thẩm quyền");
+    await user.type(note, "  Không đủ thẩm quyền ");
     await user.click(screen.getByRole("button", { name: "Từ chối yêu cầu" }));
     expect(await screen.findByText(/Đã ghi quyết định/)).toHaveTextContent(
       "Đã ghi quyết định: Đã từ chối. Ticket INC-000123 ở trạng thái bị từ chối.",
     );
+    expect(backend.calls.find((call) => call.method === "POST")?.body).toEqual({ approve: false, note: "Không đủ thẩm quyền" });
   });
 
   it("approves without a reason and puts reject on the left, approve on the right", async () => {
@@ -349,6 +364,7 @@ describe("approval decision", () => {
     expect(reject).toHaveClass("bg-destructive");
     await user.click(approve);
     await waitFor(() => expect(backend.calls.filter((call) => call.method === "POST")).toHaveLength(1));
+    expect(backend.calls.find((call) => call.method === "POST")?.body).toEqual({ approve: true });
   });
 
   it("labels the requester's verification in plain words and shows no raw detail keys", async () => {

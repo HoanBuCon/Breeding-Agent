@@ -3,6 +3,7 @@ import { useState, type KeyboardEvent } from "react";
 import { useParams } from "react-router-dom";
 import { api, type ApprovalsFilter } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
+import type { ApprovalList } from "@/api/types";
 import { Pager } from "@/components/Pager";
 import { AiSummary, DetailHeader, FieldHeading, PageShell } from "@/components/Shared";
 import { DetailSkeleton, EmptyState, ErrorState, InlineError, TableSkeleton } from "@/components/States";
@@ -16,6 +17,7 @@ import {
   approvalActionLabel,
   approvalDetailLabel,
   approvalStatusLabel,
+  decisionNoteText,
   errorFieldText,
   formatDateTime,
   PROCESSED_APPROVAL_STATUSES,
@@ -23,10 +25,11 @@ import {
   verificationLabel,
 } from "@/lib/format";
 import { ME_KEY } from "@/features/auth/session";
+import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { useFilterUpdate, usePage, useSearchParam } from "@/lib/useSearchParam";
 
-const BACK_TO_LIST = { to: "/approvals", label: "Về danh sách chờ duyệt" };
-const REJECT_NEEDS_REASON = "Hãy nhập lý do từ chối để người yêu cầu biết cần làm gì tiếp.";
+const BACK_TO_LIST = { to: "/approvals", label: "Về danh sách phê duyệt" };
+const REJECT_NEEDS_REASON = "Hãy nhập lý do từ chối.";
 const REJECTION_REASON_ERROR = "invalid_rejection_reason";
 const PAGE_SIZE = 25;
 
@@ -49,7 +52,7 @@ function ApprovalTabs({ active, onChange }: { active: TabId; onChange: (tab: Tab
     document.getElementById(`approvals-tab-${next.id}`)?.focus();
   };
   return (
-    <div role="tablist" aria-label="Trạng thái yêu cầu" className="mb-3 flex gap-1 border-b border-border">
+    <div role="tablist" aria-label="Trạng thái yêu cầu" className="mb-3 flex shrink-0 gap-1 border-b border-border">
       {TABS.map((tab, index) => {
         const selected = tab.id === active;
         return (
@@ -63,8 +66,8 @@ function ApprovalTabs({ active, onChange }: { active: TabId; onChange: (tab: Tab
             tabIndex={selected ? 0 : -1}
             className={
               selected
-                ? "-mb-px border-b-2 border-primary px-3 py-2 font-medium text-foreground"
-                : "-mb-px border-b-2 border-transparent px-3 py-2 text-muted-foreground hover:text-foreground"
+                ? "-mb-px border-b-2 border-primary px-3 py-2 font-medium text-foreground pointer-coarse:min-h-11"
+                : "-mb-px border-b-2 border-transparent px-3 py-2 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
             }
             onClick={() => onChange(tab.id)}
             onKeyDown={(event) => move(event, index)}
@@ -83,18 +86,21 @@ export function ApprovalsPage() {
   const { page, offset, goToPage } = usePage(PAGE_SIZE);
   const changeFilter = useFilterUpdate();
   const filter: ApprovalsFilter = { status: tab.status, limit: PAGE_SIZE, offset };
-  const approvals = useQuery({ queryKey: ["approvals", "list", filter], queryFn: () => api.approvals(filter), refetchInterval: 30_000 });
+  const approvals = useQuery({ queryKey: ["approvals", "list", filter], queryFn: () => api.approvals(filter),
+    placeholderData: keepRowsOfSameList<ApprovalList>(filter),
+    refetchInterval: 30_000,
+  });
   const total = approvals.data?.total ?? 0;
   const items = approvals.data?.items ?? [];
   return (
-    <PageShell title="Yêu cầu phê duyệt" wide>
+    <PageShell title="Yêu cầu phê duyệt" wide fill>
       <ApprovalTabs active={tab.id} onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id })} />
-      <div role="tabpanel" id="approvals-panel" aria-labelledby={`approvals-tab-${tab.id}`}>
+      <div role="tabpanel" id="approvals-panel" className="flex min-h-0 flex-1 flex-col" aria-labelledby={`approvals-tab-${tab.id}`}>
         {approvals.isPending && <TableSkeleton columns={7} />}
         {approvals.isError && <ErrorState error={approvals.error} onRetry={() => void approvals.refetch()} backTo={BACK_TO_LIST} />}
         {approvals.isSuccess && total === 0 && <EmptyState title={tab.empty} hint={tab.hint} />}
         {items.length > 0 && (
-          <Table label={`Danh sách yêu cầu: ${tab.label.toLowerCase()}`}>
+          <Table label={`Danh sách yêu cầu: ${tab.label.toLowerCase()}`} busy={approvals.isPlaceholderData}>
             <thead>
               <tr>
                 <TableHead>Mã</TableHead>
@@ -129,7 +135,7 @@ export function ApprovalsPage() {
             </tbody>
           </Table>
         )}
-        {approvals.isSuccess && <Pager page={page} pageSize={PAGE_SIZE} total={total} onPageChange={goToPage} />}
+        {approvals.isSuccess && <Pager page={page} pageSize={PAGE_SIZE} total={total} onPageChange={goToPage} loading={approvals.isPlaceholderData} />}
       </div>
     </PageShell>
   );
@@ -210,7 +216,7 @@ export function ApprovalPage() {
                 <AiSummary text={approval.ticket_summary} label={approval.ticket_summary_label} unlessSameAs={approval.ticket_description} />
                 {approval.decision_note && (
                   <p>
-                    <span className="text-muted-foreground">Ghi chú quyết định:</span> {approval.decision_note}
+                    <span className="text-muted-foreground">Ghi chú quyết định:</span> {decisionNoteText(approval.decision_note)}
                   </p>
                 )}
               </CardContent>

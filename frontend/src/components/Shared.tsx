@@ -7,14 +7,16 @@ import { cn } from "@/lib/utils";
 interface PageShellProps {
   title?: string;
   wide?: boolean;
+  /** A list page: exactly the height below the header, so the table scrolls inside and the pager stays on screen. */
+  fill?: boolean;
   children: ReactNode;
 }
 
 /** A page without a title renders its own h1, as a detail page does in its summary header. */
-export function PageShell({ title, wide, children }: PageShellProps) {
+export function PageShell({ title, wide, fill, children }: PageShellProps) {
   return (
-    <div className={cn("mx-auto p-4", !wide && "max-w-7xl")}>
-      {title && <h1 className="mb-4 text-2xl font-semibold">{title}</h1>}
+    <div className={cn("mx-auto p-4", !wide && "max-w-7xl", fill && "flex h-(--page-height) flex-col")}>
+      {title && <h1 className="mb-4 shrink-0 text-2xl font-semibold">{title}</h1>}
       {children}
     </div>
   );

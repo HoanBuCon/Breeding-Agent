@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api, type MyTicketsFilter } from "@/api/endpoints";
-import type { TicketStatus, TicketSummary } from "@/api/types";
+import type { TicketPage, TicketStatus, TicketSummary } from "@/api/types";
 import { AiSummary, DetailHeader, EventList, FieldHeading, PageShell } from "@/components/Shared";
 import { Pager } from "@/components/Pager";
 import { DetailSkeleton, EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
 import { RowLink, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { categoryText, formatDateTime, groupLabel, STATUSES, statusLabel, verificationLabel } from "@/lib/format";
+import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useClearFilters, useFilterUpdate, usePage, useSearchParam } from "@/lib/useSearchParam";
 
@@ -18,9 +19,9 @@ const BACK_TO_LIST = { to: "/tickets", label: "Về danh sách ticket" };
 const PAGE_SIZE = 25;
 const FILTER_PARAMS = ["status"];
 
-function TicketTable({ tickets }: { tickets: readonly TicketSummary[] }) {
+function TicketTable({ tickets, busy }: { tickets: readonly TicketSummary[]; busy: boolean }) {
   return (
-    <Table label="Danh sách ticket của tôi">
+    <Table label="Danh sách ticket của tôi" busy={busy}>
       <thead>
         <tr>
           <TableHead>Mã</TableHead>
@@ -56,7 +57,7 @@ function TicketTable({ tickets }: { tickets: readonly TicketSummary[] }) {
 
 function TicketCards({ tickets }: { tickets: readonly TicketSummary[] }) {
   return (
-    <ul className="flex flex-col gap-3">
+    <ul className="relative flex min-h-0 flex-col gap-3 overflow-y-auto">
       {tickets.map((ticket) => (
         <li key={ticket.number}>
           <Link to={`/tickets/${ticket.number}`} className="flex flex-col gap-2 rounded-md border border-border bg-card p-3">
@@ -82,14 +83,16 @@ export function MyTicketsPage() {
   const clearFilters = useClearFilters(FILTER_PARAMS);
   const narrow = useMediaQuery(NARROW_QUERY);
   const filter: MyTicketsFilter = { status: (status || undefined) as TicketStatus | undefined, limit: PAGE_SIZE, offset };
-  const tickets = useQuery({ queryKey: ["tickets", "mine", filter], queryFn: () => api.myTickets(filter) });
+  const tickets = useQuery({ queryKey: ["tickets", "mine", filter], queryFn: () => api.myTickets(filter),
+    placeholderData: keepRowsOfSameList<TicketPage>(filter),
+  });
   const total = tickets.data?.total ?? 0;
   const items = tickets.data?.items ?? [];
   const hasNothingYet = tickets.isSuccess && total === 0 && !status;
   return (
-    <PageShell title="Ticket của tôi">
+    <PageShell title="Ticket của tôi" fill>
       {!hasNothingYet && (
-        <label className="mb-3 flex items-center gap-2">
+        <label className="mb-3 flex shrink-0 items-center gap-2">
           Trạng thái
           <Select className="w-52" value={status} onChange={(e) => changeFilter({ status: e.target.value })}>
             <option value="">Tất cả</option>
@@ -117,8 +120,8 @@ export function MyTicketsPage() {
             }
           />
         ))}
-      {items.length > 0 && (narrow ? <TicketCards tickets={items} /> : <TicketTable tickets={items} />)}
-      {tickets.isSuccess && <Pager page={page} pageSize={PAGE_SIZE} total={total} onPageChange={goToPage} />}
+      {items.length > 0 && (narrow ? <TicketCards tickets={items} /> : <TicketTable tickets={items} busy={tickets.isPlaceholderData} />)}
+      {tickets.isSuccess && <Pager page={page} pageSize={PAGE_SIZE} total={total} onPageChange={goToPage} loading={tickets.isPlaceholderData} />}
     </PageShell>
   );
 }

@@ -29,11 +29,6 @@ export function useSearchParam(name: string): [string, (value: string) => void] 
   return [params.get(name) ?? "", set];
 }
 
-export function useClearSearchParams(names: readonly string[]): () => void {
-  const update = useUpdateSearchParams();
-  return useCallback(() => update(Object.fromEntries(names.map((name) => [name, ""]))), [names, update]);
-}
-
 const PAGE_PARAM = "page";
 /** The server refuses a larger `offset` (HO-013). */
 export const MAX_PAGE_OFFSET = 1_000_000;

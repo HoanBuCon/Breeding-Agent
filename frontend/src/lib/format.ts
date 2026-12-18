@@ -120,6 +120,11 @@ export const APPROVAL_ACTION_LABEL: Record<ApprovalActionType, string> = {
   fulfil_catalog_item: "Cấp phát hạng mục từ danh mục",
 };
 
+/** Notes the system writes itself (ERD 2.4); any other note is what an approver typed. */
+const SYSTEM_DECISION_NOTE_LABEL: LabelTable = {
+  withdrawn_by_requester: "Người yêu cầu đã rút yêu cầu",
+};
+
 const APPROVAL_DETAIL_LABEL: LabelTable = {
   resource_code: "Mã tài nguyên",
   resource_name: "Tài nguyên",
@@ -162,6 +167,7 @@ export const groupLabel = (value: string | null | undefined) => labelFrom(GROUP_
 export const approvalStatusLabel = (value: string | null | undefined) => labelFrom(APPROVAL_STATUS_LABEL, value);
 export const priorityLabel = (value: string | null | undefined) => labelFrom(PRIORITY_LABEL, value);
 export const approvalActionLabel = (value: string | null | undefined) => labelFrom(APPROVAL_ACTION_LABEL, value);
+export const decisionNoteText = (note: string) => labelFrom(SYSTEM_DECISION_NOTE_LABEL, note, note);
 export const approvalDetailLabel = (key: string) => labelFrom(APPROVAL_DETAIL_LABEL, key, DETAIL_FALLBACK_LABEL);
 export const eventLabel = (type: string) => labelFrom(EVENT_LABEL, type, OTHER_EVENT_LABEL);
 

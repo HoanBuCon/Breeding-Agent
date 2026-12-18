@@ -51,7 +51,7 @@
   - **Không làm (theo yêu cầu):** `Button asChild` bỏ qua `disabled` và `loading` (hiện không có nút `asChild` nào dùng hai prop này); không nâng `vitest-axe`.
 - **Vòng review 1 (2026-12-18)**: sửa 20 mục. Chỗ giữ nguyên hoặc làm khác yêu cầu:
   - `AiSummary` hiện nhãn do máy chủ trả (`agent_summary_label`, hằng ở backend `AGENT_SUMMARY_LABEL`, FR-AGT-12) chứ không ép nhãn "Tóm tắt do AI tạo, chưa kiểm chứng"; nhãn đó chỉ là chữ dự phòng khi máy chủ không gửi. Muốn đổi chữ thì đổi ở backend.
-  - Từ chối phê duyệt bắt buộc lý do **ở giao diện**; API vẫn chấp nhận `note` rỗng (`DecisionRequest.note` tùy chọn), nên đây là luật phía giao diện (UI_DESIGN §7.3), chưa có ở máy chủ.
+  - Từ chối phê duyệt bắt buộc lý do ở giao diện, và từ HO-013 máy chủ cũng bắt buộc (422 `invalid_rejection_reason`, hiện ngay dưới ô lý do; xem mục 8).
   - Hội thoại chưa có tin nhắn bị ẩn khỏi danh sách trừ hội thoại đang mở.
   - Sidebar "mất mục đang chọn khi thu gọn": nguyên nhân là `Tooltip asChild` của Radix ghép `className` dạng hàm của `NavLink` thành chuỗi hỏng. Thay `NavLink` bằng `Link` và tính trạng thái bằng đường dẫn hiện tại.
   - Dưới 768 px dùng `useMediaQuery` (chọn một bố cục để render, không render cả hai), nên jsdom (không có `matchMedia`) luôn là bố cục rộng.
@@ -85,17 +85,17 @@ npm run typecheck && npm run lint && npm test && npm run build && npm audit
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 Những mục của UI_DESIGN chưa đạt:
 - §3.2 cột "chart-*": chưa khai báo.
-- §6: ô tìm kiếm ticket trên header (cổng IT) chưa có, vì backend chưa có tìm kiếm; nút quay lại **giữ bộ lọc** trước đó chưa có (breadcrumb dẫn về danh sách không kèm tham số); hai cột danh sách-chi tiết ở ≥ 1366 px chưa làm; chi tiết ticket chưa có "header tóm tắt" dính đủ mọi trường (mã, SLA, người xử lý, hành động chính) và dòng thời gian vẫn là danh sách thô.
+- §6: ô tìm kiếm ticket nằm trong thanh lọc của trang cổng IT (backend đã có `q`), chưa đặt ở header; nút quay lại **giữ bộ lọc** trước đó chưa có (breadcrumb dẫn về danh sách không kèm tham số); hai cột danh sách-chi tiết ở ≥ 1366 px chưa làm; chi tiết ticket chưa có "header tóm tắt" dính đủ mọi trường (mã, SLA, người xử lý, hành động chính) và dòng thời gian vẫn là danh sách thô.
 - §7.2: chưa có sắp xếp ba trạng thái và `aria-sort`; chip bộ lọc đang áp dụng; chọn số dòng/trang (đang cố định 25); chọn nhiều hàng; menu "⋯" theo hàng; cột Danh mục, Người yêu cầu và "SLA còn lại" (đang hiện hạn xử lý, không đếm ngược); mặc định lọc "chưa đóng" và sắp theo SLA. Chữ ô 13 px đã có qua density.
-- §7.3: kiểm tra khi rời trường và lỗi ngay dưới trường (`aria-invalid`, `aria-describedby`), đánh dấu "(tùy chọn)" thống nhất, hộp thoại xác nhận cho từ chối phê duyệt (lý do bắt buộc đã có ở giao diện, chưa có hộp thoại), cảnh báo rời trang: chưa làm (các form giữ cấu trúc cũ).
+- §7.3: kiểm tra khi rời trường và lỗi ngay dưới trường (`aria-invalid`, `aria-describedby`), đánh dấu "(tùy chọn)" thống nhất, hộp thoại xác nhận cho từ chối phê duyệt (lý do bắt buộc đã có ở giao diện và máy chủ, chưa có hộp thoại), cảnh báo rời trang: chưa làm (các form giữ cấu trúc cũ).
 - §7.5: toast, banner hệ thống, vùng `aria-live` riêng: chưa có.
-- §7.7: tự cuộn có điều kiện (≤ 80 px) và nút "Tin mới", nhãn bước lấy từ SSE đã có nhưng còn chữ mặc định "Trợ lý đang xử lý...", nút "Dừng", thông điệp riêng từng loại lỗi chat, giữ chiều cao bong bóng khi stream, trích dẫn có tooltip tên tài liệu: chưa làm. Đã có `role="log"` và `aria-live`.
+- §7.7: tự cuộn có điều kiện (≤ 80 px) và nút "Tin mới", nhãn bước lấy từ SSE đã có nhưng còn chữ mặc định "Trợ lý đang xử lý...", nút "Dừng", thông điệp riêng từng loại lỗi chat, giữ chiều cao bong bóng khi stream: chưa làm. Đã có `role="log"` và `aria-live`.
 - §8: dropdown và tooltip dùng hoạt ảnh mặc định của Radix (chỉ khi có lớp CSS; hiện chưa khai báo nên không có chuyển động); `prefers-reduced-motion` đã tắt chuyển động chung.
 - §9: vùng bấm 24x24 px ở mọi nơi chưa kiểm hết (liên kết văn bản trong bảng có thể thấp hơn).
 - §10 mục 10 (thẻ lồng thẻ) và các mục "kiểm khi review" không tự động.
-- §11: ảnh chụp mới có sáng/tối và 375 px cho chat và ticket của tôi; chưa chụp đủ ma trận (rỗng, tải, lỗi, chuỗi dài) cho mọi màn hình; chưa có review riêng bằng agent ngữ cảnh mới; CI cho frontend chưa có (vẫn là nợ của HO-010).
+- §11: ảnh chụp mới có sáng/tối và 375 px cho chat và ticket của tôi; chưa chụp đủ ma trận (rỗng, tải, lỗi, chuỗi dài) cho mọi màn hình; chưa có review riêng bằng agent ngữ cảnh mới.
 - Bundle 609 kB (gzip 191 kB), chưa tách chunk.
-- Mặc định đang chờ chủ dự án quyết (PROGRESS): font Inter, màu chủ đạo `#1F4FD8`.
+- Lý do từ chối phê duyệt **không** được máy chủ gửi cho người yêu cầu (đã kiểm payload sự kiện), nên giao diện chỉ yêu cầu nhập lý do cho người duyệt và lịch sử, không hứa người xin sẽ đọc được.
 
 ## 6. Điểm cần chú ý cho người làm tiếp
 - Màu chỉ đi qua token; thêm token phải thêm vào cả `:root` và `.dark` (test so khớp tên) và vào cặp cần kiểm của `tokens.test.ts`.
@@ -110,10 +110,9 @@ Những mục của UI_DESIGN chưa đạt:
 2. PR làm chi tiết ticket theo §6 (header tóm tắt, dòng thời gian) và form theo §7.3 cùng hộp thoại xác nhận (cài `@radix-ui/react-dialog` lúc đó).
 3. Sắp xếp, chip bộ lọc, phân trang có chọn cỡ trang cho bảng (§7.2); quay lại giữ bộ lọc.
 4. Chat §7.7: tự cuộn có điều kiện, nút Dừng, lỗi theo loại.
-5. CI cho frontend.
 
 ## 8. Tích hợp API của HO-013 (2026-12-18)
-Đã gộp `origin/develop` vào nhánh này; `openapi.json` và `schema.d.ts` khớp backend (sinh bằng `npm run api:sync`, không sửa tay). Phần tích hợp dưới đây **đã có test tự động, chưa chạy thật trên trình duyệt**, chưa chụp lại ảnh sáng/tối cho các màn đã đổi, chưa review độc lập.
+Đã gộp `origin/develop` vào nhánh này; `openapi.json` và `schema.d.ts` khớp backend (sinh bằng `npm run api:sync`, không sửa tay). Phần tích hợp dưới đây đã có test tự động, đã được tech-lead đọc hết và chạy thật trên trình duyệt với backend (xem "Vòng sửa sau review" ở cuối mục); chưa lưu lại bộ ảnh sáng/tối.
 
 **Đã làm**
 | Hạng mục | File chính | Ghi chú |
@@ -152,9 +151,17 @@ Những mục của UI_DESIGN chưa đạt:
 
 Các phép thử đầu **không** bắt được: `mine` nhận mọi giá trị khác rỗng (test chỉ dùng `mine=1`; đã thêm test `mine=0`, `true`, `yes`) và làm sạch `q` lúc submit (dư, vì `q` được làm sạch lúc đọc từ URL; đã bỏ phần dư, giữ phép thử "submit luôn gửi `q` rỗng"). Hai phép thử dùng tên chưa nhập (`APPROVAL_STATUSES` chưa import, `setStatus`) lúc đầu đỏ vì lỗi biên dịch chứ không vì hành vi; đã viết lại bằng mã hợp lệ.
 
-**Số liệu (2026-12-18, trong `frontend/`)**: `npm run typecheck` sạch; `npm run lint` sạch (eslint và `check-ui-rules`); `npm test`: 24 file, 583 test, đều qua; `npm run build` thành công (vẫn cảnh báo bundle > 500 kB); `npm audit`: 0 lỗ hổng.
+**Số liệu (2026-12-18, trong `frontend/`)**: `npm run typecheck` sạch; `npm run lint` sạch (eslint và `check-ui-rules`); `npm test`: 25 file, 607 test, đều qua; `npm run build` thành công (vẫn cảnh báo bundle > 500 kB); `npm audit`: 0 lỗ hổng.
 
 **Chưa làm hoặc chưa kiểm chứng**
-- Chưa chạy trên trình duyệt thật với backend; chưa chụp lại ảnh sáng/tối cho ticket của tôi, phê duyệt, cổng IT và khối "Nguồn". jsdom không tính màu, nên màu của tab, badge phê duyệt mới chỉ được bảo đảm bằng token.
-- Chưa review độc lập phần tích hợp này.
+- Chưa lưu lại bộ ảnh sáng/tối cho ticket của tôi, phê duyệt, cổng IT và khối "Nguồn" (đã xem trực tiếp, không đủ ma trận §11). jsdom không tính màu, nên màu của tab, badge phê duyệt mới chỉ được bảo đảm bằng token.
 - Nút "Mở lại", phân trang lịch sử tin nhắn, danh sách nhân viên IT để giao việc, N+1 ở `describe` của danh sách phê duyệt vẫn là việc tiếp theo.
+
+**Vòng sửa sau review chạy thật (2026-12-18)**
+- Ô tìm của cổng IT là ô điều khiển có state cục bộ, đồng bộ lại khi `q` trên địa chỉ đổi từ ngoài; không còn `key={q}` nên focus ở lại ô sau Enter.
+- `lib/pagedQuery.ts` (`keepRowsOfSameList`) dùng cho cả ba danh sách: đổi `offset` giữ hàng cũ đến khi trang mới về, đổi bộ lọc hoặc tab thì không. Trong lúc chờ, bảng có `aria-busy`, Pager hiện "Đang tải..." thay khoảng "x–y", nút vẫn còn nên focus không rơi về `body`. Hai nút của Pager dùng `aria-disabled` (và không gọi `onPageChange` ở biên) thay vì `disabled`, nên nút "Trang sau" vừa bấm vẫn giữ focus khi tới trang cuối; `Button` có kiểu `aria-disabled:` tương đương `disabled:`.
+- Chiều cao danh sách: `PageShell fill` cao đúng `--page-height` (`100dvh` trừ header và breadcrumb, trừ thanh dưới khi `data-bottom-nav`); vùng bảng co lại trong đó (`min-h-40`), Pager nằm dưới và không cần cuộn trang. Breadcrumb cao cố định `--breadcrumb-height` (2,5 rem). Các danh sách thẻ ở màn hẹp cuộn trong khung. Đo trên trình duyệt ở 1440x900 và 375x812: trang không cuộn, Pager nằm trong màn hình. Lần đo đầu lộ một lỗi mà test không thấy: chữ `sr-only` (`position: absolute`) trong hàng thoát khỏi vùng cuộn và kéo dài cả trang, nên vùng cuộn phải có `relative`.
+- Ghi chú quyết định do hệ thống ghi (`withdrawn_by_requester`) hiện "Người yêu cầu đã rút yêu cầu"; ghi chú người duyệt nhập giữ nguyên văn. Tab phê duyệt có `pointer-coarse:min-h-11`. Xóa `useClearSearchParams` (chỉ còn `useClearFilters`). Chuỗi báo thiếu lý do là "Hãy nhập lý do từ chối."
+- Tech-lead thử làm sai code thêm 8 lần: 7 lần đỏ, 1 lần xanh (gửi ghi chú chưa cắt khoảng trắng, hoặc chuỗi rỗng khi phê duyệt); đã thêm phép kiểm nội dung gửi đi trong `screens.test.tsx`.
+- **Đã chạy thật** (dữ liệu giả, không gọi LLM): phân trang ba danh sách, hai tab phê duyệt, từ chối thiếu và có lý do, tìm tiếng Việt, "Của tôi", xóa bộ lọc, trích dẫn có và không có quyền xem, thẻ kết quả phê duyệt, focus sau khi tìm và chuyển trang. **Chưa chạy**: hội thoại với LLM thật trên giao diện này.
+- Ở 375 px nút "Trang sau" xuống dòng thứ hai (vẫn bấm được, cao 44 px).

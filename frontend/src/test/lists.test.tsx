@@ -353,3 +353,206 @@ describe("IT queue: search, mine and pages", () => {
     expect(screen.getAllByRole("navigation", { name: "Phân trang" })).toHaveLength(1);
   });
 });
+
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => (open = resolve));
+  return { opened, open };
+}
+
+describe("a list keeps focus and rows while the next page loads", () => {
+  const lists = [
+    {
+      name: "my tickets",
+      path: "/tickets",
+      api: "GET /api/tickets",
+      user: employee,
+      page: (items: unknown[], total: number) => ticketPage(items, total),
+      row: (n: number) => deskSummary({ number: `INC-0001${n}0`, subject: `Ticket số ${n}` }),
+      region: "Danh sách ticket của tôi",
+    },
+    {
+      name: "approvals",
+      path: "/approvals",
+      api: "GET /api/approvals",
+      user: employee,
+      page: (items: unknown[], total: number) => approvalPage(items, total),
+      row: (n: number) => ({ ...approvalSummary, approval_number: `APR-0001${n}0`, ticket_subject: `Ticket số ${n}` }),
+      region: "Danh sách yêu cầu: chờ duyệt",
+    },
+    {
+      name: "IT queue",
+      path: "/desk",
+      api: "GET /api/desk/tickets",
+      user: staff,
+      page: (items: unknown[], total: number) => ({ items, total }),
+      row: (n: number) => deskSummary({ number: `INC-0001${n}0`, subject: `Ticket số ${n}` }),
+      region: "Danh sách ticket trong hàng đợi",
+    },
+  ];
+
+  it.each(lists)("$name: the pager button keeps focus, the old rows stay, and the range waits for the new page", async (list) => {
+    const second = gate();
+    mockBackend({
+      "GET /api/auth/me": () => list.user,
+      [list.api]: async ({ url }) => {
+        if (url.searchParams.get("offset") === "25") {
+          await second.opened;
+          return list.page([list.row(2)], 50);
+        }
+        return list.page([list.row(1)], 50);
+      },
+    });
+    const user = userEvent.setup();
+    renderApp(list.path);
+    await screen.findByText("Ticket số 1");
+    const next = screen.getByRole("button", { name: "Trang sau" });
+    await user.click(next);
+    expect(screen.getByText("Đang tải...")).toBeInTheDocument();
+    expect(screen.queryByText(/trong tổng/)).toBeNull();
+    expect(screen.getByText("Ticket số 1")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: list.region })).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("button", { name: "Trang sau" })).toBe(next);
+    expect(document.activeElement).toBe(next);
+
+    second.open();
+    expect(await screen.findByText("Ticket số 2")).toBeInTheDocument();
+    expect(screen.queryByText("Ticket số 1")).toBeNull();
+    expect(screen.getByText("26–50 trong tổng 50")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: list.region })).not.toHaveAttribute("aria-busy");
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    expect(document.activeElement).toBe(next);
+  });
+
+  it.each([
+    {
+      name: "my tickets",
+      path: "/tickets",
+      api: "GET /api/tickets",
+      user: employee,
+      page: (items: unknown[]) => ticketPage(items, 40),
+      oldRow: deskSummary({ subject: "Dòng của bộ lọc cũ" }),
+      change: (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(screen.getByLabelText("Trạng thái"), "closed"),
+      filtered: (url: URL) => url.searchParams.has("status"),
+    },
+    {
+      name: "IT queue, priority",
+      path: "/desk",
+      api: "GET /api/desk/tickets",
+      user: staff,
+      page: (items: unknown[]) => ({ items, total: 40 }),
+      oldRow: deskSummary({ subject: "Dòng của bộ lọc cũ" }),
+      change: (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(screen.getByLabelText("Ưu tiên"), "P1"),
+      filtered: (url: URL) => url.searchParams.has("priority"),
+    },
+    {
+      name: "IT queue, mine",
+      path: "/desk",
+      api: "GET /api/desk/tickets",
+      user: staff,
+      page: (items: unknown[]) => ({ items, total: 40 }),
+      oldRow: deskSummary({ subject: "Dòng của bộ lọc cũ" }),
+      change: (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("checkbox", { name: "Của tôi" })),
+      filtered: (url: URL) => url.searchParams.has("mine"),
+    },
+    {
+      name: "approvals, tab",
+      path: "/approvals",
+      api: "GET /api/approvals",
+      user: employee,
+      page: (items: unknown[]) => approvalPage(items, 40),
+      oldRow: { ...approvalSummary, ticket_subject: "Dòng của bộ lọc cũ" },
+      change: (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("tab", { name: "Đã xử lý" })),
+      filtered: (url: URL) => !url.searchParams.getAll("status").includes("pending"),
+    },
+  ])("$name: changing the filter never shows the rows of the old filter", async (list) => {
+    const filtered = gate();
+    mockBackend({
+      "GET /api/auth/me": () => list.user,
+      [list.api]: async ({ url }) => {
+        if (list.filtered(url)) {
+          await filtered.opened;
+          return list.page([]);
+        }
+        return list.page([list.oldRow]);
+      },
+    });
+    const user = userEvent.setup();
+    renderApp(list.path);
+    await screen.findByText("Dòng của bộ lọc cũ");
+    await list.change(user);
+    await waitFor(() => expect(screen.queryByText("Dòng của bộ lọc cũ")).toBeNull());
+    expect(screen.queryByText(/trong tổng/)).toBeNull();
+    filtered.open();
+    await waitFor(() => expect(screen.queryByRole("status", { name: /Đang tải/ })).toBeNull());
+  });
+});
+
+describe("the search field", () => {
+  const queries = recordQueries(() => ({ items: [deskSummary()], total: 1 }));
+  const backend = () => mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": queries.handler });
+
+  it("keeps focus and what was typed after Enter", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderApp("/desk");
+    await screen.findByText("Không vào được VPN từ nhà");
+    const field = screen.getByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" });
+    await user.type(field, "vpn{Enter}");
+    await waitFor(() => expect(queries.last().searchParams.get("q")).toBe("vpn"));
+    await screen.findByText("Không vào được VPN từ nhà");
+    expect(screen.getByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" })).toBe(field);
+    expect(document.activeElement).toBe(field);
+    expect(field).toHaveValue("vpn");
+  });
+
+  it("follows the address when the search is cleared from outside the field", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderApp("/desk?q=vpn");
+    const field = await screen.findByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" });
+    expect(field).toHaveValue("vpn");
+    await user.type(field, " lỗi");
+    await user.click(screen.getByRole("button", { name: "Xóa bộ lọc" }));
+    expect(field).toHaveValue("");
+    expect(screen.getByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" })).toBe(field);
+  });
+
+  it("keeps text that was typed but not yet submitted while other filters change", async () => {
+    backend();
+    const user = userEvent.setup();
+    renderApp("/desk");
+    const field = await screen.findByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" });
+    await user.type(field, "chưa gửi");
+    await user.selectOptions(screen.getByLabelText("Ưu tiên"), "P1");
+    expect(field).toHaveValue("chưa gửi");
+  });
+});
+
+describe("the note of a decision", () => {
+  it.each([
+    ["withdrawn_by_requester", "Người yêu cầu đã rút yêu cầu"],
+    ["Không đủ thẩm quyền", "Không đủ thẩm quyền"],
+    ["WITHDRAWN_BY_REQUESTER", "WITHDRAWN_BY_REQUESTER"],
+  ])("shows %j as %j", async (note, shown) => {
+    mockBackend({
+      "GET /api/auth/me": () => employee,
+      "GET /api/approvals/APR-000045": () => ({ ...approvalDetail, status: "expired", decision_note: note }),
+    });
+    renderApp("/approvals/APR-000045");
+    const main = await screen.findByRole("main");
+    await screen.findByText("Ghi chú quyết định:");
+    expect(main).toHaveTextContent(`Ghi chú quyết định: ${shown}`);
+    if (note === "withdrawn_by_requester") expect(main).not.toHaveTextContent("withdrawn_by_requester");
+  });
+});
+
+describe("the scroll area of a table", () => {
+  it("is the containing block of the hidden text in its rows, so that text cannot stretch the page", async () => {
+    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": () => ({ items: [deskSummary()], total: 1 }) });
+    renderApp("/desk");
+    const region = await screen.findByRole("region", { name: "Danh sách ticket trong hàng đợi" });
+    expect(region.querySelector(".sr-only")).not.toBeNull();
+    expect(region).toHaveClass("relative", "overflow-auto");
+  });
+});

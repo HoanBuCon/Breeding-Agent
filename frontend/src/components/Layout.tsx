@@ -35,7 +35,7 @@ function Breadcrumb({ pathname }: { pathname: string }) {
   const crumbs = breadcrumbFor(pathname);
   if (crumbs.length === 0) return null;
   return (
-    <nav aria-label="Đường dẫn" className="border-b border-border bg-card px-4 py-2 text-sm">
+    <nav aria-label="Đường dẫn" className="flex h-(--breadcrumb-height) items-center border-b border-border bg-card px-4 text-sm">
       <ol className="flex flex-wrap items-center gap-2 text-muted-foreground">
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1;
@@ -154,7 +154,7 @@ export function Layout() {
         </header>
         <div className="flex flex-1">
           {showSidebar && <Sidebar collapsed={collapsed} />}
-          <div className="min-w-0 flex-1" data-density={density}>
+          <div className="min-w-0 flex-1" data-density={density} data-bottom-nav={showBottomNav ? "" : undefined}>
             <Breadcrumb pathname={pathname} />
             <main id="main-content" tabIndex={-1} className="outline-none">
               <Outlet />

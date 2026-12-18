@@ -3,14 +3,19 @@ import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "./tooltip";
 
-/** The scroll area is a focusable region so a keyboard user can scroll a wide or long table. */
-export function Table({ className, label, ...props }: HTMLAttributes<HTMLTableElement> & { label: string }) {
+/**
+ * The scroll area is a focusable region so a keyboard user can scroll a wide or long table. It takes
+ * the height its list page leaves (`PageShell fill`) and no more. `relative` keeps the absolutely
+ * positioned `sr-only` text of the rows inside it, or that text stretches the whole page; `busy` marks rows that are about to be replaced.
+ */
+export function Table({ className, label, busy, ...props }: HTMLAttributes<HTMLTableElement> & { label: string; busy?: boolean }) {
   return (
     <div
       role="region"
       aria-label={label}
+      aria-busy={busy || undefined}
       tabIndex={0}
-      className="max-h-[calc(100dvh-14rem)] overflow-auto rounded-md border border-border bg-card"
+      className="relative min-h-40 overflow-auto rounded-md border border-border bg-card"
     >
       <table className={cn("w-full border-collapse text-left", className)} {...props} />
     </div>
