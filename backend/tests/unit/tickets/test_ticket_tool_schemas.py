@@ -127,8 +127,17 @@ def test_escalate_and_list_arguments() -> None:
 @pytest.mark.parametrize(
     "arguments",
     [
-        {"branch": "answer"},
-        {"branch": "guide", "category": "network", "subcategory": "wifi"},
+        {"branch": "answer", "service_code": "SV-13"},
+        {"branch": "account_flow", "service_code": "SV-01"},
+        {
+            "branch": "guide",
+            "ticket_type": "incident",
+            "service_code": "SV-12",
+            "category": "network",
+            "subcategory": "wifi",
+            "impact": "single_degraded",
+            "urgency": "low",
+        },
         {
             "branch": "ticket",
             "ticket_type": "incident",
@@ -138,7 +147,13 @@ def test_escalate_and_list_arguments() -> None:
             "impact": "org",
             "urgency": "high",
         },
-        {"branch": "ticket", "ticket_type": "inquiry", "category": "other", "subcategory": "other"},
+        {
+            "branch": "ticket",
+            "ticket_type": "inquiry",
+            "service_code": "SV-08",
+            "category": "other",
+            "subcategory": "other",
+        },
     ],
 )
 def test_valid_intake_decisions(arguments: dict) -> None:
@@ -148,22 +163,40 @@ def test_valid_intake_decisions(arguments: dict) -> None:
 
 
 @pytest.mark.parametrize(
-    "arguments",
+    ("change", "expected"),
     [
-        {"branch": "nonsense"},
-        {"branch": "ticket"},
-        {"branch": "ticket", "ticket_type": "inquiry", "category": "other"},
-        {"branch": "answer", "category": "network", "subcategory": "password"},
-        {
-            "branch": "ticket",
-            "ticket_type": "incident",
-            "category": "network",
-            "subcategory": "wifi",
-        },
+        ({"branch": "nonsense"}, "branch"),
+        ({"service_code": None}, "service_code"),
+        ({"ticket_type": None}, "ticket_type"),
+        ({"category": None, "subcategory": None}, "ticket_type, category"),
+        ({"subcategory": None}, "subcategory"),
+        ({"subcategory": "password"}, "password"),
+        ({"impact": None}, "impact"),
+        ({"urgency": None}, "urgency"),
     ],
 )
-def test_invalid_intake_decisions_are_refused(arguments: dict) -> None:
-    assert errors_of(RECORD_INTAKE, arguments)
+@pytest.mark.parametrize("branch", ["guide", "ticket"])
+def test_an_incomplete_or_wrong_intake_decision_is_refused(
+    branch: str, change: dict, expected: str
+) -> None:
+    complete = {
+        "branch": branch,
+        "ticket_type": "incident",
+        "service_code": "SV-12",
+        "category": "network",
+        "subcategory": "wifi",
+        "impact": "single_degraded",
+        "urgency": "low",
+    }
+
+    errors = errors_of(RECORD_INTAKE, {**complete, **change})
+
+    assert expected in json.dumps(errors, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("branch", ["answer", "account_flow"])
+def test_an_intake_decision_always_names_the_service(branch: str) -> None:
+    assert "service_code" in json.dumps(errors_of(RECORD_INTAKE, {"branch": branch}))
 
 
 @pytest.mark.parametrize(
