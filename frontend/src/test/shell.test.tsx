@@ -1,21 +1,21 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { deskSummary, deskTicket } from "./fixtures";
+import { deskSummary, deskTicket, ticketPage } from "./fixtures";
 import { apiError, employee, mockBackend, renderApp, staff } from "./harness";
 
 beforeEach(() => window.localStorage.clear());
 
 describe("application frame", () => {
   it("links to the main content before the navigation", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => [] });
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]) });
     renderApp("/tickets");
     expect(await screen.findByRole("link", { name: "Bỏ qua điều hướng" })).toHaveAttribute("href", "#main-content");
     expect(screen.getByRole("main")).toHaveAttribute("id", "main-content");
   });
 
   it("collapses the sidebar to icons, keeps the link names and remembers the choice", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => [] });
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]) });
     const user = userEvent.setup();
     const view = renderApp("/tickets");
     const toggle = await screen.findByRole("button", { name: "Thu gọn thanh điều hướng" });
@@ -38,7 +38,7 @@ describe("application frame", () => {
     mockBackend({
       "GET /api/auth/me": () => staff,
       "GET /api/desk/tickets": () => ({ items: [], total: 0 }),
-      "GET /api/tickets": () => [],
+      "GET /api/tickets": () => ticketPage([]),
     });
     const view = renderApp("/desk");
     await screen.findByText(/Hàng đợi trống/);
@@ -63,7 +63,7 @@ describe("application frame", () => {
   });
 
   it("offers the account menu with a way to sign out", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => [], "POST /api/auth/logout": () => ({}) });
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]), "POST /api/auth/logout": () => ({}) });
     const user = userEvent.setup();
     renderApp("/tickets");
     await user.click(await screen.findByRole("button", { name: /Tài khoản Nhân viên thường/ }));
@@ -77,7 +77,7 @@ describe("while the session is loading", () => {
   it("shows neither a sign-in button nor navigation entries", async () => {
     let release: (value: unknown) => void = () => undefined;
     const answer = new Promise((resolve) => (release = resolve));
-    mockBackend({ "GET /api/auth/me": () => answer.then(() => employee), "GET /api/tickets": () => [] });
+    mockBackend({ "GET /api/auth/me": () => answer.then(() => employee), "GET /api/tickets": () => ticketPage([]) });
     renderApp("/tickets");
     expect(screen.queryByRole("link", { name: "Đăng nhập" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Chat" })).toBeNull();
@@ -89,7 +89,7 @@ describe("while the session is loading", () => {
 describe("a page that crashes while rendering", () => {
   it("shows the error block instead of a blank page", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => [null] });
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([null]) });
     renderApp("/tickets");
     expect(await screen.findByRole("alert")).toHaveTextContent("Đã xảy ra lỗi");
     expect(screen.getByRole("button", { name: "Thử lại" })).toBeInTheDocument();
@@ -124,7 +124,7 @@ describe("list states", () => {
   });
 
   it("offers the chat from an empty ticket list", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => [] });
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]) });
     renderApp("/tickets");
     expect(await screen.findByRole("link", { name: "Mở khung chat" })).toHaveAttribute("href", "/chat");
   });
@@ -153,13 +153,13 @@ describe("list states", () => {
     });
     const user = userEvent.setup();
     renderApp("/desk?page=2");
-    await screen.findByText(/Trang 2 \/ 3/);
+    await screen.findByText("26–50 trong tổng 60");
     expect(offsets).toContain("25");
     await user.click(screen.getByRole("button", { name: "Trang sau" }));
-    await screen.findByText(/Trang 3 \/ 3/);
+    await screen.findByText("51–60 trong tổng 60");
     expect(offsets).toContain("50");
     await user.selectOptions(screen.getByLabelText("Ưu tiên"), "P1");
-    await screen.findByText(/Trang 1 \/ 3/);
+    await screen.findByText("1–25 trong tổng 60");
   });
 
   it("makes the table reachable by keyboard and keeps one link per row that reveals the full title on focus", async () => {

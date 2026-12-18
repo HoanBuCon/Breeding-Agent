@@ -9,15 +9,19 @@ import {
   CircleMinus,
   CircleX,
   Clock,
+  FileX,
+  Hourglass,
+  TimerOff,
+  UserCheck,
   Equal,
   ListChecks,
   Loader,
   ShieldQuestion,
   type LucideIcon,
 } from "lucide-react";
-import type { Priority, TicketStatus } from "@/api/types";
+import type { ApprovalStatus, Priority, TicketStatus } from "@/api/types";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { PRIORITY_LABEL, statusLabel } from "@/lib/format";
+import { approvalStatusLabel, PRIORITY_LABEL, statusLabel } from "@/lib/format";
 
 const BADGE_ICON_CLASS = "size-3.5";
 
@@ -44,6 +48,15 @@ export const PRIORITY_APPEARANCE: Record<Priority, Appearance> = {
   P2: { tone: "warning", icon: ChevronUp },
   P3: { tone: "neutral", icon: Equal },
   P4: { tone: "neutral", icon: ChevronDown },
+};
+
+export const APPROVAL_STATUS_APPEARANCE: Record<ApprovalStatus, Appearance> = {
+  pending: { tone: "warning", icon: Hourglass },
+  approved: { tone: "info", icon: UserCheck },
+  executed: { tone: "success", icon: CircleCheck },
+  rejected: { tone: "danger", icon: CircleX },
+  expired: { tone: "neutral", icon: TimerOff },
+  execution_failed: { tone: "danger", icon: FileX },
 };
 
 export function StatusBadge({ status }: { status: string }) {
@@ -73,6 +86,17 @@ export function SlaBreachedBadge() {
   return (
     <Badge tone="danger" icon={<AlertTriangle className={BADGE_ICON_CLASS} aria-hidden />}>
       Quá hạn
+    </Badge>
+  );
+}
+
+export function ApprovalStatusBadge({ status }: { status: string }) {
+  const appearance = APPROVAL_STATUS_APPEARANCE[status as ApprovalStatus];
+  if (!appearance) return <Badge>{approvalStatusLabel(status)}</Badge>;
+  const Icon = appearance.icon;
+  return (
+    <Badge tone={appearance.tone} icon={<Icon className={BADGE_ICON_CLASS} aria-hidden />}>
+      {approvalStatusLabel(status)}
     </Badge>
   );
 }

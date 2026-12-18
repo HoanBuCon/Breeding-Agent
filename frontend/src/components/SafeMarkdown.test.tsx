@@ -1,12 +1,22 @@
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
-import { keepOnlyAllowed, SafeMarkdown } from "./SafeMarkdown";
+import type { Citation } from "@/api/types";
+import { keepOnlyAllowed, SafeMarkdown, sourceTitle } from "./SafeMarkdown";
 
-function show(text: string) {
+const source = (overrides: Partial<Citation> = {}): Citation => ({
+  ref: "KB-023#2",
+  document_code: "KB-023",
+  ord: 2,
+  document_title: "Chính sách mật khẩu",
+  heading: "Độ dài tối thiểu",
+  ...overrides,
+});
+
+function show(text: string, citations?: readonly Citation[]) {
   return render(
     <MemoryRouter>
-      <SafeMarkdown text={text} />
+      <SafeMarkdown text={text} citations={citations} />
     </MemoryRouter>,
   );
 }
@@ -74,5 +84,57 @@ describe("SafeMarkdown citations", () => {
     const { container } = show("- ý một [KB-1#1]\n- ý hai [không phải nguồn]");
     expect(container.querySelectorAll("li [data-citation]")).toHaveLength(1);
     expect(container.textContent).toContain("[không phải nguồn]");
+  });
+});
+
+describe("sourceTitle", () => {
+  it("joins document and section, and drops the dash when the section has no title", () => {
+    expect(sourceTitle({ ref: "KB-023#2" }, source())).toBe("Chính sách mật khẩu - Độ dài tối thiểu");
+    expect(sourceTitle({ ref: "KB-023#2" }, source({ heading: "" }))).toBe("Chính sách mật khẩu");
+  });
+
+  it("is the code itself for a source the viewer does not know", () => {
+    expect(sourceTitle({ ref: "CS-001#1" }, undefined)).toBe("CS-001#1");
+  });
+});
+
+describe("SafeMarkdown citations the viewer may see", () => {
+  it("names the document and section on the label of a known source, and only the code on an unknown one", () => {
+    const { container } = show("Đủ 12 ký tự [KB-023#2] và đổi định kỳ [CS-001#1].", [source()]);
+    expect(container.querySelector("[data-citation='KB-023#2']")).toHaveAttribute("title", "Chính sách mật khẩu - Độ dài tối thiểu");
+    const unknown = container.querySelector("[data-citation='CS-001#1']");
+    expect(unknown).toHaveAttribute("title", "CS-001#1");
+    expect(unknown).toHaveTextContent("CS-001 · mục 1");
+    expect(container.textContent).not.toContain("Chính sách mật khẩu");
+  });
+
+  it("matches a source by its whole reference, not by the document code", () => {
+    const { container } = show("[KB-023#3]", [source()]);
+    expect(container.querySelector("[data-citation='KB-023#3']")).toHaveAttribute("title", "KB-023#3");
+  });
+
+  it("names the source inside a list item and a bold phrase too", () => {
+    const { container } = show("- ý [KB-023#2]\n\n**đậm [KB-023#2]**", [source()]);
+    for (const label of container.querySelectorAll("[data-citation]")) {
+      expect(label).toHaveAttribute("title", "Chính sách mật khẩu - Độ dài tối thiểu");
+    }
+    expect(container.querySelectorAll("[data-citation]")).toHaveLength(2);
+  });
+
+  it("never makes a link or an image out of a citation, even when the title looks like a URL", () => {
+    const { container } = show("[KB-023#2]", [source({ document_title: "https://evil.example/x", heading: "javascript:alert(1)" })]);
+    expect(container.querySelector("a")).toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.textContent).toBe("KB-023 · mục 2");
+  });
+
+  it("renders the same when the sources are replaced by an equal list, without losing the text", () => {
+    const { container, rerender } = show("Trả lời [KB-023#2]", [source()]);
+    rerender(
+      <MemoryRouter>
+        <SafeMarkdown text="Trả lời [KB-023#2]" citations={[source({ document_title: "Tên mới" })]} />
+      </MemoryRouter>,
+    );
+    expect(container.querySelector("[data-citation='KB-023#2']")).toHaveAttribute("title", "Tên mới - Độ dài tối thiểu");
   });
 });

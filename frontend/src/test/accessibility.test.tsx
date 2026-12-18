@@ -3,11 +3,13 @@ import { axe } from "vitest-axe";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   approvalDetail,
+  approvalPage,
   approvalSummary,
   conversationItem,
   deskSummary,
   deskTicket,
   myTicket,
+  ticketPage,
 } from "./fixtures";
 import { apiError, employee, mockBackend, renderApp, staff, type Handler } from "./harness";
 
@@ -19,6 +21,8 @@ const conversation = {
   identity_level: "unverified",
   started_at: "2026-12-16T08:00:00Z",
   awaiting_otp: false,
+  last_event_id: 0,
+  first_unreported_event_id: null,
 };
 
 const MESSAGES = [
@@ -55,13 +59,13 @@ const pages: PageCase[] = [
   {
     name: "my tickets",
     path: "/tickets",
-    backend: { "GET /api/auth/me": () => employee, "GET /api/tickets": () => [deskSummary()] },
+    backend: { "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([deskSummary()]) },
     ready: "Không vào được VPN từ nhà",
   },
   {
     name: "my tickets when empty",
     path: "/tickets",
-    backend: { "GET /api/auth/me": () => employee, "GET /api/tickets": () => [] },
+    backend: { "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]) },
     ready: "Bạn chưa có yêu cầu nào.",
   },
   {
@@ -75,9 +79,24 @@ const pages: PageCase[] = [
     path: "/approvals",
     backend: {
       "GET /api/auth/me": () => ({ ...employee, pending_approvals: 1 }),
-      "GET /api/approvals": () => ({ items: [approvalSummary] }),
+      "GET /api/approvals": () => approvalPage([approvalSummary], 1, 1),
     },
     ready: "APR-000045",
+  },
+  {
+    name: "approvals, processed tab",
+    path: "/approvals?tab=done",
+    backend: {
+      "GET /api/auth/me": () => employee,
+      "GET /api/approvals": () => approvalPage([{ ...approvalSummary, status: "rejected" }], 60),
+    },
+    ready: "APR-000045",
+  },
+  {
+    name: "approvals when empty",
+    path: "/approvals",
+    backend: { "GET /api/auth/me": () => employee, "GET /api/approvals": () => approvalPage([], 0) },
+    ready: "Không có yêu cầu nào đang chờ bạn phê duyệt.",
   },
   {
     name: "approval detail",
@@ -93,6 +112,33 @@ const pages: PageCase[] = [
       "GET /api/desk/tickets": () => ({ items: [deskSummary(), deskSummary({ number: "INC-000124", sla_breached: true, status: "pending_approval", priority: "P1" })], total: 2 }),
     },
     ready: "INC-000124",
+  },
+  {
+    name: "IT queue with search, mine and a second page",
+    path: "/desk?q=vpn&mine=1&page=2",
+    backend: {
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets": () => ({ items: [deskSummary()], total: 60 }),
+    },
+    ready: "26–50 trong tổng 60",
+  },
+  {
+    name: "IT queue when the search finds nothing",
+    path: "/desk?q=zzz",
+    backend: { "GET /api/auth/me": () => staff, "GET /api/desk/tickets": () => ({ items: [], total: 0 }) },
+    ready: "Không có ticket khớp bộ lọc.",
+  },
+  {
+    name: "IT queue past the last page",
+    path: "/desk?page=9",
+    backend: { "GET /api/auth/me": () => staff, "GET /api/desk/tickets": () => ({ items: [], total: 30 }) },
+    ready: "Trang này không có dữ liệu (tổng 30).",
+  },
+  {
+    name: "my tickets with several pages",
+    path: "/tickets",
+    backend: { "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([deskSummary()], 60) },
+    ready: "1–25 trong tổng 60",
   },
   {
     name: "IT ticket detail",

@@ -53,8 +53,28 @@ describe("api client requests", () => {
 
   it("does not add the CSRF header to reads", async () => {
     const fetchMock = stubFetch(json([]));
-    await api.myTickets();
+    await api.myTickets({});
     expect(headersOf(fetchMock)["X-Requested-With"]).toBeUndefined();
+  });
+
+  it("sends every filter of a list as a query parameter, repeating status", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => json({ items: [], total: 0, pending_count: 0 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await api.approvals({ status: ["approved", "rejected"], limit: 25, offset: 50 });
+    await api.myTickets({ status: "closed", limit: 25, offset: 25 });
+    await api.deskQueue({ q: "vpn 100%", mine: true, status: ["new"], limit: 25, offset: 0 });
+    const urls = fetchMock.mock.calls.map((call) => String(call[0]));
+    expect(urls).toEqual([
+      "/api/approvals?status=approved&status=rejected&limit=25&offset=50",
+      "/api/tickets?status=closed&limit=25&offset=25",
+      "/api/desk/tickets?q=vpn+100%25&mine=true&status=new&limit=25&offset=0",
+    ]);
+  });
+
+  it("leaves out the filters nobody set", async () => {
+    const fetchMock = stubFetch(json({ items: [], total: 0 }));
+    await api.deskQueue({ q: undefined, mine: undefined, limit: 25, offset: 0 });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/desk/tickets?limit=25&offset=0");
   });
 
   it("puts the one-time code in the body of the OTP call and nowhere else", async () => {
@@ -104,7 +124,7 @@ describe("api client errors", () => {
 
   it("signals unauthorized on 401 of an ordinary call", async () => {
     stubFetch(json(errorBody("not_authenticated", "Cần đăng nhập"), 401));
-    await api.myTickets().catch(() => undefined);
+    await api.myTickets({}).catch(() => undefined);
     expect(signals).toEqual(["unauthorized"]);
   });
 
@@ -117,7 +137,7 @@ describe("api client errors", () => {
 
   it("signals password_change_required on its 403 and keeps the error kind", async () => {
     stubFetch(json(errorBody("password_change_required", "Hãy đổi mật khẩu"), 403));
-    const error = (await api.myTickets().catch((e: unknown) => e)) as ApiError;
+    const error = (await api.myTickets({}).catch((e: unknown) => e)) as ApiError;
     expect(signals).toEqual(["password_change_required"]);
     expect(error.kind).toBe("password_change_required");
   });

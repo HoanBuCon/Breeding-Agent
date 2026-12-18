@@ -1,4 +1,4 @@
-import type { Priority, TicketStatus } from "@/api/types";
+import type { ApprovalActionType, ApprovalStatus, Priority, TicketStatus } from "@/api/types";
 
 export const UNKNOWN_LABEL = "Không rõ";
 
@@ -103,14 +103,21 @@ const ROLE_LABEL: LabelTable = {
   it_admin: "Quản trị IT",
 };
 
-export const APPROVAL_STATUS_LABEL: LabelTable = {
+export const APPROVAL_STATUS_LABEL: Record<ApprovalStatus, string> = {
   pending: "Chờ duyệt",
   approved: "Đã duyệt",
   executed: "Đã duyệt và thực hiện",
   rejected: "Đã từ chối",
   expired: "Hết hạn",
   execution_failed: "Đã duyệt, thực hiện lỗi",
-  cancelled: "Đã hủy",
+};
+
+export const APPROVAL_STATUSES = Object.keys(APPROVAL_STATUS_LABEL) as ApprovalStatus[];
+export const PROCESSED_APPROVAL_STATUSES = APPROVAL_STATUSES.filter((status) => status !== "pending");
+
+export const APPROVAL_ACTION_LABEL: Record<ApprovalActionType, string> = {
+  grant_access: "Cấp quyền truy cập",
+  fulfil_catalog_item: "Cấp phát hạng mục từ danh mục",
 };
 
 const APPROVAL_DETAIL_LABEL: LabelTable = {
@@ -154,6 +161,7 @@ export const roleLabel = (value: string | null | undefined) => labelFrom(ROLE_LA
 export const groupLabel = (value: string | null | undefined) => labelFrom(GROUP_LABEL, value);
 export const approvalStatusLabel = (value: string | null | undefined) => labelFrom(APPROVAL_STATUS_LABEL, value);
 export const priorityLabel = (value: string | null | undefined) => labelFrom(PRIORITY_LABEL, value);
+export const approvalActionLabel = (value: string | null | undefined) => labelFrom(APPROVAL_ACTION_LABEL, value);
 export const approvalDetailLabel = (key: string) => labelFrom(APPROVAL_DETAIL_LABEL, key, DETAIL_FALLBACK_LABEL);
 export const eventLabel = (type: string) => labelFrom(EVENT_LABEL, type, OTHER_EVENT_LABEL);
 

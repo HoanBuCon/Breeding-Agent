@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import type { DeskFilter } from "@/api/endpoints";
 import type { AssignedGroup, DeskTicket, DeskTicketSummary, Priority, TicketStatus } from "@/api/types";
+import { Pager } from "@/components/Pager";
 import { AiSummary, DetailHeader, EventList, FieldHeading, PageShell } from "@/components/Shared";
 import { DetailSkeleton, EmptyState, ErrorState, InlineError, NoMatchState, TableSkeleton } from "@/components/States";
 import { PriorityBadge, SlaBreachedBadge, StatusBadge } from "@/components/TicketBadges";
@@ -26,34 +27,62 @@ import {
   urgencyLabel,
   verificationLabel,
 } from "@/lib/format";
-import { useClearSearchParams, useSearchParam, useUpdateSearchParams } from "@/lib/useSearchParam";
+import { cleanSearchText, MAX_SEARCH_CHARS } from "@/lib/search";
+import { useClearFilters, useFilterUpdate, usePage, useSearchParam } from "@/lib/useSearchParam";
 
 const PAGE_SIZE = 25;
 const BACK_TO_QUEUE = { to: "/desk", label: "Về hàng đợi" };
-const FILTER_PARAMS = ["status", "priority", "group"] as const;
-const CLEARED_BY_FILTER_RESET = [...FILTER_PARAMS, "page"];
+const FILTER_PARAMS = ["status", "priority", "group", "q", "mine"] as const;
 const GROUPS = Object.keys(GROUP_LABEL) as AssignedGroup[];
 // The server refuses these two moves anyway (HO-007): new goes through triage, and only an
 // approval takes a ticket out of pending_approval. Offering them would only produce errors.
 const STATUS_CHOICES = STATUSES.filter((s) => s !== "new" && s !== "triaged" && s !== "pending_approval");
 
-function parsePage(param: string): number {
-  const oneBased = Number.parseInt(param, 10);
-  return Number.isFinite(oneBased) && oneBased > 1 ? oneBased - 1 : 0;
-}
+const MINE_ON = "1";
 
 interface FilterBarProps {
   status: string;
   priority: string;
   group: string;
+  q: string;
+  mine: boolean;
   filtered: boolean;
   onChange: (name: (typeof FILTER_PARAMS)[number], value: string) => void;
   onClear: () => void;
 }
 
-function FilterBar({ status, priority, group, filtered, onChange, onClear }: FilterBarProps) {
+function FilterBar({ status, priority, group, q, mine, filtered, onChange, onClear }: FilterBarProps) {
+  const search = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const text = new FormData(event.currentTarget).get("q");
+    onChange("q", typeof text === "string" ? text : "");
+  };
   return (
     <div className="mb-3 flex flex-wrap items-center gap-4">
+      <form role="search" aria-label="Tìm ticket" className="flex items-center gap-2" onSubmit={search}>
+        <Input
+          key={q}
+          name="q"
+          type="search"
+          aria-label="Tìm theo mã hoặc tiêu đề"
+          placeholder="Tìm theo mã hoặc tiêu đề"
+          className="w-64"
+          maxLength={MAX_SEARCH_CHARS}
+          defaultValue={q}
+        />
+        <Button type="submit" variant="outline">
+          Tìm
+        </Button>
+      </form>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          className="size-4 accent-primary"
+          checked={mine}
+          onChange={(e) => onChange("mine", e.target.checked ? MINE_ON : "")}
+        />
+        Của tôi
+      </label>
       <label className="flex items-center gap-2">
         Trạng thái
         <Select className="w-44" value={status} onChange={(e) => onChange("status", e.target.value)}>
@@ -94,48 +123,54 @@ export function DeskQueuePage() {
   const [status] = useSearchParam("status");
   const [priority] = useSearchParam("priority");
   const [group] = useSearchParam("group");
-  const [pageParam] = useSearchParam("page");
-  const page = parsePage(pageParam);
-  const updateParams = useUpdateSearchParams();
-  const clearFilterParams = useClearSearchParams(CLEARED_BY_FILTER_RESET);
+  const [qParam] = useSearchParam("q");
+  const [mineParam] = useSearchParam("mine");
+  const q = cleanSearchText(qParam);
+  const mine = mineParam === MINE_ON;
+  const { page, offset, goToPage } = usePage(PAGE_SIZE);
+  const changeFilter = useFilterUpdate();
+  const clearFilters = useClearFilters(FILTER_PARAMS);
 
   const filter: DeskFilter = {
+    q: q || undefined,
+    mine: mine || undefined,
     status: status ? [status as TicketStatus] : undefined,
     priority: (priority || undefined) as Priority | undefined,
     group: (group || undefined) as AssignedGroup | undefined,
     limit: PAGE_SIZE,
-    offset: page * PAGE_SIZE,
+    offset,
   };
   const queue = useQuery({ queryKey: ["desk", "queue", filter], queryFn: () => api.deskQueue(filter), refetchInterval: 20_000 });
-  const changeFilter = (name: (typeof FILTER_PARAMS)[number], value: string) => updateParams({ [name]: value, page: "" });
-  const goToPage = (target: number) => updateParams({ page: target === 0 ? "" : String(target + 1) });
-  const filtered = Boolean(status || priority || group);
+  const filtered = Boolean(status || priority || group || q || mine);
   const total = queue.data?.total ?? 0;
   const items = queue.data?.items ?? [];
-  const hasNothingYet = queue.isSuccess && items.length === 0 && !filtered;
+  const hasNothingYet = queue.isSuccess && total === 0 && !filtered;
 
   return (
     <PageShell title="Hàng đợi IT" wide>
       {!hasNothingYet && (
-        <FilterBar status={status} priority={priority} group={group} filtered={filtered} onChange={changeFilter} onClear={clearFilterParams} />
+        <FilterBar
+          status={status}
+          priority={priority}
+          group={group}
+          q={q}
+          mine={mine}
+          filtered={filtered}
+          onChange={(name, value) => changeFilter({ [name]: value })}
+          onClear={clearFilters}
+        />
       )}
       {queue.isPending && <TableSkeleton columns={6} />}
       {queue.isError && <ErrorState error={queue.error} onRetry={() => void queue.refetch()} backTo={BACK_TO_QUEUE} />}
-      {queue.data && items.length === 0 && (
+      {queue.isSuccess && total === 0 && (
         filtered ? (
-          <NoMatchState subject="ticket" onClear={clearFilterParams} />
+          <NoMatchState subject="ticket" onClear={clearFilters} />
         ) : (
           <EmptyState title="Hàng đợi trống." hint="Chưa có ticket nào cần xử lý." />
         )
       )}
       {items.length > 0 && <QueueTable items={items} />}
-      {total > PAGE_SIZE && (
-        <div className="mt-3 flex items-center gap-4">
-          <Button variant="outline" size="sm" disabled={page === 0} onClick={() => goToPage(page - 1)}>Trang trước</Button>
-          <span className="tabular-nums">Trang {page + 1} / {Math.ceil(total / PAGE_SIZE)} ({total} ticket)</span>
-          <Button variant="outline" size="sm" disabled={(page + 1) * PAGE_SIZE >= total} onClick={() => goToPage(page + 1)}>Trang sau</Button>
-        </div>
-      )}
+      {queue.isSuccess && <Pager page={page} pageSize={PAGE_SIZE} total={total} onPageChange={goToPage} />}
     </PageShell>
   );
 }

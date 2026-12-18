@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { splitPurpose } from "@/features/auth/LoginPage";
-import { approvalDetail, approvalSummary, conversationItem, deskSummary, deskTicket, myTicket } from "./fixtures";
+import { approvalDetail, approvalPage, approvalSummary, conversationItem, deskSummary, deskTicket, myTicket, ticketPage } from "./fixtures";
 import { apiError, employee, mockBackend, renderApp, staff, type Handler } from "./harness";
 
 const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
@@ -35,7 +35,7 @@ describe("sidebar active mark", () => {
   });
 
   it("colors the pending-approval count as information, not as an error", async () => {
-    mockBackend({ "GET /api/auth/me": () => ({ ...employee, pending_approvals: 2 }), "GET /api/tickets": () => [] });
+    mockBackend({ "GET /api/auth/me": () => ({ ...employee, pending_approvals: 2 }), "GET /api/tickets": () => ticketPage([]) });
     renderApp("/tickets");
     const link = await screen.findByRole("link", { name: "Phê duyệt 2 yêu cầu chờ duyệt" });
     const count = within(link).getByText("2");
@@ -45,7 +45,7 @@ describe("sidebar active mark", () => {
 
   it("keeps the count in the link name when the sidebar is collapsed and on the bottom bar", async () => {
     window.localStorage.setItem("sidebar-collapsed", "true");
-    mockBackend({ "GET /api/auth/me": () => ({ ...employee, pending_approvals: 2 }), "GET /api/tickets": () => [] });
+    mockBackend({ "GET /api/auth/me": () => ({ ...employee, pending_approvals: 2 }), "GET /api/tickets": () => ticketPage([]) });
     const collapsed = renderApp("/tickets");
     expect(await screen.findByRole("link", { name: "Phê duyệt, 2 yêu cầu chờ duyệt" })).toBeInTheDocument();
     collapsed.unmount();
@@ -59,7 +59,7 @@ describe("sidebar active mark", () => {
 describe("narrow screens", () => {
   it("uses a bottom navigation bar and no collapse button", async () => {
     stubNarrowScreen();
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => [] });
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]) });
     renderApp("/tickets");
     await screen.findByRole("link", { name: "Phê duyệt" });
     const nav = screen.getByRole("navigation", { name: "Chính" });
@@ -70,7 +70,7 @@ describe("narrow screens", () => {
 
   it("shows my tickets as cards instead of a table", async () => {
     stubNarrowScreen();
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => [deskSummary()] });
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([deskSummary()]) });
     renderApp("/tickets");
     expect(await screen.findByText("Không vào được VPN từ nhà")).toBeInTheDocument();
     expect(screen.queryByRole("table")).toBeNull();
@@ -82,7 +82,7 @@ describe("narrow screens", () => {
     mockBackend({
       "GET /api/auth/me": () => employee,
       "GET /api/conversations": () => [conversationItem],
-      "GET /api/conversations/c1": () => ({ public_id: "c1", status: "active", identity_level: "unverified", started_at: conversationItem.started_at, awaiting_otp: false }),
+      "GET /api/conversations/c1": () => ({ public_id: "c1", status: "active", identity_level: "unverified", started_at: conversationItem.started_at, awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null }),
       "GET /api/conversations/c1/messages": () => [],
       "GET /api/conversations/c1/events": NEVER_ENDING,
     });
@@ -182,14 +182,14 @@ describe("filters on an empty list", () => {
   });
 
   it("hides the status filter on my tickets while I have none", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => [] });
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]) });
     renderApp("/tickets");
     await screen.findByText("Bạn chưa có yêu cầu nào.");
     expect(screen.queryByLabelText("Trạng thái")).toBeNull();
   });
 
   it("keeps the filter when tickets exist", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => [deskSummary()] });
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([deskSummary()]) });
     renderApp("/tickets");
     await screen.findByText("Không vào được VPN từ nhà");
     expect(screen.getByLabelText("Trạng thái")).toBeInTheDocument();
@@ -205,7 +205,7 @@ describe("chat list and empty state", () => {
         { ...conversationItem, public_id: "c2", preview: "" },
         { ...conversationItem, public_id: "c3", preview: "" },
       ],
-      "GET /api/conversations/c2": () => ({ public_id: "c2", status: "active", identity_level: "unverified", started_at: conversationItem.started_at, awaiting_otp: false }),
+      "GET /api/conversations/c2": () => ({ public_id: "c2", status: "active", identity_level: "unverified", started_at: conversationItem.started_at, awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null }),
       "GET /api/conversations/c2/messages": () => [],
       "GET /api/conversations/c2/events": NEVER_ENDING,
     });
@@ -365,7 +365,7 @@ describe("approval decision", () => {
   });
 
   it("shows the verification in the list as a neutral badge", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/approvals": () => ({ items: [approvalSummary], pending_count: 1 }) });
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/approvals": () => approvalPage([approvalSummary], 1, 1) });
     renderApp("/approvals");
     const badge = await screen.findByText("Chưa xác minh");
     expect(badge).toHaveClass("bg-muted");

@@ -112,19 +112,49 @@ Những mục của UI_DESIGN chưa đạt:
 4. Chat §7.7: tự cuộn có điều kiện, nút Dừng, lỗi theo loại.
 5. CI cho frontend.
 
-## 8. Tích hợp API của HO-013 (2026-12-18): dừng giữa chừng, chưa xong
-Đã gộp `origin/develop` vào nhánh này (mới giải xung đột, chưa commit merge): xung đột duy nhất ở `docs/handover/README.md` đã giải (giữ HO-011, HO-012, HO-013). `npm run api:sync` đã chạy; `openapi.json` và `schema.d.ts` khớp backend.
+## 8. Tích hợp API của HO-013 (2026-12-18)
+Đã gộp `origin/develop` vào nhánh này; `openapi.json` và `schema.d.ts` khớp backend (sinh bằng `npm run api:sync`, không sửa tay). Phần tích hợp dưới đây **đã có test tự động, chưa chạy thật trên trình duyệt**, chưa chụp lại ảnh sáng/tối cho các màn đã đổi, chưa review độc lập.
 
-Đã làm (chưa có test, chưa chạy thật trên trình duyệt):
-- `api/endpoints.ts`: `myTickets(filter)` trả cả `TicketPage`; `approvals(filter)` nhận `status[]`, `limit`, `offset`; `DeskFilter` có `q`, `mine`. `api/types.ts`: thêm `ApprovalStatus`, `ApprovalActionType`, `Citation`.
-- `api/sse.ts`: tùy chọn `afterId` (gửi `?after_id=` ở lần nối đầu). `useConversationStream` chờ có `afterId` mới mở; `features/chat/events.ts`: `streamStartAfter` (`first_unreported_event_id - 1`, nếu null thì `last_event_id`).
-- `ConversationView`: bỏ `visibleMessages`, truyền `citations` vào `Bubble`, thêm khối `Sources` ("Nguồn") dưới câu trả lời.
+**Đã làm**
+| Hạng mục | File chính | Ghi chú |
+|---|---|---|
+| Trích dẫn có tên | `components/SafeMarkdown.tsx` | Prop `citations`; bảng `components` dựng bằng `useMemo` theo `citations`. Nhãn `KB-023 · mục 2` có `title` là "tên tài liệu - tên mục" khi người xem được phép; không có trong `citations` (mất quyền) thì `title` chỉ là mã (`CS-001#1`), không bịa tên. Khớp theo cả `ref`, không theo mã tài liệu. Không tạo link từ trích dẫn; `urlTransform`, `img`, `a` giữ nguyên |
+| Hội thoại | `features/chat/ConversationView.tsx`, `events.ts`, `useConversationStream.ts`, `api/sse.ts` | Khối "Nguồn" dưới câu trả lời; stream chờ có dữ liệu hội thoại rồi mở một lần với `after_id = first_unreported_event_id - 1`, nếu `null` thì `last_event_id`; tải lại hội thoại không mở lại stream. Bỏ lọc tin rỗng ở giao diện (backend đã lọc) và xóa hai test tin rỗng cũ |
+| Phân trang dùng chung | `components/Pager.tsx`, `lib/useSearchParam.ts` (`parsePage`, `usePage`, `useFilterUpdate`, `useClearFilters`) | Trang nằm trong URL (`page`, đếm từ 1). `page` không phải chuỗi chữ số, bằng 0 hoặc âm thì về trang 1; số quá lớn bị chặn để `offset` không vượt 10^6. Trang vượt tổng: khối "Trang này không có dữ liệu (tổng n)" kèm nút "Về trang cuối". Đổi bộ lọc hoặc tab xóa `page` trong cùng một lần cập nhật URL. Cổng IT đã bỏ bản phân trang riêng |
+| Ticket của tôi | `features/tickets/TicketsPages.tsx` | Đọc `.items` và `.total`, phân trang, đổi trạng thái về trang 1 |
+| Phê duyệt | `features/approvals/ApprovalsPages.tsx`, `components/TicketBadges.tsx` (`ApprovalStatusBadge`), `lib/format.ts` | Hai tab "Chờ duyệt" / "Đã xử lý" (`tab=done` trong URL, mũi tên trái/phải đổi tab). "Chờ duyệt" gửi `status=pending`; "Đã xử lý" gửi lặp mọi giá trị khác `pending` (`PROCESSED_APPROVAL_STATUSES`, suy từ bảng nhãn kiểu `Record<ApprovalStatus, string>` nên thêm trạng thái mới là lỗi biên dịch). Cột loại yêu cầu, tiêu đề ticket, trạng thái bằng nhãn tiếng Việt. Lỗi 422 `invalid_rejection_reason` hiện ngay dưới ô lý do (`aria-invalid`, `aria-describedby`), giữ chữ đã nhập, mất đi khi sửa lý do. Nút quyết định chỉ có khi `status` là `pending` |
+| Cổng IT | `features/desk/DeskPages.tsx`, `lib/search.ts` | Ô tìm `q` gửi khi bấm "Tìm" hoặc Enter, không gửi theo từng phím; tối đa 100 ký tự (tính theo ký tự, không theo đơn vị UTF-16); ký tự điều khiển đổi thành dấu cách, cả khi `q` đến từ địa chỉ. Công tắc "Của tôi" (`mine=1` trong URL, gửi `mine=true`; giá trị khác `1` là tắt). Trạng thái "không khớp" dùng chung với các bộ lọc khác, "Xóa bộ lọc" xóa cả `q`, `mine`, `page` |
+| Test | `test/lists.test.tsx` (mới), `Pager.test.tsx`, `search.test.ts`, và bổ sung vào các file test cũ | `accessibility.test.tsx` thêm 8 trang (tab "Đã xử lý", rỗng, cổng IT có tìm kiếm và trang 2, tìm không ra, vượt trang cuối, ticket của tôi nhiều trang) |
 
-Dở dang, trạng thái code hiện **không biên dịch được** ở `components/SafeMarkdown.tsx`: đã sửa `CitationLabel` và `withCitations` nhận `known`, nhưng còn thiếu import `Citation`, hàm `sourceTitle`, prop `citations` của `SafeMarkdown` và các chỗ gọi `withCitations(children)` trong bảng `components` (cần tạo bảng theo `citations`).
+**Chỗ lệch thiết kế và lý do**
+- Pager luôn hiện "x–y trong tổng n" khi `total > 0`, kể cả khi vừa một trang (trước đây cổng IT ẩn); chữ "Trang 2 / 3" đổi thành khoảng, nên test của cổng IT đã sửa chữ theo.
+- Tiêu đề trang phê duyệt đổi từ "Yêu cầu chờ tôi phê duyệt" thành "Yêu cầu phê duyệt" vì có thêm tab "Đã xử lý". Bảng danh sách bỏ cột "Lý do" (vẫn xem được trong chi tiết và tooltip của mã) để có chỗ cho loại yêu cầu, tiêu đề ticket, trạng thái.
+- Nhãn trạng thái phê duyệt `cancelled` bị xóa khỏi `APPROVAL_STATUS_LABEL`: API không có giá trị này; giá trị lạ vẫn hiện "Không rõ".
+- Tab dùng `role="tablist"` tự viết (chưa cài Radix Tabs, không thêm phụ thuộc).
+- Ô tìm kiếm nằm trong thanh lọc của trang, **không** ở header như UI_DESIGN §6 mô tả; mục đó vẫn là việc chưa làm.
 
-Chưa làm:
-- Cập nhật `ConversationView`/test và fixture hội thoại (`last_event_id`, `first_unreported_event_id`); xóa test về tin assistant rỗng.
-- "Ticket của tôi": phân trang `page` trong URL, đổi bộ lọc về trang 1 (hàm `myTickets` đã đổi chữ ký nên trang hiện không biên dịch).
-- Phê duyệt: phân trang, tab "Đã xử lý" (`status` lặp), cột loại/trạng thái/tiêu đề ticket bằng nhãn tiếng Việt, hiển thị lỗi 422 `invalid_rejection_reason` từ máy chủ.
-- Cổng IT: ô tìm kiếm `q` (tối đa 100 ký tự), công tắc "Của tôi" (`mine`).
-- Thành phần `Pager` dùng chung, test cho từng hành vi, thử làm sai code, chạy thật, ảnh chụp.
+**Thử làm sai code** (sao lưu, sửa một điều kiện, chạy test liên quan, khôi phục; chuỗi thay thế được kiểm là khớp đúng một chỗ trước khi chạy). 53 phép thử, 53 đỏ sau khi sửa các chỗ nêu bên dưới:
+| Quy tắc | Cách làm sai | Kết quả |
+|---|---|---|
+| Đọc `.items` (ticket của tôi, phê duyệt) | Dùng nguyên phản hồi thay vì `.items` | Đỏ |
+| Đặt lại `page` khi đổi bộ lọc | Ticket của tôi, cổng IT, tab phê duyệt dùng bộ ghi URL thô; `useFilterUpdate` bỏ `page`; `useClearFilters` bỏ `page` | Đỏ cả 5 |
+| Chuẩn hóa `page` | Chấp nhận chuỗi không phải chữ số; bỏ chặn trên; bỏ chặn dưới | Đỏ cả 3 |
+| `offset` | Cộng thêm 1 | Đỏ; bỏ `offset` khỏi bộ lọc phê duyệt cũng đỏ |
+| Pager: tổng, hai biên | Bỏ `Math.min` ở cuối khoảng; `first` thiếu 1; biên sau, biên trước; `lastPage`; ngưỡng vượt trang; bỏ nhánh `total === 0` | Đỏ cả 6; riêng hai biên và nhánh vượt trang đỏ ở test Pager và test màn hình |
+| `after_id` | Bỏ `- 1`; nhánh `null` trả 0; bỏ chờ dữ liệu; không truyền `afterId` cho stream; `sse.ts` bỏ `?after_id` | Đỏ cả 5 |
+| Tab "Đã xử lý" | Gửi thêm `pending`; thiếu `expired`; tab không đọc từ URL; "Chờ duyệt" không gửi `status` | Đỏ cả 4 |
+| Trích dẫn biết/không biết tên | Không biết thì thêm chữ vào mã; khớp theo mã tài liệu; bỏ tên mục; bỏ `citations` khỏi deps của `useMemo`; luôn hiện khối "Nguồn" | Đỏ cả 5 |
+| Lỗi 422 | Sai mã lỗi; hiện cả hai chỗ; `aria-invalid` không theo lỗi máy chủ; không xóa lỗi khi sửa | Đỏ cả 4 |
+| Nút quyết định chỉ khi `pending` | Điều kiện `status !== "rejected"` | Đỏ |
+| `q` và `mine` được gửi | Bỏ `q`; bỏ `mine`; `mine` nhận mọi giá trị khác rỗng; bỏ làm sạch `q` từ URL; bỏ `maxLength`; `filtered` không tính `q`/`mine`; nút xóa không xóa `q`, `mine`; submit luôn gửi `q` rỗng | Đỏ cả 8 |
+| Làm sạch `q` | Chỉ thay NUL thay vì mọi ký tự điều khiển; cắt 101 ký tự; cắt theo đơn vị UTF-16 | Đỏ cả 3 |
+| Nhãn tiếng Việt | Hiện `action_type`, tiêu đề lấy nhầm lý do, hiện `status` thô | Đỏ cả 3 |
+
+Các phép thử đầu **không** bắt được: `mine` nhận mọi giá trị khác rỗng (test chỉ dùng `mine=1`; đã thêm test `mine=0`, `true`, `yes`) và làm sạch `q` lúc submit (dư, vì `q` được làm sạch lúc đọc từ URL; đã bỏ phần dư, giữ phép thử "submit luôn gửi `q` rỗng"). Hai phép thử dùng tên chưa nhập (`APPROVAL_STATUSES` chưa import, `setStatus`) lúc đầu đỏ vì lỗi biên dịch chứ không vì hành vi; đã viết lại bằng mã hợp lệ.
+
+**Số liệu (2026-12-18, trong `frontend/`)**: `npm run typecheck` sạch; `npm run lint` sạch (eslint và `check-ui-rules`); `npm test`: 24 file, 583 test, đều qua; `npm run build` thành công (vẫn cảnh báo bundle > 500 kB); `npm audit`: 0 lỗ hổng.
+
+**Chưa làm hoặc chưa kiểm chứng**
+- Chưa chạy trên trình duyệt thật với backend; chưa chụp lại ảnh sáng/tối cho ticket của tôi, phê duyệt, cổng IT và khối "Nguồn". jsdom không tính màu, nên màu của tab, badge phê duyệt mới chỉ được bảo đảm bằng token.
+- Chưa review độc lập phần tích hợp này.
+- Nút "Mở lại", phân trang lịch sử tin nhắn, danh sách nhân viên IT để giao việc, N+1 ở `describe` của danh sách phê duyệt vẫn là việc tiếp theo.

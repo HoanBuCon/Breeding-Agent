@@ -111,4 +111,17 @@ describe("openConversationStream", () => {
     expect(onFatal).toHaveBeenCalledWith(404);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("starts the first request after the given id and sends no query without one", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(() => new Promise<Response>(() => undefined));
+    vi.stubGlobal("fetch", fetchMock);
+    openConversationStream("abc", { onEvent: () => undefined, afterId: 0, sleep: instantSleep }).close();
+    openConversationStream("abc", { onEvent: () => undefined, afterId: 41, sleep: instantSleep }).close();
+    openConversationStream("abc", { onEvent: () => undefined, sleep: instantSleep }).close();
+    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
+      "/api/conversations/abc/events?after_id=0",
+      "/api/conversations/abc/events?after_id=41",
+      "/api/conversations/abc/events",
+    ]);
+  });
 });

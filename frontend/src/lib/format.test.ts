@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  APPROVAL_ACTION_LABEL,
+  APPROVAL_STATUS_LABEL,
+  APPROVAL_STATUSES,
+  approvalActionLabel,
   approvalDetailLabel,
   approvalStatusLabel,
   categoryText,
@@ -9,6 +13,7 @@ import {
   formatDateTime,
   groupLabel,
   impactLabel,
+  PROCESSED_APPROVAL_STATUSES,
   roleLabel,
   statusLabel,
   UNKNOWN_LABEL,
@@ -113,5 +118,34 @@ describe("formatDateTime", () => {
   it("is empty for a missing value and returns an unparseable one as it is", () => {
     expect(formatDateTime(null)).toBe("");
     expect(formatDateTime("not a date")).toBe("not a date");
+  });
+});
+
+describe("approval labels", () => {
+  it("covers every status and action type of the API, with a Vietnamese label for each", () => {
+    expect([...APPROVAL_STATUSES].sort()).toEqual(["approved", "executed", "execution_failed", "expired", "pending", "rejected"]);
+    for (const status of APPROVAL_STATUSES) {
+      expect(approvalStatusLabel(status)).toBe(APPROVAL_STATUS_LABEL[status]);
+      expect(approvalStatusLabel(status)).not.toBe(UNKNOWN_LABEL);
+    }
+    expect(Object.keys(APPROVAL_ACTION_LABEL).sort()).toEqual(["fulfil_catalog_item", "grant_access"]);
+    expect(approvalActionLabel("grant_access")).toBe("Cấp quyền truy cập");
+    expect(approvalActionLabel("fulfil_catalog_item")).toBe("Cấp phát hạng mục từ danh mục");
+  });
+
+  it("gives each status and each action its own label", () => {
+    expect(new Set(Object.values(APPROVAL_STATUS_LABEL)).size).toBe(APPROVAL_STATUSES.length);
+    expect(new Set(Object.values(APPROVAL_ACTION_LABEL)).size).toBe(Object.keys(APPROVAL_ACTION_LABEL).length);
+  });
+
+  it("shows a neutral label for an action type it does not know", () => {
+    expect(approvalActionLabel("made_up")).toBe(UNKNOWN_LABEL);
+    expect(approvalActionLabel("constructor")).toBe(UNKNOWN_LABEL);
+    expect(approvalActionLabel(null)).toBe(UNKNOWN_LABEL);
+  });
+
+  it("lists as processed every status except pending", () => {
+    expect(PROCESSED_APPROVAL_STATUSES).not.toContain("pending");
+    expect([...PROCESSED_APPROVAL_STATUSES].sort()).toEqual(["approved", "executed", "execution_failed", "expired", "rejected"]);
   });
 });

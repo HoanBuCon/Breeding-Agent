@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { PriorityBadge, STATUS_APPEARANCE, StatusBadge } from "./TicketBadges";
-import { STATUS_LABEL, STATUSES } from "@/lib/format";
+import { APPROVAL_STATUS_APPEARANCE, ApprovalStatusBadge, PriorityBadge, STATUS_APPEARANCE, StatusBadge } from "./TicketBadges";
+import { APPROVAL_STATUS_LABEL, APPROVAL_STATUSES, STATUS_LABEL, STATUSES } from "@/lib/format";
 
 describe("StatusBadge", () => {
   it("covers every ticket status", () => {
@@ -72,5 +72,37 @@ describe("PriorityBadge", () => {
       return markup;
     });
     expect(new Set(icons).size).toBe(4);
+  });
+});
+
+describe("ApprovalStatusBadge", () => {
+  it("covers every approval status, each with its own icon", () => {
+    expect(Object.keys(APPROVAL_STATUS_APPEARANCE).sort()).toEqual([...APPROVAL_STATUSES].sort());
+    const icons = Object.values(APPROVAL_STATUS_APPEARANCE).map((appearance) => appearance.icon);
+    expect(new Set(icons).size).toBe(APPROVAL_STATUSES.length);
+  });
+
+  it.each(APPROVAL_STATUSES)("shows the Vietnamese label and a decorative icon for %s", (status) => {
+    const { container } = render(<ApprovalStatusBadge status={status} />);
+    expect(screen.getByText(APPROVAL_STATUS_LABEL[status])).toBeInTheDocument();
+    expect(container.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+  });
+
+  it.each([
+    ["pending", "bg-warning-subtle"],
+    ["approved", "bg-info-subtle"],
+    ["executed", "bg-success-subtle"],
+    ["rejected", "bg-destructive-subtle"],
+    ["execution_failed", "bg-destructive-subtle"],
+    ["expired", "bg-muted"],
+  ])("colors %s with %s", (status, background) => {
+    render(<ApprovalStatusBadge status={status} />);
+    expect(screen.getByText(APPROVAL_STATUS_LABEL[status as keyof typeof APPROVAL_STATUS_LABEL]).closest("span")).toHaveClass(background);
+  });
+
+  it("shows a neutral label, not the raw key, for an unknown status", () => {
+    render(<ApprovalStatusBadge status="archived" />);
+    expect(screen.getByText("Không rõ")).toBeInTheDocument();
+    expect(screen.queryByText("archived")).toBeNull();
   });
 });

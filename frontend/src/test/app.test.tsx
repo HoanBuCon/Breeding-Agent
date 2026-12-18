@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { ticketPage } from "./fixtures";
 import {
   apiError,
   controlledStream,
@@ -19,6 +20,8 @@ const conversation = (overrides: Record<string, unknown> = {}) => ({
   identity_level: "unverified",
   started_at: "2026-12-16T08:00:00Z",
   awaiting_otp: false,
+  last_event_id: 0,
+  first_unreported_event_id: null,
   ...overrides,
 });
 
@@ -227,32 +230,59 @@ describe("approvals", () => {
   it("shows the pending count as a badge on the navigation", async () => {
     mockBackend({
       "GET /api/auth/me": () => ({ ...employee, pending_approvals: 3 }),
-      "GET /api/tickets": () => [],
+      "GET /api/tickets": () => ticketPage([]),
     });
     renderApp("/tickets");
     expect(await screen.findByRole("link", { name: "Phê duyệt 3 yêu cầu chờ duyệt" })).toBeInTheDocument();
   });
 });
 
-describe("chat: empty frames and the side list", () => {
-  const history = [
-    { seq: 1, role: "user", content: "Quy định mật khẩu?", created_at: "2026-12-16T08:00:00Z" },
-    { seq: 2, role: "assistant", content: "", created_at: "2026-12-16T08:00:01Z" },
-    { seq: 3, role: "assistant", content: "  \n", created_at: "2026-12-16T08:00:02Z" },
-    { seq: 4, role: "assistant", content: "Tối thiểu 12 ký tự [KB-023#2]", created_at: "2026-12-16T08:00:03Z" },
+const KNOWN_SOURCE = {
+  ref: "KB-023#2",
+  document_code: "KB-023",
+  ord: 2,
+  document_title: "Chính sách mật khẩu",
+  heading: "Độ dài tối thiểu",
+};
+
+describe("chat: sources of an answer", () => {
+  const history = (citations: unknown[]) => [
+    { seq: 1, role: "user", content: "Quy định mật khẩu?", created_at: "2026-12-16T08:00:00Z", citations: [] },
+    { seq: 2, role: "assistant", content: "Tối thiểu 12 ký tự [KB-023#2] và đổi định kỳ [CS-001#1].", created_at: "2026-12-16T08:00:03Z", citations },
   ];
 
-  it("draws no bubble for an assistant turn without text, and labels the citation", async () => {
-    chatBackend({ "GET /api/conversations/c1/messages": () => history });
+  it("names the document and section for a source the viewer may see, and lists it under the answer", async () => {
+    chatBackend({ "GET /api/conversations/c1/messages": () => history([KNOWN_SOURCE]) });
     const view = renderApp("/chat/c1");
-    await screen.findByText("Quy định mật khẩu?");
     await screen.findByText(/Tối thiểu 12 ký tự/);
-    // one bubble per visible message: user + the one real answer
-    expect(view.container.querySelectorAll("[data-message]")).toHaveLength(2);
-    expect(view.container.querySelector("[data-citation='KB-023#2']")).not.toBeNull();
+    const label = view.container.querySelector("[data-citation='KB-023#2']");
+    expect(label).toHaveTextContent("KB-023 · mục 2");
+    expect(label).toHaveAttribute("title", "Chính sách mật khẩu - Độ dài tối thiểu");
+    const sources = screen.getByRole("region", { name: "Nguồn trích dẫn" });
+    expect(within(sources).getByText("Chính sách mật khẩu")).toBeInTheDocument();
+    expect(within(sources).getByText("Độ dài tối thiểu")).toBeInTheDocument();
+    expect(within(sources).getAllByRole("listitem")).toHaveLength(1);
   });
 
-  it("leaves no empty frame after the reply arrives", async () => {
+  it("shows only the code for a source the viewer may not see, and invents no name", async () => {
+    chatBackend({ "GET /api/conversations/c1/messages": () => history([KNOWN_SOURCE]) });
+    const view = renderApp("/chat/c1");
+    await screen.findByText(/Tối thiểu 12 ký tự/);
+    const hidden = view.container.querySelector("[data-citation='CS-001#1']");
+    expect(hidden).toHaveTextContent("CS-001 · mục 1");
+    expect(hidden).toHaveAttribute("title", "CS-001#1");
+    expect(view.container.querySelectorAll("[data-citation]")).toHaveLength(2);
+  });
+
+  it("shows no source section when the answer has none, and never makes a link from a citation", async () => {
+    chatBackend({ "GET /api/conversations/c1/messages": () => history([]) });
+    const view = renderApp("/chat/c1");
+    await screen.findByText(/Tối thiểu 12 ký tự/);
+    expect(screen.queryByRole("region", { name: "Nguồn trích dẫn" })).toBeNull();
+    expect(view.container.querySelectorAll("[data-message] a")).toHaveLength(0);
+  });
+
+  it("shows the answer with its sources after a turn", async () => {
     const user = userEvent.setup();
     let sent = false;
     chatBackend({
@@ -260,17 +290,87 @@ describe("chat: empty frames and the side list", () => {
         sent = true;
         return { reply: "ok", ui_action: null };
       },
-      "GET /api/conversations/c1/messages": () => (sent ? history : []),
+      "GET /api/conversations/c1/messages": () => (sent ? history([KNOWN_SOURCE]) : []),
     });
-    const view = renderApp("/chat/c1");
+    renderApp("/chat/c1");
     await user.type(await screen.findByLabelText("Tin nhắn"), "Quy định mật khẩu?{Enter}");
-    await screen.findByText(/Tối thiểu 12 ký tự/);
+    expect(await screen.findByText("Chính sách mật khẩu")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Trợ lý đang xử lý...")).toBeNull());
-    const bubbles = [...view.container.querySelectorAll("[data-message]")];
-    expect(bubbles).toHaveLength(2);
-    expect(bubbles.every((b) => (b.textContent ?? "").trim() !== "")).toBe(true);
+  });
+});
+
+describe("chat: where the event stream starts", () => {
+  const afterIds = () => {
+    const seen: (string | null)[] = [];
+    const handler: Handler = ({ url }) => {
+      seen.push(url.searchParams.get("after_id"));
+      return new Response(new ReadableStream(), { status: 200 });
+    };
+    return { seen, handler };
+  };
+
+  it("starts just before the oldest event the agent has not reported", async () => {
+    const { seen, handler } = afterIds();
+    chatBackend({
+      "GET /api/conversations/c1": () => conversation({ last_event_id: 9, first_unreported_event_id: 5 }),
+      "GET /api/conversations/c1/events": handler,
+    });
+    renderApp("/chat/c1");
+    await waitFor(() => expect(seen).toEqual(["4"]));
   });
 
+  it("starts after the newest event when nothing is waiting", async () => {
+    const { seen, handler } = afterIds();
+    chatBackend({
+      "GET /api/conversations/c1": () => conversation({ last_event_id: 9, first_unreported_event_id: null }),
+      "GET /api/conversations/c1/events": handler,
+    });
+    renderApp("/chat/c1");
+    await waitFor(() => expect(seen).toEqual(["9"]));
+  });
+
+  it("does not open the stream before the conversation is known, and opens it once after", async () => {
+    const { seen, handler } = afterIds();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    chatBackend({
+      "GET /api/conversations/c1": async () => {
+        await gate;
+        return conversation({ last_event_id: 3 });
+      },
+      "GET /api/conversations/c1/events": handler,
+    });
+    renderApp("/chat/c1");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(seen).toEqual([]);
+    release();
+    await waitFor(() => expect(seen).toEqual(["3"]));
+  });
+
+  it("does not reopen the stream when the conversation is loaded again", async () => {
+    const user = userEvent.setup();
+    const { seen, handler } = afterIds();
+    let lastEventId = 3;
+    chatBackend({
+      "GET /api/conversations/c1": () => conversation({ last_event_id: lastEventId }),
+      "GET /api/conversations/c1/events": handler,
+      "POST /api/conversations/c1/messages": () => {
+        lastEventId = 8;
+        return { reply: null, ui_action: "otp_input" };
+      },
+      "POST /api/conversations/c1/otp": () => ({ reply: "xong", ui_action: null }),
+    });
+    renderApp("/chat/c1");
+    await waitFor(() => expect(seen).toEqual(["3"]));
+    await user.type(screen.getByLabelText("Tin nhắn"), "chào{Enter}");
+    const box = await screen.findByRole("form", { name: "Nhập mã OTP" });
+    await user.type(within(box).getByLabelText(/Nhập mã xác minh/), "123456{Enter}");
+    await waitFor(() => expect(screen.queryByRole("form", { name: "Nhập mã OTP" })).toBeNull());
+    expect(seen).toEqual(["3"]);
+  });
+});
+
+describe("chat: the side list", () => {
   it("refreshes the conversation list after a turn, an OTP and a handoff", async () => {
     const user = userEvent.setup();
     let listCalls = 0;

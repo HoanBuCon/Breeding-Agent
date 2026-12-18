@@ -50,6 +50,14 @@ export const myTicket = (overrides: Record<string, unknown> = {}) => {
   };
 };
 
+export const ticketPage = (items: readonly unknown[], total = items.length) => ({ items, total });
+
+export const approvalPage = (items: readonly unknown[], total = items.length, pendingCount = 0) => ({
+  items,
+  total,
+  pending_count: pendingCount,
+});
+
 export const approvalSummary = {
   approval_number: "APR-000045",
   ticket_number: "INC-000123",
@@ -59,16 +67,16 @@ export const approvalSummary = {
   justification: "Cần quyền truy cập thư mục Kế toán để đối soát cuối tháng",
   created_at: WHEN,
   expires_at: "2026-12-23T08:00:00Z",
+  action_type: "grant_access",
+  status: "pending",
+  ticket_subject: "Xin quyền thư mục Kế toán",
   details: {},
 };
 
 export const approvalDetail = {
   ...approvalSummary,
-  action_type: "grant_access",
-  status: "pending",
   decision_note: null,
   decided_at: null,
-  ticket_subject: "Xin quyền thư mục Kế toán",
   ticket_description: "Cần đối soát cuối tháng",
   ticket_summary: "Người dùng tự khai là nhân viên kế toán",
   ticket_summary_label: "AI tóm tắt — chưa kiểm chứng",
