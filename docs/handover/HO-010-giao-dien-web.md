@@ -2,6 +2,8 @@
 
 > Ngày: 2026-12-17 · Commit: chưa commit · Mốc ROADMAP: M3 · Trạng thái: **Xong một phần** (đủ 6 nhóm màn hình, test và build đạt; chưa thử luồng chat với LLM thật và các thao tác ghi của cổng IT trên trình duyệt thật, xem mục 4 và 5)
 
+> Cập nhật 2026-12-18: phần kiểu dáng, khung ứng dụng, badge, bảng và khối trạng thái được thay bằng [HO-012](HO-012-nen-giao-dien-erp.md). Route, API, luồng chat/OTP/phê duyệt trong tài liệu này vẫn đúng. Các thành phần `Badge`, `Card`, `Input`, `Button` nay dùng token mới; `statusTone` đã bị xóa.
+
 ## 1. Mục tiêu và truy vết
 Giao diện cho nhân viên (chat, ticket của tôi, phê duyệt), cho kỹ thuật viên IT (cổng IT) và trang điện thoại mô phỏng, nối vào REST/SSE của HO-007. Kiểu dữ liệu sinh từ OpenAPI, không viết tay.
 - Truy vết: FR-AUTH-01..05, FR-CHAT-01..04, FR-APR-02, FR-AGT-12 (nhãn "chưa kiểm chứng"), FR-TKT-05/09 (phần P0 của API), NFR-SEC-07; WORKFLOWS (UC chat, OTP, phê duyệt, cổng IT).

@@ -89,6 +89,8 @@ export interface ConversationStreamOptions {
   /** The server refused the stream for good (401, 403, 404): reconnecting would not help. */
   onFatal?: (status: number) => void;
   onConnectionChange?: (connected: boolean) => void;
+  /** First request only starts after this outbox id; a reconnect uses Last-Event-ID instead, which always wins on the server. */
+  afterId?: number;
   /** Overridable in tests. */
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
@@ -121,7 +123,8 @@ export function openConversationStream(
   const sleep = options.sleep ?? wait;
   let lastId: string | null = null;
 
-  const url = `${API_PREFIX}/conversations/${encodeURIComponent(publicId)}/events`;
+  const base = `${API_PREFIX}/conversations/${encodeURIComponent(publicId)}/events`;
+  const url = options.afterId === undefined ? base : `${base}?after_id=${options.afterId}`;
 
   async function readOnce(): Promise<{ retryMs: number | null; fatal: boolean }> {
     // Throws on a non-fatal failure so that the caller backs off.

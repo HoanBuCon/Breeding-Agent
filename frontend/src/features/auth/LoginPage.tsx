@@ -7,7 +7,16 @@ import { InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { roleLabel } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { ME_KEY, useMe } from "./session";
+
+/** The first sentence says who the account is; the rest explains the test scenario. */
+export function splitPurpose(purpose: string): { headline: string; detail: string } {
+  const end = purpose.search(/\.\s/);
+  if (end === -1) return { headline: purpose, detail: "" };
+  return { headline: purpose.slice(0, end + 1), detail: purpose.slice(end + 1).trim() };
+}
 
 export function LoginPage() {
   const me = useMe();
@@ -53,27 +62,30 @@ function LoginForm({ target }: { target: string }) {
   };
 
   return (
-    <main className="mx-auto grid max-w-4xl gap-6 p-6 md:grid-cols-2">
+    <div
+      className={cn(
+        "mx-auto grid items-start gap-6 p-4",
+        demo.isSuccess ? "max-w-5xl lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]" : "max-w-md",
+      )}
+    >
       <Card>
         <CardHeader>
-          <CardTitle>Đăng nhập cổng IT Helpdesk</CardTitle>
+          <CardTitle as="h1">Đăng nhập</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={submit} className="space-y-3">
-            <label className="block text-sm">
-              Tên đăng nhập
+          <form onSubmit={submit} className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="font-medium">Tên đăng nhập</span>
               <Input
-                className="mt-1"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="username"
                 autoFocus
               />
             </label>
-            <label className="block text-sm">
-              Mật khẩu
+            <label className="flex flex-col gap-1">
+              <span className="font-medium">Mật khẩu</span>
               <Input
-                className="mt-1"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -81,11 +93,11 @@ function LoginForm({ target }: { target: string }) {
               />
             </label>
             <InlineError error={login.error} />
-            <Button type="submit" className="w-full" disabled={login.isPending}>
-              {login.isPending ? "Đang đăng nhập..." : "Đăng nhập"}
+            <Button type="submit" className="w-full" loading={login.isPending}>
+              Đăng nhập
             </Button>
           </form>
-          <p className="mt-4 text-sm text-muted-foreground">
+          <p className="mt-4 text-muted-foreground">
             Quên mật khẩu hoặc bị khóa?{" "}
             <Link to="/chat" className="text-primary underline">
               Chat với IT
@@ -99,39 +111,45 @@ function LoginForm({ target }: { target: string }) {
           <CardHeader>
             <CardTitle>Chế độ demo: đăng nhập nhanh theo vai trò</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className="flex flex-col gap-3">
             <InlineError error={demoLogin.error} />
-            <ul className="space-y-2">
-              {demo.data.map((account) => (
-                <li
-                  key={account.employee_code}
-                  className="flex items-start justify-between gap-3 rounded-md border border-border p-3"
-                >
-                  <div className="text-sm">
-                    <p className="font-medium">
-                      {account.employee_code} <span className="text-muted-foreground">({account.role})</span>
-                    </p>
-                    <p className="text-muted-foreground">{account.purpose}</p>
-                    {account.phone_token && (
-                      <Link to={`/phone/${account.phone_token}`} className="text-primary underline" target="_blank">
-                        Điện thoại mô phỏng
-                      </Link>
-                    )}
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={demoLogin.isPending}
-                    onClick={() => demoLogin.mutate(account.employee_code)}
+            <ul className="flex flex-col gap-3">
+              {demo.data.map((account) => {
+                const { headline, detail } = splitPurpose(account.purpose);
+                return (
+                  <li
+                    key={account.employee_code}
+                    className="flex items-start justify-between gap-3 rounded-md border border-border p-3"
                   >
-                    Đăng nhập
-                  </Button>
-                </li>
-              ))}
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <p className="font-semibold">
+                        <span className="tabular-nums">{account.employee_code}</span>{" "}
+                        <span className="font-normal text-muted-foreground">{roleLabel(account.role)}</span>
+                      </p>
+                      <p className="font-medium">{headline}</p>
+                      {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
+                      {account.phone_token && (
+                        <Link to={`/phone/${account.phone_token}`} className="text-primary underline" target="_blank">
+                          Điện thoại mô phỏng
+                        </Link>
+                      )}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={demoLogin.isPending}
+                      onClick={() => demoLogin.mutate(account.employee_code)}
+                    >
+                      Dùng tài khoản này{" "}
+                      <span className="sr-only">{account.employee_code}</span>
+                    </Button>
+                  </li>
+                );
+              })}
             </ul>
           </CardContent>
         </Card>
       )}
-    </main>
+    </div>
   );
 }

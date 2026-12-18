@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noticeFromEvent, wantsOtp } from "./events";
+import { noticeFromEvent, streamStartAfter, wantsOtp } from "./events";
 
 describe("noticeFromEvent", () => {
   it("builds an approval card from the outbox event", () => {
@@ -14,6 +14,18 @@ describe("noticeFromEvent", () => {
   it("does not make a card out of progress or reply events", () => {
     expect(noticeFromEvent({ name: "progress", id: null, data: { label: "Đang tra" } })).toBeNull();
     expect(noticeFromEvent({ name: "reply", id: null, data: { reply: "x" } })).toBeNull();
+  });
+});
+
+describe("streamStartAfter", () => {
+  it("starts just before the oldest event the agent has not reported, so its card still arrives", () => {
+    expect(streamStartAfter({ last_event_id: 9, first_unreported_event_id: 5 })).toBe(4);
+    expect(streamStartAfter({ last_event_id: 9, first_unreported_event_id: 1 })).toBe(0);
+  });
+
+  it("starts after everything already there when nothing is waiting", () => {
+    expect(streamStartAfter({ last_event_id: 9, first_unreported_event_id: null })).toBe(9);
+    expect(streamStartAfter({ last_event_id: 0, first_unreported_event_id: null })).toBe(0);
   });
 });
 

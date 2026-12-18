@@ -13,7 +13,7 @@ const OUTCOME_LABEL = {
 export function NoticeCard({ notice }: { notice: Notice }) {
   if (notice.kind === "ticket_status") {
     return (
-      <div className="rounded-md border border-border bg-card p-3 text-sm" role="status">
+      <div className="rounded-md border border-border bg-card p-3" role="status">
         Ticket{" "}
         <Link to={`/tickets/${notice.ticketNumber}`} className="text-primary underline">
           {notice.ticketNumber}
@@ -24,7 +24,7 @@ export function NoticeCard({ notice }: { notice: Notice }) {
   }
   const outcome = OUTCOME_LABEL[notice.outcome];
   return (
-    <div className="rounded-md border border-border bg-card p-3 text-sm" role="status">
+    <div className="rounded-md border border-border bg-card p-3" role="status">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">Kết quả phê duyệt {notice.approvalNumber}</span>
         <Badge tone={outcome.tone}>{outcome.text}</Badge>

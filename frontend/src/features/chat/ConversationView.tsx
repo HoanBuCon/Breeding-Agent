@@ -1,16 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ApiError } from "@/api/client";
 import { api } from "@/api/endpoints";
 import type { StreamEvent } from "@/api/sse";
-import type { Handoff } from "@/api/types";
+import type { Citation, Handoff } from "@/api/types";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
-import { ErrorBox, InlineError, Loading } from "@/components/States";
+import { ErrorState, InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { noticeFromEvent, wantsOtp, type Notice } from "./events";
+import { ME_KEY } from "@/features/auth/session";
+import { noticeFromEvent, streamStartAfter, wantsOtp, type Notice } from "./events";
 import { NoticeCard } from "./Notices";
 import { OtpBox } from "./OtpBox";
 import { useConversationStream } from "./useConversationStream";
@@ -18,11 +18,6 @@ import { useConversationStream } from "./useConversationStream";
 const messagesKey = (id: string) => ["conversation", id, "messages"] as const;
 const conversationKey = (id: string) => ["conversation", id] as const;
 const CONVERSATIONS_KEY = ["conversations"] as const;
-
-/** The API also returns assistant turns that only called tools and have no text. */
-export function visibleMessages<T extends { content: string }>(messages: readonly T[]): T[] {
-  return messages.filter((message) => message.content.trim() !== "");
-}
 
 export function ConversationView({ publicId, loggedIn }: { publicId: string; loggedIn: boolean }) {
   const queryClient = useQueryClient();
@@ -64,12 +59,16 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
       const notice = noticeFromEvent(event);
       if (notice) {
         setNotices((current) => (current.some((n) => n.key === notice.key) ? current : [...current, notice]));
-        void queryClient.invalidateQueries({ queryKey: ["me"] });
+        void queryClient.invalidateQueries({ queryKey: ME_KEY });
         void queryClient.invalidateQueries({ queryKey: ["tickets"] });
       }
     }
   };
-  const { lost } = useConversationStream(publicId, onStreamEvent);
+  const { lost } = useConversationStream(
+    publicId,
+    onStreamEvent,
+    conversation.data ? streamStartAfter(conversation.data) : undefined,
+  );
 
   const send = useMutation({
     mutationFn: (text: string) => api.sendMessage(publicId, text),
@@ -118,7 +117,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
   };
 
   const endRef = useRef<HTMLDivElement>(null);
-  const shown = visibleMessages(messages.data ?? []);
+  const shown = messages.data ?? [];
   const messageCount = shown.length;
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: "end" });
@@ -126,13 +125,12 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
 
   if (conversation.isPending) return <Loading />;
   if (conversation.isError) {
-    const gone = conversation.error instanceof ApiError && conversation.error.kind === "not_found";
-    return gone ? (
-      <p role="alert" className="p-6 text-sm">
-        Không tìm thấy hội thoại này, hoặc bạn không phải chủ của nó.
-      </p>
-    ) : (
-      <ErrorBox error={conversation.error} onRetry={() => void conversation.refetch()} />
+    return (
+      <ErrorState
+        error={conversation.error}
+        onRetry={() => void conversation.refetch()}
+        notFoundHint="Không có hội thoại này, hoặc bạn không phải chủ của nó."
+      />
     );
   }
   const closed = conversation.data.status !== "active";
@@ -140,20 +138,20 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
-        {messages.isError && <ErrorBox error={messages.error} onRetry={() => void messages.refetch()} />}
+      <div role="log" aria-label="Nội dung hội thoại" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" aria-live="polite">
+        {messages.isError && <ErrorState error={messages.error} onRetry={() => void messages.refetch()} />}
         {messages.isPending && <Loading />}
         {messages.isSuccess && shown.length === 0 && !pendingText && (
-          <p className="p-6 text-center text-sm text-muted-foreground">
+          <p className="p-6 text-center text-muted-foreground">
             Hãy mô tả vấn đề hoặc yêu cầu của bạn. Trợ lý sẽ hỗ trợ hoặc chuyển cho kỹ thuật viên.
           </p>
         )}
         {shown.map((message) => (
-          <Bubble key={message.seq} role={message.role} content={message.content} />
+          <Bubble key={message.seq} role={message.role} content={message.content} citations={message.citations} />
         ))}
         {pendingText && <Bubble role="user" content={pendingText} />}
         {send.isPending && (
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-muted-foreground">
             {progress ?? "Trợ lý đang xử lý..."}
           </p>
         )}
@@ -161,7 +159,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
           <NoticeCard key={notice.key} notice={notice} />
         ))}
         {handoff && (
-          <div role="status" className="rounded-md border border-border bg-card p-3 text-sm">
+          <div role="status" className="rounded-md border border-border bg-card p-3">
             <p className="whitespace-pre-wrap">{handoff.reply}</p>
             {handoff.ticket_number && loggedIn && (
               <Link to={`/tickets/${handoff.ticket_number}`} className="text-primary underline">
@@ -174,9 +172,9 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
         <div ref={endRef} />
       </div>
 
-      <div className="space-y-2 border-t border-border p-3">
+      <div className="flex flex-col gap-2 border-t border-border p-3">
         {lost && (
-          <p role="alert" className="text-xs text-amber-700">
+          <p role="alert" className="text-xs text-warning">
             Mất kết nối cập nhật trực tiếp. Hãy tải lại trang nếu không thấy câu trả lời.
           </p>
         )}
@@ -189,7 +187,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
         )}
         <InlineError error={send.error ?? requestHuman.error} />
         {closed ? (
-          <p className="text-sm text-muted-foreground">Hội thoại này đã kết thúc.</p>
+          <p className="text-muted-foreground">Hội thoại này đã kết thúc.</p>
         ) : (
           <form onSubmit={submit} className="flex items-end gap-2">
             <Textarea
@@ -207,12 +205,13 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
                 }
               }}
             />
-            <Button type="submit" disabled={busy || draft.trim() === ""}>
-              Gửi
+            <Button type="submit" loading={send.isPending} disabled={busy || draft.trim() === ""}>
+              Gửi tin nhắn
             </Button>
             <Button
               variant="outline"
-              disabled={requestHuman.isPending || busy}
+              loading={requestHuman.isPending}
+              disabled={busy}
               onClick={() => requestHuman.mutate()}
             >
               Gặp kỹ thuật viên
@@ -224,22 +223,46 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
   );
 }
 
-function Bubble({ role, content }: { role: string; content: string }) {
+function Bubble({ role, content, citations = [] }: { role: string; content: string; citations?: readonly Citation[] }) {
   const mine = role === "user";
   return (
     <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
       <div
+        data-message={role}
         className={cn(
-          "max-w-[85%] rounded-lg px-3 py-2 text-sm",
-          mine ? "bg-primary text-primary-foreground" : "border border-border bg-card",
+          "max-w-prose rounded-md px-3 py-2",
+          mine ? "bg-muted text-foreground" : "border border-border bg-card",
         )}
       >
         {role === "assistant" ? (
-          <SafeMarkdown text={content} />
+          <>
+            <SafeMarkdown text={content} citations={citations} />
+            <Sources citations={citations} />
+          </>
         ) : (
           <p className="whitespace-pre-wrap break-words">{content}</p>
         )}
       </div>
     </div>
+  );
+}
+
+function Sources({ citations }: { citations: readonly Citation[] }) {
+  if (citations.length === 0) return null;
+  return (
+    <section aria-label="Nguồn trích dẫn" className="mt-2 border-t border-border pt-2">
+      <h3 className="mb-1 text-xs font-semibold text-muted-foreground">Nguồn</h3>
+      <ul className="flex flex-col gap-1">
+        {citations.map((citation) => (
+          <li key={citation.ref} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+            <span className="rounded-sm border border-border bg-muted px-1 tabular-nums">
+              {citation.document_code} · mục {citation.ord}
+            </span>
+            <span className="font-medium">{citation.document_title}</span>
+            {citation.heading && <span className="text-muted-foreground">{citation.heading}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

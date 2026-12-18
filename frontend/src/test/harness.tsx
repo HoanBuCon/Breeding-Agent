@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { App } from "@/App";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import { SessionWatcher } from "@/features/auth/session";
 import type { User } from "@/api/types";
 
@@ -28,7 +29,7 @@ export const employee: User = {
   department_name: "Kinh doanh",
 };
 
-export type Handler = (request: { body: unknown; url: URL; headers: Headers }) => Response | unknown;
+export type Handler = (request: { body: unknown; url: URL; headers: Headers }) => Response | unknown | Promise<Response | unknown>;
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -55,7 +56,7 @@ export function mockBackend(handlers: Record<string, Handler>) {
     calls.push({ method, path: url.pathname, body });
     const handler = handlers[`${method} ${url.pathname}`];
     if (!handler) return apiError(404, "not_found", "Không tìm thấy");
-    const result = handler({ body, url, headers: new Headers(init?.headers) });
+    const result = await handler({ body, url, headers: new Headers(init?.headers) });
     return result instanceof Response ? result : json(result);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -76,12 +77,14 @@ export function controlledStream() {
 export function renderApp(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[path]}>
-        <SessionWatcher>
-          <App />
-        </SessionWatcher>
-      </MemoryRouter>
-    </QueryClientProvider>,
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[path]}>
+          <SessionWatcher>
+            <App />
+          </SessionWatcher>
+        </MemoryRouter>
+      </QueryClientProvider>
+    </ThemeProvider>,
   );
 }

@@ -2,18 +2,29 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquarePlus } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
-import { Empty, ErrorBox, InlineError } from "@/components/States";
+import type { ConversationListItem } from "@/api/types";
+import { ErrorState, InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
+import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { useMe } from "@/features/auth/session";
 import { ConversationView } from "./ConversationView";
+
+const NEW_CONVERSATION_LABEL = "Hội thoại mới";
+
+/** A conversation nobody wrote in adds nothing to the list, except the one that is open. */
+export function visibleConversations(items: readonly ConversationListItem[], openId: string | undefined) {
+  return items.filter((item) => item.preview !== "" || item.public_id === openId);
+}
 
 export function ChatPage() {
   const { publicId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const loggedIn = Boolean(useMe().data);
+  const narrow = useMediaQuery(NARROW_QUERY);
 
   const list = useQuery({
     queryKey: ["conversations"],
@@ -27,31 +38,55 @@ export function ChatPage() {
       navigate(`/chat/${created.public_id}`);
     },
   });
+  const conversations = visibleConversations(list.data ?? [], publicId);
+
+  const newConversationButton = (className?: string) => (
+    <Button className={className} onClick={() => open.mutate()} loading={open.isPending}>
+      <MessageSquarePlus className="size-4" aria-hidden /> {NEW_CONVERSATION_LABEL}
+    </Button>
+  );
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-3.5rem)] max-w-6xl gap-4 p-4">
-      {loggedIn && (
-        <aside className="hidden w-64 shrink-0 flex-col rounded-md border border-border bg-card md:flex">
-          <div className="border-b border-border p-3">
-            <Button className="w-full" onClick={() => open.mutate()} disabled={open.isPending}>
-              <MessageSquarePlus className="h-4 w-4" aria-hidden /> Hội thoại mới
-            </Button>
-          </div>
+    <div className="mx-auto flex h-[calc(100dvh-var(--header-height))] max-w-6xl flex-col gap-4 p-4 max-md:h-[calc(100dvh-var(--header-height)-var(--bottom-nav-height))] md:flex-row">
+      <h1 className="sr-only">Trò chuyện với trợ lý IT</h1>
+      {loggedIn && narrow && (
+        <div className="flex items-end gap-2">
+          <label className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="font-medium">Hội thoại</span>
+            <Select value={publicId ?? ""} onChange={(e) => e.target.value && navigate(`/chat/${e.target.value}`)}>
+              <option value="">Chọn hội thoại cũ</option>
+              {conversations.map((item) => (
+                <option key={item.public_id} value={item.public_id}>
+                  {(item.preview || NEW_CONVERSATION_LABEL).slice(0, 40)} - {formatDateTime(item.started_at)}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {newConversationButton()}
+        </div>
+      )}
+      {loggedIn && !narrow && (
+        <aside className="flex w-64 shrink-0 flex-col rounded-md border border-border bg-card">
+          <div className="border-b border-border p-3">{newConversationButton("w-full")}</div>
           <nav aria-label="Hội thoại của tôi" className="min-h-0 flex-1 overflow-y-auto">
-            {list.isError && <ErrorBox error={list.error} onRetry={() => void list.refetch()} />}
-            {list.data?.length === 0 && <Empty>Chưa có hội thoại nào.</Empty>}
+            {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
+            {list.data && conversations.length === 0 && (
+              <p className="p-4 text-center text-muted-foreground">Chưa có hội thoại nào.</p>
+            )}
             <ul>
-              {list.data?.map((item) => (
+              {conversations.map((item) => (
                 <li key={item.public_id}>
                   <Link
                     to={`/chat/${item.public_id}`}
                     className={cn(
-                      "block border-b border-border px-3 py-2 text-sm hover:bg-muted",
-                      item.public_id === publicId && "bg-muted",
+                      "block border-b border-border px-3 py-2 hover:bg-accent",
+                      item.public_id === publicId && "bg-selected",
                     )}
                   >
-                    <span className="block truncate">{item.preview || "(chưa có tin nhắn)"}</span>
-                    <span className="text-xs text-muted-foreground">{formatDateTime(item.started_at)}</span>
+                    <span className={cn("block truncate", !item.preview && "text-muted-foreground")}>
+                      {item.preview || NEW_CONVERSATION_LABEL}
+                    </span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{formatDateTime(item.started_at)}</span>
                   </Link>
                 </li>
               ))}
@@ -64,17 +99,19 @@ export function ChatPage() {
           <ConversationView key={publicId} publicId={publicId} loggedIn={loggedIn} />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <p className="text-sm text-muted-foreground">
+            <p className="max-w-prose text-muted-foreground">
               {loggedIn
-                ? "Chọn một hội thoại ở bên trái hoặc bắt đầu hội thoại mới."
+                ? narrow
+                  ? "Chọn một hội thoại cũ ở danh sách phía trên hoặc bắt đầu hội thoại mới."
+                  : "Chọn một hội thoại ở bên trái hoặc bắt đầu hội thoại mới."
                 : "Bạn đang chat chưa đăng nhập. Trợ lý chỉ hỗ trợ các việc không cần xác minh danh tính, hoặc xác minh bằng mã OTP."}
             </p>
-            <Button onClick={() => open.mutate()} disabled={open.isPending}>
+            <Button variant={loggedIn ? "outline" : "primary"} onClick={() => open.mutate()} loading={open.isPending}>
               Bắt đầu hội thoại
             </Button>
             <InlineError error={open.error} />
             {!loggedIn && (
-              <Link to="/login" className="text-sm text-primary underline">
+              <Link to="/login" className="text-primary underline">
                 Đăng nhập
               </Link>
             )}

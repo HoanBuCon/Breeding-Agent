@@ -45,6 +45,19 @@ export function noticeFromEvent(event: StreamEvent): Notice | null {
   return null;
 }
 
+/**
+ * Where a newly opened stream starts. Events the agent has not reported yet must still arrive, so
+ * start just before the oldest of them; with none waiting, start after everything already there (HO-013).
+ */
+export function streamStartAfter(conversation: {
+  last_event_id: number;
+  first_unreported_event_id: number | null;
+}): number {
+  return conversation.first_unreported_event_id === null
+    ? conversation.last_event_id
+    : conversation.first_unreported_event_id - 1;
+}
+
 export function wantsOtp(uiAction: unknown): boolean {
   return uiAction === OTP_INPUT;
 }
