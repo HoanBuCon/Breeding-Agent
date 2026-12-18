@@ -1,7 +1,8 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Layout } from "@/components/Layout";
-import { ApprovalPage, ApprovalsPage } from "@/features/approvals/ApprovalsPages";
+import { ApprovalPage } from "@/features/approvals/ApprovalPage";
+import { ApprovalsPage } from "@/features/approvals/ApprovalsPage";
 import { ChangePasswordPage } from "@/features/auth/ChangePasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireIt, RequireUser } from "@/features/auth/session";

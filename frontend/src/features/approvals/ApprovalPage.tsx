@@ -1,145 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type KeyboardEvent } from "react";
+import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { api, type ApprovalsFilter } from "@/api/endpoints";
+import { api } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
-import type { ApprovalList } from "@/api/types";
-import { Pager } from "@/components/Pager";
 import { AiSummary, DetailHeader, FieldHeading, PageShell } from "@/components/Shared";
-import { DetailSkeleton, EmptyState, ErrorState, InlineError, TableSkeleton } from "@/components/States";
+import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
-import { RowLink, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import {
-  approvalActionLabel,
   approvalDetailLabel,
   approvalStatusLabel,
   decisionNoteText,
   errorFieldText,
   formatDateTime,
-  PROCESSED_APPROVAL_STATUSES,
   statusLabel,
   verificationLabel,
 } from "@/lib/format";
 import { ME_KEY } from "@/features/auth/session";
-import { keepRowsOfSameList } from "@/lib/pagedQuery";
-import { useFilterUpdate, usePage, useSearchParam } from "@/lib/useSearchParam";
 
 const BACK_TO_LIST = { to: "/approvals", label: "Về danh sách phê duyệt" };
 const REJECT_NEEDS_REASON = "Hãy nhập lý do từ chối.";
 const REJECTION_REASON_ERROR = "invalid_rejection_reason";
-const PAGE_SIZE = 25;
-
-const TABS = [
-  { id: "pending", label: "Chờ duyệt", status: ["pending"], empty: "Không có yêu cầu nào đang chờ bạn phê duyệt.", hint: "Yêu cầu mới sẽ xuất hiện ở đây và trên thanh điều hướng." },
-  { id: "done", label: "Đã xử lý", status: PROCESSED_APPROVAL_STATUSES, empty: "Bạn chưa xử lý yêu cầu nào.", hint: "Yêu cầu đã duyệt, từ chối hoặc hết hạn sẽ xuất hiện ở đây." },
-] as const;
-
-type TabId = (typeof TABS)[number]["id"];
-
-const tabFrom = (param: string) => TABS.find((tab) => tab.id === param) ?? TABS[0];
-
-function ApprovalTabs({ active, onChange }: { active: TabId; onChange: (tab: TabId) => void }) {
-  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    const next = TABS[(target + TABS.length) % TABS.length]!;
-    onChange(next.id);
-    document.getElementById(`approvals-tab-${next.id}`)?.focus();
-  };
-  return (
-    <div role="tablist" aria-label="Trạng thái yêu cầu" className="mb-3 flex shrink-0 gap-1 border-b border-border">
-      {TABS.map((tab, index) => {
-        const selected = tab.id === active;
-        return (
-          <button
-            key={tab.id}
-            id={`approvals-tab-${tab.id}`}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            aria-controls="approvals-panel"
-            tabIndex={selected ? 0 : -1}
-            className={
-              selected
-                ? "-mb-px border-b-2 border-primary px-3 py-2 font-medium text-foreground pointer-coarse:min-h-11"
-                : "-mb-px border-b-2 border-transparent px-3 py-2 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
-            }
-            onClick={() => onChange(tab.id)}
-            onKeyDown={(event) => move(event, index)}
-          >
-            {tab.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-export function ApprovalsPage() {
-  const [tabParam] = useSearchParam("tab");
-  const tab = tabFrom(tabParam);
-  const { page, offset, goToPage } = usePage(PAGE_SIZE);
-  const changeFilter = useFilterUpdate();
-  const filter: ApprovalsFilter = { status: tab.status, limit: PAGE_SIZE, offset };
-  const approvals = useQuery({ queryKey: ["approvals", "list", filter], queryFn: () => api.approvals(filter),
-    placeholderData: keepRowsOfSameList<ApprovalList>(filter),
-    refetchInterval: 30_000,
-  });
-  const total = approvals.data?.total ?? 0;
-  const items = approvals.data?.items ?? [];
-  return (
-    <PageShell title="Yêu cầu phê duyệt" wide fill>
-      <ApprovalTabs active={tab.id} onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id })} />
-      <div role="tabpanel" id="approvals-panel" className="flex min-h-0 flex-1 flex-col" aria-labelledby={`approvals-tab-${tab.id}`}>
-        {approvals.isPending && <TableSkeleton columns={7} />}
-        {approvals.isError && <ErrorState error={approvals.error} onRetry={() => void approvals.refetch()} backTo={BACK_TO_LIST} />}
-        {approvals.isSuccess && total === 0 && <EmptyState title={tab.empty} hint={tab.hint} />}
-        {items.length > 0 && (
-          <Table label={`Danh sách yêu cầu: ${tab.label.toLowerCase()}`} busy={approvals.isPlaceholderData}>
-            <thead>
-              <tr>
-                <TableHead>Mã</TableHead>
-                <TableHead>Loại yêu cầu</TableHead>
-                <TableHead>Tiêu đề ticket</TableHead>
-                <TableHead>Người yêu cầu</TableHead>
-                <TableHead>Xác minh</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead numeric>Gửi lúc</TableHead>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <TableRow key={item.approval_number}>
-                  <TableCell className="whitespace-nowrap tabular-nums">
-                    <RowLink to={`/approvals/${item.approval_number}`} fullText={item.justification}>
-                      {item.approval_number}
-                    </RowLink>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">{approvalActionLabel(item.action_type)}</TableCell>
-                  <TableCell className="w-full min-w-48 max-w-0">
-                    <TruncatedText text={item.ticket_subject} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {item.requester_name} <span className="text-muted-foreground tabular-nums">({item.requester_code})</span>
-                  </TableCell>
-                  <TableCell><Badge>{verificationLabel(item.requester_verification)}</Badge></TableCell>
-                  <TableCell><ApprovalStatusBadge status={item.status} /></TableCell>
-                  <TableCell numeric className="whitespace-nowrap">{formatDateTime(item.created_at)}</TableCell>
-                </TableRow>
-              ))}
-            </tbody>
-          </Table>
-        )}
-        {approvals.isSuccess && <Pager page={page} pageSize={PAGE_SIZE} total={total} onPageChange={goToPage} loading={approvals.isPlaceholderData} />}
-      </div>
-    </PageShell>
-  );
-}
 
 export function ApprovalPage() {
   const { number = "" } = useParams();
