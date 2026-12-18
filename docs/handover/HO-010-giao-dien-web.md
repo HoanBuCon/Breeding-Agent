@@ -121,8 +121,8 @@ npm run typecheck && npm run lint && npm test && npm run build
   10. Không có endpoint bỏ hay hủy yêu cầu duyệt, hủy ticket của người yêu cầu (đã ghi ở HO-007 mục 5).
 - Chưa làm ở giao diện: trang audit, danh bạ, quản trị, mở lại ticket của người yêu cầu, hiển thị trích dẫn tài liệu (FR-CHAT-05 mới có thẻ phê duyệt và trạng thái ticket), trang giới thiệu lúc hết hạn phiên 8 giờ (hiện chỉ chuyển về đăng nhập khi gọi API gặp 401).
 - Chưa có test cho các màn hình ghi của cổng IT và trang đổi mật khẩu (chỉ phần chặn quyền và chuyển hướng).
-- `openapi.json` và `schema.d.ts` được commit; quên chạy `npm run api:sync` sau khi API đổi sẽ làm kiểu lệch thật. Chưa có bước CI kiểm hai file này đúng với `create_app().openapi()`.
-- Chưa có CI chạy `npm ci`, `typecheck`, `lint`, `test`, `build` (workflow GitHub Actions chưa thêm).
+- `openapi.json` và `schema.d.ts` được commit; quên chạy `npm run api:sync` sau khi API đổi sẽ làm kiểu lệch thật. Từ 2026-12-18, job `frontend` trong `.github/workflows/ci.yml` sinh lại hai file và báo lỗi nếu khác bản đã commit.
+- CI cho `frontend/` (thêm 2026-12-18) chạy `npm ci`, kiểm lệch API, `typecheck`, `lint`, `test`, `build`. Chưa chạy `npm audit` và chưa có test trên trình duyệt thật.
 
 ## 6. Điểm cần chú ý cho người làm tiếp
 - Mọi cuộc gọi đi qua `src/api/client.ts`; đừng gọi `fetch` ở nơi khác, trừ luồng SSE (`sse.ts`), nơi cũng đã gửi `credentials: "include"`.
@@ -134,6 +134,5 @@ npm run typecheck && npm run lint && npm test && npm run build
 
 ## 7. Bước tiếp theo đề xuất
 - Chạy tay một lượt đủ trên trình duyệt thật với LLM thật (ngoài giờ cao điểm, có trần chi phí): xin quyền, OTP, phê duyệt, nhận và đóng ticket ở cổng IT.
-- Thêm bước CI cho `frontend/` và kiểm `api:sync` không lệch.
 - Cho FastAPI phục vụ `frontend/dist` (ARCHITECTURE §7) và đặt CSP.
 - Xử lý các mục API ở mục 5, nhất là mục 1 và 2, rồi bỏ các chỗ giao diện phải đoán kiểu.
