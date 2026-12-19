@@ -47,6 +47,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - **Service**: bị luật từ chối thì trả về `ServiceResult`, không raise (raise sẽ mất dòng audit); lỗi nghiệp vụ thì raise `DomainError`. Mẫu: `services/accounts.py`.
 
 ## Lệnh thường dùng (chạy trong `backend/`)
+- Từ gốc repo có `Makefile` (NFR-PORT-02): `make` liệt kê lệnh tắt (`quickstart`, `env`, `db-reset`, `api`, `web`, `check`...); `make env` đồng bộ `.env` theo `.env.example`, luôn hỏi trước.
 - `docker compose up -d db` · `uv sync` · `uv run helpdesk-admin reset-db --yes` · `uv run helpdesk-admin demo-accounts`
 - Đếm dòng code (loại thư viện, cấu hình, tài liệu): `uv run python ../scripts/count_loc.py` (tùy chọn `--by-dir`, `--top N`, `--json`, `--show-excluded`)
 - Trước khi báo xong: `uv run ruff format --check . ../scripts`, `uv run ruff check . ../scripts`, `uv run pyright`, `uv run lint-imports`, `uv run pytest`
