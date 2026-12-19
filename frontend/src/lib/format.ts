@@ -134,27 +134,6 @@ const APPROVAL_DETAIL_LABEL: LabelTable = {
 
 const DETAIL_FALLBACK_LABEL = "Thông tin thêm";
 
-const EVENT_LABEL: LabelTable = {
-  created: "Tạo ticket",
-  status_changed: "Đổi trạng thái",
-  assigned: "Nhận việc",
-  triaged: "Phân loại",
-  comment: "Ghi chú",
-  approval_requested: "Yêu cầu phê duyệt",
-  approval_decided: "Kết quả phê duyệt",
-  escalated: "Chuyển cấp",
-  priority_changed: "Đổi ưu tiên",
-  sla_paused: "Tạm dừng SLA",
-  sla_resumed: "Tiếp tục SLA",
-  sla_breached: "Quá hạn SLA",
-  linked: "Liên kết ticket",
-  reopened: "Mở lại",
-  cancelled: "Hủy",
-  auto_closed: "Tự động đóng",
-};
-
-const OTHER_EVENT_LABEL = "Sự kiện khác";
-
 export const statusLabel = (status: string | null | undefined) => labelFrom(STATUS_LABEL, status);
 export const verificationLabel = (value: string | null | undefined) => labelFrom(VERIFICATION_LABEL, value);
 export const categoryLabel = (value: string | null | undefined) => labelFrom(CATEGORY_LABEL, value);
@@ -169,7 +148,6 @@ export const priorityLabel = (value: string | null | undefined) => labelFrom(PRI
 export const approvalActionLabel = (value: string | null | undefined) => labelFrom(APPROVAL_ACTION_LABEL, value);
 export const decisionNoteText = (note: string) => labelFrom(SYSTEM_DECISION_NOTE_LABEL, note, note);
 export const approvalDetailLabel = (key: string) => labelFrom(APPROVAL_DETAIL_LABEL, key, DETAIL_FALLBACK_LABEL);
-export const eventLabel = (type: string) => labelFrom(EVENT_LABEL, type, OTHER_EVENT_LABEL);
 
 export function categoryText(category: string | null | undefined, subcategory: string | null | undefined): string {
   return `${categoryLabel(category)} / ${subcategoryLabel(subcategory)}`;
@@ -197,34 +175,4 @@ export function formatDateTime(value: string | null | undefined): string {
 export function errorFieldText(value: unknown): string {
   if (value === null || value === undefined) return "";
   return typeof value === "string" ? value : JSON.stringify(value);
-}
-
-const EVENT_DETAIL_KEYS = ["note", "text", "reason", "approval_number", "outcome", "priority"] as const;
-
-function eventDetail(key: (typeof EVENT_DETAIL_KEYS)[number], value: string | number): string {
-  switch (key) {
-    case "note":
-    case "text":
-    case "reason":
-      return String(value);
-    case "approval_number":
-      return `Phê duyệt ${value}`;
-    case "outcome":
-      return approvalStatusLabel(String(value));
-    case "priority":
-      return `Ưu tiên ${value} (${priorityLabel(String(value)).toLowerCase()})`;
-  }
-}
-
-/** One line of plain Vietnamese for the payload of a ticket event; unknown keys are left out. */
-export function describeEventPayload(payload: Record<string, unknown>): string {
-  const parts: string[] = [];
-  if (typeof payload.from === "string" && typeof payload.to === "string") {
-    parts.push(`${statusLabel(payload.from)} sang ${statusLabel(payload.to)}`);
-  }
-  for (const key of EVENT_DETAIL_KEYS) {
-    const value = payload[key];
-    if (typeof value === "string" || typeof value === "number") parts.push(eventDetail(key, value));
-  }
-  return parts.join(" · ");
 }

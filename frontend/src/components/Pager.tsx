@@ -1,4 +1,6 @@
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
+import { PAGE_SIZES } from "@/lib/useSearchParam";
 
 interface PagerProps {
   /** Zero-based. */
@@ -6,16 +8,18 @@ interface PagerProps {
   pageSize: number;
   total: number;
   onPageChange: (page: number) => void;
+  /** Without it the page size is fixed and no selector is shown. */
+  onPageSizeChange?: (pageSize: number) => void;
   /** The next page is on its way: the range is not shown, because the rows on screen are still the old ones. */
   loading?: boolean;
 }
 
 /**
- * Range and previous/next for a list the server pages; a page past the end offers the way back.
- * The ends use `aria-disabled` instead of `disabled`, so a button the keyboard user just pressed
- * keeps focus when it turns out to be the last one.
+ * Range, previous/next and the rows per page for a list the server pages; a page past the end offers
+ * the way back. The ends use `aria-disabled` instead of `disabled`, so a button the keyboard user just
+ * pressed keeps focus when it turns out to be the last one.
  */
-export function Pager({ page, pageSize, total, onPageChange, loading }: PagerProps) {
+export function Pager({ page, pageSize, total, onPageChange, onPageSizeChange, loading }: PagerProps) {
   if (total === 0) return null;
   const lastPage = Math.ceil(total / pageSize) - 1;
   if (page > lastPage && !loading) {
@@ -41,6 +45,18 @@ export function Pager({ page, pageSize, total, onPageChange, loading }: PagerPro
       <Button variant="outline" size="sm" aria-disabled={page >= lastPage} onClick={() => page < lastPage && onPageChange(page + 1)}>
         Trang sau
       </Button>
+      {onPageSizeChange && (
+        <label className="ml-auto flex items-center gap-2">
+          Số dòng mỗi trang
+          <Select className="w-20" value={pageSize} onChange={(event) => onPageSizeChange(Number(event.target.value))}>
+            {PAGE_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
     </nav>
   );
 }

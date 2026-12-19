@@ -1,7 +1,7 @@
 import pytest
 from api_support import add_ticket, build_api_world
 from company_rows import run_context
-from sqlalchemy import select
+from sqlalchemy import event, select, update
 
 from helpdesk.core.errors import ForbiddenError, NotFoundError
 from helpdesk.models.audit import AuditLog
@@ -10,6 +10,7 @@ from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import ticket_portal
 from helpdesk.services.context import build_portal_context
+from helpdesk.services.paging import SortOrder
 
 
 @pytest.fixture
@@ -117,3 +118,61 @@ def test_staff_actions_are_audited_with_the_ticket(session, people, rc, ctx_of, 
     assert row.outcome == "success"
     assert row.actor_id == people.dave.id
     assert row.details["ticket_number"] == number
+
+
+def count_statements(session, run) -> int:
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        seen.append(statement)
+
+    bind = session.get_bind()
+    event.listen(bind, "before_cursor_execute", record)
+    try:
+        run()
+    finally:
+        event.remove(bind, "before_cursor_execute", record)
+    return len(seen)
+
+
+def test_a_queue_page_costs_the_same_number_of_statements_for_two_rows_or_twelve(
+    session, people, rc, ctx_of, frozen_clock
+):
+    staff = ctx_of(people.dave)
+
+    def claim_and_open(count: int) -> None:
+        for _ in range(count):
+            number = number_of(rc, people)
+            ticket_portal.claim_ticket(
+                session, staff, number, policy=PolicyEngine(frozen_clock), clock=frozen_clock
+            )
+
+    claim_and_open(2)
+    session.flush()
+    few = count_statements(session, lambda: ticket_portal.queue(session, staff))
+    claim_and_open(10)
+    session.flush()
+    many = count_statements(session, lambda: ticket_portal.queue(session, staff))
+
+    rows, total = ticket_portal.queue(session, staff)
+    assert (len(rows), total) == (12, 12)
+    assert many == few
+
+
+def test_a_queue_row_without_a_requester_has_null_requester_fields(session, people, rc, ctx_of):
+    number = number_of(rc, people)
+    session.execute(update(Ticket).where(Ticket.number == number).values(requester_id=None))
+
+    (row,), _ = ticket_portal.queue(session, ctx_of(people.dave))
+
+    assert (row["requester_code"], row["requester_name"]) == (None, None)
+
+
+@pytest.mark.parametrize(("order", "direction"), [(SortOrder.ASC, "ASC"), (SortOrder.DESC, "DESC")])
+@pytest.mark.parametrize("sort", [*ticket_portal.DeskTicketSort, *ticket_portal.MyTicketSort])
+def test_every_sort_ends_with_the_ticket_id_in_the_same_direction(sort, order, direction):
+    ordering = ticket_portal._ordering(sort, order, ())
+
+    clause = str(select(Ticket).order_by(*ordering).compile())
+
+    assert clause.rstrip().endswith(f"tickets.id {direction}")

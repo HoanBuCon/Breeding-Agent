@@ -14,6 +14,8 @@ export const deskSummary = (overrides: Record<string, unknown> = {}) => ({
   sla_resolve_due: "2026-12-17T08:00:00Z",
   created_at: WHEN,
   updated_at: WHEN,
+  requester_code: "NV0001",
+  requester_name: "Nhân viên thường",
   assignee_code: "NV0100",
   assignee_name: "Nhân viên IT",
   ...overrides,
@@ -25,8 +27,6 @@ export const deskTicket = (overrides: Record<string, unknown> = {}) => ({
   agent_summary: "Người dùng báo mất kết nối VPN từ sáng nay",
   agent_summary_label: "AI tóm tắt — chưa kiểm chứng",
   requester_verification: "session",
-  requester_code: "NV0001",
-  requester_name: "Nhân viên thường",
   impact: "medium",
   urgency: "high",
   priority_confirmed: true,
@@ -40,7 +40,8 @@ export const deskTicket = (overrides: Record<string, unknown> = {}) => ({
 
 export const myTicket = (overrides: Record<string, unknown> = {}) => {
   return {
-    ...deskSummary({ assignee_code: undefined, assignee_name: undefined }),
+    ...deskSummary({ requester_code: undefined, requester_name: undefined, assignee_code: undefined, assignee_name: undefined }),
+    reopen_until: null,
     description: "Đã thử khởi động lại máy nhưng vẫn báo lỗi xác thực.",
     requester_verification: "session",
     agent_summary: null,

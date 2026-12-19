@@ -3,6 +3,7 @@ import { ChevronDown, LogOut, KeyRound, PanelLeftClose, PanelLeftOpen } from "lu
 import { Fragment, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { HeaderSearch } from "@/components/HeaderSearch";
 import { BottomNav, Sidebar } from "@/components/Sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { ME_KEY, useMe } from "@/features/auth/session";
 import { breadcrumbFor } from "@/lib/breadcrumb";
 import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { cn } from "@/lib/utils";
 
 const SIDEBAR_STORAGE_KEY = "sidebar-collapsed";
 const IT_PORTAL_PREFIX = "/desk";
@@ -31,8 +33,8 @@ function readCollapsed(): boolean {
   }
 }
 
-function Breadcrumb({ pathname }: { pathname: string }) {
-  const crumbs = breadcrumbFor(pathname);
+function Breadcrumb({ pathname, state }: { pathname: string; state: unknown }) {
+  const crumbs = breadcrumbFor(pathname, state);
   if (crumbs.length === 0) return null;
   return (
     <nav aria-label="Đường dẫn" className="flex h-(--breadcrumb-height) items-center border-b border-border bg-card px-4 text-sm">
@@ -77,7 +79,7 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" aria-label={`Tài khoản ${me.full_name}`}>
-          <span className="max-w-40 truncate">{me.full_name}</span>
+          <span className="max-w-24 truncate sm:max-w-40">{me.full_name}</span>
           <ChevronDown className="size-4" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -100,7 +102,7 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
 export function Layout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const me = useMe();
   const narrow = useMediaQuery(NARROW_QUERY);
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -146,7 +148,9 @@ export function Layout() {
               </Button>
             </Tooltip>
           )}
-          <span className="font-semibold">IT Helpdesk</span>
+          {/* IT has the search box in the header, which needs this room on a phone. */}
+          <span className={cn("font-semibold", me.data?.is_it_staff && "max-sm:sr-only")}>IT Helpdesk</span>
+          {me.data?.is_it_staff ? <HeaderSearch /> : null}
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />
             <AccountMenu onLogout={() => logout.mutate()} loggingOut={logout.isPending} />
@@ -155,7 +159,7 @@ export function Layout() {
         <div className="flex flex-1">
           {showSidebar && <Sidebar collapsed={collapsed} />}
           <div className="min-w-0 flex-1" data-density={density} data-bottom-nav={showBottomNav ? "" : undefined}>
-            <Breadcrumb pathname={pathname} />
+            <Breadcrumb pathname={pathname} state={state} />
             <main id="main-content" tabIndex={-1} className="outline-none">
               <Outlet />
             </main>

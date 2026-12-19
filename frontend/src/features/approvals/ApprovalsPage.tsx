@@ -10,10 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { RowLink, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { approvalActionLabel, formatDateTime, PROCESSED_APPROVAL_STATUSES, verificationLabel } from "@/lib/format";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
-import { useFilterUpdate, usePage, useSearchParam } from "@/lib/useSearchParam";
+import { useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
 
 const BACK_TO_LIST = { to: "/approvals", label: "Về danh sách phê duyệt" };
-const PAGE_SIZE = 25;
 
 const TABS = [
   { id: "pending", label: "Chờ duyệt", status: ["pending"], empty: "Không có yêu cầu nào đang chờ bạn phê duyệt.", hint: "Yêu cầu mới sẽ xuất hiện ở đây và trên thanh điều hướng." },
@@ -65,9 +64,10 @@ function ApprovalTabs({ active, onChange }: { active: TabId; onChange: (tab: Tab
 export function ApprovalsPage() {
   const [tabParam] = useSearchParam("tab");
   const tab = tabFrom(tabParam);
-  const { page, offset, goToPage } = usePage(PAGE_SIZE);
+  const { pageSize, setPageSize } = usePageSize();
+  const { page, offset, goToPage } = usePage(pageSize);
   const changeFilter = useFilterUpdate();
-  const filter: ApprovalsFilter = { status: tab.status, limit: PAGE_SIZE, offset };
+  const filter: ApprovalsFilter = { status: tab.status, limit: pageSize, offset };
   const approvals = useQuery({ queryKey: ["approvals", "list", filter], queryFn: () => api.approvals(filter),
     placeholderData: keepRowsOfSameList<ApprovalList>(filter),
     refetchInterval: 30_000,
@@ -117,7 +117,7 @@ export function ApprovalsPage() {
             </tbody>
           </Table>
         )}
-        {approvals.isSuccess && <Pager page={page} pageSize={PAGE_SIZE} total={total} onPageChange={goToPage} loading={approvals.isPlaceholderData} />}
+        {approvals.isSuccess && <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={approvals.isPlaceholderData} />}
       </div>
     </PageShell>
   );

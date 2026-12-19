@@ -18,7 +18,7 @@ from helpdesk.api.schemas import (
 )
 from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
 from helpdesk.services import ticket_portal
-from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE
+from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE, SortOrder
 
 router = APIRouter(prefix="/desk/tickets", tags=["desk"])
 
@@ -44,11 +44,19 @@ def queue(
         ),
     ] = None,
     mine: Annotated[bool, Query(description="Only tickets assigned to me")] = False,
+    sort: Annotated[
+        ticket_portal.DeskTicketSort | None,
+        Query(description="Sort key; without it the queue keeps its urgency order"),
+    ] = None,
+    order: Annotated[SortOrder, Query(description="Direction of ``sort``; ignored without it")] = (
+        SortOrder.ASC
+    ),
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
     offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
 ):
-    """The queue, most urgent first. Without ``status``: every ticket not closed, rejected or
-    cancelled. ``q`` is plain text (case is ignored, ``%`` and ``_`` are ordinary characters)."""
+    """The queue, most urgent first unless ``sort`` is given. Without ``status``: every ticket
+    not closed, rejected or cancelled. ``q`` is plain text (case is ignored, ``%`` and ``_`` are
+    ordinary characters)."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         rows, total = ticket_portal.queue(
@@ -59,6 +67,8 @@ def queue(
             group=group,
             text=q,
             mine=mine,
+            sort=sort,
+            order=order,
             limit=limit,
             offset=offset,
         )

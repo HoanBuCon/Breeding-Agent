@@ -4,10 +4,13 @@ import { MemoryRouter, useSearchParams } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import {
   MAX_PAGE_OFFSET,
+  PAGE_SIZES,
   parsePage,
+  parsePageSize,
   useClearFilters,
   useFilterUpdate,
   usePage,
+  usePageSize,
   useSearchParam,
   useUpdateSearchParams,
 } from "./useSearchParam";
@@ -88,5 +91,26 @@ describe("paging in the URL", () => {
     act(() => result.current.clear());
     expect([...result.current.params.keys()]).toEqual(["keep"]);
     expect(result.current.params.get("keep")).toBe("1");
+  });
+});
+
+describe("rows per page", () => {
+  it.each(PAGE_SIZES)("accepts %i", (size) => {
+    expect(parsePageSize(String(size))).toBe(size);
+  });
+
+  it.each(["", "10", "101", "0", "-25", "25.0", "abc", "1000000", " 50"])("falls back to 25 for %j", (value) => {
+    expect(parsePageSize(value)).toBe(25);
+  });
+
+  it("is kept in the address, returns to the first page and drops the parameter for the default", () => {
+    const { result } = renderHook(() => ({ size: usePageSize(), params: useSearchParams()[0] }), { wrapper: wrap("/?status=new&page=3") });
+    act(() => result.current.size.setPageSize(100));
+    expect(result.current.params.get("size")).toBe("100");
+    expect(result.current.params.has("page")).toBe(false);
+    expect(result.current.params.get("status")).toBe("new");
+    expect(result.current.size.pageSize).toBe(100);
+    act(() => result.current.size.setPageSize(25));
+    expect(result.current.params.has("size")).toBe(false);
   });
 });

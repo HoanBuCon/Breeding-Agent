@@ -8,14 +8,18 @@ import type {
   ConversationListItem,
   Decision,
   DemoAccount,
+  DeskSortKey,
   DeskTicket,
   DeskTicketPage,
   Handoff,
   Health,
   Message,
+  MySortKey,
   MyTicket,
   Phone,
   Priority,
+  ReopenedTicket,
+  SortOrderName,
   TicketAction,
   TicketStatus,
   TicketPage,
@@ -54,6 +58,8 @@ export const api = {
 
   myTickets: (filter: MyTicketsFilter) => request<TicketPage>("GET", "/tickets", { query: filter }),
   myTicket: (number: string) => request<MyTicket>("GET", `/tickets/${enc(number)}`),
+  reopenMyTicket: (number: string, reason: string) =>
+    request<ReopenedTicket>("POST", `/tickets/${enc(number)}/reopen`, { body: { reason } }),
 
   approvals: (filter: ApprovalsFilter) => request<ApprovalList>("GET", "/approvals", { query: filter }),
   approval: (number: string) => request<ApprovalDetail>("GET", `/approvals/${enc(number)}`),
@@ -82,6 +88,8 @@ export const api = {
 
 export type MyTicketsFilter = {
   status?: TicketStatus;
+  sort?: MySortKey;
+  order?: SortOrderName;
   limit?: number;
   offset?: number;
 };
@@ -98,6 +106,8 @@ export type DeskFilter = {
   status?: readonly TicketStatus[];
   priority?: Priority;
   group?: AssignedGroup;
+  sort?: DeskSortKey;
+  order?: SortOrderName;
   limit?: number;
   offset?: number;
 };

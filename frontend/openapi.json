@@ -1336,7 +1336,7 @@
           "tickets"
         ],
         "summary": "List My Tickets",
-        "description": "My tickets, newest first, one page with the total that matches ``status``.",
+        "description": "My tickets, newest first unless ``sort`` is given: one page with the total that matches\n``status``.",
         "operationId": "tickets_list_mine",
         "parameters": [
           {
@@ -1354,6 +1354,35 @@
               ],
               "title": "Status"
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MyTicketSort"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sort key; without it the newest ticket comes first",
+              "title": "Sort"
+            },
+            "description": "Sort key; without it the newest ticket comes first"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "description": "Direction of ``sort``; ignored without it",
+              "default": "asc"
+            },
+            "description": "Direction of ``sort``; ignored without it"
           },
           {
             "name": "limit",
@@ -1979,7 +2008,7 @@
           "desk"
         ],
         "summary": "Queue",
-        "description": "The queue, most urgent first. Without ``status``: every ticket not closed, rejected or\ncancelled. ``q`` is plain text (case is ignored, ``%`` and ``_`` are ordinary characters).",
+        "description": "The queue, most urgent first unless ``sort`` is given. Without ``status``: every ticket\nnot closed, rejected or cancelled. ``q`` is plain text (case is ignored, ``%`` and ``_`` are\nordinary characters).",
         "operationId": "desk_queue",
         "parameters": [
           {
@@ -2064,6 +2093,35 @@
               "title": "Mine"
             },
             "description": "Only tickets assigned to me"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DeskTicketSort"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sort key; without it the queue keeps its urgency order",
+              "title": "Sort"
+            },
+            "description": "Sort key; without it the queue keeps its urgency order"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SortOrder",
+              "description": "Direction of ``sort``; ignored without it",
+              "default": "asc"
+            },
+            "description": "Direction of ``sort``; ignored without it"
           },
           {
             "name": "limit",
@@ -3474,6 +3532,29 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "requester_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Code",
+            "description": "Null when nobody was identified (anonymous)"
+          },
+          "requester_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Name"
+          },
           "assignee_code": {
             "anyOf": [
               {
@@ -3518,28 +3599,6 @@
           },
           "requester_verification": {
             "$ref": "#/components/schemas/RequesterVerification"
-          },
-          "requester_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requester Code"
-          },
-          "requester_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Requester Name"
           },
           "impact": {
             "anyOf": [
@@ -3612,13 +3671,13 @@
           "sla_resolve_due",
           "created_at",
           "updated_at",
+          "requester_code",
+          "requester_name",
           "assignee_code",
           "assignee_name",
           "description",
           "agent_summary",
           "requester_verification",
-          "requester_code",
-          "requester_name",
           "impact",
           "urgency",
           "priority_confirmed",
@@ -3651,6 +3710,18 @@
           "total"
         ],
         "title": "DeskTicketPage"
+      },
+      "DeskTicketSort": {
+        "type": "string",
+        "enum": [
+          "number",
+          "subject",
+          "status",
+          "priority",
+          "sla_resolve_due",
+          "updated_at"
+        ],
+        "title": "DeskTicketSort"
       },
       "DeskTicketSummaryOut": {
         "properties": {
@@ -3704,6 +3775,29 @@
             "format": "date-time",
             "title": "Updated At"
           },
+          "requester_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Code",
+            "description": "Null when nobody was identified (anonymous)"
+          },
+          "requester_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Name"
+          },
           "assignee_code": {
             "anyOf": [
               {
@@ -3742,6 +3836,8 @@
           "sla_resolve_due",
           "created_at",
           "updated_at",
+          "requester_code",
+          "requester_name",
           "assignee_code",
           "assignee_name"
         ],
@@ -4035,6 +4131,17 @@
         ],
         "title": "MyTicketOut"
       },
+      "MyTicketSort": {
+        "type": "string",
+        "enum": [
+          "number",
+          "subject",
+          "status",
+          "priority",
+          "updated_at"
+        ],
+        "title": "MyTicketSort"
+      },
       "PhoneMessageOut": {
         "properties": {
           "id": {
@@ -4177,6 +4284,14 @@
           "text"
         ],
         "title": "SendMessageRequest"
+      },
+      "SortOrder": {
+        "type": "string",
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "title": "SortOrder"
       },
       "SubmitOtpRequest": {
         "properties": {

@@ -15,7 +15,7 @@ from helpdesk.api.schemas import (
 )
 from helpdesk.models.enums import TicketStatus
 from helpdesk.services import ticket_lifecycle, ticket_portal
-from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE
+from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE, SortOrder
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
@@ -26,14 +26,22 @@ def list_my_tickets(
     core: Core,
     user: LoggedIn,
     status: Annotated[TicketStatus | None, Query()] = None,
+    sort: Annotated[
+        ticket_portal.MyTicketSort | None,
+        Query(description="Sort key; without it the newest ticket comes first"),
+    ] = None,
+    order: Annotated[SortOrder, Query(description="Direction of ``sort``; ignored without it")] = (
+        SortOrder.ASC
+    ),
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
     offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
 ):
-    """My tickets, newest first, one page with the total that matches ``status``."""
+    """My tickets, newest first unless ``sort`` is given: one page with the total that matches
+    ``status``."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         rows, total = ticket_portal.my_tickets(
-            session, ctx, status=status, limit=limit, offset=offset
+            session, ctx, status=status, sort=sort, order=order, limit=limit, offset=offset
         )
         return TicketPage(items=[TicketSummaryOut.model_validate(row) for row in rows], total=total)
 
