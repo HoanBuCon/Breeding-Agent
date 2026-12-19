@@ -43,7 +43,7 @@ uv run ruff format --check . ../scripts ; uv run ruff check . ../scripts ; uv ru
 # frontend/
 npm run api:sync ; npm run typecheck ; npm run lint ; npm test ; npm run build
 ```
-Kết quả (2026-12-19): ruff format/check sạch (340 file), pyright 0 lỗi, lint-imports 3 hợp đồng giữ nguyên; frontend typecheck và lint sạch, `npm test` 32 file 744 test đạt, build thành công (vẫn cảnh báo bundle lớn); `api:sync` chạy lại không đổi gì. pytest toàn bộ: 2513 đạt, 1 bỏ qua (symlink), 3 đỏ ở `test_db_locks.py` do khóa advisory của database khác trong cùng cụm (xem mục 5); chạy riêng file đó 8 đạt.
+Kết quả (2026-12-19): ruff format/check sạch (340 file), pyright 0 lỗi, lint-imports 3 hợp đồng giữ nguyên; frontend typecheck và lint sạch, `npm test` 32 file 744 test đạt, build thành công (vẫn cảnh báo bundle lớn); `api:sync` chạy lại không đổi gì. pytest toàn bộ sau khi sửa theo review: 2516 đạt, 1 bỏ qua (symlink). Lần trước có 3 test đỏ ở `test_db_locks.py` vì test đếm cả khóa của database khác đang chạy song song; đã sửa ở nhánh `feat/ui-chat-form` (HO-015).
 
 Thử làm sai code (sao lưu, sửa một điều kiện, chạy test liên quan, khôi phục):
 | Quy tắc | Cách làm sai | Kết quả |
