@@ -43,6 +43,7 @@
   --destructive-subtle: #fdeaec;
   --info: #1c57b8;
   --info-subtle: #e8f0fd;
+  --overlay: rgb(24 32 44 / 0.5);
 }
 
 .dark {
@@ -77,6 +78,7 @@
   --destructive-subtle: #3a1519;
   --info: #7fb0ff;
   --info-subtle: #14284a;
+  --overlay: rgb(0 0 0 / 0.65);
 }
 
 [data-bottom-nav] {
@@ -124,6 +126,7 @@
   --color-destructive-subtle: var(--destructive-subtle);
   --color-info: var(--info);
   --color-info-subtle: var(--info-subtle);
+  --color-overlay: var(--overlay);
 
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);

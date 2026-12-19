@@ -6,10 +6,12 @@ import type { User } from "@/api/types";
 import { InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { roleLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ME_KEY, useMe } from "./session";
+import { useValidatedForm } from "./useValidatedForm";
 
 /** The first sentence says who the account is; the rest explains the test scenario. */
 export function splitPurpose(purpose: string): { headline: string; detail: string } {
@@ -56,9 +58,15 @@ function LoginForm({ target }: { target: string }) {
     onSuccess: onLoggedIn,
   });
 
-  const submit = (event: FormEvent) => {
+  const form = useValidatedForm<{ username: string; password: string }>({
+    username: (v) => (v.username.trim() === "" ? "Hãy nhập tên đăng nhập." : null),
+    password: (v) => (v.password === "" ? "Hãy nhập mật khẩu." : null),
+  });
+  const values = { username, password };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (username.trim() && password) login.mutate();
+    if (form.validateAll(values, event.currentTarget) && !login.isPending) login.mutate();
   };
 
   return (
@@ -73,26 +81,42 @@ function LoginForm({ target }: { target: string }) {
           <CardTitle as="h1">Đăng nhập</CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={submit} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1">
-              <span className="font-medium">Tên đăng nhập</span>
-              <Input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="username"
-                autoFocus
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-medium">Mật khẩu</span>
-              <Input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-              />
-            </label>
+          <form onSubmit={submit} noValidate className="flex flex-col gap-3">
             <InlineError error={login.error} />
+            <FormField label="Tên đăng nhập" error={form.errors.username}>
+              {(control) => (
+                <Input
+                  {...control}
+                  name="username"
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    form.recheck("username", { ...values, username: e.target.value });
+                  }}
+                  onBlur={() => form.check("username", values)}
+                  autoComplete="username"
+                  maxLength={100}
+                  autoFocus
+                />
+              )}
+            </FormField>
+            <FormField label="Mật khẩu" error={form.errors.password}>
+              {(control) => (
+                <Input
+                  {...control}
+                  name="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    form.recheck("password", { ...values, password: e.target.value });
+                  }}
+                  onBlur={() => form.check("password", values)}
+                  autoComplete="current-password"
+                  maxLength={200}
+                />
+              )}
+            </FormField>
             <Button type="submit" className="w-full" loading={login.isPending}>
               Đăng nhập
             </Button>

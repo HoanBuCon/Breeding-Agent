@@ -343,7 +343,8 @@ describe("approval decision", () => {
 
     await user.type(note, "  Không đủ thẩm quyền ");
     await user.click(screen.getByRole("button", { name: "Từ chối yêu cầu" }));
-    expect(await screen.findByText(/Đã ghi quyết định/)).toHaveTextContent(
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Từ chối yêu cầu" }));
+    expect(await screen.findByText(/Đã ghi quyết định:/)).toHaveTextContent(
       "Đã ghi quyết định: Đã từ chối. Ticket INC-000123 ở trạng thái bị từ chối.",
     );
     expect(backend.calls.find((call) => call.method === "POST")?.body).toEqual({ approve: false, note: "Không đủ thẩm quyền" });

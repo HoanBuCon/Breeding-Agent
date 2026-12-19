@@ -3,12 +3,14 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { AiSummary, DetailHeader, FieldHeading, PageShell } from "@/components/Shared";
 import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import {
   approvalDetailLabel,
   approvalStatusLabel,
@@ -29,11 +31,15 @@ export function ApprovalPage() {
   const queryClient = useQueryClient();
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [confirmingReject, setConfirmingReject] = useState(false);
+  const toast = useToast();
   const detail = useQuery({ queryKey: ["approvals", number], queryFn: () => api.approval(number) });
 
   const decide = useMutation({
     mutationFn: (approve: boolean) => api.decide(number, approve, note.trim() || undefined),
+    onSuccess: () => toast.show({ message: "Đã ghi quyết định phê duyệt." }),
     onSettled: () => {
+      setConfirmingReject(false);
       void queryClient.invalidateQueries({ queryKey: ["approvals"] });
       void queryClient.invalidateQueries({ queryKey: ME_KEY });
     },
@@ -45,7 +51,7 @@ export function ApprovalPage() {
       document.getElementById("decision-note")?.focus();
       return;
     }
-    decide.mutate(false);
+    setConfirmingReject(true);
   };
 
   const refusal = decide.error instanceof ApiError && decide.error.code === REJECTION_REASON_ERROR ? decide.error : null;
@@ -144,6 +150,18 @@ export function ApprovalPage() {
                 </CardContent>
               </Card>
             )}
+            <ConfirmDialog
+              open={confirmingReject}
+              onOpenChange={setConfirmingReject}
+              title={`Từ chối yêu cầu ${approval.approval_number}?`}
+              description="Yêu cầu sẽ chuyển sang trạng thái bị từ chối và không thể hoàn tác. Lý do dưới đây được lưu cùng quyết định trong hệ thống."
+              confirmLabel="Từ chối yêu cầu"
+              tone="destructive"
+              pending={decide.isPending}
+              onConfirm={() => decide.mutate(false)}
+            >
+              <blockquote className="whitespace-pre-wrap rounded-md border border-border bg-muted p-3">{note.trim()}</blockquote>
+            </ConfirmDialog>
             {decide.isSuccess && (
               <p role="status" className="rounded-md border border-border bg-card p-3">
                 Đã ghi quyết định: {approvalStatusLabel(decide.data.approval_status)}. Ticket {decide.data.ticket_number} ở trạng thái{" "}
