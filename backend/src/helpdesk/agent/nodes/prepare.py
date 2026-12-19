@@ -79,7 +79,9 @@ def prepare(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
         if len(state["messages"]) == 1:
             new_messages.append(_session_notice(session, conversation_id))
         for event in events.take_undelivered(session, rc.clock, conversation_id):
-            body = system_event(event.kind, json.dumps(event.payload, ensure_ascii=False))
+            body = system_event(
+                event.kind, json.dumps(events.payload_for_agent(event.payload), ensure_ascii=False)
+            )
             trace.add_message(
                 session,
                 rc.clock,

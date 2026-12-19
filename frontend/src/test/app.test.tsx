@@ -194,6 +194,35 @@ describe("chat", () => {
     expect(await screen.findByText(/Kết quả phê duyệt APR-000045/)).toBeInTheDocument();
     expect(screen.getByText("Đã duyệt")).toBeInTheDocument();
   });
+
+  it("shows the rejection reason on the card as plain text that keeps its line breaks", async () => {
+    const stream = controlledStream();
+    chatBackend({ "GET /api/conversations/c1/events": () => stream.response() });
+    renderApp("/chat/c1");
+    await screen.findByLabelText("Tin nhắn");
+    const reason = "<b>Không</b> đúng phòng ban\nLiên hệ quản lý " + "x".repeat(200);
+    stream.send(
+      `event: approval_decided\nid: 5\ndata: ${JSON.stringify({ type: "approval_decided", approval_number: "APR-000046", outcome: "rejected", ticket_number: "INC-000124", rejection_reason: reason })}\n\n`,
+    );
+    const label = await screen.findByText("Lý do từ chối:");
+    const text = label.closest("p");
+    expect(text?.textContent).toContain(reason);
+    expect(text).toHaveClass("whitespace-pre-wrap", "break-words");
+    expect(text?.querySelector("b")).toBeNull();
+  });
+
+  it("shows no rejection line for an approval that went through", async () => {
+    const stream = controlledStream();
+    chatBackend({ "GET /api/conversations/c1/events": () => stream.response() });
+    renderApp("/chat/c1");
+    await screen.findByLabelText("Tin nhắn");
+    stream.send(
+      'event: approval_decided\nid: 6\ndata: {"type":"approval_decided","approval_number":"APR-000047","outcome":"executed","ticket_number":"INC-000125","rejection_reason":"không nên hiện"}\n\n',
+    );
+    await screen.findByText(/Kết quả phê duyệt APR-000047/);
+    expect(screen.queryByText("Lý do từ chối:")).toBeNull();
+    expect(screen.queryByText(/không nên hiện/)).toBeNull();
+  });
 });
 
 describe("approvals", () => {

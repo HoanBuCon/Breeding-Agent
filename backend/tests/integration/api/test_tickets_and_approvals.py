@@ -353,3 +353,26 @@ def test_a_requester_never_learns_who_else_is_on_the_ticket(api, world, rc):
     leaked = {"requester_code", "requester_name", "assignee_code", "assignee_name"}
     assert not leaked & row.keys()
     assert not leaked & detail.keys()
+
+
+def test_the_requester_reads_the_rejection_reason_on_the_ticket_but_not_an_approval_note(
+    api, world, rc, owner_session
+):
+    rejected = file_access_request(rc, owner_session, world)
+    api.browser_of(world.owner).post(
+        f"/approvals/{rejected.approval_number}/decision",
+        {"approve": False, "note": "Không đúng phòng ban"},
+    )
+    approved = file_access_request(rc, owner_session, world, public_id="c-2")
+    api.browser_of(world.owner).post(
+        f"/approvals/{approved.approval_number}/decision",
+        {"approve": True, "note": "Ghi chú riêng của người duyệt"},
+    )
+    alice = api.browser_of(world.alice)
+
+    after_rejection = alice.get(f"/tickets/{rejected.ticket_number}").json()
+    after_approval = alice.get(f"/tickets/{approved.ticket_number}")
+
+    (decided,) = [e for e in after_rejection["events"] if e["event_type"] == "approval_decided"]
+    assert decided["payload"]["rejection_reason"] == "Không đúng phòng ban"
+    assert "Ghi chú riêng" not in after_approval.text

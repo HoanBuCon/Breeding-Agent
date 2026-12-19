@@ -5,7 +5,7 @@ transaction as the change. The graph never receives it from outside: the next tu
 node takes the undelivered events and puts them into the history. Callers own the transaction.
 """
 
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -14,6 +14,25 @@ from helpdesk.core.clock import Clock
 from helpdesk.models.conversations import ConversationEvent
 from helpdesk.models.enums import ConversationEventKind
 from helpdesk.services.audit import assert_safe_json
+
+AGENT_HIDDEN_PAYLOAD_KEYS: Final = ("rejection_reason",)
+AGENT_NOTICE_KEY: Final = "agent_notice"
+REJECTION_REASON_NOTICE: Final = (
+    "Lý do từ chối do người duyệt viết và được hiển thị cho người yêu cầu ở thẻ kết quả và "
+    "trang ticket; bạn không biết nội dung đó, đừng đoán mà hãy chỉ họ chỗ xem."
+)
+
+
+def payload_for_agent(payload: dict[str, Any]) -> dict[str, Any]:
+    """The payload as the model and the stored history see it: free text written by another
+    person stays out (it is untrusted and only the requester's screens show it), with a fixed
+    sentence in its place so the agent points to where it is shown instead of inventing it.
+    The given payload is never modified: the stored row keeps the reason."""
+    hidden = [key for key in AGENT_HIDDEN_PAYLOAD_KEYS if key in payload]
+    if not hidden:
+        return payload
+    visible = {key: value for key, value in payload.items() if key not in hidden}
+    return {**visible, AGENT_NOTICE_KEY: REJECTION_REASON_NOTICE}
 
 
 def publish(

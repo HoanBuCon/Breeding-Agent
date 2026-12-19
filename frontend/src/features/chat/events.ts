@@ -11,6 +11,7 @@ export type Notice =
       outcome: "executed" | "rejected" | "execution_failed" | "unknown";
       subject: string | null;
       detail: string | null;
+      rejectionReason: string | null;
     }
   | { key: string; kind: "ticket_status"; ticketNumber: string; toStatus: string };
 
@@ -23,18 +24,16 @@ export function noticeFromEvent(event: StreamEvent): Notice | null {
   const key = event.id ?? `${event.name}-${JSON.stringify(event.data)}`;
   const data = event.data;
   if (event.name === "approval_decided") {
-    const outcome = data.outcome;
+    const outcome = data.outcome === "executed" || data.outcome === "rejected" || data.outcome === "execution_failed" ? data.outcome : "unknown";
     return {
       key,
       kind: "approval",
       approvalNumber: text(data.approval_number) ?? "",
       ticketNumber: text(data.ticket_number),
-      outcome:
-        outcome === "executed" || outcome === "rejected" || outcome === "execution_failed"
-          ? outcome
-          : "unknown",
+      outcome,
       subject: text(data.item_name) ?? text(data.resource_name),
       detail: text(data.note) ?? text(data.reason),
+      rejectionReason: outcome === "rejected" ? text(data.rejection_reason) : null,
     };
   }
   if (event.name === "ticket_status_changed") {

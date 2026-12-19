@@ -17,6 +17,11 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.8 — 2026-12-19
+Chủ dự án chốt: người yêu cầu thấy lý do từ chối phê duyệt (HO-018).
+- SRS FR-APR-02: lý do từ chối hiện ở thẻ kết quả và trang ticket; form báo trước cho người duyệt; ghi chú khi duyệt vẫn không gửi đi.
+- AGENT_AND_POLICY, ERD, WORKFLOWS §7.4: trường `rejection_reason` chỉ dành cho giao diện, không vào ngữ cảnh agent.
+
 ### v0.5.7 — 2026-12-19
 Yêu cầu bổ sung của chủ dự án: Makefile và đồng bộ `.env` an toàn (HO-016); không đổi phạm vi chức năng.
 - SRS: thêm NFR-PORT-02 (Makefile chạy trên Windows và Linux, không ngầm phá dữ liệu, không gọi LLM) và NFR-MAINT-02 (đồng bộ `.env` hỏi trước, không ghi đè, không in giá trị).
