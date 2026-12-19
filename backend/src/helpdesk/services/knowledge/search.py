@@ -258,7 +258,10 @@ def _dense_ranking(
         .limit(SEARCH_DEPTH)
     )
     index_of = {chunk.id: index for index, chunk in enumerate(chunks)}
-    return [(index_of[chunk_id], 1.0 - float(value)) for chunk_id, value in rows]
+    # A document re-ingested between the two queries has new chunk ids: those rows are skipped
+    return [
+        (index_of[chunk_id], 1.0 - float(value)) for chunk_id, value in rows if chunk_id in index_of
+    ]
 
 
 def _rerank(

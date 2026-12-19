@@ -47,7 +47,9 @@ def _handler(doc_qa: DocQa) -> Handler:
     def consult(env: ToolEnv, args: ConsultDocumentsArgs) -> ToolOutcome:
         answer = doc_qa.answer(env.ctx, args.question, args.purpose)
         status = "not_found" if answer.status == "not_found" else "ok"
-        return ToolOutcome(status, _data(answer), prompt_tokens=answer.prompt_tokens)
+        return ToolOutcome(
+            status, _data(answer), prompt_tokens=answer.prompt_tokens, trace=_trace(answer)
+        )
 
     return consult
 
@@ -66,16 +68,19 @@ def _data(answer: DocQaAnswer) -> dict[str, object]:
         ],
         "missing": list(answer.missing),
         "citation_warning": answer.citation_warning,
-        "retrieval_mode": answer.retrieval_mode,
         "retrieved": [
-            {
-                "ref": ref,
-                "score": round(score, SCORE_DIGITS),
-                **{
-                    stage: round(value, SCORE_DIGITS)
-                    for stage, value in answer.stage_scores.get(ref, {}).items()
-                },
-            }
+            {"ref": ref, "score": round(score, SCORE_DIGITS)}
             for ref, score in answer.scores.items()
         ],
+    }
+
+
+def _trace(answer: DocQaAnswer) -> dict[str, object]:
+    """What the model does not need but the record keeps: the mode that ran, every stage score."""
+    return {
+        "retrieval_mode": answer.retrieval_mode,
+        "stage_scores": {
+            ref: {stage: round(value, SCORE_DIGITS) for stage, value in stages.items()}
+            for ref, stages in answer.stage_scores.items()
+        },
     }

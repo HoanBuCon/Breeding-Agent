@@ -210,10 +210,9 @@ def test_the_reranker_reads_the_title_heading_and_text_of_each_candidate(run: Ru
 
     run(ACCOUNTANT, "mật khẩu", mode="hybrid_rerank", models=retrieval)
 
-    assert "Tài liệu KB-001 > Mật khẩu > Quên mật khẩu\nĐặt lại mật khẩu" in (
-        reranker.received_passages[0] + reranker.received_passages[-1]
-        if len(reranker.received_passages) > 1
-        else reranker.received_passages[0]
+    assert any(
+        passage.startswith("Tài liệu KB-001 > Mật khẩu > Quên mật khẩu\nĐặt lại mật khẩu")
+        for passage in reranker.received_passages
     )
 
 
@@ -433,3 +432,46 @@ def test_hybrid_modes_leave_every_persona_inside_its_scope(
             code for (code,) in owner_session.query(Document.code).filter(Document.id.in_(allowed))
         }
         assert {hit.document_code for hit in result.hits} <= readable
+
+
+def test_a_vector_row_of_a_chunk_replaced_after_the_chunks_were_loaded_is_skipped(
+    session: Session, models
+) -> None:
+    embedder = models[1]
+    allowed = allowed_document_ids(session, ACCOUNTANT)
+    chunks = search_module._load_chunks(session, allowed)
+    subset = chunks[1:]  # as if the first chunk was re-ingested under a new id in between
+
+    ranking = search_module._dense_ranking(
+        session, allowed, embedder.name, embedder.embed_query("mật khẩu"), subset
+    )
+
+    assert len(ranking) == len(subset)
+    assert all(0 <= index < len(subset) for index, _ in ranking)
+
+
+def test_forbidden_chunks_do_not_use_up_the_vector_ranking(
+    owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock
+) -> None:
+    """Scope is applied before the cut at ``SEARCH_DEPTH``: otherwise documents the requester may
+    not read would push readable ones out and change the answer. The owner role has no row-level
+    security, so only the SQL filter is under test."""
+    add_departments(owner_session)
+    secret = "".join(f"## Mục {n}\n\nvpn\n\n" for n in range(SEARCH_DEPTH + 5))
+    write_doc(
+        tmp_path,
+        "CS-001",
+        f"# Lương\n\n{secret}",
+        visibility="restricted",
+        audience="[{department: NS}]",
+    )
+    write_doc(tmp_path, "KB-001", "# Máy in\n\nCài máy in.\n", visibility="public")
+    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    embedder = FakeEmbedder(["vpn"])
+    embed_chunks(owner_session, embedder)
+    owner_session.commit()
+
+    result = runner(owner_session)(ANONYMOUS, "vpn", models=RetrievalModels(embedder))
+
+    assert refs(result) == ["KB-001#1"]
+    assert result.hits[0].dense is not None

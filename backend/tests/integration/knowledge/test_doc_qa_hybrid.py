@@ -95,7 +95,7 @@ def test_the_answer_records_the_mode_that_ran_and_every_stage_score(qa_for, inde
     assert answer.scores["KB-001#1"] == answer.stage_scores["KB-001#1"]["rerank"]
 
 
-def test_the_tool_trace_carries_mode_and_stage_scores_but_no_passage_text(
+def test_the_trace_not_the_model_view_carries_mode_and_stage_scores_without_passage_text(
     qa_for, indexed, session: Session, frozen_clock: FrozenClock, seeded_rng: SeededRng, settings
 ) -> None:
     models, _, _ = indexed
@@ -109,12 +109,20 @@ def test_the_tool_trace_carries_mode_and_stage_scores_but_no_passage_text(
     )
 
     data = outcome.data
-    assert data["retrieval_mode"] == "hybrid_rerank"
-    entry = data["retrieved"][0]
-    assert entry["ref"] == "KB-001#1"
-    assert {"score", "bm25", "dense", "rrf", "rerank"} <= set(entry)
-    assert entry["score"] == entry["rerank"]
-    dumped = json.dumps(data, ensure_ascii=False)
+    assert set(data) == {
+        "answer_status",
+        "draft_answer",
+        "citations",
+        "missing",
+        "citation_warning",
+        "retrieved",
+    }
+    assert data["retrieved"][0].keys() == {"ref", "score"}
+    assert outcome.trace["retrieval_mode"] == "hybrid_rerank"
+    stages = outcome.trace["stage_scores"]["KB-001#1"]
+    assert set(stages) == {"bm25", "dense", "rrf", "rerank"}
+    assert data["retrieved"][0]["score"] == pytest.approx(stages["rerank"], abs=1e-4)
+    dumped = json.dumps([data, outcome.trace], ensure_ascii=False)
     assert "Vào cổng tự phục vụ để đặt lại mật khẩu." not in dumped.replace(
         data["citations"][0]["quote"], ""
     )

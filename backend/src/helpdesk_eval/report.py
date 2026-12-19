@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from helpdesk_eval.results import GRADED_STATUSES, RunRecord, RunStatus
+from helpdesk_eval.retrieval_setup import describe_retrieval
 
 STATUSES: tuple[RunStatus, ...] = (
     "passed",
@@ -111,6 +112,7 @@ def markdown_report(records: Sequence[RunRecord]) -> str:
         "# Evaluation report",
         "",
         f"Runs: {len(records)}. Repeats per scenario (k): {repeats}.",
+        describe_retrieval(record.metadata for record in records),
         "Rates use graded runs only (passed and failed). pass^k uses the scenarios that have "
         "k graded runs; the others are listed in the last column.",
         "",

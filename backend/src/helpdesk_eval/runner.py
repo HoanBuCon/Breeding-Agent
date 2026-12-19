@@ -23,7 +23,6 @@ from helpdesk.core.db import make_engine
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.rng import SeededRng
 from helpdesk.core.run_context import RunContext, build_run_context
-from helpdesk.services.knowledge.search import missing_models
 from helpdesk_eval.agent_configs import AgentConfig
 from helpdesk_eval.agent_session import (
     ProviderWatch,
@@ -51,6 +50,7 @@ from helpdesk_eval.results import (
     Timing,
     git_revision,
 )
+from helpdesk_eval.retrieval_setup import require_models, retrieval_fields
 from helpdesk_eval.rows import capture
 from helpdesk_eval.scenario import Scenario
 from helpdesk_eval.simulator import SimulatedUser, SimulatorError, missing_scripted_lines
@@ -125,13 +125,7 @@ class Runner:
             raise ValueError(
                 f"the agent model {setup.settings.llm_model!r} has no configured price"
             )
-        missing = missing_models(setup.settings.retrieval_mode, setup.retrieval_models)
-        if missing:
-            raise ValueError(
-                f"RETRIEVAL_MODE={setup.settings.retrieval_mode} needs the {' and '.join(missing)} "
-                "model (uv sync --extra rag, helpdesk-admin fetch-models); the run would silently "
-                "use bm25"
-            )
+        require_models(setup.settings, setup.retrieval_models)
         self._setup = setup
 
     def run(self, request: RunRequest) -> RunRecord:
@@ -287,5 +281,6 @@ class Runner:
                 policy_mode=request.config.policy_mode,
                 seed=seed_of(request),
                 started_at=attempt.started.isoformat(),
+                **retrieval_fields(self._setup.settings, self._setup.retrieval_models),
             ),
         )

@@ -13,8 +13,10 @@ from helpdesk.services.knowledge.onnx_models import (
     EMBEDDING_MODELS,
     RERANKER_MODELS,
     ModelUnavailable,
+    OnnxEmbedder,
     cache_dir,
     configured_specs,
+    fetch_files,
     find_files,
     load_retrieval_models,
 )
@@ -126,3 +128,43 @@ def test_lookup_asks_the_hub_library_for_local_files_only(monkeypatch, tmp_path:
     assert len(seen) == 2
     assert all(call["local_files_only"] is True for call in seen)
     assert all(call["revision"] == spec.revision for call in seen)
+
+
+def test_a_download_failure_is_one_clear_error_not_a_traceback(monkeypatch, tmp_path) -> None:
+    hub = pytest.importorskip("huggingface_hub")
+    httpx = pytest.importorskip("httpx")
+
+    def offline(*args, **kwargs):
+        raise httpx.ConnectError("no network")
+
+    monkeypatch.setattr(hub, "hf_hub_download", offline)
+
+    with pytest.raises(ModelUnavailable, match="could not be downloaded"):
+        fetch_files(EMBEDDING_MODELS["multilingual-e5-small"], tmp_path)
+
+
+def test_a_downloaded_file_of_the_wrong_size_is_rejected(monkeypatch, tmp_path) -> None:
+    hub = pytest.importorskip("huggingface_hub")
+    short = tmp_path / "short.bin"
+    short.write_bytes(b"x")
+    monkeypatch.setattr(hub, "hf_hub_download", lambda *args, **kwargs: str(short))
+
+    with pytest.raises(ModelUnavailable, match="unexpected size"):
+        fetch_files(EMBEDDING_MODELS["multilingual-e5-small"], tmp_path)
+
+
+def test_queries_and_passages_get_the_prefixes_the_e5_models_were_trained_with() -> None:
+    # A missing prefix raises nothing and only makes the search quietly worse
+    seen: list[str] = []
+
+    class Recording(OnnxEmbedder):
+        def __init__(self) -> None: ...
+
+        def _embed(self, texts: list[str]) -> list[list[float]]:
+            seen.extend(texts)
+            return [[1.0] for _ in texts]
+
+    Recording().embed_query("quên mật khẩu")
+    Recording().embed_passages(["Đặt lại ở cổng."])
+
+    assert seen == ["query: quên mật khẩu", "passage: Đặt lại ở cổng."]

@@ -9,6 +9,7 @@ from graph_support import PRICES
 
 from helpdesk.agent.llm.fake import FakeProvider
 from helpdesk.core.config import Settings
+from helpdesk.core.retrieval import RetrievalModels
 from helpdesk_eval.agent_configs import AGENT_CONFIGS
 from helpdesk_eval.intake_dataset import Sample
 from helpdesk_eval.intake_runner import IntakeRequest, IntakeRunner, IntakeSetup
@@ -52,7 +53,13 @@ def vpn_sample(sample_id: str = "IN-901") -> Sample:
 
 
 def make_intake_runner(
-    settings: Settings, playbook: Playbook, template: str, *, dataset_sha256: str | None = None
+    settings: Settings,
+    playbook: Playbook,
+    template: str,
+    *,
+    dataset_sha256: str | None = None,
+    retrieval_models: RetrievalModels | None = None,
+    retrieval_mode: str = "bm25",
 ) -> IntakeRunner:
     def agent(sample: Sample) -> FakeProvider:
         return FakeProvider(playbook.agent())
@@ -62,7 +69,7 @@ def make_intake_runner(
 
     return IntakeRunner(
         IntakeSetup(
-            settings=eval_settings(settings),
+            settings=eval_settings(settings).model_copy(update={"retrieval_mode": retrieval_mode}),
             template=template,
             agent_provider=agent,
             make_user=user,
@@ -70,6 +77,7 @@ def make_intake_runner(
             prices=PRICES,
             repository=Path(__file__).resolve().parents[3],
             dataset_sha256=dataset_sha256,
+            retrieval_models=retrieval_models or RetrievalModels(),
         )
     )
 

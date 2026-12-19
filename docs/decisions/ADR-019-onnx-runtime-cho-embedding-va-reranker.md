@@ -26,6 +26,7 @@ Kết quả thử trên D3 `dev` (script thử nghiệm, dùng hàm chấm của
 | e5-small + BM25 + reranker int8, top 20 | 0,898 | 0,718 |
 | BM25 + reranker int8 | 0,843 | 0,690 |
 
+- Code chính thức (chấm từng cặp) cho 0,954 / 0,745, trung vị 462 ms mỗi câu kể cả truy vấn CSDL (HO-020).
 - So với BM25 cũ, cấu hình đầy đủ tốt hơn ở 5 câu và không kém ở câu nào. Kiểm định dấu hai phía cho p = 0,0625: hướng rõ, **chưa đủ để kết luận có ý nghĩa thống kê**.
 - 23/24 đoạn vàng nằm trong top 20 trước khi chấm lại.
 - Trộn thêm thứ hạng RRF vào điểm reranker làm kết quả giảm (0,898), nên không dùng.

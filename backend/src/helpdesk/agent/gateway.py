@@ -66,6 +66,7 @@ MAX_CALLS_PER_BATCH = 4
 MAX_DOC_CALLS_PER_TURN = 2  # AGENT_AND_POLICY section 9
 OTP_INPUT = "otp_input"
 
+STORED_TRACE_KEY = "trace"
 _GENERIC_ERROR = "Đã có lỗi hệ thống khi thực hiện thao tác. Vui lòng thử lại sau."
 _ID_CONFLICT = "Mã lời gọi công cụ bị dùng lại cho lời gọi khác."
 _LOGIN_HINT = "Bạn cần đăng nhập để dùng chức năng này."
@@ -115,8 +116,13 @@ class _Attempt:
         natural_key: str | None = None,
         ui_action: str | None = None,
         prompt_tokens: int = 0,
+        trace_data: dict[str, Any] | None = None,
     ) -> ToolResult:
         stored = dict(content)
+        if trace_data:
+            stored[STORED_TRACE_KEY] = (
+                trace_data  # for people reading the record, never for the model
+            )
         if ui_action is not None:
             stored["ui_action"] = ui_action  # kept so that a replay asks for the OTP again
         trace.finish_invocation(
@@ -207,6 +213,7 @@ def _replay(
 def _result_from_row(row: ToolInvocation, call: ToolCall) -> ToolResult:
     stored = dict(row.result or {})
     ui_action = stored.pop("ui_action", None)
+    stored.pop(STORED_TRACE_KEY, None)
     return ToolResult(call.id, safe_tool_name(call.name), stored, ui_action)
 
 
@@ -250,6 +257,7 @@ def _finish_with_outcome(
     attempt: _Attempt, spec: ToolSpec, outcome: ToolOutcome, natural_key: str | None
 ) -> ToolResult:
     assert_safe_json(outcome.data, "tool data")
+    assert_safe_json(outcome.trace, "tool trace")
     decision = outcome.decision
     if decision is None:
         return attempt.finish(
@@ -258,6 +266,7 @@ def _finish_with_outcome(
             natural_key=natural_key,
             ui_action=outcome.ui_action,
             prompt_tokens=outcome.prompt_tokens,
+            trace_data=outcome.trace,
         )
     took_effect = spec.access == "write" and decision.outcome in ("allow", "needs_approval")
     hint = decision.user_hint if decision.outcome != "allow" else ""
@@ -271,6 +280,7 @@ def _finish_with_outcome(
         natural_key=natural_key if took_effect else None,
         ui_action=outcome.ui_action,
         prompt_tokens=outcome.prompt_tokens,
+        trace_data=outcome.trace,
     )
 
 

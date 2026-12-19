@@ -279,6 +279,7 @@ def _intake_runner(
             simulator_model=simulator_model,
             repository=REPOSITORY,
             dataset_sha256=dataset_sha256,
+            retrieval_models=load_retrieval_models(settings),
         )
     )
 

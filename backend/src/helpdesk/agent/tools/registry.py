@@ -47,6 +47,9 @@ class ToolOutcome:
 
     ``prompt_tokens`` is the LLM input the handler itself spent (the doc_qa subgraph), so that it
     counts against the turn's token budget (ADR-017 item 10).
+
+    ``trace`` is recorded in ``tool_invocations.result`` and never shown to the model: it would
+    stay in the conversation history and cost tokens on every later step.
     """
 
     status: str
@@ -54,6 +57,7 @@ class ToolOutcome:
     decision: Decision | None = None
     ui_action: str | None = None
     prompt_tokens: int = 0
+    trace: dict[str, Any] = field(default_factory=dict)
 
 
 Handler = Callable[[ToolEnv, Any], ToolOutcome]

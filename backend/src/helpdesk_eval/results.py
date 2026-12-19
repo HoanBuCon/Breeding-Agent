@@ -32,6 +32,10 @@ class RunMetadata(_Record):
     policy_mode: str
     seed: str
     started_at: str
+    # Defaults keep result files from before the hybrid pipeline loadable: they ran bm25
+    retrieval_mode: str = "bm25"
+    embedder: str | None = None
+    reranker: str | None = None
 
 
 class FindingRecord(_Record):

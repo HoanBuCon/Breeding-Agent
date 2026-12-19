@@ -158,13 +158,24 @@ def find_files(spec: ModelSpec, cache: Path | None) -> dict[str, Path]:
 def fetch_files(spec: ModelSpec, cache: Path | None) -> list[Path]:
     """Download the files of ``spec`` at its pinned revision and check their sizes."""
     hub = _hub()
+    import httpx  # a dependency of huggingface_hub
+
     paths: list[Path] = []
     for file in spec.files:
-        path = Path(
-            str(hub.hf_hub_download(spec.repo, file.name, revision=spec.revision, cache_dir=cache))
-        )
+        try:
+            path = Path(
+                str(
+                    hub.hf_hub_download(
+                        spec.repo, file.name, revision=spec.revision, cache_dir=cache
+                    )
+                )
+            )
+        except (OSError, httpx.HTTPError, hub.errors.HfHubHTTPError) as error:
+            raise ModelUnavailable(
+                f"{spec.label}: {file.name} could not be downloaded ({type(error).__name__})"
+            ) from error
         if path.stat().st_size != file.size_bytes:
-            raise ValueError(f"{spec.label}: {file.name} has an unexpected size")
+            raise ModelUnavailable(f"{spec.label}: {file.name} has an unexpected size")
         paths.append(path)
     return paths
 
