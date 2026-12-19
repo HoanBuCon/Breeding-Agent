@@ -10,6 +10,8 @@ DESK_REQUESTS = [
     ("get", "/desk/tickets", None),
     ("get", "/desk/tickets/INC-000001", None),
     ("post", "/desk/tickets/INC-000001/claim", None),
+    ("post", "/desk/tickets/INC-000001/assign", {"employee_code": "NV0201"}),
+    ("get", "/desk/staff", None),
     ("post", "/desk/tickets/INC-000001/triage", {}),
     ("post", "/desk/tickets/INC-000001/status", {"status": "in_progress"}),
     ("post", "/desk/tickets/INC-000001/notes", {"text": "ghi chú"}),

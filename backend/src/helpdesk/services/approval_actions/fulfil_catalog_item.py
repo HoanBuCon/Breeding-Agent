@@ -1,5 +1,6 @@
 """``fulfil_catalog_item``: an approved request is queued for L1 to carry out (ERD 2.3)."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import select
@@ -25,11 +26,19 @@ class FulfilCatalogItemAction:
     ticket_status_after_execution = TicketStatus.TRIAGED
     result_note = "Đã duyệt, đang chờ IT cài đặt hoặc giao; chưa hoàn tất."
 
-    def describe(self, session: Session, approval: ApprovalRequest) -> dict[str, Any]:
-        item = _find_item(session, approval)
+    def describe_many(
+        self, session: Session, approvals: Sequence[ApprovalRequest]
+    ) -> dict[int, dict[str, Any]]:
+        by_code = _items_by_code(
+            session, {approval.action_params["item_code"] for approval in approvals}
+        )
         return {
-            "item_code": item.code if item else None,
-            "item_name": item.name if item else None,
+            approval.id: {
+                "item_code": item.code if item else None,
+                "item_name": item.name if item else None,
+            }
+            for approval in approvals
+            for item in (by_code.get(approval.action_params["item_code"]),)
         }
 
     def execute(self, session: Session, approval: ApprovalRequest, clock: Clock) -> dict[str, Any]:
@@ -52,9 +61,13 @@ class FulfilCatalogItemAction:
 
 
 def _find_item(session: Session, approval: ApprovalRequest) -> CatalogItem | None:
-    return session.execute(
-        select(CatalogItem).where(CatalogItem.code == approval.action_params["item_code"])
-    ).scalar_one_or_none()
+    code = approval.action_params["item_code"]
+    return _items_by_code(session, {code}).get(code)
+
+
+def _items_by_code(session: Session, codes: set[str]) -> dict[str, CatalogItem]:
+    rows = session.scalars(select(CatalogItem).where(CatalogItem.code.in_(codes)))
+    return {row.code: row for row in rows}
 
 
 def _request_of(session: Session, approval: ApprovalRequest) -> CatalogRequest:

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { splitPurpose } from "@/features/auth/LoginPage";
-import { approvalDetail, approvalPage, approvalSummary, conversationItem, deskSummary, deskTicket, myTicket, ticketPage } from "./fixtures";
+import { approvalDetail, approvalPage, approvalSummary, conversationItem, deskSummary, deskTicket, messagePage, myTicket, ticketPage } from "./fixtures";
 import { apiError, employee, mockBackend, renderApp, staff, type Handler } from "./harness";
 
 const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
@@ -97,7 +97,7 @@ describe("narrow screens", () => {
       "GET /api/auth/me": () => employee,
       "GET /api/conversations": () => [conversationItem],
       "GET /api/conversations/c1": () => ({ public_id: "c1", status: "active", identity_level: "unverified", started_at: conversationItem.started_at, awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null }),
-      "GET /api/conversations/c1/messages": () => [],
+      "GET /api/conversations/c1/messages": () => messagePage([]),
       "GET /api/conversations/c1/events": NEVER_ENDING,
     });
     const user = userEvent.setup();
@@ -220,7 +220,7 @@ describe("chat list and empty state", () => {
         { ...conversationItem, public_id: "c3", preview: "" },
       ],
       "GET /api/conversations/c2": () => ({ public_id: "c2", status: "active", identity_level: "unverified", started_at: conversationItem.started_at, awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null }),
-      "GET /api/conversations/c2/messages": () => [],
+      "GET /api/conversations/c2/messages": () => messagePage([]),
       "GET /api/conversations/c2/events": NEVER_ENDING,
     });
     renderApp("/chat/c2");
@@ -307,7 +307,6 @@ describe("desk actions", () => {
       expect(visible, label).not.toBeNull();
       expect(field).not.toHaveAttribute("aria-label");
     }
-    expect(screen.getByRole("button", { name: "Nhận ticket này" })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
       "Mô tả",
       "Người xử lý",

@@ -1,5 +1,5 @@
 import { ArrowLeft, Bot } from "lucide-react";
-import { useId, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { TicketEvent } from "@/api/types";
 import { Badge } from "@/components/ui/badge";
@@ -149,40 +149,5 @@ export function TicketHeader({ number, subject, back, badges, facts, action }: T
         {action && <div className="ml-auto flex flex-wrap items-center gap-2">{action}</div>}
       </div>
     </header>
-  );
-}
-
-interface FieldControlProps {
-  id: string;
-  "aria-invalid": true | undefined;
-  "aria-describedby": string | undefined;
-}
-
-interface FieldProps {
-  label: string;
-  /** Most fields are required, so only the optional ones are marked (UI_DESIGN 7.3). */
-  optional?: boolean;
-  /** What is wrong with the value, and how to fix it; shown right under the field. */
-  error?: string | null;
-  children: (control: FieldControlProps) => ReactNode;
-}
-
-/** A label above a control and the error under it, joined by `aria-invalid` and `aria-describedby`. */
-export function Field({ label, optional, error, children }: FieldProps) {
-  const id = useId();
-  const errorId = `${id}-error`;
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="font-medium">
-        {label}
-        {optional && <span className="font-normal text-muted-foreground"> (tùy chọn)</span>}
-      </label>
-      {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": error ? errorId : undefined })}
-      {error && (
-        <p id={errorId} className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

@@ -5,7 +5,7 @@ says what each type does at the points where they differ. Adding a type means ad
 ``ApprovalActionType`` value, a module here and a line in ``ACTIONS``.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 
 from sqlalchemy.orm import Session
@@ -22,8 +22,11 @@ class ApprovalAction(Protocol):
     # Told to the requester with the outcome: "executed" ends the approval, not always the work
     result_note: str
 
-    def describe(self, session: Session, approval: ApprovalRequest) -> dict[str, Any]:
-        """What the request is about, for the approver list and the message to the requester."""
+    def describe_many(
+        self, session: Session, approvals: Sequence[ApprovalRequest]
+    ) -> dict[int, dict[str, Any]]:
+        """What each request is about, by approval id, for the approver list and the message to
+        the requester. All ``approvals`` are of this type; it costs one query, not one per row."""
         ...
 
     def execute(self, session: Session, approval: ApprovalRequest, clock: Clock) -> dict[str, Any]:
@@ -46,3 +49,17 @@ ACTIONS: Mapping[ApprovalActionType, ApprovalAction] = {
 
 def action_for(approval: ApprovalRequest) -> ApprovalAction:
     return ACTIONS[ApprovalActionType(approval.action_type)]
+
+
+def describe_approvals(
+    session: Session, approvals: Sequence[ApprovalRequest]
+) -> dict[int, dict[str, Any]]:
+    """``describe_many`` over requests of any types: one query per type present, however many
+    requests there are. One request is a list of one."""
+    by_type: dict[ApprovalActionType, list[ApprovalRequest]] = {}
+    for approval in approvals:
+        by_type.setdefault(ApprovalActionType(approval.action_type), []).append(approval)
+    described: dict[int, dict[str, Any]] = {}
+    for action_type, group in by_type.items():
+        described.update(ACTIONS[action_type].describe_many(session, group))
+    return described

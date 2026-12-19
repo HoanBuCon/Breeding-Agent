@@ -35,6 +35,10 @@ IdentityLevelName = Literal["anonymous", "verified", "authenticated"]
 UiActionName = Literal["otp_input"]
 
 
+# NUL makes PostgreSQL reject the value; the others are never typed in a one-line field.
+NO_CONTROL_CHARACTERS = r"^[^\x00-\x1f\x7f]*$"
+
+
 class Body(BaseModel):
     """Requests are strict: an unknown field is an error, not something silently ignored."""
 
@@ -56,12 +60,12 @@ class Health(BaseModel):
 
 
 class LoginRequest(Body):
-    username: str = Field(min_length=1, max_length=100)
+    username: str = Field(min_length=1, max_length=100, pattern=NO_CONTROL_CHARACTERS)
     password: str = Field(min_length=1, max_length=200)
 
 
 class DemoLoginRequest(Body):
-    employee_code: str = Field(min_length=1, max_length=20)
+    employee_code: str = Field(min_length=1, max_length=20, pattern=NO_CONTROL_CHARACTERS)
 
 
 class ChangePasswordRequest(Body):
@@ -135,6 +139,11 @@ class MessageOut(BaseModel):
         "for the person's own messages and for markers that are unknown or not readable by the "
         "viewer"
     )
+
+
+class MessagePage(BaseModel):
+    items: list[MessageOut] = Field(description="In ascending ``seq`` order")
+    has_more: bool = Field(description="Whether older messages that are shown exist")
 
 
 class SendMessageRequest(Body):
@@ -214,6 +223,9 @@ class DeskTicketOut(DeskTicketSummaryOut):
     sla_response_due: datetime
     sla_paused_since: datetime | None
     reopen_count: int
+    next_statuses: list[TicketStatus] = Field(
+        description="What ``POST /desk/tickets/{number}/status`` accepts from the current status"
+    )
     events: list[TicketEventOut]
 
 
@@ -252,6 +264,16 @@ class TicketActionOut(BaseModel):
     status: TicketStatus
     priority: Priority
     assigned_group: AssignedGroup
+
+
+class AssignTicketRequest(Body):
+    employee_code: str = Field(min_length=1, max_length=20, pattern=NO_CONTROL_CHARACTERS)
+
+
+class StaffMemberOut(BaseModel):
+    code: str
+    name: str
+    role: EmployeeRole
 
 
 class ReopenedTicketOut(TicketActionOut):

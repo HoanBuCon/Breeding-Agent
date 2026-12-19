@@ -46,7 +46,7 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit, events, tickets
-from helpdesk.services.approval_actions import action_for
+from helpdesk.services.approval_actions import action_for, describe_approvals
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
@@ -344,7 +344,7 @@ def _announce_outcome(
     message = {
         **payload,
         "ticket_number": ticket.number,
-        **handler.describe(session, approval),
+        **describe_approvals(session, [approval])[approval.id],
     }
     if outcome == "executed":
         message["note"] = handler.result_note
@@ -548,7 +548,10 @@ def _fail_execution(
 
 
 def _approver_view(
-    session: Session, approval: ApprovalRequest, ticket: Ticket, requester: Employee
+    approval: ApprovalRequest,
+    ticket: Ticket,
+    requester: Employee,
+    described: dict[str, Any],
 ) -> dict[str, Any]:
     return {
         "approval_number": approval.number,
@@ -559,7 +562,7 @@ def _approver_view(
         "action_type": approval.action_type,
         "status": approval.status,
         "ticket_subject": ticket.subject,
-        **action_for(approval).describe(session, approval),
+        **described,
         "justification": approval.justification,
         "created_at": local_iso(approval.created_at),
         "expires_at": local_iso(approval.expires_at),
@@ -628,8 +631,10 @@ def list_pending_for(
         .limit(min(limit, MAX_PAGE_SIZE))
         .offset(offset)
     ).all()
+    described = describe_approvals(session, [approval for approval, _, _ in rows])
     views = [
-        _approver_view(session, approval, ticket, requester) for approval, ticket, requester in rows
+        _approver_view(approval, ticket, requester, described[approval.id])
+        for approval, ticket, requester in rows
     ]
     return views, total
 
@@ -656,7 +661,9 @@ def approval_detail(session: Session, ctx: ActionContext, number: str) -> dict[s
         raise NotFoundError("approval_not_found", "Không tìm thấy yêu cầu phê duyệt.")
     approval, ticket, requester = row
     return {
-        **_approver_view(session, approval, ticket, requester),
+        **_approver_view(
+            approval, ticket, requester, describe_approvals(session, [approval])[approval.id]
+        ),
         "action_type": approval.action_type,
         "status": approval.status,
         "decision_note": approval.decision_note,

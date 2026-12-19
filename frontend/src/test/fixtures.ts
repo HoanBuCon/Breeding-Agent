@@ -34,6 +34,7 @@ export const deskTicket = (overrides: Record<string, unknown> = {}) => ({
   sla_response_due: "2026-12-16T10:00:00Z",
   sla_paused_since: null,
   reopen_count: 0,
+  next_statuses: ["pending_user", "resolved", "closed", "cancelled"],
   events: [{ event_type: "created", actor_type: "agent", payload: {}, created_at: WHEN }],
   ...overrides,
 });
@@ -50,6 +51,8 @@ export const myTicket = (overrides: Record<string, unknown> = {}) => {
     ...overrides,
   };
 };
+
+export const messagePage = (items: readonly unknown[], hasMore = false) => ({ items, has_more: hasMore });
 
 export const ticketPage = (items: readonly unknown[], total = items.length) => ({ items, total });
 

@@ -45,7 +45,10 @@ def test_assistant_messages_without_text_are_not_listed(api, world, owner_sessio
 
     listing = api.browser_of(world.alice).get(f"/conversations/{conversation.public_id}/messages")
 
-    assert [(m["seq"], m["role"]) for m in listing.json()] == [(1, "user"), (4, "assistant")]
+    assert [(m["seq"], m["role"]) for m in listing.json()["items"]] == [
+        (1, "user"),
+        (4, "assistant"),
+    ]
 
 
 # (9) structured citations
@@ -90,7 +93,7 @@ def cite(library, *codes: str) -> str:
 def assistant_messages(browser, public_id: str) -> list[dict]:
     response = browser.get(f"/conversations/{public_id}/messages")
     assert response.status_code == 200, response.text
-    return [m for m in response.json() if m["role"] == "assistant"]
+    return [m for m in response.json()["items"] if m["role"] == "assistant"]
 
 
 def test_a_citation_carries_the_document_and_section_titles(api, world, owner_session, library):
@@ -131,7 +134,7 @@ def test_a_document_the_viewer_may_not_read_is_dropped_and_its_title_is_not_leak
 
     response = api.browser_of(world.alice).get(f"/conversations/{conversation.public_id}/messages")
 
-    (message,) = response.json()
+    (message,) = response.json()["items"]
     assert [c["document_code"] for c in message["citations"]] == ["KB-001"]
     assert "Bảng lương bí mật" not in response.text
 
@@ -181,7 +184,7 @@ def test_a_marker_with_an_enormous_number_does_not_break_the_history(
     response = api.browser_of(world.alice).get(f"/conversations/{conversation.public_id}/messages")
 
     assert response.status_code == 200
-    assert [c["ref"] for c in response.json()[0]["citations"]] == [ref]
+    assert [c["ref"] for c in response.json()["items"][0]["citations"]] == [ref]
 
 
 def test_only_assistant_messages_have_citations(api, world, owner_session, library):
@@ -189,7 +192,9 @@ def test_only_assistant_messages_have_citations(api, world, owner_session, libra
     add_message(owner_session, conversation, 1, "user", cite(library, "KB-001"))
 
     (message,) = (
-        api.browser_of(world.alice).get(f"/conversations/{conversation.public_id}/messages").json()
+        api.browser_of(world.alice)
+        .get(f"/conversations/{conversation.public_id}/messages")
+        .json()["items"]
     )
 
     assert message["citations"] == []

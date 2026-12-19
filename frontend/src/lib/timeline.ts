@@ -44,8 +44,11 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
     }
     case "status_changed":
       return from && to ? `Đổi trạng thái từ ${statusLabel(from)} sang ${statusLabel(to)}.` : "Đổi trạng thái.";
-    case "assigned":
-      return "Nhận xử lý ticket.";
+    case "assigned": {
+      const assignee = text(payload, "assignee_name");
+      // The same event records a claim and an assignment, so the sentence holds for both.
+      return assignee ? `Người xử lý mới: ${assignee}.` : "Nhận xử lý ticket.";
+    }
     case "escalated":
       return "Chuyển cấp ticket.";
     case "priority_changed":

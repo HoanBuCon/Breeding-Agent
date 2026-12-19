@@ -397,6 +397,7 @@ describe("the forms of the IT portal", () => {
     mockBackend({
       "GET /api/auth/me": () => staff,
       "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "in_progress" }),
+      "GET /api/desk/staff": () => [],
       "POST /api/desk/tickets/INC-000123/status": () => apiError(409, "invalid_ticket_transition", "Không thể chuyển trạng thái này."),
     });
     const user = userEvent.setup();
@@ -415,6 +416,6 @@ describe("the forms of the IT portal", () => {
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
     await user.type(await screen.findByLabelText(/Ghi chú đổi trạng thái/), "Đã xong{Enter}");
-    await waitFor(() => expect(backend.calls.find((c) => c.method === "POST")?.body).toEqual({ status: "in_progress", note: "Đã xong" }));
+    await waitFor(() => expect(backend.calls.find((c) => c.method === "POST")?.body).toEqual({ status: "pending_user", note: "Đã xong" }));
   });
 });

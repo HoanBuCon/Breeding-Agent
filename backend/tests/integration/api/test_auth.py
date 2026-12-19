@@ -264,3 +264,14 @@ def test_a_change_from_the_configured_origin_is_accepted(api, world):
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == ORIGIN
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/auth/login", {"username": "an\x00", "password": "x"}),
+        ("/auth/demo-login", {"employee_code": "NV\x000001"}),
+    ],
+)
+def test_a_control_character_in_a_login_is_a_bad_request_not_a_server_error(api, world, path, body):
+    assert api.browser().post(path, body).status_code == 422

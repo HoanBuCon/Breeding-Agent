@@ -13,13 +13,14 @@ import type {
   DeskTicketPage,
   Handoff,
   Health,
-  Message,
+  MessagePage,
   MySortKey,
   MyTicket,
   Phone,
   Priority,
   ReopenedTicket,
   SortOrderName,
+  StaffMember,
   TicketAction,
   TicketStatus,
   TicketPage,
@@ -48,7 +49,9 @@ export const api = {
   openConversation: () => request<Conversation>("POST", "/conversations"),
   listConversations: () => request<ConversationListItem[]>("GET", "/conversations"),
   getConversation: (id: string) => request<Conversation>("GET", `/conversations/${enc(id)}`),
-  listMessages: (id: string) => request<Message[]>("GET", `/conversations/${enc(id)}/messages`),
+  /** The newest page of the history, or the page just before `beforeSeq`. */
+  listMessages: (id: string, beforeSeq?: number) =>
+    request<MessagePage>("GET", `/conversations/${enc(id)}/messages`, { query: { before_seq: beforeSeq } }),
   sendMessage: (id: string, text: string, signal?: AbortSignal) =>
     request<Turn>("POST", `/conversations/${enc(id)}/messages`, { body: { text }, signal }),
   // The code goes only here, never through sendMessage (FR-CHAT-02).
@@ -79,6 +82,9 @@ export const api = {
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/status`, {
       body: { status, note },
     }),
+  deskStaff: () => request<StaffMember[]>("GET", "/desk/staff"),
+  deskAssign: (number: string, employeeCode: string) =>
+    request<TicketAction>("POST", `/desk/tickets/${enc(number)}/assign`, { body: { employee_code: employeeCode } }),
   deskAddNote: (number: string, text: string) =>
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/notes`, { body: { text } }),
 

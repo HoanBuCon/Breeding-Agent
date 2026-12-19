@@ -25,6 +25,14 @@ const GROUPS = Object.keys(GROUP_LABEL) as AssignedGroup[];
 const SORT_KEYS = ["number", "subject", "status", "priority", "sla_resolve_due", "updated_at"] as const satisfies readonly DeskSortKey[];
 const MINE_ON = "1";
 const REFRESH_MS = 20_000;
+const NO_REQUESTER = "Chưa xác định";
+const NO_ASSIGNEE = "Chưa nhận";
+// Dense cells and capped people columns keep all nine columns inside a 1366 px screen (UI_DESIGN 7.2).
+const DENSE_CELLS = "[&_td]:px-2 [&_th]:px-2";
+const PERSON_CELL = "max-w-26 2xl:max-w-44";
+
+const rowTooltip = (ticket: DeskTicketSummary) =>
+  `${ticket.subject}. Người yêu cầu: ${ticket.requester_name ?? NO_REQUESTER}. Người xử lý: ${ticket.assignee_name ?? NO_ASSIGNEE}.`;
 
 interface Filters {
   status: string;
@@ -181,7 +189,7 @@ function QueueTable({ items, busy, sort, onSort, now }: QueueTableProps) {
     </SortableTableHead>
   );
   return (
-    <Table label="Danh sách ticket trong hàng đợi" busy={busy}>
+    <Table label="Danh sách ticket trong hàng đợi" busy={busy} className={DENSE_CELLS}>
       <thead>
         <tr>
           {head("number", "Mã")}
@@ -199,23 +207,27 @@ function QueueTable({ items, busy, sort, onSort, now }: QueueTableProps) {
         {items.map((ticket) => (
           <TableRow key={ticket.number}>
             <TableCell className="whitespace-nowrap tabular-nums">
-              <RowLink to={`/desk/${ticket.number}`} fullText={ticket.subject}>{ticket.number}</RowLink>
+              <RowLink to={`/desk/${ticket.number}`} fullText={rowTooltip(ticket)}>{ticket.number}</RowLink>
             </TableCell>
-            <TableCell className="w-full min-w-44 max-w-0">
+            <TableCell className="w-full min-w-32 max-w-0">
               <TruncatedText text={ticket.subject} />
             </TableCell>
             <TableCell><StatusBadge status={ticket.status} /></TableCell>
             <TableCell><PriorityBadge priority={ticket.priority} /></TableCell>
             <TableCell className="whitespace-nowrap">
               <Tooltip content={categoryText(ticket.category, ticket.subcategory)}>
-                <span>
+                <span className="block max-w-28 2xl:max-w-44 truncate">
                   <span className="sr-only">{categoryLabel(ticket.category)} /</span>{" "}
                   {subcategoryLabel(ticket.subcategory)}
                 </span>
               </Tooltip>
             </TableCell>
-            <TableCell className="whitespace-nowrap">{ticket.requester_name ?? "Chưa xác định"}</TableCell>
-            <TableCell className="whitespace-nowrap">{ticket.assignee_name ?? "Chưa nhận"}</TableCell>
+            <TableCell>
+              <TruncatedText text={ticket.requester_name ?? NO_REQUESTER} className={PERSON_CELL} />
+            </TableCell>
+            <TableCell>
+              <TruncatedText text={ticket.assignee_name ?? NO_ASSIGNEE} className={PERSON_CELL} />
+            </TableCell>
             <TableCell numeric className="whitespace-nowrap">
               <SlaText status={ticket.status} due={ticket.sla_resolve_due} createdAt={ticket.created_at} breached={ticket.sla_breached} now={now} />
             </TableCell>

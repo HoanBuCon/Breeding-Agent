@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/endpoints";
 import type { Message, Turn } from "@/api/types";
-import { attemptAnswered, chatErrorView, isAbort, serverHasAttempt, userMessageCount, type ChatErrorView } from "./chatErrors";
+import { attemptAnswered, chatErrorView, isAbort, newestSeq, serverHasAttempt, type ChatErrorView } from "./chatErrors";
 
 interface Attempt {
   text: string;
-  /** User messages the server held before this attempt, to tell later whether it was stored. */
-  baseline: number;
+  /** The newest `seq` known before this attempt, to tell later whether the server stored it. */
+  seqBeforeAttempt: number;
 }
 
 type DetachedKind = "stopped" | "received";
@@ -66,7 +66,7 @@ export function useChatTurn({ publicId, messages, loadMessages, refreshMessages,
   );
 
   const send = useCallback(
-    (text: string) => run({ text, baseline: userMessageCount(latestMessages.current) }),
+    (text: string) => run({ text, seqBeforeAttempt: newestSeq(latestMessages.current) }),
     [run],
   );
 
@@ -84,7 +84,7 @@ export function useChatTurn({ publicId, messages, loadMessages, refreshMessages,
     setRetrying(true);
     try {
       const fresh = await loadMessages();
-      if (serverHasAttempt(fresh, failure.attempt.baseline)) {
+      if (serverHasAttempt(fresh, failure.attempt.seqBeforeAttempt)) {
         setFailure(null);
         setDetached({ attempt: failure.attempt, kind: "received" });
       } else {
@@ -99,11 +99,11 @@ export function useChatTurn({ publicId, messages, loadMessages, refreshMessages,
 
   const onReply = useCallback(() => setDetached(null), []);
 
-  const answered = detached !== null && attemptAnswered(messages, detached.attempt.baseline);
+  const answered = detached !== null && attemptAnswered(messages, detached.attempt.seqBeforeAttempt);
   const activeDetached = detached !== null && !answered ? detached : null;
   // The stream can bring the stored message before the request answers: never show it twice.
   const unstored = pending ?? activeDetached?.attempt ?? null;
-  const optimistic = unstored && !serverHasAttempt(messages, unstored.baseline) ? unstored : null;
+  const optimistic = unstored && !serverHasAttempt(messages, unstored.seqBeforeAttempt) ? unstored : null;
 
   return {
     sending: pending !== null,

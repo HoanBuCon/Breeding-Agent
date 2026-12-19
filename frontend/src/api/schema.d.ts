@@ -171,9 +171,10 @@ export interface paths {
         };
         /**
          * List Messages
-         * @description The history (FR-CHAT-04): what the person wrote and the assistant answered. A turn that
-         *     only called tools leaves no message here. An answer lists the sources it cites that the
-         *     viewer may read (FR-CHAT-05).
+         * @description The history (FR-CHAT-04): what the person wrote and the assistant answered, a page at a
+         *     time: the newest ``limit`` messages (older than ``before_seq`` when given), oldest first. A
+         *     turn that only called tools leaves no message here. An answer lists the sources it cites that
+         *     the viewer may read (FR-CHAT-05).
          */
         get: operations["conversations_messages"];
         put?: never;
@@ -436,6 +437,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Staff
+         * @description IT staff a ticket can be given to, by name.
+         */
+        get: operations["desk_staff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{number}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign
+         * @description Give a ticket to an IT colleague. Moving one a colleague holds is for ``it_admin``.
+         */
+        post: operations["desk_assign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/tickets/{number}/triage": {
         parameters: {
             query?: never;
@@ -660,6 +701,11 @@ export interface components {
                 [key: string]: string | null;
             };
         };
+        /** AssignTicketRequest */
+        AssignTicketRequest: {
+            /** Employee Code */
+            employee_code: string;
+        };
         /**
          * AssignedGroup
          * @enum {string}
@@ -857,6 +903,11 @@ export interface components {
             sla_paused_since: string | null;
             /** Reopen Count */
             reopen_count: number;
+            /**
+             * Next Statuses
+             * @description What ``POST /desk/tickets/{number}/status`` accepts from the current status
+             */
+            next_statuses: components["schemas"]["TicketStatus"][];
             /** Events */
             events: components["schemas"]["TicketEventOut"][];
         };
@@ -991,6 +1042,19 @@ export interface components {
              */
             citations: components["schemas"]["CitationOut"][];
         };
+        /** MessagePage */
+        MessagePage: {
+            /**
+             * Items
+             * @description In ascending ``seq`` order
+             */
+            items: components["schemas"]["MessageOut"][];
+            /**
+             * Has More
+             * @description Whether older messages that are shown exist
+             */
+            has_more: boolean;
+        };
         /** MyTicketOut */
         MyTicketOut: {
             /** Number */
@@ -1103,6 +1167,14 @@ export interface components {
          * @enum {string}
          */
         SortOrder: "asc" | "desc";
+        /** StaffMemberOut */
+        StaffMemberOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            role: components["schemas"]["EmployeeRole"];
+        };
         /** SubmitOtpRequest */
         SubmitOtpRequest: {
             /** Code */
@@ -2071,7 +2143,11 @@ export interface operations {
     };
     conversations_messages: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                /** @description Only messages older than this ``seq`` */
+                before_seq?: number | null;
+            };
             header?: never;
             path: {
                 public_id: string;
@@ -2086,7 +2162,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MessageOut"][];
+                    "application/json": components["schemas"]["MessagePage"];
                 };
             };
             /** @description Unauthorized */
@@ -3108,6 +3184,160 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketActionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    desk_staff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    desk_assign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignTicketRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

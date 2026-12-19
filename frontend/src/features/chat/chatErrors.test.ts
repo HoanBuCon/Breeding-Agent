@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/api/client";
-import { attemptAnswered, chatErrorView, isAbort, serverHasAttempt } from "./chatErrors";
+import { attemptAnswered, chatErrorView, isAbort, newestSeq, serverHasAttempt } from "./chatErrors";
 
 const message = (seq: number, role: string) => ({ seq, role, content: "x", created_at: "2026-12-16T08:00:00Z" }) as never;
 
@@ -27,14 +27,29 @@ describe("chatErrorView", () => {
 });
 
 describe("attempt tracking", () => {
-  it("finds the stored message by the count of user messages", () => {
+  it("finds the stored message by a user message newer than the last seq known before sending", () => {
     expect(serverHasAttempt([message(1, "user")], 0)).toBe(true);
     expect(serverHasAttempt([message(1, "user")], 1)).toBe(false);
   });
-  it("calls an attempt answered only when an assistant message closes the list", () => {
+  it("does not mistake an older stored message, nor an answer, for the attempt", () => {
+    expect(serverHasAttempt([message(8, "user"), message(9, "assistant")], 9)).toBe(false);
+    expect(serverHasAttempt([message(8, "user"), message(9, "assistant")], 7)).toBe(true);
+    expect(serverHasAttempt([message(9, "assistant")], 7)).toBe(false);
+  });
+  it("works on a partial history, where the user messages loaded are not all of them", () => {
+    const newestPage = [message(401, "user"), message(402, "assistant"), message(403, "user")];
+    expect(serverHasAttempt(newestPage, 402)).toBe(true);
+    expect(serverHasAttempt(newestPage, 403)).toBe(false);
+  });
+  it("calls an attempt answered only when an assistant message follows the stored one", () => {
     expect(attemptAnswered([message(1, "user")], 0)).toBe(false);
     expect(attemptAnswered([message(1, "user"), message(2, "assistant")], 0)).toBe(true);
     expect(attemptAnswered([message(1, "user"), message(2, "assistant")], 1)).toBe(false);
+    expect(attemptAnswered([message(5, "assistant"), message(6, "user")], 5)).toBe(false);
+  });
+  it("knows the newest seq of a history, 0 when it is empty", () => {
+    expect(newestSeq([message(3, "user"), message(7, "assistant")])).toBe(7);
+    expect(newestSeq([])).toBe(0);
   });
   it("recognises an aborted request", () => {
     expect(isAbort(new DOMException("x", "AbortError"))).toBe(true);

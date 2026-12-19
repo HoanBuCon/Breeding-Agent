@@ -181,21 +181,23 @@ def is_access_token(conversation: Conversation, token: str) -> bool:
     return hmac.compare_digest(conversation.access_token_hash, hash_token(token))
 
 
-def shown_messages(session: Session, conversation_id: int) -> list[Message]:
-    """What the person said and the assistant answered, in order. Tool calls and results stay in
-    the trace; user messages were already stripped of secrets when they were stored. An assistant
-    message without text (a turn that only called tools) is not shown."""
-    return list(
-        session.scalars(
-            select(Message)
-            .where(
-                Message.conversation_id == conversation_id,
-                Message.role.in_(_SHOWN_ROLES),
-                Message.content.op("~")(r"\S"),  # some character that is not whitespace
-            )
-            .order_by(Message.seq)
-        )
+def shown_messages(
+    session: Session, conversation_id: int, *, limit: int, before_seq: int | None = None
+) -> tuple[list[Message], bool]:
+    """A page of what the person said and the assistant answered: the newest ``limit`` messages
+    whose ``seq`` is below ``before_seq`` (all of them without it), in ascending order, and
+    whether older ones are left. Tool calls and results stay in the trace; user messages were
+    already stripped of secrets when they were stored. An assistant message without text (a turn
+    that only called tools) is not shown and does not count towards the page."""
+    query = select(Message).where(
+        Message.conversation_id == conversation_id,
+        Message.role.in_(_SHOWN_ROLES),
+        Message.content.op("~")(r"\S"),  # some character that is not whitespace
     )
+    if before_seq is not None:
+        query = query.where(Message.seq < before_seq)
+    newest_first = list(session.scalars(query.order_by(Message.seq.desc()).limit(limit + 1)))
+    return newest_first[:limit][::-1], len(newest_first) > limit
 
 
 def list_for_employee(session: Session, employee_id: int) -> list[tuple[Conversation, str]]:

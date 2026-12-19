@@ -3,9 +3,9 @@ from api_support import add_ticket, build_api_world
 from company_rows import run_context
 from sqlalchemy import event, select, update
 
-from helpdesk.core.errors import ForbiddenError, NotFoundError
+from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.enums import Priority, TicketStatus
+from helpdesk.models.enums import SLA_PAUSED_STATUSES, Priority, TicketStatus
 from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import ticket_portal
@@ -59,15 +59,19 @@ def test_the_desk_actions_are_refused_to_an_employee_and_the_refusal_is_audited(
         ticket_portal.add_ticket_note(
             session, ctx, number, "ghi", policy=policy, clock=frozen_clock
         ),
+        ticket_portal.assign_ticket(
+            session, ctx, number, people.dave.code, policy=policy, clock=frozen_clock
+        ),
     ]
 
-    assert [r.decision.reason for r in results] == ["staff_only"] * 4
+    assert [r.decision.reason for r in results] == ["staff_only"] * 5
     ticket = session.scalars(select(Ticket)).one()
     assert (ticket.status, ticket.assignee_id, ticket.priority_confirmed) == ("new", None, False)
     assert not session.scalars(select(TicketEvent).where(TicketEvent.event_type != "created")).all()
     denied = session.scalars(select(AuditLog).where(AuditLog.outcome == "denied")).all()
     assert sorted(row.action for row in denied) == [
         "ticket.add_note",
+        "ticket.assign",
         "ticket.change_status",
         "ticket.claim",
         "ticket.triage",
@@ -100,6 +104,8 @@ def test_a_refusal_comes_before_not_found_so_staff_status_is_not_probed(
 def test_the_desk_reads_refuse_an_employee(session, people, rc, ctx_of):
     number = number_of(rc, people)
 
+    with pytest.raises(ForbiddenError):
+        ticket_portal.list_staff(session, ctx_of(people.alice))
     with pytest.raises(ForbiddenError):
         ticket_portal.queue(session, ctx_of(people.alice))
     with pytest.raises(ForbiddenError):
@@ -176,3 +182,62 @@ def test_every_sort_ends_with_the_ticket_id_in_the_same_direction(sort, order, d
     clause = str(select(Ticket).order_by(*ordering).compile())
 
     assert clause.rstrip().endswith(f"tickets.id {direction}")
+
+
+def test_an_invalid_assignee_raises_and_writes_neither_event_nor_success_audit(
+    session, people, rc, ctx_of, frozen_clock
+):
+    number = number_of(rc, people)
+
+    with pytest.raises(DomainError) as refused:
+        ticket_portal.assign_ticket(
+            session,
+            ctx_of(people.dave),
+            number,
+            "NV9999",
+            policy=PolicyEngine(frozen_clock),
+            clock=frozen_clock,
+        )
+
+    assert refused.value.code == "invalid_assignee"
+    assert not session.scalars(
+        select(TicketEvent).where(TicketEvent.event_type == "assigned")
+    ).all()
+    assert not session.scalars(select(AuditLog).where(AuditLog.action == "ticket.assign")).all()
+
+
+@pytest.mark.parametrize("current", list(TicketStatus))
+def test_the_offered_statuses_are_exactly_the_ones_a_status_change_accepts(
+    session, people, rc, ctx_of, frozen_clock, current
+):
+    number = number_of(rc, people)
+    ctx = ctx_of(people.dave)
+    accepted = []
+    for to in TicketStatus:
+        savepoint = session.begin_nested()
+        session.execute(
+            update(Ticket)
+            .where(Ticket.number == number)
+            .values(
+                status=current.value,
+                sla_paused_since=frozen_clock.now() if current in SLA_PAUSED_STATUSES else None,
+            )
+        )
+        session.expire_all()
+        try:
+            ticket_portal.change_ticket_status(
+                session,
+                ctx,
+                number,
+                to,
+                note=None,
+                policy=PolicyEngine(frozen_clock),
+                clock=frozen_clock,
+            )
+            accepted.append(to)
+        except DomainError:
+            pass
+        finally:
+            savepoint.rollback()
+
+    assert ticket_portal.next_statuses(current) == accepted

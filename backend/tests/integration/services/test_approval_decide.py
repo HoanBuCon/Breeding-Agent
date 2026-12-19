@@ -1,3 +1,4 @@
+import itertools
 from datetime import timedelta
 
 import pytest
@@ -9,6 +10,7 @@ from access_rows import (
     memberships_of,
     portal_ctx,
 )
+from sqlalchemy import event as sa_event
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from ticket_rows import all_tickets, events_of
@@ -17,7 +19,7 @@ from helpdesk.core.clock import local_iso
 from helpdesk.core.errors import DomainError
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import ConversationEvent
-from helpdesk.models.itsm import Ticket
+from helpdesk.models.itsm import ApprovalRequest, Ticket
 from helpdesk.models.org import Account
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
@@ -411,6 +413,83 @@ def test_system_execution_of_a_pending_request_is_refused(setup, session, frozen
     assert result.decision.reason == "approval_not_approved"
     session.refresh(approval)
     assert approval.status == "pending"
+
+
+_COPIES = itertools.count()
+
+
+def _more_pending(session, approval, count, *, action_type="grant_access", params=None):
+    """``count`` pending copies of ``approval`` that differ only in number and hash."""
+    for _ in range(count):
+        index = next(_COPIES)
+        session.add(
+            ApprovalRequest(
+                number=f"{approval.number}-{action_type}-{index}",
+                ticket_id=approval.ticket_id,
+                requester_id=approval.requester_id,
+                approver_id=approval.approver_id,
+                action_type=action_type,
+                action_params=params or approval.action_params,
+                action_hash=f"{action_type}-{index}",
+                justification=approval.justification,
+                status="pending",
+                expires_at=approval.expires_at,
+                created_at=approval.created_at,
+            )
+        )
+    session.flush()
+
+
+def _statements(session, run):
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        seen.append(statement)
+
+    bind = session.get_bind()
+    sa_event.listen(bind, "before_cursor_execute", record)
+    try:
+        run()
+    finally:
+        sa_event.remove(bind, "before_cursor_execute", record)
+    return len(seen)
+
+
+def test_the_pending_list_costs_the_same_for_two_rows_or_many_of_both_types(
+    setup, session, frozen_clock
+):
+    aw, _, approval = setup
+    ctx = portal_ctx(aw.owner)
+    item = {"item_code": "SW-PAID", "beneficiary_employee_id": aw.alice.id}
+    _more_pending(session, approval, 1)
+    _more_pending(session, approval, 1, action_type="fulfil_catalog_item", params=item)
+    few = _statements(session, lambda: approvals.list_pending_for(session, ctx))
+
+    _more_pending(session, approval, 9)
+    _more_pending(session, approval, 9, action_type="fulfil_catalog_item", params=item)
+    many = _statements(session, lambda: approvals.list_pending_for(session, ctx))
+
+    rows, total = approvals.list_pending_for(session, ctx)
+    assert (len(rows), total) == (21, 21)
+    assert many == few
+
+
+def test_each_row_of_a_mixed_list_is_described_by_its_own_type(setup, session):
+    aw, _, approval = setup
+    unknown = {"item_code": "NOPE", "beneficiary_employee_id": aw.alice.id}
+    _more_pending(session, approval, 1, action_type="fulfil_catalog_item", params=unknown)
+
+    rows, _ = approvals.list_pending_for(session, portal_ctx(aw.owner))
+
+    by_type = {row["action_type"]: row for row in rows}
+    assert by_type["grant_access"]["resource_code"] == "KD-HOPDONG"
+    assert by_type["grant_access"]["resource_name"]
+    assert "item_code" not in by_type["grant_access"]
+    assert (
+        by_type["fulfil_catalog_item"]["item_code"],
+        by_type["fulfil_catalog_item"]["item_name"],
+    ) == (None, None)
+    assert "resource_code" not in by_type["fulfil_catalog_item"]
 
 
 def test_pending_list_shows_what_the_approver_needs(setup, session, frozen_clock):

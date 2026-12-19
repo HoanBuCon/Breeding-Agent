@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
@@ -9,6 +9,7 @@ import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -34,6 +35,7 @@ export function ApprovalPage() {
   const [note, setNote] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
   const [confirmingReject, setConfirmingReject] = useState(false);
+  const noteField = useRef<HTMLTextAreaElement>(null);
   const toast = useToast();
   const detail = useQuery({ queryKey: ["approvals", number], queryFn: () => api.approval(number) });
 
@@ -50,7 +52,7 @@ export function ApprovalPage() {
   const reject = () => {
     if (note.trim() === "") {
       setNoteError(REJECT_NEEDS_REASON);
-      document.getElementById("decision-note")?.focus();
+      noteField.current?.focus();
       return;
     }
     setConfirmingReject(true);
@@ -119,28 +121,22 @@ export function ApprovalPage() {
                   <CardTitle>Quyết định</CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="decision-note" className="font-medium">Ghi chú quyết định (bắt buộc khi từ chối)</label>
-                    <p id="decision-note-help" className="text-muted-foreground">{NOTE_HELP}</p>
-                    <Textarea
-                      id="decision-note"
-                      rows={3}
-                      value={note}
-                      maxLength={MAX_NOTE_CHARS}
-                      aria-invalid={reasonError !== null}
-                      aria-describedby={reasonError ? "decision-note-help decision-note-error" : "decision-note-help"}
-                      onChange={(e) => {
-                        setNote(e.target.value);
-                        setNoteError(null);
-                        if (refusal) decide.reset();
-                      }}
-                    />
-                    {reasonError && (
-                      <p id="decision-note-error" role="alert" className="text-destructive">
-                        {reasonError}
-                      </p>
+                  <FormField label="Ghi chú quyết định (bắt buộc khi từ chối)" help={NOTE_HELP} error={reasonError}>
+                    {(control) => (
+                      <Textarea
+                        {...control}
+                        ref={noteField}
+                        rows={3}
+                        value={note}
+                        maxLength={MAX_NOTE_CHARS}
+                        onChange={(e) => {
+                          setNote(e.target.value);
+                          setNoteError(null);
+                          if (refusal) decide.reset();
+                        }}
+                      />
                     )}
-                  </div>
+                  </FormField>
                   <InlineError error={refusal ? null : decide.error} />
                   <div className="flex items-center justify-between gap-3">
                     <Button variant="destructive" disabled={decide.isPending} onClick={reject}>

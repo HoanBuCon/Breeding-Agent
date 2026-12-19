@@ -191,9 +191,10 @@ describe("approval decision: what the server answers and who may decide", () => 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Cần ghi lý do khi từ chối yêu cầu.");
-    expect(alert).toHaveAttribute("id", "decision-note-error");
     expect(note).toHaveAttribute("aria-invalid", "true");
-    expect(note).toHaveAttribute("aria-describedby", "decision-note-help decision-note-error");
+    expect(note).toHaveAccessibleDescription(
+      "Người yêu cầu sẽ đọc được lý do từ chối. Ghi chú khi phê duyệt không được gửi cho người yêu cầu. Cần ghi lý do khi từ chối yêu cầu.",
+    );
     expect(note).toHaveValue("x");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });

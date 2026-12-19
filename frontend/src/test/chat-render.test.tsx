@@ -1,5 +1,6 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { messagePage } from "./fixtures";
 import { controlledStream, employee, mockBackend, renderApp } from "./harness";
 
 const renders = vi.hoisted(() => ({ count: 0 }));
@@ -21,10 +22,11 @@ describe("chat log rendering", () => {
         public_id: "c1", status: "active", identity_level: "unverified", started_at: "2026-12-16T08:00:00Z",
         awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null,
       }),
-      "GET /api/conversations/c1/messages": () => [
-        { seq: 1, role: "user", content: "chào", created_at: "2026-12-16T08:00:00Z" },
-        { seq: 2, role: "assistant", content: "Xin chào.", created_at: "2026-12-16T08:00:01Z", citations: [] },
-      ],
+      "GET /api/conversations/c1/messages": () =>
+        messagePage([
+          { seq: 1, role: "user", content: "chào", created_at: "2026-12-16T08:00:00Z" },
+          { seq: 2, role: "assistant", content: "Xin chào.", created_at: "2026-12-16T08:00:01Z", citations: [] },
+        ]),
       "GET /api/conversations/c1/events": () => stream.response(),
     });
     renderApp("/chat/c1");

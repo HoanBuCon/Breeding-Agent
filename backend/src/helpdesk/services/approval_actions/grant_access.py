@@ -1,5 +1,6 @@
 """``grant_access``: an approved request adds the beneficiary to the group of the resource."""
 
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import select
@@ -17,11 +18,19 @@ class GrantAccessAction:
     ticket_status_after_execution = TicketStatus.RESOLVED
     result_note = "Đã duyệt và quyền truy cập đã được cấp."
 
-    def describe(self, session: Session, approval: ApprovalRequest) -> dict[str, Any]:
-        resource = _find_resource(session, approval)
+    def describe_many(
+        self, session: Session, approvals: Sequence[ApprovalRequest]
+    ) -> dict[int, dict[str, Any]]:
+        by_code = _resources_by_code(
+            session, {approval.action_params["resource_code"] for approval in approvals}
+        )
         return {
-            "resource_code": resource.code if resource else None,
-            "resource_name": resource.name if resource else None,
+            approval.id: {
+                "resource_code": resource.code if resource else None,
+                "resource_name": resource.name if resource else None,
+            }
+            for approval in approvals
+            for resource in (by_code.get(approval.action_params["resource_code"]),)
         }
 
     def execute(self, session: Session, approval: ApprovalRequest, clock: Clock) -> dict[str, Any]:
@@ -52,6 +61,10 @@ class GrantAccessAction:
 
 
 def _find_resource(session: Session, approval: ApprovalRequest) -> Resource | None:
-    return session.execute(
-        select(Resource).where(Resource.code == approval.action_params["resource_code"])
-    ).scalar_one_or_none()
+    code = approval.action_params["resource_code"]
+    return _resources_by_code(session, {code}).get(code)
+
+
+def _resources_by_code(session: Session, codes: set[str]) -> dict[str, Resource]:
+    rows = session.scalars(select(Resource).where(Resource.code.in_(codes)))
+    return {row.code: row for row in rows}

@@ -8,7 +8,8 @@ import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { categoryText, channelLabel, formatDateTime, groupLabel, impactLabel, urgencyLabel, verificationLabel } from "@/lib/format";
+import { useToast } from "@/components/ui/toast";
+import { categoryText, channelLabel, formatDateTime, groupLabel, impactLabel, statusLabel, urgencyLabel, verificationLabel } from "@/lib/format";
 import { listReturnFrom } from "@/lib/breadcrumb";
 import { useNow } from "@/lib/useNow";
 import { DeskActions } from "./DeskActions";
@@ -83,13 +84,26 @@ export function DeskTicketPage() {
   const { state } = useLocation();
   const queryClient = useQueryClient();
   const now = useNow();
+  const toast = useToast();
   const back = { to: listReturnFrom(state, QUEUE_PATH) ?? QUEUE_PATH, label: "Về hàng đợi" };
   const detail = useQuery({ queryKey: ["desk", "ticket", number], queryFn: () => api.deskTicket(number) });
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["desk"] });
   };
-  const claim = useMutation({ mutationFn: () => api.deskClaim(number), onSuccess: refresh });
-  const start = useMutation({ mutationFn: () => api.deskChangeStatus(number, "in_progress"), onSuccess: refresh });
+  const claim = useMutation({
+    mutationFn: () => api.deskClaim(number),
+    onSuccess: () => {
+      toast.show({ message: `Đã nhận ticket ${number}.` });
+      refresh();
+    },
+  });
+  const start = useMutation({
+    mutationFn: () => api.deskChangeStatus(number, "in_progress"),
+    onSuccess: () => {
+      toast.show({ message: `Đã chuyển ticket ${number} sang trạng thái ${statusLabel("in_progress").toLowerCase()}.` });
+      refresh();
+    },
+  });
   const ticket = detail.data;
 
   return (
