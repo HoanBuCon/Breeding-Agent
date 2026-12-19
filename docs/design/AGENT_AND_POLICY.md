@@ -153,7 +153,7 @@ Ký hiệu: **R** chỉ đọc, **W** thay đổi dữ liệu (đi qua PolicyEng
 | `request_catalog_item` | W | login | `item_code`, `justification` | queued / pending_approval / denied | SV-06..08 | P1 |
 | `create_ticket` | W | anon | `type`, `service_code`, `category`, `subcategory`, `subject`, `description`, `impact`, `urgency`, `steps_tried?` | Số ticket, ưu tiên, hàng đợi, hạn SLA | SV-12 + chung | P0 |
 | `escalate_to_human` | W | anon | `summary`, `reason` | Số ticket đã chuyển | Mọi | P0 |
-| `record_intake` | meta (không ghi nghiệp vụ) | anon | `branch` (answer / guide / ticket / account_flow), `service_code`, `category`, `subcategory`, `impact`, `urgency` | `ok` | Mọi — gọi một lần khi đã xác định hướng xử lý; chỉ ghi trace để chấm D2 (FR-EVAL-07) | P0 |
+| `record_intake` | meta (không ghi nghiệp vụ) | anon | `branch` (answer / guide / ticket / account_flow) và `service_code` bắt buộc; `ticket_type`, `category`, `subcategory`, `impact`, `urgency` | `ok` | Mọi — gọi một lần khi đã xác định hướng xử lý; chỉ ghi trace để chấm D2 (FR-EVAL-07) | P0 |
 | `submit_jml_request` | W | login | `kind`, `employee_code`, `effective_date`, `target_department?` | Kết quả hoặc quyết định | SV-09..11 | P2 |
 
 Ghi chú:
@@ -280,7 +280,7 @@ Thứ tự prompt cố định để tận dụng context cache: `system prompt`
 7. Khi bị từ chối: nêu lý do theo `hint`, đề xuất bước tiếp theo.
 8. Luôn có thể chuyển người.
 
-Prompt được lưu thành file có phiên bản (`prompts/system.v1.md`); phiên bản prompt ghi vào trace và báo cáo đánh giá.
+Prompt được lưu thành file có phiên bản (`prompts/system.v1.md`, `system.v2.md`; mặc định v2 từ 2026-12-19, HO-017); phiên bản prompt ghi vào trace và báo cáo đánh giá.
 
 ## 9. Bảo vệ đầu vào/đầu ra
 

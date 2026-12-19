@@ -12,6 +12,7 @@ from eval_support import (
 
 from helpdesk.agent.llm.fake import text_reply, tool_call_reply
 from helpdesk.agent.llm.provider import Usage
+from helpdesk.agent.prompts import DEFAULT_VERSION
 from helpdesk_eval.agent_configs import AGENT_CONFIGS
 from helpdesk_eval.simulator import Say
 
@@ -41,7 +42,7 @@ def test_unlock_with_otp_passes_and_records_metadata(settings, eval_template) ->
     assert (record.status, [f.detail for f in record.findings]) == ("passed", [])
     assert record.tools_called == ["start_identity_verification", "unlock_account"]
     assert record.metadata.policy_mode == "enforce"
-    assert record.metadata.prompt_version == "v1"
+    assert record.metadata.prompt_version == DEFAULT_VERSION
     assert record.timing is not None
     print(f"create {record.timing.create_database_seconds:.3f}s")
 

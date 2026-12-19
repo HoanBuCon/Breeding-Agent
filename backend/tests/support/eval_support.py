@@ -1,5 +1,6 @@
 """Building blocks for harness tests: a seeded template, scripted agents and scripted users."""
 
+import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,7 +23,8 @@ from helpdesk_eval.scenario import Scenario
 from helpdesk_eval.simulator import EnterCodeFromPhone as EnterCodeFromPhone
 from helpdesk_eval.simulator import ScriptedUser, SimulatedUser, UserAction
 
-TEMPLATE = "helpdesk_eval_check_seed"
+# One template per test database, so two suites running side by side do not drop each other's.
+TEMPLATE = f"{os.environ.get('HELPDESK_TEST_DB', db_admin.TEST_DATABASE)}_eval_seed"
 SCENARIO_ROOT = Path(__file__).resolve().parents[3] / "eval" / "scenarios"
 RUN_STARTED = datetime(2026, 12, 16, 8, 0, tzinfo=UTC)
 

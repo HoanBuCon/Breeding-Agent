@@ -16,9 +16,10 @@ Quy ước:
 | [HO-005](HO-005-danh-muc-phan-mem-thiet-bi.md) | Yêu cầu phần mềm, thiết bị; phê duyệt theo loại | 2026-12-15 | M2 | Xong một phần |
 | [HO-006](HO-006-harness-danh-gia.md) | Harness chạy kịch bản và chấm điểm | 2026-12-15 | M2 | Xong một phần |
 | [HO-007](HO-007-api-fastapi.md) | REST API FastAPI: đăng nhập, hội thoại, SSE, ticket, phê duyệt, cổng IT, điện thoại mô phỏng | 2026-12-16 | M3 | Xong phần backend, đã review |
-| [HO-008](HO-008-d2-probe.md) | Runner D2 (tiếp nhận) chế độ probe | 2026-12-16 | M2 | Xong một phần (chưa chạy LLM thật) |
+| [HO-008](HO-008-d2-probe.md) | Runner D2 (tiếp nhận) chế độ probe | 2026-12-16 | M2 | Xong một phần (đã chạy `dev` với LLM thật) |
 | [HO-009](HO-009-d3-truy-xuat.md) | Bộ kiểm tra D3 và đánh giá mức truy xuất | 2026-12-16 | M2 | Xong một phần |
 | [HO-010](HO-010-giao-dien-web.md) | Giao diện web React (cổng nhân viên, cổng IT); yêu cầu thiết kế ở `docs/design/UI_DESIGN.md` | 2026-12-17 | M3 | Xong bản đầu, đã review; chưa làm lại theo UI_DESIGN |
 | [HO-011](HO-011-tu-dong-dong-va-mo-lai-ticket.md) | Tự đóng ticket sau 3 ngày làm việc, tự giải quyết khi chờ người dùng quá 5 ngày, mở lại ticket | 2026-12-17 | M3 | Xong, đã review |
 | [HO-012](HO-012-nen-giao-dien-erp.md) | Nền giao diện chuẩn ERP: token sáng/tối, Inter, khung ứng dụng, badge, khối trạng thái, script kiểm luật, test tương phản, axe | 2026-12-18 | M3 | Xong một phần (bước 1-2 của UI_DESIGN §11; danh sách chưa đạt ở mục 5) |
 | [HO-013](HO-013-api-cho-giao-dien.md) | API cho giao diện: trích dẫn có cấu trúc, enum, SSE trong OpenAPI, lịch sử phê duyệt, tìm kiếm và phân trang | 2026-12-18 | M3 | Xong, chưa review |
+| [HO-017](HO-017-prompt-v2-tiep-nhan.md) | Prompt v2, `record_intake` chặt hơn, định tuyến IT_ADMIN | 2026-12-19 | M3 | Xong một phần (chỉ đo trên `dev`) |
