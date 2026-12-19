@@ -25,6 +25,8 @@ import { ME_KEY } from "@/features/auth/session";
 const BACK_TO_LIST = { to: "/approvals", label: "Về danh sách phê duyệt" };
 const REJECT_NEEDS_REASON = "Hãy nhập lý do từ chối.";
 const REJECTION_REASON_ERROR = "invalid_rejection_reason";
+const MAX_NOTE_CHARS = 500;
+const NOTE_HELP = "Người yêu cầu sẽ đọc được lý do từ chối. Ghi chú khi phê duyệt không được gửi cho người yêu cầu.";
 
 export function ApprovalPage() {
   const { number = "" } = useParams();
@@ -94,7 +96,7 @@ export function ApprovalPage() {
                 </dl>
                 <div>
                   <FieldHeading>Lý do của người xin (nguyên văn)</FieldHeading>
-                  <blockquote className="whitespace-pre-wrap rounded-md border border-border bg-muted p-3">
+                  <blockquote className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-3">
                     {approval.justification}
                   </blockquote>
                 </div>
@@ -119,13 +121,14 @@ export function ApprovalPage() {
                 <CardContent className="flex flex-col gap-3">
                   <div className="flex flex-col gap-1">
                     <label htmlFor="decision-note" className="font-medium">Ghi chú quyết định (bắt buộc khi từ chối)</label>
+                    <p id="decision-note-help" className="text-muted-foreground">{NOTE_HELP}</p>
                     <Textarea
                       id="decision-note"
                       rows={3}
                       value={note}
-                      maxLength={1000}
+                      maxLength={MAX_NOTE_CHARS}
                       aria-invalid={reasonError !== null}
-                      aria-describedby={reasonError ? "decision-note-error" : undefined}
+                      aria-describedby={reasonError ? "decision-note-help decision-note-error" : "decision-note-help"}
                       onChange={(e) => {
                         setNote(e.target.value);
                         setNoteError(null);
@@ -154,13 +157,13 @@ export function ApprovalPage() {
               open={confirmingReject}
               onOpenChange={setConfirmingReject}
               title={`Từ chối yêu cầu ${approval.approval_number}?`}
-              description="Yêu cầu sẽ chuyển sang trạng thái bị từ chối và không thể hoàn tác. Lý do dưới đây được lưu cùng quyết định trong hệ thống."
+              description="Yêu cầu sẽ chuyển sang trạng thái bị từ chối và không thể hoàn tác. Người yêu cầu sẽ đọc được lý do dưới đây ở kết quả trong chat và trên trang ticket của họ."
               confirmLabel="Từ chối yêu cầu"
               tone="destructive"
               pending={decide.isPending}
               onConfirm={() => decide.mutate(false)}
             >
-              <blockquote className="whitespace-pre-wrap rounded-md border border-border bg-muted p-3">{note.trim()}</blockquote>
+              <blockquote className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-3">{note.trim()}</blockquote>
             </ConfirmDialog>
             {decide.isSuccess && (
               <p role="status" className="rounded-md border border-border bg-card p-3">

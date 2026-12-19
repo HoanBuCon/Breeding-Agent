@@ -146,3 +146,30 @@ def test_the_stream_of_one_conversation_never_carries_another_ones_events(
 
     assert "approval_decided" not in read_stream(bob, bobs)
     assert "approval_decided" not in read_stream(bob, bobs, **{"Last-Event-ID": "0"})
+
+
+def test_a_rejection_reaches_the_watching_requester_with_its_reason(api, world, owner_session, rc):
+    filed = file_access_request(rc, owner_session, world)
+    reason = "Không đúng phòng ban"
+    api.browser_of(world.owner).post(
+        f"/approvals/{filed.approval_number}/decision", {"approve": False, "note": reason}
+    )
+
+    text = read_stream(api.browser_of(world.alice), filed.public_id)
+
+    assert '"outcome": "rejected"' in text
+    assert f'"rejection_reason": "{reason}"' in text
+
+
+def test_the_note_of_an_approval_is_not_streamed_to_the_requester(api, world, owner_session, rc):
+    filed = file_access_request(rc, owner_session, world)
+    api.browser_of(world.owner).post(
+        f"/approvals/{filed.approval_number}/decision",
+        {"approve": True, "note": "Ghi chú riêng của người duyệt"},
+    )
+
+    text = read_stream(api.browser_of(world.alice), filed.public_id)
+
+    assert "approval_decided" in text
+    assert "Ghi chú riêng" not in text
+    assert "rejection_reason" not in text

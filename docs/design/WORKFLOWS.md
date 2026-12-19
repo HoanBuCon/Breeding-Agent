@@ -614,4 +614,4 @@ sequenceDiagram
   GR-->>NV: agent báo kết quả phê duyệt
 ```
 
-Không resume graph từ ngoài hội thoại: người duyệt không chạm checkpoint của người khác (ADR-007, ADR-017). Thẻ thông báo trên cổng hiển thị sự kiện ngay cả khi người yêu cầu chưa nhắn lại.
+Không resume graph từ ngoài hội thoại: người duyệt không chạm checkpoint của người khác (ADR-007, ADR-017). Thẻ thông báo trên cổng hiển thị sự kiện ngay cả khi người yêu cầu chưa nhắn lại. Khi bị từ chối, thẻ và trang ticket hiện lý do của người duyệt; `prepare` không đưa lý do đó cho agent.

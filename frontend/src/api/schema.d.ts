@@ -1269,6 +1269,12 @@ export interface components {
              */
             reason: string | null;
             /**
+             * Rejection Reason
+             * @description Reason the approver wrote, present when ``outcome`` is rejected; shown to the requester and never given to the agent
+             * @default null
+             */
+            rejection_reason: string | null;
+            /**
              * Note
              * @description Present when ``outcome`` is executed
              * @default null

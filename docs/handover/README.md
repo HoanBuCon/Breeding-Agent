@@ -26,3 +26,4 @@ Quy ước:
 | [HO-015](HO-015-chat-form-thong-bao.md) | Chat (dừng chờ, tự cuộn, lỗi theo loại), form có kiểm lỗi, hộp thoại xác nhận, toast, banner hệ thống | 2026-12-19 | M3 | Xong một phần, đã review và chạy trên trình duyệt |
 | [HO-016](HO-016-makefile-dong-bo-env.md) | Makefile khởi động nhanh và đồng bộ `.env` an toàn | 2026-12-19 | Bổ sung | Xong, đã review |
 | [HO-017](HO-017-prompt-v2-tiep-nhan.md) | Prompt v2, `record_intake` chặt hơn, định tuyến IT_ADMIN | 2026-12-19 | M3 | Xong một phần (chỉ đo trên `dev`) |
+| [HO-018](HO-018-ly-do-tu-choi.md) | Người yêu cầu thấy lý do từ chối; agent không đọc lý do | 2026-12-19 | M3 | Xong |

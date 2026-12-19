@@ -535,3 +535,37 @@ def test_a_stranger_is_denied_before_the_reason_is_looked_at(setup, session, fro
     assert result.decision.outcome == "denied"
     session.refresh(approval)
     assert approval.status == "pending"
+
+
+def test_a_rejection_puts_its_reason_in_the_history_and_the_conversation_event(
+    setup, session, frozen_clock
+):
+    aw, conversation, approval = setup
+
+    decide(session, frozen_clock, approval, aw.owner, approve=False, note="  Thiếu phê duyệt.  ")
+
+    (ticket,) = all_tickets(session)
+    (decided,) = events_of(session, ticket, "approval_decided")
+    assert decided.payload == {
+        "approval_number": approval.number,
+        "outcome": "rejected",
+        "rejection_reason": "Thiếu phê duyệt.",
+    }
+    (announced,) = [e for e in conversation_events(session, conversation) if e.delivered_at is None]
+    assert announced.payload["rejection_reason"] == "Thiếu phê duyệt."
+    assert "reason" not in announced.payload
+
+
+def test_the_note_of_an_approval_reaches_the_requester_nowhere(setup, session, frozen_clock):
+    aw, conversation, approval = setup
+    secret_note = "Ghi chú riêng của người duyệt"
+
+    decide(session, frozen_clock, approval, aw.owner, approve=True, note=secret_note)
+
+    (ticket,) = all_tickets(session)
+    (decided,) = events_of(session, ticket, "approval_decided")
+    assert secret_note not in str(decided.payload)
+    assert "rejection_reason" not in decided.payload
+    for event in conversation_events(session, conversation):
+        assert secret_note not in str(event.payload)
+        assert "rejection_reason" not in event.payload

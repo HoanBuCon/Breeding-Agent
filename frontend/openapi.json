@@ -4689,6 +4689,19 @@
             "default": null,
             "title": "Reason"
           },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Reason the approver wrote, present when ``outcome`` is rejected; shown to the requester and never given to the agent",
+            "title": "Rejection Reason"
+          },
           "note": {
             "anyOf": [
               {
