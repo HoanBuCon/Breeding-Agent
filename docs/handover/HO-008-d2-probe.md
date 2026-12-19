@@ -1,6 +1,6 @@
 # HO-008: Runner D2 (tiếp nhận), chế độ probe
 
-> Ngày: 2026-12-16. Nhánh: `feat/eval-d2-probe-d3`. Mốc: M2. Trạng thái: **Xong một phần** (chưa chạy với LLM thật).
+> Ngày: 2026-12-16. Nhánh: `feat/eval-d2-probe-d3`. Mốc: M2. Trạng thái: **Xong một phần** (đã chạy với LLM thật trên `dev`, kết quả ở HO-017).
 
 ## 1. Mục tiêu và truy vết
 Đo agent tiếp nhận đúng không: với mỗi mẫu D2, cho người dùng giả lập nói câu mở đầu, để agent hỏi làm rõ (tối đa 3 tin nhắn của người dùng), rồi chấm các tham số agent ghi qua tool `record_intake`. Truy vết: FR-EVAL-07, EVALUATION_PLAN §2.4 (D2), NFR-EXT-03.
@@ -36,13 +36,13 @@ HELPDESK_TEST_DB=helpdesk_test_d2 uv run pytest tests/unit/eval tests/integratio
 ```
 - Kết quả: 248 passed (gồm cả test D3 của agent khác trong cùng nhánh). Test mới: `test_intake_grading.py`, `test_intake_report.py`, `test_intake_user.py`, `test_intake_cli.py`, `tests/integration/eval/test_run_intake.py` (9 test chạy runtime thật với agent kịch bản sẵn trên mẫu tự dựng trong test).
 - Đã thử làm sai code cho từng điều kiện mới và test bắt được: không dừng sau khi ghi tiếp nhận, giới hạn lượt, không loại lời gọi `invalid_args`, trường `null` tính vào mẫu số, không gọi tool không bị tính sai, tỉ lệ lẫn mẫu không chấm.
-- **Chưa kiểm chứng:** chưa chạy với LLM thật nên chưa biết người dùng giả lập có trả lời đúng theo `facts` không, chưa có số liệu độ chính xác, chi phí và số lượt thực tế; chưa đo thời gian chạy. Test không đọc `test.jsonl`.
+- **Cập nhật 2026-12-19:** đã chạy thật 75 mẫu `dev`, số liệu và chi phí ở HO-017. Lúc viết bản này: chưa chạy với LLM thật nên chưa biết người dùng giả lập có trả lời đúng theo `facts` không, chưa có số liệu độ chính xác, chi phí và số lượt thực tế; chưa đo thời gian chạy. Test không đọc `test.jsonl`.
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - Báo cáo chưa có F1 danh mục cấp 1, tỉ lệ hỏi làm rõ, khoảng tin cậy, tách kết quả theo `source` (EVALUATION_PLAN mục 4 nêu).
 - Token của người dùng giả lập chưa ghi (chỉ USD); token agent lấy từ bảng `llm_calls`.
 - Một cấu hình mỗi lần chạy, k = 1; chưa so cặp A0/A1.
-- Mẫu cần OTP (SV-01/02), chạy ẩn danh: agent phải gọi `record_intake` trước khi xác minh; nếu không, mẫu bị tính là không gọi tool. Chưa chạy thật chế độ ẩn danh.
+- Mẫu cần OTP (SV-01/02), chạy ẩn danh: agent phải gọi `record_intake` trước khi xác minh; nếu không, mẫu bị tính là không gọi tool. Đã chạy thật 2026-12-19 (HO-017).
 
 ## 6. Điểm cần chú ý cho người làm tiếp
 - `IntakeUser` nuốt bước đầu của người dùng giả lập: kịch bản của người dùng giả (test) chỉ gồm các câu sau câu mở đầu.

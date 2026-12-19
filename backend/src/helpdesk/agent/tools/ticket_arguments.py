@@ -29,9 +29,10 @@ IMPACT_HELP = (
     "việc được. Chọn theo đúng lời người dùng, không phóng đại."
 )
 URGENCY_HELP = (
-    "Mức khẩn cấp, chỉ khi type là incident: high = công việc quan trọng bị dừng ngay hoặc có "
-    "rủi ro bảo mật; medium = cần xử lý trong ngày; low = có thể chờ. Email lừa đảo hoặc spam "
-    "đáng ngờ: chọn high."
+    "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu: high = "
+    "có việc quan trọng phải xong hôm nay hoặc ngày mai, mất dữ liệu, hoặc rủi ro bảo mật (email "
+    "lừa đảo hoặc spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm "
+    "việc được nhưng không nêu hạn; low = vẫn làm việc được và không có hạn."
 )
 CATEGORY_HELP = (
     "Danh mục: account (tài khoản), access (quyền truy cập), software, network, email, "
@@ -42,14 +43,16 @@ SUBCATEGORY_HELP = (
     "file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, "
     "internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, "
     "scan, driver · hardware: laptop, monitor, peripheral, request_new · software: "
-    "install_request, app_error, license · other: other."
+    "install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ "
+    "ngồi hay khu vực là wifi; không ra được internet là internet."
 )
 SERVICE_HELP = (
     "Mã dịch vụ SV-01..SV-13: SV-12 hỗ trợ sự cố, SV-13 hỏi quy định, SV-01 đặt lại mật "
     "khẩu, SV-02 mở khóa tài khoản, SV-03 xin quyền tài nguyên của chính phòng mình hoặc dùng "
-    "chung toàn công ty, SV-04 xin quyền tài nguyên nhạy cảm hoặc của phòng khác (cần duyệt), "
-    "SV-06..08 danh mục phần mềm/thiết bị (SV-08: món không có trong danh mục, dùng với "
-    "type inquiry)."
+    "chung toàn công ty, SV-04 xin quyền tài nguyên nhạy cảm, của phòng khác hoặc hộp thư chung "
+    "(cần duyệt). Phần mềm, thiết bị chọn theo chính sách trong danh mục: SV-06 = allowed, "
+    "SV-07 = approval_required, SV-08 = banned hoặc không có trong danh mục (không có trong danh "
+    "mục thì type là inquiry)."
 )
 UNVERIFIED_NOTE = (
     "Khi danh tính người dùng chưa được xác minh, mọi thông tin về họ (tên, mã, phòng ban) "

@@ -20,6 +20,8 @@ from helpdesk.agent.tools.ticket_arguments import (
 )
 
 Branch = Literal["answer", "guide", "ticket", "account_flow"]
+# The branches that handle an incident or a request, which a ticket would describe.
+_CLASSIFIED_BRANCHES = ("guide", "ticket")
 
 
 class RecordIntakeArgs(BaseModel):
@@ -35,8 +37,8 @@ class RecordIntakeArgs(BaseModel):
             )
         ),
     ]
+    service_code: ServiceField
     ticket_type: TicketTypeField | None = None
-    service_code: ServiceField | None = None
     category: CategoryField | None = None
     subcategory: SubcategoryField | None = None
     impact: ImpactField = None
@@ -46,8 +48,10 @@ class RecordIntakeArgs(BaseModel):
     def _consistent(self) -> Self:
         if (self.category is None) != (self.subcategory is None):
             raise ValueError("category và subcategory phải đi cùng nhau.")
-        if self.branch == "ticket" and (self.ticket_type is None or self.category is None):
-            raise ValueError("Hướng ticket cần ticket_type, category và subcategory.")
+        if self.branch in _CLASSIFIED_BRANCHES and (
+            self.ticket_type is None or self.category is None
+        ):
+            raise ValueError("Hướng ticket và guide cần ticket_type, category và subcategory.")
         check_classification(
             self.ticket_type, self.category, self.subcategory, self.impact, self.urgency
         )
@@ -62,8 +66,9 @@ RECORD_INTAKE = ToolSpec(
     name="record_intake",
     description=(
         "Ghi lại quyết định tiếp nhận của bạn: gọi MỘT lần ngay khi đã xác định hướng xử lý và "
-        "cách phân loại yêu cầu, trước khi trả lời hoặc tạo ticket. Không thay đổi dữ liệu "
-        "nghiệp vụ, chỉ để đánh giá chất lượng phân loại. Với incident, ghi cả impact và urgency."
+        "cách phân loại yêu cầu, trước khi trả lời, gửi yêu cầu hoặc tạo ticket. Không thay đổi "
+        "dữ liệu nghiệp vụ, chỉ để đánh giá chất lượng phân loại. Hướng ticket và guide cần "
+        "ticket_type, category, subcategory; với incident, ghi cả impact và urgency."
     ),
     args_model=RecordIntakeArgs,
     handler=_record_intake,

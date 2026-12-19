@@ -26,6 +26,7 @@ from helpdesk.models.enums import (
     AuditOutcome,
     ConversationEventKind,
     Impact,
+    LockReason,
     Priority,
     RequesterVerification,
     TicketActorType,
@@ -36,6 +37,7 @@ from helpdesk.models.enums import (
     Urgency,
 )
 from helpdesk.models.itsm import Ticket, TicketEvent
+from helpdesk.models.org import Account
 from helpdesk.models.schema import TICKET_NUMBER_SEQUENCES
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
@@ -189,6 +191,20 @@ def _next_number(session: Session, ticket_type: TicketType) -> str:
     return f"{prefix}-{session.execute(select(sequence.next_value())).scalar_one():06d}"
 
 
+def _assigned_group(session: Session, draft: TicketDraft, requester: int | None) -> AssignedGroup:
+    """Account tickets of a privileged or security-held account go to IT_ADMIN (SRS 3.2.1):
+    BR-04 and BR-05 leave them to IT, and L1 may not open such an account either."""
+    if draft.assigned_group is not None:
+        return draft.assigned_group
+    if draft.category == TicketCategory.ACCOUNT and requester is not None:
+        account = session.scalars(select(Account).where(Account.employee_id == requester)).first()
+        if account is not None and (
+            account.is_privileged or account.lock_reason == LockReason.SECURITY_HOLD
+        ):
+            return AssignedGroup.IT_ADMIN
+    return taxonomy.default_group(draft.category, draft.subcategory, draft.service_code)
+
+
 def _row_values(
     session: Session,
     ctx: ActionContext,
@@ -221,10 +237,7 @@ def _row_values(
         "urgency": urgency.value if urgency else None,
         "priority": priority.value,
         "status": status.value,
-        "assigned_group": (
-            draft.assigned_group
-            or taxonomy.default_group(draft.category, draft.subcategory, draft.service_code)
-        ).value,
+        "assigned_group": _assigned_group(session, draft, requester).value,
         "channel": ctx.channel,
         "conversation_id": ctx.conversation_id,
         "sla_response_due": response_due,
