@@ -196,6 +196,8 @@ class MyTicketOut(TicketSummaryOut):
 
 
 class DeskTicketSummaryOut(TicketSummaryOut):
+    requester_code: str | None = Field(description="Null when nobody was identified (anonymous)")
+    requester_name: str | None
     assignee_code: str | None
     assignee_name: str | None
 
@@ -205,8 +207,6 @@ class DeskTicketOut(DeskTicketSummaryOut):
     agent_summary: str | None
     agent_summary_label: str = AGENT_SUMMARY_LABEL
     requester_verification: RequesterVerification
-    requester_code: str | None
-    requester_name: str | None
     impact: Impact | None
     urgency: Urgency | None
     priority_confirmed: bool

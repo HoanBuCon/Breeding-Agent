@@ -234,3 +234,110 @@ def test_the_requester_never_sees_the_note_of_a_status_change(api, world, rc):
         {"from": "triaged", "to": "in_progress"},
     ]
     assert "GHI-CHU-DOI-TT" in api.browser_of(world.dave).get(f"/desk/tickets/{number}").text
+
+
+def test_the_queue_rows_name_the_requester_and_the_assignee(api, world, rc):
+    number = add_ticket(rc, world.alice)
+    dave = api.browser_of(world.dave)
+    dave.post(f"/desk/tickets/{number}/claim", None)
+
+    (row,) = dave.get("/desk/tickets").json()["items"]
+
+    assert (row["requester_code"], row["requester_name"]) == (
+        world.alice.code,
+        world.alice.full_name,
+    )
+    assert (row["assignee_code"], row["assignee_name"]) == (world.dave.code, world.dave.full_name)
+
+
+def numbers_of(browser, query: str) -> list[str]:
+    response = browser.get(f"/desk/tickets?{query}")
+    assert response.status_code == 200
+    return [row["number"] for row in response.json()["items"]]
+
+
+def test_the_queue_sorts_by_subject_ignoring_case_in_both_directions(api, world, rc):
+    bravo = add_ticket(rc, world.alice, subject="bravo")
+    alpha = add_ticket(rc, world.alice, subject="Alpha")
+    charlie = add_ticket(rc, world.alice, subject="charlie")
+    dave = api.browser_of(world.dave)
+
+    assert numbers_of(dave, "sort=subject") == [alpha, bravo, charlie]
+    assert numbers_of(dave, "sort=subject&order=asc") == [alpha, bravo, charlie]
+    assert numbers_of(dave, "sort=subject&order=desc") == [charlie, bravo, alpha]
+
+
+def test_the_queue_sorts_status_along_the_lifecycle_not_the_alphabet(api, world, rc):
+    fresh = add_ticket(rc, world.alice)
+    working = add_ticket(rc, world.alice)
+    waiting = add_ticket(rc, world.alice)
+    dave = api.browser_of(world.dave)
+    for number, statuses in (
+        (working, ["in_progress"]),
+        (waiting, ["in_progress", "pending_user"]),
+    ):
+        dave.post(f"/desk/tickets/{number}/triage", {})
+        for status in statuses:
+            assert (
+                dave.post(f"/desk/tickets/{number}/status", {"status": status}).status_code == 200
+            )
+
+    assert numbers_of(dave, "sort=status") == [fresh, working, waiting]
+    assert numbers_of(dave, "sort=status&order=desc") == [waiting, working, fresh]
+
+
+def test_equal_sort_values_keep_a_stable_order_across_pages(api, world, rc):
+    created = [add_ticket(rc, world.alice) for _ in range(4)]
+    dave = api.browser_of(world.dave)
+    pages = [numbers_of(dave, f"sort=subject&limit=1&offset={offset}") for offset in range(4)]
+
+    assert numbers_of(dave, "sort=subject") == created
+    assert [page[0] for page in pages] == created
+    descending = [
+        numbers_of(dave, f"sort=subject&order=desc&limit=1&offset={offset}")[0]
+        for offset in range(4)
+    ]
+    assert descending == created[::-1]
+
+
+def test_the_queue_sorts_by_priority_and_deadline_and_update_time(api, world, rc):
+    low = add_ticket(rc, world.alice, impact=Impact.SINGLE_DEGRADED, urgency=Urgency.LOW)
+    high = add_ticket(rc, world.bob, impact=Impact.ORG, urgency=Urgency.HIGH, service_code="SV-14")
+    dave = api.browser_of(world.dave)
+
+    assert numbers_of(dave, "sort=priority") == [high, low]
+    assert numbers_of(dave, "sort=priority&order=desc") == [low, high]
+    assert numbers_of(dave, "sort=sla_resolve_due") == [high, low]
+    dave.post(f"/desk/tickets/{high}/claim", None)
+    assert numbers_of(dave, "sort=updated_at&order=desc")[0] == high
+    assert numbers_of(dave, "sort=number") == sorted([low, high])
+
+
+def test_without_a_sort_key_the_queue_keeps_its_urgency_order_whatever_the_direction(
+    api, world, rc
+):
+    low = add_ticket(rc, world.alice, impact=Impact.SINGLE_DEGRADED, urgency=Urgency.LOW)
+    high = add_ticket(rc, world.bob, impact=Impact.ORG, urgency=Urgency.HIGH, service_code="SV-14")
+    dave = api.browser_of(world.dave)
+
+    assert numbers_of(dave, "") == [high, low]
+    assert numbers_of(dave, "order=desc") == [high, low]
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["sort=assignee_name", "sort=description", "sort=id;drop", "sort=", "order=sideways"],
+)
+def test_the_queue_refuses_a_sort_it_does_not_offer(api, world, rc, query):
+    add_ticket(rc, world.alice)
+
+    assert api.browser_of(world.dave).get(f"/desk/tickets?{query}").status_code == 422
+
+
+@pytest.mark.parametrize("path", ["/desk/tickets", "/tickets"])
+def test_a_page_is_never_larger_than_100_rows(api, world, rc, path):
+    add_ticket(rc, world.alice)
+    browser = api.browser_of(world.dave if path.startswith("/desk") else world.alice)
+
+    assert browser.get(f"{path}?limit=100").status_code == 200
+    assert browser.get(f"{path}?limit=101").status_code == 422

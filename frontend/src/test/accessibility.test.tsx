@@ -147,6 +147,37 @@ const pages: PageCase[] = [
     ready: "Thao tác",
   },
   {
+    name: "IT queue sorted, with chips and the page size",
+    path: "/desk?sort=priority&order=desc&status=in_progress&mine=1&size=50",
+    backend: { "GET /api/auth/me": () => staff, "GET /api/desk/tickets": () => ticketPage([deskSummary()], 80) },
+    ready: "Không vào được VPN từ nhà",
+  },
+  {
+    name: "IT ticket with the sticky summary header, timeline and forms",
+    path: "/desk/INC-000123",
+    backend: {
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets/INC-000123": () =>
+        deskTicket({
+          status: "triaged",
+          events: [
+            { event_type: "created", actor_type: "agent", payload: { status: "new", priority: "P2" }, created_at: "2026-12-16T08:00:00Z" },
+            { event_type: "comment", actor_type: "staff", payload: { text: "Đã gọi điện" }, created_at: "2026-12-16T09:00:00Z" },
+          ],
+        }),
+    },
+    ready: "Tạo ticket, trạng thái Mới, ưu tiên P2 (cao).",
+  },
+  {
+    name: "my ticket that can be reopened",
+    path: "/tickets/INC-000123",
+    backend: {
+      "GET /api/auth/me": () => employee,
+      "GET /api/tickets/INC-000123": () => myTicket({ status: "resolved", reopen_until: "2999-01-01T00:00:00Z" }),
+    },
+    ready: "Mở lại ticket",
+  },
+  {
     name: "IT queue refused for an employee",
     path: "/desk",
     backend: { "GET /api/auth/me": () => employee },

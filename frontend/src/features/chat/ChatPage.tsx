@@ -47,7 +47,7 @@ export function ChatPage() {
   );
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-var(--header-height))] max-w-6xl flex-col gap-4 p-4 max-md:h-[calc(100dvh-var(--header-height)-var(--bottom-nav-height))] md:flex-row">
+    <div className="mx-auto flex h-[calc(100dvh-var(--header-height)-var(--banner-height))] max-w-6xl flex-col gap-4 p-4 max-md:h-[calc(100dvh-var(--header-height)-var(--banner-height)-var(--bottom-nav-height))] md:flex-row">
       <h1 className="sr-only">Trò chuyện với trợ lý IT</h1>
       {loggedIn && narrow && (
         <div className="flex items-end gap-2">

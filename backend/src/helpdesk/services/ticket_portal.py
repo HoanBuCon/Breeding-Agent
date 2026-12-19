@@ -9,10 +9,11 @@ text written by the agent (``agent_summary``) is always shown apart from what th
 (``requester_verification``), see FR-AGT-12.
 """
 
+from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import ColumnElement, SQLColumnExpression, case, func, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
@@ -31,7 +32,7 @@ from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
 from helpdesk.services import audit, sla, ticket_lifecycle, tickets
-from helpdesk.services.paging import MAX_PAGE_SIZE
+from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 
@@ -47,6 +48,51 @@ _REQUESTER_EVENTS = (
     TicketEventType.REOPENED,
     TicketEventType.AUTO_CLOSED,
 )
+
+
+class MyTicketSort(StrEnum):
+    NUMBER = "number"
+    SUBJECT = "subject"
+    STATUS = "status"
+    PRIORITY = "priority"
+    UPDATED_AT = "updated_at"
+
+
+class DeskTicketSort(StrEnum):
+    NUMBER = "number"
+    SUBJECT = "subject"
+    STATUS = "status"
+    PRIORITY = "priority"
+    SLA_RESOLVE_DUE = "sla_resolve_due"
+    UPDATED_AT = "updated_at"
+
+
+# What a client may sort by, spelled out column by column: the client names a key, never a column.
+# Every column here is NOT NULL, so no ordering has to decide where NULLs go. Status follows the
+# lifecycle (new first), not the alphabet of the stored codes.
+_SORT_EXPRESSIONS: dict[str, SQLColumnExpression[Any]] = {
+    "number": Ticket.number,
+    "subject": func.lower(Ticket.subject),
+    "status": case(
+        {status.value: rank for rank, status in enumerate(TicketStatus)}, value=Ticket.status
+    ),
+    "priority": Ticket.priority,
+    "sla_resolve_due": Ticket.sla_resolve_due,
+    "updated_at": Ticket.updated_at,
+}
+
+
+def _ordering(
+    sort: StrEnum | None, order: SortOrder, default: tuple[SQLColumnExpression[Any], ...]
+) -> tuple[SQLColumnExpression[Any], ...]:
+    """The ORDER BY of a list: ``default`` without a key, else the key and then ``Ticket.id``, so
+    that pages of equal values never overlap or skip."""
+    if sort is None:
+        return default
+    expression = _SORT_EXPRESSIONS[sort.value]
+    if order == SortOrder.DESC:
+        return (expression.desc(), Ticket.id.desc())
+    return (expression.asc(), Ticket.id.asc())
 
 
 def _require_staff(ctx: ActionContext) -> int:
@@ -122,10 +168,13 @@ def my_tickets(
     ctx: ActionContext,
     *,
     status: TicketStatus | None = None,
+    sort: MyTicketSort | None = None,
+    order: SortOrder = SortOrder.ASC,
     limit: int = 50,
     offset: int = 0,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Tickets whose requester is the logged-in employee, newest first, and how many match."""
+    """Tickets whose requester is the logged-in employee and how many match: newest first, or
+    by ``sort`` and ``order``."""
     requester = ctx.actor_employee_id
     if requester is None:
         return [], 0
@@ -138,7 +187,7 @@ def my_tickets(
     rows = session.scalars(
         select(Ticket)
         .where(*conditions)
-        .order_by(Ticket.created_at.desc(), Ticket.id.desc())
+        .order_by(*_ordering(sort, order, (Ticket.created_at.desc(), Ticket.id.desc())))
         .limit(min(limit, MAX_PAGE_SIZE))
         .offset(offset)
     )
@@ -173,11 +222,15 @@ def queue(
     group: AssignedGroup | None = None,
     text: str | None = None,
     mine: bool = False,
+    sort: DeskTicketSort | None = None,
+    order: SortOrder = SortOrder.ASC,
     limit: int = MAX_PAGE_SIZE,
     offset: int = 0,
 ) -> tuple[list[dict[str, Any]], int]:
-    """The IT queue and the number of tickets that match, most urgent first: priority, then the
-    resolution deadline. Without ``statuses`` every ticket not yet closed, rejected or cancelled.
+    """The IT queue and the number of tickets that match, most urgent first (priority, then the
+    resolution deadline) unless ``sort`` and ``order`` say otherwise. Requester and assignee come
+    with the same query, so a page costs two statements whatever its size. Without ``statuses``
+    every ticket not yet closed, rejected or cancelled.
     ``text`` matches part of the number or the subject, ignoring case, and is never a pattern;
     ``mine`` keeps the tickets assigned to the caller."""
     staff_id = _require_staff(ctx)
@@ -200,14 +253,33 @@ def queue(
     total = session.execute(
         select(func.count()).select_from(Ticket).where(*conditions)
     ).scalar_one()
-    rows = session.scalars(
-        select(Ticket)
+    requester = aliased(Employee)
+    assignee = aliased(Employee)
+    rows = session.execute(
+        select(
+            Ticket,
+            requester.code,
+            requester.full_name,
+            assignee.code,
+            assignee.full_name,
+        )
+        .outerjoin(requester, requester.id == Ticket.requester_id)
+        .outerjoin(assignee, assignee.id == Ticket.assignee_id)
         .where(*conditions)
-        .order_by(Ticket.priority, Ticket.sla_resolve_due, Ticket.id)
+        .order_by(*_ordering(sort, order, (Ticket.priority, Ticket.sla_resolve_due, Ticket.id)))
         .limit(min(limit, MAX_PAGE_SIZE))
         .offset(offset)
     )
-    return [_with_assignee(session, row) for row in rows], total
+    return [
+        {
+            **_summary(ticket),
+            "requester_code": requester_code,
+            "requester_name": requester_name,
+            "assignee_code": assignee_code,
+            "assignee_name": assignee_name,
+        }
+        for ticket, requester_code, requester_name, assignee_code, assignee_name in rows
+    ], total
 
 
 _LIKE_ESCAPE = "\\"
@@ -222,10 +294,14 @@ def _escape_like(text: str) -> str:
     )
 
 
-def _with_assignee(session: Session, ticket: Ticket) -> dict[str, Any]:
+def _with_people(session: Session, ticket: Ticket) -> dict[str, Any]:
+    """The summary of one ticket with who asked and who handles it (two lookups, for a detail)."""
+    requester = session.get(Employee, ticket.requester_id) if ticket.requester_id else None
     assignee = session.get(Employee, ticket.assignee_id) if ticket.assignee_id else None
     return {
         **_summary(ticket),
+        "requester_code": requester.code if requester else None,
+        "requester_name": requester.full_name if requester else None,
         "assignee_code": assignee.code if assignee else None,
         "assignee_name": assignee.full_name if assignee else None,
     }
@@ -237,14 +313,11 @@ def ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str
     ticket = _ticket_by_number(session, number)
     if ticket is None:
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
-    requester = session.get(Employee, ticket.requester_id) if ticket.requester_id else None
     return {
-        **_with_assignee(session, ticket),
+        **_with_people(session, ticket),
         "description": ticket.description,
         "agent_summary": ticket.agent_summary,
         "requester_verification": ticket.requester_verification,
-        "requester_code": requester.code if requester else None,
-        "requester_name": requester.full_name if requester else None,
         "impact": ticket.impact,
         "urgency": ticket.urgency,
         "priority_confirmed": ticket.priority_confirmed,

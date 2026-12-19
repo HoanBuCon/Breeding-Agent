@@ -183,8 +183,8 @@ describe("list states", () => {
       "GET /api/desk/tickets": () => ({ items: [deskSummary({ sla_breached: true })], total: 1 }),
     });
     renderApp("/desk");
-    expect(await screen.findByText("Quá hạn")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Hạn xử lý" })).toHaveClass("text-right");
+    expect(await screen.findByText(/quá hạn/)).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "SLA còn lại" })).toHaveClass("text-right");
     expect(screen.getByRole("columnheader", { name: "Mã" })).toHaveClass("text-left");
     expect(screen.getByRole("link", { name: "INC-000123" }).closest("td")).toHaveClass("tabular-nums");
   });

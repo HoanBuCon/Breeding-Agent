@@ -301,3 +301,55 @@ def test_a_closed_ticket_has_no_reopen_deadline(api, world, rc):
     detail = api.browser_of(world.alice).get(f"/tickets/{number}").json()
 
     assert (detail["status"], detail["reopen_until"]) == ("closed", None)
+
+
+def my_numbers(browser, query: str) -> list[str]:
+    response = browser.get(f"/tickets?{query}")
+    assert response.status_code == 200
+    return [row["number"] for row in response.json()["items"]]
+
+
+def test_my_tickets_are_newest_first_until_a_sort_is_asked_for(api, world, rc, frozen_clock):
+    first = add_ticket(rc, world.alice, subject="Bravo")
+    frozen_clock.advance(timedelta(minutes=1))
+    second = add_ticket(rc, world.alice, subject="alpha")
+    alice = api.browser_of(world.alice)
+
+    assert my_numbers(alice, "") == [second, first]
+    assert my_numbers(alice, "order=asc") == [second, first]
+    assert my_numbers(alice, "sort=subject") == [second, first]
+    assert my_numbers(alice, "sort=subject&order=desc") == [first, second]
+    assert my_numbers(alice, "sort=number") == [first, second]
+    assert my_numbers(alice, "sort=number&order=desc") == [second, first]
+
+
+def test_my_tickets_sort_stays_stable_across_pages_and_inside_my_own_tickets(api, world, rc):
+    mine = [add_ticket(rc, world.alice) for _ in range(3)]
+    add_ticket(rc, world.bob)
+    alice = api.browser_of(world.alice)
+
+    pages = [my_numbers(alice, f"sort=priority&limit=1&offset={offset}")[0] for offset in range(3)]
+
+    assert pages == mine
+
+
+def test_my_tickets_refuse_a_sort_key_that_only_the_desk_has(api, world, rc):
+    add_ticket(rc, world.alice)
+    alice = api.browser_of(world.alice)
+
+    assert alice.get("/tickets?sort=sla_resolve_due").status_code == 422
+    assert alice.get("/tickets?sort=requester_name").status_code == 422
+    assert alice.get("/tickets?sort=priority&order=up").status_code == 422
+
+
+def test_a_requester_never_learns_who_else_is_on_the_ticket(api, world, rc):
+    number = add_ticket(rc, world.alice)
+    api.browser_of(world.dave).post(f"/desk/tickets/{number}/claim", None)
+    alice = api.browser_of(world.alice)
+
+    row = alice.get("/tickets").json()["items"][0]
+    detail = alice.get(f"/tickets/{number}").json()
+
+    leaked = {"requester_code", "requester_name", "assignee_code", "assignee_name"}
+    assert not leaked & row.keys()
+    assert not leaked & detail.keys()

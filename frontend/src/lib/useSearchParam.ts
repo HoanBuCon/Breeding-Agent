@@ -40,6 +40,27 @@ export function parsePage(param: string, pageSize: number): number {
   return Math.min(Math.max(Number(param) - 1, 0), lastAcceptedPage);
 }
 
+/** The sizes a list offers; the server accepts at most 100 (HO-013). */
+export const PAGE_SIZES = [25, 50, 100] as const;
+export const DEFAULT_PAGE_SIZE = PAGE_SIZES[0];
+const SIZE_PARAM = "size";
+
+/** Any value but one of the offered sizes means the default, so a hand-edited address cannot ask for more than the server gives. */
+export function parsePageSize(param: string): number {
+  return PAGE_SIZES.find((size) => String(size) === param) ?? DEFAULT_PAGE_SIZE;
+}
+
+/** The rows per page of a list, kept in the URL; a change returns to the first page. */
+export function usePageSize(): { pageSize: number; setPageSize: (size: number) => void } {
+  const [param] = useSearchParam(SIZE_PARAM);
+  const update = useUpdateSearchParams();
+  const setPageSize = useCallback(
+    (size: number) => update({ [SIZE_PARAM]: size === DEFAULT_PAGE_SIZE ? "" : String(size), [PAGE_PARAM]: "" }),
+    [update],
+  );
+  return { pageSize: parsePageSize(param), setPageSize };
+}
+
 /** The page of a list as a zero-based number kept in the URL, with the offset the API wants. */
 export function usePage(pageSize: number): { page: number; offset: number; goToPage: (page: number) => void } {
   const [param] = useSearchParam(PAGE_PARAM);

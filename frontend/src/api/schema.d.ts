@@ -262,7 +262,8 @@ export interface paths {
         };
         /**
          * List My Tickets
-         * @description My tickets, newest first, one page with the total that matches ``status``.
+         * @description My tickets, newest first unless ``sort`` is given: one page with the total that matches
+         *     ``status``.
          */
         get: operations["tickets_list_mine"];
         put?: never;
@@ -388,8 +389,9 @@ export interface paths {
         };
         /**
          * Queue
-         * @description The queue, most urgent first. Without ``status``: every ticket not closed, rejected or
-         *     cancelled. ``q`` is plain text (case is ignored, ``%`` and ``_`` are ordinary characters).
+         * @description The queue, most urgent first unless ``sort`` is given. Without ``status``: every ticket
+         *     not closed, rejected or cancelled. ``q`` is plain text (case is ignored, ``%`` and ``_`` are
+         *     ordinary characters).
          */
         get: operations["desk_queue"];
         put?: never;
@@ -820,6 +822,13 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Requester Code
+             * @description Null when nobody was identified (anonymous)
+             */
+            requester_code: string | null;
+            /** Requester Name */
+            requester_name: string | null;
             /** Assignee Code */
             assignee_code: string | null;
             /** Assignee Name */
@@ -834,10 +843,6 @@ export interface components {
              */
             agent_summary_label: string;
             requester_verification: components["schemas"]["RequesterVerification"];
-            /** Requester Code */
-            requester_code: string | null;
-            /** Requester Name */
-            requester_name: string | null;
             impact: components["schemas"]["Impact"] | null;
             urgency: components["schemas"]["Urgency"] | null;
             /** Priority Confirmed */
@@ -865,6 +870,11 @@ export interface components {
              */
             total: number;
         };
+        /**
+         * DeskTicketSort
+         * @enum {string}
+         */
+        DeskTicketSort: "number" | "subject" | "status" | "priority" | "sla_resolve_due" | "updated_at";
         /** DeskTicketSummaryOut */
         DeskTicketSummaryOut: {
             /** Number */
@@ -897,6 +907,13 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Requester Code
+             * @description Null when nobody was identified (anonymous)
+             */
+            requester_code: string | null;
+            /** Requester Name */
+            requester_name: string | null;
             /** Assignee Code */
             assignee_code: string | null;
             /** Assignee Name */
@@ -1024,6 +1041,11 @@ export interface components {
             /** Events */
             events: components["schemas"]["TicketEventOut"][];
         };
+        /**
+         * MyTicketSort
+         * @enum {string}
+         */
+        MyTicketSort: "number" | "subject" | "status" | "priority" | "updated_at";
         /** PhoneMessageOut */
         PhoneMessageOut: {
             /** Id */
@@ -1076,6 +1098,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * SortOrder
+         * @enum {string}
+         */
+        SortOrder: "asc" | "desc";
         /** SubmitOtpRequest */
         SubmitOtpRequest: {
             /** Code */
@@ -2433,6 +2460,10 @@ export interface operations {
         parameters: {
             query?: {
                 status?: components["schemas"]["TicketStatus"] | null;
+                /** @description Sort key; without it the newest ticket comes first */
+                sort?: components["schemas"]["MyTicketSort"] | null;
+                /** @description Direction of ``sort``; ignored without it */
+                order?: components["schemas"]["SortOrder"];
                 limit?: number;
                 offset?: number;
             };
@@ -2907,6 +2938,10 @@ export interface operations {
                 q?: string | null;
                 /** @description Only tickets assigned to me */
                 mine?: boolean;
+                /** @description Sort key; without it the queue keeps its urgency order */
+                sort?: components["schemas"]["DeskTicketSort"] | null;
+                /** @description Direction of ``sort``; ignored without it */
+                order?: components["schemas"]["SortOrder"];
                 limit?: number;
                 offset?: number;
             };

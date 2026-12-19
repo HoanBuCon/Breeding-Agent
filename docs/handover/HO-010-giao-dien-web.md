@@ -19,7 +19,7 @@ Giao diện cho nhân viên (chat, ticket của tôi, phê duyệt), cho kỹ th
 | Chat | `src/features/chat/` (`ChatPage`, `ConversationView`, `OtpBox`, `Notices`, `events.ts`) | Danh sách hội thoại của tôi, mở hội thoại mới, gửi tin (trả lời nguyên khối), dòng tiến trình từ SSE, ô OTP chỉ hiện khi `ui_action = otp_input` hoặc `awaiting_otp`, nút "Gặp kỹ thuật viên", thẻ kết quả phê duyệt và đổi trạng thái ticket từ outbox |
 | Điện thoại mô phỏng | `src/features/phone/PhonePage.tsx` | `/phone/:token`, tự làm mới mỗi 2 giây, thông báo rõ khi 404 (không ở chế độ demo) |
 | Ticket của tôi | `src/features/tickets/TicketsPages.tsx` | Danh sách, lọc trạng thái (lưu trong query string), chi tiết và lịch sử |
-| Phê duyệt | `src/features/approvals/ApprovalsPages.tsx`, `Layout.tsx` | Danh sách, chi tiết (lý do nguyên văn trong khối trích dẫn), quyết định kèm ghi chú, badge số chờ duyệt (lấy từ `/auth/me`, làm mới 30 giây và sau mỗi quyết định), nhãn "AI tóm tắt — chưa kiểm chứng" |
+| Phê duyệt | `src/features/approvals/ApprovalsPage.tsx`, `ApprovalPage.tsx`, `Layout.tsx` | Danh sách, chi tiết (lý do nguyên văn trong khối trích dẫn), quyết định kèm ghi chú, badge số chờ duyệt (lấy từ `/auth/me`, làm mới 30 giây và sau mỗi quyết định), nhãn "AI tóm tắt — chưa kiểm chứng" |
 | Cổng IT | `src/features/desk/DeskPages.tsx` | Hàng đợi lọc trạng thái, ưu tiên, nhóm, phân trang; chi tiết; nhận việc; phân loại với nút "Xác nhận ưu tiên Px"; đổi trạng thái; ghi chú nội bộ |
 | Render an toàn | `src/lib/safeLinks.ts`, `src/components/SafeMarkdown.tsx` | Xem mục 3 |
 | Cấu hình | `vite.config.ts`, `tsconfig*.json`, `eslint.config.js`, `package.json` | Proxy `/api` sang `http://127.0.0.1:8000` (đổi bằng biến `API_TARGET`) |

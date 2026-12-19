@@ -37,7 +37,7 @@ MAX_FAILED_LOGINS = 5  # FR-AUTH-02
 LOGIN_LOCK_DURATION = timedelta(minutes=15)  # FR-AUTH-02
 LOGIN_FAILURES_PER_NETWORK = 20
 LOGIN_FAILURE_WINDOW = timedelta(minutes=15)
-MIN_PASSWORD_LENGTH = 10
+MIN_PASSWORD_LENGTH = 12  # published policy CS-001
 MAX_PASSWORD_LENGTH = 128
 
 LoginStatus = Literal["ok", "invalid_credentials", "locked", "disabled", "denied", "throttled"]

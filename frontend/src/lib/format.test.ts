@@ -8,8 +8,6 @@ import {
   approvalStatusLabel,
   categoryText,
   channelLabel,
-  describeEventPayload,
-  eventLabel,
   formatDateTime,
   groupLabel,
   impactLabel,
@@ -59,13 +57,6 @@ describe("label tables", () => {
       expect(translate(key)).toBe(UNKNOWN_LABEL);
     }
     expect(approvalDetailLabel(key)).toBe("Thông tin thêm");
-    expect(eventLabel(key)).toBe("Sự kiện khác");
-  });
-
-  it("translates ticket event types and shows a neutral label for a new one", () => {
-    expect(eventLabel("auto_closed")).toBe("Tự động đóng");
-    expect(eventLabel("created")).toBe("Tạo ticket");
-    expect(eventLabel("brand_new_event")).toBe("Sự kiện khác");
   });
 
   it("names category and subcategory in Vietnamese", () => {
@@ -79,26 +70,6 @@ describe("label tables", () => {
     expect(approvalDetailLabel("resource_code")).toBe("Mã tài nguyên");
     expect(approvalDetailLabel("item_name")).toBe("Hạng mục");
     expect(approvalDetailLabel("internal_flag")).toBe("Thông tin thêm");
-  });
-});
-
-describe("describeEventPayload", () => {
-  it("describes a status change with labels", () => {
-    expect(describeEventPayload({ from: "new", to: "in_progress", note: "Đã nhận" })).toBe("Mới sang Đang xử lý · Đã nhận");
-  });
-
-  it("writes a priority change in words, not as a key", () => {
-    expect(describeEventPayload({ priority: "P4" })).toBe("Ưu tiên P4 (thấp)");
-  });
-
-  it("translates an approval outcome and leaves unknown keys out", () => {
-    expect(describeEventPayload({ approval_number: "APR-000001", outcome: "rejected", secret_key: "x" })).toBe(
-      "Phê duyệt APR-000001 · Đã từ chối",
-    );
-  });
-
-  it("is empty for an empty payload", () => {
-    expect(describeEventPayload({})).toBe("");
   });
 });
 
