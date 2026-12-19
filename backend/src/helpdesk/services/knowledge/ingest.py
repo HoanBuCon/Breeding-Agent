@@ -11,11 +11,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError
+from helpdesk.core.retrieval import Embedder
 from helpdesk.models.documents import Document, DocumentAcl, DocumentChunk
 from helpdesk.models.enums import SourceFormat
 from helpdesk.models.org import Department, Employee
@@ -24,10 +25,12 @@ from helpdesk.services.knowledge.markdown import (
     ParsedDocument,
     parse_markdown,
 )
-from helpdesk.services.knowledge.normalize import normalize
+from helpdesk.services.knowledge.passages import passage_text, search_text
 
-# Part of every content hash: bump it when chunking changes so stored chunks are rebuilt.
-CHUNKING_VERSION = 1
+# Part of every content hash: bump it when chunking or the text built from a chunk changes, so
+# stored chunks are rebuilt. 2: the document title is part of ``text_norm``.
+CHUNKING_VERSION = 2
+EMBEDDING_BATCH_SIZE = 16
 _SKIPPED_STEMS = {"readme"}
 _SKIPPED_PREFIX = "_"
 
@@ -75,6 +78,37 @@ def ingest_knowledge(session: Session, directory: Path, *, clock: Clock) -> Inge
         _remove(session, existing[code])
     session.flush()
     return IngestReport(tuple(created), tuple(updated), tuple(unchanged), tuple(removed))
+
+
+def embed_chunks(session: Session, embedder: Embedder) -> int:
+    """Embed every chunk without a vector from ``embedder`` (none, or another model's); returns
+    how many were embedded. Run it after ``ingest_knowledge``: changed documents get new chunks
+    with no vector, unchanged ones are left alone. Same transaction rules as the ingest."""
+    stale = list(
+        session.execute(
+            select(DocumentChunk, Document.title)
+            .join(Document, Document.id == DocumentChunk.document_id)
+            .where(
+                or_(
+                    DocumentChunk.embedding.is_(None),
+                    DocumentChunk.embedding_model.is_distinct_from(embedder.name),
+                )
+            )
+            .order_by(Document.code, DocumentChunk.ord)
+        )
+    )
+    for start in range(0, len(stale), EMBEDDING_BATCH_SIZE):
+        batch = stale[start : start + EMBEDDING_BATCH_SIZE]
+        vectors = embedder.embed_passages(
+            [passage_text(title, chunk.heading_path, chunk.text) for chunk, title in batch]
+        )
+        if len(vectors) != len(batch):
+            raise DomainError("embedding_mismatch", "the embedder returned a wrong vector count")
+        for (chunk, _), vector in zip(batch, vectors, strict=True):
+            chunk.embedding = vector
+            chunk.embedding_model = embedder.name
+    session.flush()
+    return len(stale)
 
 
 def content_hash(document: ParsedDocument) -> str:
@@ -183,7 +217,7 @@ def _store(
             ord=chunk.ord,
             heading_path=chunk.heading_path,
             text=chunk.text,
-            text_norm=normalize(f"{chunk.heading_path} {chunk.text}"),
+            text_norm=search_text(meta.title, chunk.heading_path, chunk.text),
         )
         for chunk in document.chunks
     )

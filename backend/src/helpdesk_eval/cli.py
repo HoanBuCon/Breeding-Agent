@@ -12,6 +12,7 @@ from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
+from helpdesk.services.knowledge.onnx_models import load_retrieval_models
 from helpdesk.services.knowledge.search import RetrievalMode
 from helpdesk_eval.agent_configs import agent_config
 from helpdesk_eval.catalog import FrozenSplitError, ScenarioFilter, load_scenarios
@@ -252,6 +253,7 @@ def _runner(settings: Settings, template: str, simulator_model: str) -> Runner:
             prices=prices,
             simulator_model=simulator_model,
             repository=REPOSITORY,
+            retrieval_models=load_retrieval_models(settings),
         )
     )
 

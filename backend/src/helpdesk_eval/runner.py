@@ -20,8 +20,10 @@ from helpdesk.agent.prompts import load_system_prompt
 from helpdesk.core.clock import FrozenClock, SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
+from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.rng import SeededRng
 from helpdesk.core.run_context import RunContext, build_run_context
+from helpdesk.services.knowledge.search import missing_models
 from helpdesk_eval.agent_configs import AgentConfig
 from helpdesk_eval.agent_session import (
     ProviderWatch,
@@ -34,7 +36,7 @@ from helpdesk_eval.agent_session import (
 )
 from helpdesk_eval.catalog import LoadedScenario
 from helpdesk_eval.conversation import ConversationLog, RunAborted, converse
-from helpdesk_eval.database import RunDatabase, run_database
+from helpdesk_eval.database import RunDatabase, require_vectors, run_database
 from helpdesk_eval.evidence import collect_evidence
 from helpdesk_eval.grading import Grade, grade
 from helpdesk_eval.patch import apply_patch
@@ -77,6 +79,7 @@ class RunnerSetup:
     prices: PriceTable
     repository: Path
     simulator_model: str | None = None
+    retrieval_models: RetrievalModels = field(default_factory=RetrievalModels)
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +125,13 @@ class Runner:
             raise ValueError(
                 f"the agent model {setup.settings.llm_model!r} has no configured price"
             )
+        missing = missing_models(setup.settings.retrieval_mode, setup.retrieval_models)
+        if missing:
+            raise ValueError(
+                f"RETRIEVAL_MODE={setup.settings.retrieval_mode} needs the {' and '.join(missing)} "
+                "model (uv sync --extra rag, helpdesk-admin fetch-models); the run would silently "
+                "use bm25"
+            )
         self._setup = setup
 
     def run(self, request: RunRequest) -> RunRecord:
@@ -157,9 +167,11 @@ class Runner:
             clock=FrozenClock(self._setup.started_at),
             rng=SeededRng(seed_of(request)),
             database=database.name,
+            retrieval_models=self._setup.retrieval_models,
         )
         owner_engine = make_engine(settings, role="owner", database=database.name)
         try:
+            require_vectors(owner_engine, settings.retrieval_mode, self._setup.retrieval_models)
             self._converse_and_grade(attempt, rc, owner_engine)
         finally:
             owner_engine.dispose()

@@ -198,7 +198,7 @@ query ──► chuẩn hóa VN ──► [1] tập tài liệu được phép: 
 ```
 
 - Lọc ở [1] xảy ra **trước** mọi xếp hạng. Reranker ngoài chỉ nhận đoạn đã qua [1]. Bộ nhớ đệm BM25 chỉ giữ tần suất từ của từng đoạn (không mang quyết định truy cập) → RLS bao cả BM25, pgvector và `expand` (ADR-017).
-- Vector đoạn tính lúc nạp (`passage: ` + heading + nội dung), vector truy vấn lúc tìm (`query: `). Model nạp một lần khi khởi động.
+- Vector đoạn tính lúc nạp (`passage: ` + tên tài liệu + heading + nội dung, ADR-019), vector truy vấn lúc tìm (`query: `). Model nạp một lần khi khởi động.
 - Kết quả truy xuất của mỗi lần chạy `doc_qa` ghi vào `tool_invocations.result` của lời gọi `consult_documents` dưới dạng **mã đoạn + điểm + bản nháp** (không lưu nguyên văn đoạn) → nguồn sự thật cho BR-20; cổng IT hiển thị lại nội dung đoạn qua quyền của người xem (ADR-017).
 
 **Ngân sách:** tối đa 2 lời gọi `consult_documents` mỗi lượt; trong subgraph tối đa 3 ý, 2 vòng viết lại; mọi lời gọi LLM trong subgraph **cộng vào ngân sách token của lượt** (§6); `recursion_limit` của subgraph truyền tường minh = 25, nếu không sẽ thừa hưởng giới hạn của graph chính (ADR-017).

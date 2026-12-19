@@ -66,8 +66,16 @@ def _data(answer: DocQaAnswer) -> dict[str, object]:
         ],
         "missing": list(answer.missing),
         "citation_warning": answer.citation_warning,
+        "retrieval_mode": answer.retrieval_mode,
         "retrieved": [
-            {"ref": ref, "score": round(score, SCORE_DIGITS)}
+            {
+                "ref": ref,
+                "score": round(score, SCORE_DIGITS),
+                **{
+                    stage: round(value, SCORE_DIGITS)
+                    for stage, value in answer.stage_scores.get(ref, {}).items()
+                },
+            }
             for ref, score in answer.scores.items()
         ],
     }

@@ -7,9 +7,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 
 from psycopg import sql
+from sqlalchemy import Engine, text
 
 from helpdesk.core import db_admin
-from helpdesk.core.config import EVAL_DB_PREFIX, Settings
+from helpdesk.core.config import EVAL_DB_PREFIX, RetrievalModeName, Settings
+from helpdesk.core.retrieval import RetrievalModels
 
 
 @dataclass(slots=True)
@@ -23,6 +25,29 @@ class RunDatabase:
 
 def new_run_database_name() -> str:
     return f"{EVAL_DB_PREFIX}{uuid.uuid4().hex[:16]}"
+
+
+UNEMBEDDED_CHUNKS = """
+SELECT count(*) FROM document_chunks
+WHERE embedding IS NULL OR embedding_model IS DISTINCT FROM :name
+"""
+
+
+def require_vectors(engine: Engine, mode: RetrievalModeName, models: RetrievalModels) -> None:
+    """Refuse a database whose chunks lack the vectors ``mode`` needs. The search would fall
+    back to bm25 on its own and the run would be reported as if it had used the other mode.
+    ``engine`` is an owner engine, so row-level security hides nothing from the count."""
+    if mode == "bm25" or models.embedder is None:
+        return
+    with engine.connect() as connection:
+        missing = connection.execute(
+            text(UNEMBEDDED_CHUNKS), {"name": models.embedder.name}
+        ).scalar_one()
+    if missing:
+        raise ValueError(
+            f"{missing} document chunk(s) have no vector from {models.embedder.name}: rebuild "
+            f"the template with RETRIEVAL_MODE={mode} (helpdesk-admin create-template)"
+        )
 
 
 @contextmanager

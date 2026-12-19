@@ -8,7 +8,7 @@ import typer
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.bootstrap import open_configured_runtime
+from helpdesk.agent.bootstrap import build_configured_run_context, open_configured_runtime
 from helpdesk.agent.checkpoint import setup_checkpoint_tables
 from helpdesk.agent.console import run_console
 from helpdesk.agent.housekeeping import run_ticket_lifecycle
@@ -17,12 +17,25 @@ from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
 from helpdesk.core.errors import DomainError
+from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.run_context import build_run_context
 from helpdesk.models import schema
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
-from helpdesk.services.knowledge.ingest import IngestReport, ingest_knowledge, source_files
+from helpdesk.services.knowledge.ingest import (
+    IngestReport,
+    embed_chunks,
+    ingest_knowledge,
+    source_files,
+)
+from helpdesk.services.knowledge.onnx_models import (
+    ModelUnavailable,
+    cache_dir,
+    configured_specs,
+    fetch_files,
+    load_retrieval_models,
+)
 
 app = typer.Typer(no_args_is_help=True, help="Helpdesk administration.")
 
@@ -43,17 +56,25 @@ def _confirm(action: str, database: str, yes: bool) -> None:
         typer.confirm(f"{action} database '{database}'? All its data is lost", abort=True)
 
 
-def _ingest_documents(engine: Engine, settings: Settings) -> IngestReport:
-    """Make the document tables match ``KNOWLEDGE_DIR``; needs the owner role."""
+def _ingest_documents(
+    engine: Engine, settings: Settings, models: RetrievalModels
+) -> tuple[IngestReport, int | None]:
+    """Make the document tables match ``KNOWLEDGE_DIR``, then embed the chunks that lack a vector
+    when an embedder is loaded (None means no embedder); needs the owner role."""
     with Session(engine) as session, session.begin():
-        return ingest_knowledge(session, settings.knowledge_dir, clock=SystemClock())
+        report = ingest_knowledge(session, settings.knowledge_dir, clock=SystemClock())
+        embedded = embed_chunks(session, models.embedder) if models.embedder else None
+        return report, embedded
 
 
-def _describe(report: IngestReport) -> str:
-    return (
+def _describe(report: IngestReport, embedded: int | None) -> str:
+    text = (
         f"documents: {len(report.created)} created, {len(report.updated)} updated, "
         f"{len(report.unchanged)} unchanged, {len(report.removed)} removed"
     )
+    if embedded is not None:
+        text += f"; {embedded} chunk(s) embedded"
+    return text
 
 
 def _populate_hook(settings: Settings, database: str, empty: bool) -> schema.PopulateHook:
@@ -71,7 +92,8 @@ def _populate_hook(settings: Settings, database: str, empty: bool) -> schema.Pop
             )
             typer.echo("seeded: " + ", ".join(f"{n} {kind}" for kind, n in counts.items()))
             if settings.knowledge_dir.is_dir() and any(source_files(settings.knowledge_dir)):
-                typer.echo(_describe(_ingest_documents(engine, settings)))
+                models = load_retrieval_models(settings)
+                typer.echo(_describe(*_ingest_documents(engine, settings, models)))
         setup_checkpoint_tables(settings, database)
 
     return hook
@@ -129,15 +151,42 @@ def ingest_docs(
     name = database or settings.db_name
     try:
         db_admin.assert_managed_database(name)
+        models = load_retrieval_models(settings)
         engine = make_engine(settings, role="owner", database=name)
         try:
-            report = _ingest_documents(engine, settings)
+            report, embedded = _ingest_documents(engine, settings, models)
         finally:
             engine.dispose()
     except (ValueError, DomainError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(code=2) from error
-    typer.echo(_describe(report))
+    typer.echo(_describe(report, embedded))
+
+
+@app.command("fetch-models")
+def fetch_models(
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask for confirmation")] = False,
+) -> None:
+    """Download the embedding and reranker models named in the settings into the local cache.
+
+    The only command that fetches models from the network (ADR-019); needs the rag group.
+    """
+    settings = Settings()  # pyright: ignore[reportCallIssue]
+    specs = configured_specs(settings, "hybrid_rerank")
+    for spec in specs:
+        for file in spec.files:
+            typer.echo(
+                f"{spec.repo} @ {spec.revision[:7]}: {file.name} ({file.size_bytes / 1e6:.0f} MB)"
+            )
+    if not yes:
+        typer.confirm("Download these files", abort=True)
+    try:
+        for spec in specs:
+            for path in fetch_files(spec, cache_dir(settings)):
+                typer.echo(f"ready: {path}")
+    except ModelUnavailable as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
 
 
 @app.command("demo-accounts")
@@ -201,7 +250,7 @@ def chat(
 ) -> None:
     """Talk to the agent in the terminal. Calls the configured LLM, which costs money."""
     _use_utf8_console()
-    rc = build_run_context()
+    rc = build_configured_run_context()
     try:
         with open_configured_runtime(rc) as runtime:
             run_console(runtime, rc, login_code=login, phone_of=phone)

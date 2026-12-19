@@ -12,8 +12,20 @@ from helpdesk.agent.doc_qa import DocQa
 from helpdesk.agent.llm.openai_compat import OpenAICompatProvider
 from helpdesk.agent.runtime import AgentRuntime, build_runtime, metered_provider
 from helpdesk.agent.toolset import build_registry
-from helpdesk.core.run_context import RunContext
+from helpdesk.core.config import Settings
+from helpdesk.core.run_context import RunContext, build_run_context
 from helpdesk.models.enums import LlmPurpose
+from helpdesk.services.knowledge.onnx_models import load_retrieval_models
+
+
+def build_configured_run_context(
+    settings: Settings | None = None, *, database: str | None = None
+) -> RunContext:
+    """A run context with the retrieval models the settings ask for (loaded once, shared)."""
+    settings = settings or Settings()  # pyright: ignore[reportCallIssue]
+    return build_run_context(
+        settings, database=database, retrieval_models=load_retrieval_models(settings)
+    )
 
 
 @contextmanager

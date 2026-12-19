@@ -256,9 +256,12 @@ def test_the_retrieval_report_names_the_dataset_it_ran_on(tmp_path) -> None:
     from typing import cast
 
     from helpdesk.core.config import Settings
+    from helpdesk.core.retrieval import RetrievalModels
     from helpdesk_eval.docqa_retrieval import DEFAULT_DATASET_DIR, run_retrieval
 
-    # A mode that is not implemented is skipped before any database access
-    report = run_retrieval(cast(Settings, None), "dev", "hybrid", tmp_path)
+    # A mode whose models are missing is skipped before any database access
+    report = run_retrieval(
+        cast(Settings, None), "dev", "hybrid", tmp_path, models=RetrievalModels()
+    )
 
     assert report.dataset_sha256 == hash_file(DEFAULT_DATASET_DIR / "dev.jsonl").sha256

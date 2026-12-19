@@ -8,7 +8,7 @@
 PY := uv run --no-project --python 3.12 python
 BACKEND := uv run --directory backend
 
-.PHONY: help quickstart setup env env-check db-up db-stop db-reset db-docs demo-accounts api web \
+.PHONY: help quickstart setup env env-check db-up db-stop db-reset db-docs models demo-accounts api web \
 	check check-backend check-web test test-web format openapi
 
 help: ## Hiện danh sách lệnh này
@@ -43,6 +43,10 @@ db-reset: ## XÓA và tạo lại database DB_NAME rồi nạp dữ liệu mẫu
 
 db-docs: ## Nạp lại knowledge/*.md vào database (không xóa dữ liệu khác)
 	$(BACKEND) helpdesk-admin ingest-docs
+
+models: ## Cài nhóm rag (onnxruntime) và tải model embedding + reranker về cache (hỏi trước; make setup gỡ nhóm rag)
+	uv sync --project backend --locked --extra rag
+	$(BACKEND) helpdesk-admin fetch-models
 
 demo-accounts: ## In tài khoản demo và mật khẩu chung (cần DEMO_MODE=true)
 	$(BACKEND) helpdesk-admin demo-accounts

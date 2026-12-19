@@ -87,7 +87,7 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
         yield SimpleNamespace(lock_timeout=None)
 
     fake_rc = SimpleNamespace(clock=real.rc.clock, close=lambda: closed_with.append(True))
-    monkeypatch.setattr(api_app, "build_run_context", lambda: fake_rc)
+    monkeypatch.setattr(api_app, "build_configured_run_context", lambda: fake_rc)
     monkeypatch.setattr(api_app, "open_configured_runtime", fake_runtime)
     monkeypatch.setattr(
         api_app, "run_ticket_lifecycle", lambda rc, policy: calls.append((rc, policy)) or {}

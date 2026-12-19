@@ -1,7 +1,7 @@
 # ADR-012: Pipeline truy xuất BM25 → multilingual-e5 → reranker, bật/tắt theo cấu hình
 
 ## Status
-Proposed — thay thế một phần ADR-008; phần lưu trữ được cập nhật bởi ADR-015 (BM25 bằng Python, vector trong pgvector thay vì SQLite FTS5/BLOB)
+Proposed — thay thế một phần ADR-008; phần lưu trữ được cập nhật bởi ADR-015 (BM25 bằng Python, vector trong pgvector thay vì SQLite FTS5/BLOB); điểm 2 (PyTorch) được thay bởi ADR-019
 
 ## Date
 2026-12-06
