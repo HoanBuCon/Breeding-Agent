@@ -1,6 +1,6 @@
 # TECH_STACK — Công nghệ sử dụng
 
-> Phiên bản 1.0 · 2026-12-13 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` và `frontend/package-lock.json`. Lý do chọn và phương án đã loại nằm trong ADR.
+> Phiên bản 1.1 · 2026-12-19 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` và `frontend/package-lock.json`. Lý do chọn và phương án đã loại nằm trong ADR.
 >
 > Trạng thái: **Đang dùng** = đã cài và có code/test chạy qua · **Dự kiến** = đã chốt trong thiết kế, chưa cài · **Tùy chọn** = P2 hoặc chờ quyết định.
 
@@ -84,6 +84,7 @@ Thư mục `frontend/`, phiên bản ghim trong `frontend/package.json` và `pac
 | TypeScript | 5.9.3 (strict) | Ngôn ngữ giao diện; 5.x vì `openapi-typescript` và `typescript-eslint` chưa nhận 6/7 | Đang dùng | 002 |
 | Tailwind CSS | 4.3.5 (`@tailwindcss/vite`) | Giao diện | Đang dùng | 002 |
 | shadcn/ui | không có phiên bản (mã chép vào `src/components/ui/`) | Button, Input, Card, Badge viết theo kiểu shadcn: `@radix-ui/react-slot` 1.5.3, `class-variance-authority` 0.7.1, `clsx` 2.1.1, `tailwind-merge` 3.7.3, `lucide-react` 1.93.0 | Đang dùng (viết tay, chưa chạy CLI shadcn) | 002 |
+| Radix Dialog | 1.3.6 (`@radix-ui/react-dialog`) | Hộp thoại xác nhận (`components/ui/dialog.tsx`, `ConfirmDialog`): giữ focus, Esc, vai trò `dialog` | Đang dùng | — |
 | TanStack Query | 5.108.7 | Gọi API, cache phía client | Đang dùng | 002 |
 | React Router | 7.18.7 (`react-router-dom`) | Định tuyến phía client | Đang dùng | — |
 | react-markdown | 10.1.0 | Hiển thị câu trả lời của agent; không HTML thô, không ảnh, link theo allowlist (NFR-SEC-07) | Đang dùng | — |
@@ -100,8 +101,15 @@ Thư mục `frontend/`, phiên bản ghim trong `frontend/package.json` và `pac
 | ruff | 0.17.7 | Định dạng và lint | Đang dùng |
 | pyright | 1.1.414 | Kiểm tra kiểu | Đang dùng |
 | import-linter | 2.17 | Ép phân tầng và cấm gói LangChain | Đang dùng |
-| Docker Compose | — | Chạy PostgreSQL (dev, demo) | Đang dùng |
+| Docker Compose | 2.1 trở lên (cờ `--wait`) | Chạy PostgreSQL (dev, demo) | Đang dùng |
+| GNU Make | 4.0 trở lên (đã thử 4.4.1 ezwinports và 4.3 mingw32-make) | `Makefile`: khởi động nhanh, lệnh tiện ích (NFR-PORT-02) | Đang dùng |
 | GitHub Actions | — | CI: lint, kiểu, phân tầng, test | Đang dùng |
+
+### GNU Make (NFR-PORT-02)
+- **Lý do:** một nơi liệt kê lệnh (`make` không tham số in danh sách tiếng Việt), không thêm phụ thuộc Python hay npm, quen thuộc, và là công cụ duy nhất trong nhóm này có sẵn trên Linux. Recipe chỉ gọi lệnh đa nền tảng (`uv`, `npm`, `docker compose`, `git`); logic phức tạp nằm trong `scripts/*.py` (`sync_env.py`, `make_help.py`, chỉ thư viện chuẩn).
+- **Cài:** Windows 11 `winget install ezwinports.make` (hoặc `mingw32-make` có sẵn trong bộ MinGW); Linux `sudo apt install make` hoặc tương đương. Kiểm bằng `make --version`.
+- **Không có Make vẫn chạy được:** mỗi target là lệnh gốc; `make -n <target>` in ra đúng các lệnh đó, và CI gọi lệnh gốc chứ không qua Make. Bảng đối chiếu ở `docs/handover/HO-016-makefile-dong-bo-env.md`.
+- `Makefile` dùng cuối dòng LF (khai báo ở `.gitattributes`) vì Make trên Linux không chịu CRLF.
 
 ## 8. Chờ quyết định
 Đóng gói trọn bộ bằng Docker, email thử (Mailpit), OTP qua Telegram, Keycloak và triển khai trên VPS mới là đề xuất, chưa thuộc Tech Stack.

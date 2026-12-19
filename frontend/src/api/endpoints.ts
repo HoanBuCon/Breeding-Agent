@@ -49,8 +49,8 @@ export const api = {
   listConversations: () => request<ConversationListItem[]>("GET", "/conversations"),
   getConversation: (id: string) => request<Conversation>("GET", `/conversations/${enc(id)}`),
   listMessages: (id: string) => request<Message[]>("GET", `/conversations/${enc(id)}/messages`),
-  sendMessage: (id: string, text: string) =>
-    request<Turn>("POST", `/conversations/${enc(id)}/messages`, { body: { text } }),
+  sendMessage: (id: string, text: string, signal?: AbortSignal) =>
+    request<Turn>("POST", `/conversations/${enc(id)}/messages`, { body: { text }, signal }),
   // The code goes only here, never through sendMessage (FR-CHAT-02).
   submitOtp: (id: string, code: string) =>
     request<Turn>("POST", `/conversations/${enc(id)}/otp`, { body: { code } }),

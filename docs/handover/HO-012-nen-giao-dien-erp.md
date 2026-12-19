@@ -87,9 +87,9 @@ Những mục của UI_DESIGN chưa đạt:
 - §3.2 cột "chart-*": chưa khai báo.
 - §6: hai cột danh sách-chi tiết ở ≥ 1366 px chưa làm; mục "tài liệu tham chiếu" của trang chi tiết chưa có. Ô tìm ticket ở header, nút quay lại giữ bộ lọc, header tóm tắt dính và dòng thời gian đã làm ở HO-014.
 - §7.2: chưa có chọn nhiều hàng và menu "⋯" theo hàng (hiện chưa có hành động theo hàng nào); mặc định lọc "chưa đóng" do máy chủ thực hiện, sắp theo độ khẩn rồi hạn SLA chứ không phải chỉ theo SLA. Sắp xếp ba trạng thái, chip bộ lọc, chọn số dòng, các cột của hàng đợi và "SLA còn lại" đã làm ở HO-014. Chữ ô 13 px đã có qua density.
-- §7.3: kiểm tra khi rời trường và lỗi ngay dưới trường (`aria-invalid`, `aria-describedby`), đánh dấu "(tùy chọn)" thống nhất, hộp thoại xác nhận cho từ chối phê duyệt (lý do bắt buộc đã có ở giao diện và máy chủ, chưa có hộp thoại), cảnh báo rời trang: chưa làm (các form giữ cấu trúc cũ).
-- §7.5: toast, banner hệ thống, vùng `aria-live` riêng: chưa có.
-- §7.7: tự cuộn có điều kiện (≤ 80 px) và nút "Tin mới", nhãn bước lấy từ SSE đã có nhưng còn chữ mặc định "Trợ lý đang xử lý...", nút "Dừng", thông điệp riêng từng loại lỗi chat, giữ chiều cao bong bóng khi stream: chưa làm. Đã có `role="log"` và `aria-live`.
+- §7.3: đã làm ở HO-015 cho đăng nhập, đổi mật khẩu và hộp thoại từ chối phê duyệt (blur, lỗi dưới trường, `aria-invalid`/`aria-describedby`, focus vào trường lỗi đầu). Chưa làm: form ở cổng IT đã kiểm lỗi dưới trường (HO-014) nhưng dùng `Field` riêng, chưa gộp với `FormField`; cảnh báo rời trang có dữ liệu chưa lưu.
+- §7.5: toast, vùng `aria-live` và banner hệ thống (mất kết nối cập nhật, chế độ demo): đã làm ở HO-015. Chưa làm: toast "Hoàn tác" (chưa có hành động hoàn tác nào).
+- §7.7: tự cuộn có điều kiện (80 px) và nút "Tin mới", nhãn bước, nút "Dừng chờ", lỗi theo loại, giữ chiều cao tối thiểu và `memo` cho bong bóng: đã làm ở HO-015. Đã chạy trên trình duyệt (HO-015 mục 4).
 - §8: dropdown và tooltip dùng hoạt ảnh mặc định của Radix (chỉ khi có lớp CSS; hiện chưa khai báo nên không có chuyển động); `prefers-reduced-motion` đã tắt chuyển động chung.
 - §9: vùng bấm 24x24 px ở mọi nơi chưa kiểm hết (liên kết văn bản trong bảng có thể thấp hơn).
 - §10 mục 10 (thẻ lồng thẻ) và các mục "kiểm khi review" không tự động.

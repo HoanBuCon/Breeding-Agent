@@ -1,0 +1,86 @@
+# Lệnh tắt cho dự án. Chạy từ thư mục gốc của repo; cần GNU Make 4+, uv, Node 20.12+, Docker.
+# Mọi lệnh đều có cách chạy tay tương đương (xem docs/handover/HO-016-makefile-dong-bo-env.md).
+# Recipe chỉ gọi uv, npm, docker, git để chạy được trên Windows (PowerShell, Git Bash) và Linux;
+# phần phức tạp nằm trong scripts/*.py. Không target nào gọi LLM.
+
+.DEFAULT_GOAL := help
+
+PY := uv run --no-project --python 3.12 python
+BACKEND := uv run --directory backend
+
+.PHONY: help quickstart setup env env-check db-up db-stop db-reset db-docs demo-accounts api web \
+	check check-backend check-web test test-web format openapi
+
+help: ## Hiện danh sách lệnh này
+	@$(PY) scripts/make_help.py
+
+##@ Khởi động nhanh
+quickstart: ## Sau khi clone: setup, env, db-up (bước hỏi xác nhận vẫn hỏi)
+	@$(MAKE) --no-print-directory setup
+	@$(MAKE) --no-print-directory env
+	@$(MAKE) --no-print-directory db-up
+	@$(PY) scripts/make_help.py --next-steps
+
+setup: ## Cài phụ thuộc backend (uv sync --locked) và frontend (npm ci)
+	uv sync --project backend --locked
+	npm ci --prefix frontend
+
+env: ## Đồng bộ .env theo .env.example: thêm biến thiếu, hỏi trước, không đổi giá trị cũ (ARGS=--yes: không hỏi)
+	@$(PY) scripts/sync_env.py $(ARGS)
+
+env-check: ## Chỉ kiểm .env có đủ biến của .env.example không (không ghi; thiếu thì mã thoát 1)
+	@$(PY) scripts/sync_env.py --check
+
+##@ Cơ sở dữ liệu
+db-up: ## Bật PostgreSQL trong Docker và chờ sẵn sàng (giữ dữ liệu)
+	docker compose up -d --wait db
+
+db-stop: ## Dừng container PostgreSQL của dự án (không xóa container, không xóa dữ liệu)
+	docker compose stop db
+
+db-reset: ## XÓA và tạo lại database DB_NAME rồi nạp dữ liệu mẫu (hỏi xác nhận)
+	$(BACKEND) helpdesk-admin reset-db
+
+db-docs: ## Nạp lại knowledge/*.md vào database (không xóa dữ liệu khác)
+	$(BACKEND) helpdesk-admin ingest-docs
+
+demo-accounts: ## In tài khoản demo và mật khẩu chung (cần DEMO_MODE=true)
+	$(BACKEND) helpdesk-admin demo-accounts
+
+##@ Chạy ứng dụng (mỗi lệnh một cửa sổ, Ctrl+C để dừng)
+api: ## API tại http://127.0.0.1:8000
+	$(BACKEND) uvicorn helpdesk.api.app:app --host 127.0.0.1 --port 8000
+
+web: ## Giao diện tại http://localhost:5173 (proxy /api sang 127.0.0.1:8000)
+	npm run dev --prefix frontend
+
+##@ Kiểm tra (không gọi LLM)
+check: check-backend check-web ## Toàn bộ các bước của CI (cần PostgreSQL đang chạy)
+
+check-backend: ## Như job backend của CI: format, ruff, pyright, lint-imports, pytest
+	uv sync --project backend --locked
+	$(BACKEND) ruff format --check . ../scripts
+	$(BACKEND) ruff check . ../scripts
+	$(BACKEND) pyright
+	$(BACKEND) lint-imports
+	$(BACKEND) pytest
+
+check-web: ## Như job frontend của CI: api:sync + git diff, typecheck, lint, test, build (cần setup)
+	npm run api:sync --prefix frontend
+	git -C frontend diff --exit-code -- openapi.json src/api/schema.d.ts
+	npm run typecheck --prefix frontend
+	npm run lint --prefix frontend
+	npm test --prefix frontend
+	npm run build --prefix frontend
+
+test: ## Chỉ pytest của backend (đặt HELPDESK_TEST_DB để dùng database test riêng)
+	$(BACKEND) pytest
+
+test-web: ## Chỉ test của frontend (vitest)
+	npm test --prefix frontend
+
+format: ## Tự định dạng code Python bằng ruff format (sửa file)
+	$(BACKEND) ruff format . ../scripts
+
+openapi: ## Sinh lại frontend/openapi.json và schema.d.ts sau khi đổi API
+	npm run api:sync --prefix frontend

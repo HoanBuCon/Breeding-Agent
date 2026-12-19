@@ -17,6 +17,11 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.7 — 2026-12-19
+Yêu cầu bổ sung của chủ dự án: Makefile và đồng bộ `.env` an toàn (HO-016); không đổi phạm vi chức năng.
+- SRS: thêm NFR-PORT-02 (Makefile chạy trên Windows và Linux, không ngầm phá dữ liệu, không gọi LLM) và NFR-MAINT-02 (đồng bộ `.env` hỏi trước, không ghi đè, không in giá trị).
+- TECH_STACK: GNU Make 4.0+ (mục 7 và phần "GNU Make"), cách cài, cách chạy khi không có Make; Docker Compose ghi rõ cần 2.1+ cho `--wait`.
+
 ### v0.5.6 — 2026-12-18
 API cho giao diện (HO-013); chủ dự án chốt hai điểm ngày 2026-12-18.
 - SRS FR-APR-02: duyệt kèm ghi chú tùy chọn; **từ chối bắt buộc ghi lý do**, kiểm ở service `approvals.decide` (422 `invalid_rejection_reason`), không chỉ ở giao diện.
