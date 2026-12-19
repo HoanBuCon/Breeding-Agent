@@ -254,8 +254,9 @@ describe("ticket detail pages", () => {
     });
     renderApp("/desk/INC-000123");
     const title = await screen.findByRole("heading", { level: 1, name: "Không vào được VPN từ nhà" });
-    expect(within(title.parentElement!).getByText("INC-000123")).toBeInTheDocument();
-    expect(within(title.parentElement!).getByText("Đang xử lý")).toBeInTheDocument();
+    const header = title.closest("header")!;
+    expect(within(header).getByText("INC-000123")).toBeInTheDocument();
+    expect(within(header).getByText("Đang xử lý")).toBeInTheDocument();
     const page = screen.getByRole("main");
     for (const raw of ["session", "other / other", "L2_NETWORK", "portal"]) {
       expect(page).not.toHaveTextContent(raw);
@@ -315,13 +316,13 @@ describe("desk actions", () => {
     ]);
   });
 
-  it("has one primary button in the actions card", async () => {
+  it("has one primary button on the whole page, the next step in the header, and none in the actions card", async () => {
     mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new" }) });
     renderApp("/desk/INC-000123");
     await screen.findByRole("heading", { level: 1 });
-    const card = screen.getByRole("heading", { name: "Thao tác" }).closest("div")!.parentElement!;
-    const primary = within(card).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
-    expect(primary.map((b) => b.textContent)).toEqual(["Xác nhận ưu tiên P2"]);
+    const primary = within(screen.getByRole("main")).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
+    expect(primary.map((b) => b.textContent)).toEqual(["Phân loại ticket"]);
+    expect(primary[0]!.closest("header")).not.toBeNull();
   });
 });
 

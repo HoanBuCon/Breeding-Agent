@@ -1,7 +1,12 @@
-import { Bot } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, Bot } from "lucide-react";
+import { useId, useRef, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { TicketEvent } from "@/api/types";
-import { describeEventPayload, eventLabel, formatDateTime } from "@/lib/format";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { formatDateTime } from "@/lib/format";
+import { useStickyScrollPadding } from "@/lib/stickyOffset";
+import { describeEvent } from "@/lib/timeline";
 import { cn } from "@/lib/utils";
 
 interface PageShellProps {
@@ -71,14 +76,113 @@ export function AiSummary({ text, label, unlessSameAs }: AiSummaryProps) {
 export function EventList({ events }: { events: readonly TicketEvent[] }) {
   if (events.length === 0) return <p className="text-muted-foreground">Chưa có sự kiện.</p>;
   return (
-    <ol className="flex flex-col gap-2">
-      {events.map((event, index) => (
-        <li key={index} className="flex flex-wrap gap-x-3">
-          <span className="w-36 text-muted-foreground tabular-nums">{formatDateTime(event.created_at)}</span>
-          <span className="font-medium">{eventLabel(event.event_type)}</span>
-          <span className="text-muted-foreground">{describeEventPayload(event.payload)}</span>
-        </li>
-      ))}
+    <ol aria-label="Dòng thời gian" className="flex flex-col gap-3">
+      {events.map((event, index) => {
+        const entry = describeEvent(event);
+        return (
+          <li key={`${event.created_at}-${index}`} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <time dateTime={event.created_at} className="w-36 text-muted-foreground tabular-nums">
+                {formatDateTime(event.created_at)}
+              </time>
+              <span className="font-medium">{entry.actor}</span>
+              <span>{entry.sentence}</span>
+              {entry.internal && <Badge>Nội bộ</Badge>}
+            </div>
+            {entry.notes.map((note) => (
+              <p key={note.kind} className="rounded-md bg-muted px-3 py-2 whitespace-pre-wrap sm:ml-39">
+                <span className="font-medium">{note.kind}: </span>
+                {note.text}
+              </p>
+            ))}
+          </li>
+        );
+      })}
     </ol>
+  );
+}
+
+interface TicketHeaderProps {
+  number: string;
+  subject: string;
+  back: { to: string; label: string };
+  badges: ReactNode;
+  /** `HeaderFact` items. */
+  facts: ReactNode;
+  /** The one primary action of the page, if there is a next step. */
+  action?: ReactNode;
+}
+
+export function HeaderFact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline gap-1">
+      <dt className="text-muted-foreground">{label}:</dt> <dd>{children}</dd>
+    </div>
+  );
+}
+
+/**
+ * The summary of a ticket at the top of its page (UI_DESIGN 6): it stays under the app header while the
+ * page scrolls, except on a narrow screen where it would take too much of the view. The subject is cut
+ * at two lines on screen; it is all there for a screen reader.
+ */
+export function TicketHeader({ number, subject, back, badges, facts, action }: TicketHeaderProps) {
+  const header = useRef<HTMLElement>(null);
+  useStickyScrollPadding(header);
+  return (
+    <header ref={header} className="z-10 -mx-4 mb-4 flex flex-col gap-2 border-b border-border bg-card px-4 py-3 md:sticky md:top-(--header-height)">
+      <Button asChild variant="ghost" size="sm" className="self-start">
+        <Link to={back.to}>
+          <ArrowLeft className="size-4" aria-hidden />
+          {back.label}
+        </Link>
+      </Button>
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <span className="text-xl font-semibold text-muted-foreground tabular-nums">{number}</span>
+        <h1 className="line-clamp-2 min-w-0 text-xl font-semibold" title={subject}>
+          {subject}
+        </h1>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-2">{badges}</div>
+        <dl className="flex flex-wrap gap-x-4 gap-y-1">{facts}</dl>
+        {action && <div className="ml-auto flex flex-wrap items-center gap-2">{action}</div>}
+      </div>
+    </header>
+  );
+}
+
+interface FieldControlProps {
+  id: string;
+  "aria-invalid": true | undefined;
+  "aria-describedby": string | undefined;
+}
+
+interface FieldProps {
+  label: string;
+  /** Most fields are required, so only the optional ones are marked (UI_DESIGN 7.3). */
+  optional?: boolean;
+  /** What is wrong with the value, and how to fix it; shown right under the field. */
+  error?: string | null;
+  children: (control: FieldControlProps) => ReactNode;
+}
+
+/** A label above a control and the error under it, joined by `aria-invalid` and `aria-describedby`. */
+export function Field({ label, optional, error, children }: FieldProps) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="font-medium">
+        {label}
+        {optional && <span className="font-normal text-muted-foreground"> (tùy chọn)</span>}
+      </label>
+      {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": error ? errorId : undefined })}
+      {error && (
+        <p id={errorId} className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

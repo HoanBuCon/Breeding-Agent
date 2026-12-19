@@ -21,7 +21,10 @@ import {
 } from "lucide-react";
 import type { ApprovalStatus, Priority, TicketStatus } from "@/api/types";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { approvalStatusLabel, PRIORITY_LABEL, statusLabel } from "@/lib/format";
+import { Tooltip } from "@/components/ui/tooltip";
+import { approvalStatusLabel, formatDateTime, PRIORITY_LABEL, statusLabel } from "@/lib/format";
+import { readSla, type SlaInput, type SlaTone } from "@/lib/sla";
+import { cn } from "@/lib/utils";
 
 const BADGE_ICON_CLASS = "size-3.5";
 
@@ -98,5 +101,36 @@ export function ApprovalStatusBadge({ status }: { status: string }) {
     <Badge tone={appearance.tone} icon={<Icon className={BADGE_ICON_CLASS} aria-hidden />}>
       {approvalStatusLabel(status)}
     </Badge>
+  );
+}
+
+const SLA_TONE_CLASS: Record<SlaTone, string> = {
+  normal: "",
+  warning: "font-medium text-warning",
+  danger: "font-medium text-destructive",
+};
+
+/** Words of the tooltip: the span is wall-clock time, the deadline itself is counted in working hours by the server. */
+const SLA_CAVEAT = "Thời gian còn lại tính theo giờ đồng hồ; hạn SLA thực tế tính theo giờ làm việc nên có thể lệch.";
+
+interface SlaTextProps extends SlaInput {
+  now: Date;
+  /** Said before the span, such as "Hạn SLA", where the column header does not name it. */
+  label?: string;
+}
+
+/** The resolution deadline as a span relative to `now`, with the exact moment in the tooltip and for screen readers. */
+export function SlaText({ now, label, ...input }: SlaTextProps) {
+  const reading = readSla(input, now);
+  const exact = `Hạn xử lý ${formatDateTime(input.due)}`;
+  return (
+    <Tooltip content={`${exact}. ${SLA_CAVEAT}`}>
+      <span className={cn("inline-flex items-center gap-1 whitespace-nowrap", SLA_TONE_CLASS[reading.tone])}>
+        {reading.kind === "overdue" && <AlertTriangle className={BADGE_ICON_CLASS} aria-hidden />}
+        {label && `${label}: `}
+        {reading.text}
+        {(reading.kind === "running" || reading.kind === "overdue") && <span className="sr-only">, {exact.toLowerCase()}</span>}
+      </span>
+    </Tooltip>
   );
 }

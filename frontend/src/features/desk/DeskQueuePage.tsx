@@ -1,0 +1,220 @@
+import { useQuery } from "@tanstack/react-query";
+import { useRef, type RefObject } from "react";
+import { api } from "@/api/endpoints";
+import type { DeskFilter } from "@/api/endpoints";
+import type { AssignedGroup, DeskSortKey, DeskTicketPage, DeskTicketSummary, Priority, TicketStatus } from "@/api/types";
+import { FilterChips, type FilterChip } from "@/components/FilterChips";
+import { Pager } from "@/components/Pager";
+import { PageShell } from "@/components/Shared";
+import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
+import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
+import { Select } from "@/components/ui/input";
+import { RowLink, SortableTableHead, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
+import { categoryText, GROUP_LABEL, groupLabel, formatDateTime, PRIORITIES, priorityLabel, STATUSES, statusLabel } from "@/lib/format";
+import { keepRowsOfSameList } from "@/lib/pagedQuery";
+import { cleanSearchText } from "@/lib/search";
+import { useSort, type SortState } from "@/lib/sort";
+import { useNow } from "@/lib/useNow";
+import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
+
+const BACK_TO_QUEUE = { to: "/desk", label: "Về hàng đợi" };
+const FILTER_PARAMS = ["status", "priority", "group", "q", "mine"] as const;
+type FilterName = (typeof FILTER_PARAMS)[number];
+const GROUPS = Object.keys(GROUP_LABEL) as AssignedGroup[];
+const SORT_KEYS = ["number", "subject", "status", "priority", "sla_resolve_due", "updated_at"] as const satisfies readonly DeskSortKey[];
+const MINE_ON = "1";
+const REFRESH_MS = 20_000;
+
+interface Filters {
+  status: string;
+  priority: string;
+  group: string;
+  q: string;
+  mine: boolean;
+}
+
+function chipsOf({ status, priority, group, q, mine }: Filters): FilterChip[] {
+  const chips: FilterChip[] = [];
+  if (status) chips.push({ id: "status", label: `Trạng thái: ${statusLabel(status)}` });
+  if (priority) chips.push({ id: "priority", label: `Ưu tiên: ${priority} (${priorityLabel(priority).toLowerCase()})` });
+  if (group) chips.push({ id: "group", label: `Nhóm: ${groupLabel(group)}` });
+  if (q) chips.push({ id: "q", label: `Từ khóa: ${q}` });
+  if (mine) chips.push({ id: "mine", label: "Của tôi" });
+  return chips;
+}
+
+interface FilterBarProps extends Omit<Filters, "q"> {
+  firstControl: RefObject<HTMLSelectElement | null>;
+  onChange: (name: FilterName, value: string) => void;
+}
+
+function FilterBar({ status, priority, group, mine, firstControl, onChange }: FilterBarProps) {
+  return (
+    <div className="mb-3 flex shrink-0 flex-wrap items-center gap-4">
+      <label className="flex items-center gap-2">
+        Trạng thái
+        <Select ref={firstControl} className="w-44" value={status} onChange={(e) => onChange("status", e.target.value)}>
+          <option value="">Tất cả</option>
+          {STATUSES.map((value) => (
+            <option key={value} value={value}>{statusLabel(value)}</option>
+          ))}
+        </Select>
+      </label>
+      <label className="flex items-center gap-2">
+        Ưu tiên
+        <Select className="w-28" value={priority} onChange={(e) => onChange("priority", e.target.value)}>
+          <option value="">Tất cả</option>
+          {PRIORITIES.map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </Select>
+      </label>
+      <label className="flex items-center gap-2">
+        Nhóm
+        <Select className="w-36" value={group} onChange={(e) => onChange("group", e.target.value)}>
+          <option value="">Tất cả</option>
+          {GROUPS.map((value) => (
+            <option key={value} value={value}>{GROUP_LABEL[value]}</option>
+          ))}
+        </Select>
+      </label>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          className="size-4 accent-primary"
+          checked={mine}
+          onChange={(e) => onChange("mine", e.target.checked ? MINE_ON : "")}
+        />
+        Của tôi
+      </label>
+    </div>
+  );
+}
+
+export function DeskQueuePage() {
+  const [status] = useSearchParam("status");
+  const [priority] = useSearchParam("priority");
+  const [group] = useSearchParam("group");
+  const [qParam] = useSearchParam("q");
+  const [mineParam] = useSearchParam("mine");
+  const q = cleanSearchText(qParam);
+  const mine = mineParam === MINE_ON;
+  const { pageSize, setPageSize } = usePageSize();
+  const { page, offset, goToPage } = usePage(pageSize);
+  const { sort, toggle } = useSort(SORT_KEYS);
+  const changeFilter = useFilterUpdate();
+  const clearFilters = useClearFilters(FILTER_PARAMS);
+  const firstControl = useRef<HTMLSelectElement>(null);
+  const now = useNow();
+
+  const filter: DeskFilter = {
+    q: q || undefined,
+    mine: mine || undefined,
+    status: status ? [status as TicketStatus] : undefined,
+    priority: (priority || undefined) as Priority | undefined,
+    group: (group || undefined) as AssignedGroup | undefined,
+    sort: sort?.key,
+    order: sort?.order,
+    limit: pageSize,
+    offset,
+  };
+  const queue = useQuery({
+    queryKey: ["desk", "queue", filter],
+    queryFn: () => api.deskQueue(filter),
+    placeholderData: keepRowsOfSameList<DeskTicketPage>(filter),
+    refetchInterval: REFRESH_MS,
+  });
+  const filters: Filters = { status, priority, group, q, mine };
+  const chips = chipsOf(filters);
+  const filtered = chips.length > 0;
+  const total = queue.data?.total ?? 0;
+  const items = queue.data?.items ?? [];
+  const hasNothingYet = queue.isSuccess && total === 0 && !filtered;
+  const noMatch = queue.isSuccess && total === 0 && filtered;
+
+  return (
+    <PageShell title="Hàng đợi IT" wide fill>
+      {!hasNothingYet && (
+        <>
+          <FilterBar
+            status={status}
+            priority={priority}
+            group={group}
+            mine={mine}
+            firstControl={firstControl}
+            onChange={(name, value) => changeFilter({ [name]: value })}
+          />
+          <FilterChips
+            chips={chips}
+            onRemove={(id) => changeFilter({ [id]: "" })}
+            onClear={clearFilters}
+            fallbackFocus={firstControl}
+            hideClearAll={noMatch}
+          />
+        </>
+      )}
+      {queue.isPending && <TableSkeleton columns={SORT_KEYS.length + 3} />}
+      {queue.isError && <ErrorState error={queue.error} onRetry={() => void queue.refetch()} backTo={BACK_TO_QUEUE} />}
+      {noMatch && <NoMatchState subject="ticket" onClear={clearFilters} />}
+      {hasNothingYet && <EmptyState title="Hàng đợi trống." hint="Chưa có ticket nào cần xử lý." />}
+      {items.length > 0 && <QueueTable items={items} busy={queue.isPlaceholderData} sort={sort} onSort={toggle} now={now} />}
+      {queue.isSuccess && (
+        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={queue.isPlaceholderData} />
+      )}
+    </PageShell>
+  );
+}
+
+interface QueueTableProps {
+  items: readonly DeskTicketSummary[];
+  busy: boolean;
+  sort: SortState<DeskSortKey> | null;
+  onSort: (key: DeskSortKey) => void;
+  now: Date;
+}
+
+function QueueTable({ items, busy, sort, onSort, now }: QueueTableProps) {
+  const head = (key: DeskSortKey, title: string, numeric?: boolean) => (
+    <SortableTableHead direction={sort?.key === key ? sort.order : null} onSort={() => onSort(key)} numeric={numeric}>
+      {title}
+    </SortableTableHead>
+  );
+  return (
+    <Table label="Danh sách ticket trong hàng đợi" busy={busy}>
+      <thead>
+        <tr>
+          {head("number", "Mã")}
+          {head("subject", "Tiêu đề")}
+          {head("status", "Trạng thái")}
+          {head("priority", "Ưu tiên")}
+          <TableHead>Danh mục</TableHead>
+          <TableHead>Người yêu cầu</TableHead>
+          <TableHead>Người xử lý</TableHead>
+          {head("sla_resolve_due", "SLA còn lại", true)}
+          {head("updated_at", "Cập nhật", true)}
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((ticket) => (
+          <TableRow key={ticket.number}>
+            <TableCell className="whitespace-nowrap tabular-nums">
+              <RowLink to={`/desk/${ticket.number}`} fullText={ticket.subject}>{ticket.number}</RowLink>
+            </TableCell>
+            <TableCell className="w-full min-w-48 max-w-0">
+              <TruncatedText text={ticket.subject} />
+            </TableCell>
+            <TableCell><StatusBadge status={ticket.status} /></TableCell>
+            <TableCell><PriorityBadge priority={ticket.priority} /></TableCell>
+            <TableCell className="whitespace-nowrap">{categoryText(ticket.category, ticket.subcategory)}</TableCell>
+            <TableCell className="whitespace-nowrap">{ticket.requester_name ?? "Chưa xác định"}</TableCell>
+            <TableCell className="whitespace-nowrap">{ticket.assignee_name ?? "Chưa nhận"}</TableCell>
+            <TableCell numeric className="whitespace-nowrap">
+              <SlaText status={ticket.status} due={ticket.sla_resolve_due} createdAt={ticket.created_at} breached={ticket.sla_breached} now={now} />
+            </TableCell>
+            <TableCell numeric className="whitespace-nowrap">{formatDateTime(ticket.updated_at)}</TableCell>
+          </TableRow>
+        ))}
+      </tbody>
+    </Table>
+  );
+}

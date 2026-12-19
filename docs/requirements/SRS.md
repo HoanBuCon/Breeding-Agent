@@ -240,7 +240,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-TKT-07 | Đồng hồ SLA giải quyết **tạm dừng** khi ticket ở `pending_user`/`pending_approval` và chạy lại khi rời trạng thái đó; hạn SLA được tính lại tương ứng; mỗi lần dừng/chạy ghi sự kiện; quá hạn → `sla_breached` (v0.5: nâng lên P0 vì SV-04 tạo ticket ở `pending_approval` ngay từ đầu và ràng buộc CSDL cần nó) | UR-D1 | P0 |
 | FR-TKT-08 | Ticket `resolved` tự chuyển `closed` sau **3 ngày làm việc (lịch SLA)** kể từ lúc sang `resolved` (tác vụ kênh `system`, chạy khi API khởi động và theo lệnh `helpdesk-admin close-resolved-tickets` — không cần bộ lập lịch); người yêu cầu mở lại được trước hạn đó (qua agent hoặc cổng), ticket về `triaged`, đếm số lần mở lại (không giới hạn số lần) | UR-A6 | P1 |
 | FR-TKT-04 | Mọi thay đổi trạng thái/ghi chú lưu thành sự kiện ticket | UR-D2 | P0 |
-| FR-TKT-05 | Cổng IT: hàng đợi lọc theo trạng thái/ưu tiên/nhóm, chi tiết ticket, nhận/cập nhật/đóng | UR-D1, UR-D2 | P0 |
+| FR-TKT-05 | Cổng IT: hàng đợi lọc theo trạng thái/ưu tiên/nhóm/từ khóa/"của tôi" và sắp xếp theo cột (mã, tiêu đề, trạng thái, ưu tiên, hạn SLA, cập nhật; mặc định theo độ khẩn), chọn 25/50/100 dòng mỗi trang; chi tiết ticket có dòng thời gian sự kiện; nhận/cập nhật/đóng. Ticket của người yêu cầu sắp xếp được theo mã, tiêu đề, trạng thái, ưu tiên, cập nhật | UR-D1, UR-D2 | P0 |
 | FR-TKT-06 | Ticket do agent tự giải quyết (reset thành công, sự cố người dùng tự khắc phục theo hướng dẫn) được tạo ở trạng thái `resolved` để lưu vết | UR-E1 | P0 |
 | FR-TKT-09 | L1 xác nhận hoặc sửa ưu tiên khi chuyển `new → triaged`; liên kết ticket trùng vào ticket cha (`parent_ticket_id`) | UR-D1 | P0 (xác nhận) / P1 (liên kết) |
 

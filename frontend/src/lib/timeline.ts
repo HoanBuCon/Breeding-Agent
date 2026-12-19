@@ -1,0 +1,110 @@
+import type { TicketEvent } from "@/api/types";
+import { approvalStatusLabel, priorityLabel, statusLabel } from "@/lib/format";
+
+const ACTOR_LABEL: Readonly<Record<TicketEvent["actor_type"], string>> = {
+  system: "Hệ thống",
+  agent: "Trợ lý AI",
+  staff: "IT",
+  employee: "Người yêu cầu",
+};
+
+/** One entry of the ticket history, ready to show: who, what happened in a sentence, and any text a person wrote. */
+export interface TimelineEntry {
+  actor: string;
+  sentence: string;
+  /** Text typed by a person, with what it is. */
+  notes: readonly { kind: string; text: string }[];
+  /** Only IT can read it, so the entry is marked where IT reads it. */
+  internal: boolean;
+}
+
+const text = (payload: Record<string, unknown>, key: string): string | undefined => {
+  const value = payload[key];
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+};
+
+const number = (payload: Record<string, unknown>, key: string): number | undefined => {
+  const value = payload[key];
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+};
+
+const priorityText = (priority: string) => `${priority} (${priorityLabel(priority).toLowerCase()})`;
+
+const SECONDS_PER_HOUR = 3600;
+
+function sentenceOf(type: string, payload: Record<string, unknown>): string {
+  const from = text(payload, "from");
+  const to = text(payload, "to");
+  switch (type) {
+    case "created": {
+      const status = text(payload, "status");
+      const priority = text(payload, "priority");
+      const parts = [status && `trạng thái ${statusLabel(status)}`, priority && `ưu tiên ${priorityText(priority)}`].filter(Boolean);
+      return parts.length > 0 ? `Tạo ticket, ${parts.join(", ")}.` : "Tạo ticket.";
+    }
+    case "status_changed":
+      return from && to ? `Đổi trạng thái từ ${statusLabel(from)} sang ${statusLabel(to)}.` : "Đổi trạng thái.";
+    case "assigned":
+      return "Nhận xử lý ticket.";
+    case "escalated":
+      return "Chuyển cấp ticket.";
+    case "priority_changed":
+      return from && to ? `Đổi ưu tiên từ ${priorityText(from)} sang ${priorityText(to)}.` : "Đổi ưu tiên.";
+    case "comment":
+      return "Thêm ghi chú nội bộ.";
+    case "approval_requested": {
+      const approval = text(payload, "approval_number");
+      return approval ? `Gửi yêu cầu phê duyệt ${approval}.` : "Gửi yêu cầu phê duyệt.";
+    }
+    case "approval_decided": {
+      const approval = text(payload, "approval_number");
+      const outcome = text(payload, "outcome");
+      const result = outcome ? `: ${approvalStatusLabel(outcome).toLowerCase()}` : "";
+      return `Kết quả phê duyệt${approval ? ` ${approval}` : ""}${result}.`;
+    }
+    case "sla_paused":
+      return "Tạm dừng đồng hồ SLA.";
+    case "sla_resumed": {
+      const seconds = number(payload, "paused_working_seconds");
+      const lasted = seconds === undefined ? "" : ` sau ${Math.max(1, Math.round(seconds / SECONDS_PER_HOUR))} giờ làm việc tạm dừng`;
+      return `Tiếp tục đồng hồ SLA${lasted}.`;
+    }
+    case "sla_breached":
+      return "Ticket quá hạn SLA.";
+    case "linked":
+      return "Liên kết với ticket khác.";
+    case "reopened":
+      return "Mở lại ticket.";
+    case "cancelled":
+      return "Hủy ticket.";
+    case "auto_closed": {
+      const days = number(payload, "after_working_days");
+      return days === undefined ? "Tự động đóng ticket." : `Tự động đóng ticket sau ${days} ngày làm việc không có phản hồi.`;
+    }
+    default:
+      return "Có thay đổi khác trên ticket.";
+  }
+}
+
+const NOTE_FIELDS: readonly { key: string; kind: string }[] = [
+  { key: "note", kind: "Ghi chú nội bộ" },
+  { key: "public_note", kind: "Ghi chú gửi người yêu cầu" },
+  { key: "text", kind: "Nội dung" },
+  { key: "reason", kind: "Lý do" },
+  { key: "summary", kind: "Tóm tắt" },
+];
+
+/** Plain Vietnamese for one event. Payload keys and values are never shown as they are: only the fields named here are read. */
+export function describeEvent(event: Pick<TicketEvent, "event_type" | "actor_type" | "payload">): TimelineEntry {
+  const payload = event.payload;
+  const notes = NOTE_FIELDS.flatMap(({ key, kind }) => {
+    const value = text(payload, key);
+    return value ? [{ kind, text: value }] : [];
+  });
+  return {
+    actor: ACTOR_LABEL[event.actor_type] ?? "Hệ thống",
+    sentence: sentenceOf(event.event_type, payload),
+    notes,
+    internal: event.event_type === "comment" || text(payload, "note") !== undefined,
+  };
+}

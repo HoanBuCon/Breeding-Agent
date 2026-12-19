@@ -18,12 +18,28 @@ function decodePathSegment(segment: string): string {
   }
 }
 
-/** The trail for a path; chat and account pages have none because they are single screens. */
-export function breadcrumbFor(pathname: string): Crumb[] {
+/** What a list puts in the router state of the links to its rows, so the detail page can lead back to the same filters, page and order. */
+export interface ListReturnState {
+  from: string;
+}
+
+/**
+ * The address to return to, taken from router state only when it is the list itself (the path, with or
+ * without a query). State comes from history, so anything else is dropped rather than followed.
+ */
+export function listReturnFrom(state: unknown, listPath: string): string | undefined {
+  const from = (state as Partial<ListReturnState> | null)?.from;
+  if (typeof from !== "string") return undefined;
+  return from === listPath || from.startsWith(`${listPath}?`) ? from : undefined;
+}
+
+/** The trail for a path; chat and account pages have none because they are single screens. `state` is the router state of the page, for the way back to the list. */
+export function breadcrumbFor(pathname: string, state?: unknown): Crumb[] {
   const [section, id] = pathname.split("/").filter(Boolean);
   const known = section ? SECTIONS[section] : undefined;
   if (!known) return [];
   const root: Crumb[] = known.root ? [{ label: known.root }] : [];
   if (!id) return [...root, { label: known.label }];
-  return [...root, { label: known.label, to: known.to }, { label: decodePathSegment(id) }];
+  const listAddress = listReturnFrom(state, known.to) ?? known.to;
+  return [...root, { label: known.label, to: listAddress }, { label: decodePathSegment(id) }];
 }

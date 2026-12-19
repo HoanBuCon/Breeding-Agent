@@ -85,8 +85,8 @@ npm run typecheck && npm run lint && npm test && npm run build && npm audit
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 Những mục của UI_DESIGN chưa đạt:
 - §3.2 cột "chart-*": chưa khai báo.
-- §6: ô tìm kiếm ticket nằm trong thanh lọc của trang cổng IT (backend đã có `q`), chưa đặt ở header; nút quay lại **giữ bộ lọc** trước đó chưa có (breadcrumb dẫn về danh sách không kèm tham số); hai cột danh sách-chi tiết ở ≥ 1366 px chưa làm; chi tiết ticket chưa có "header tóm tắt" dính đủ mọi trường (mã, SLA, người xử lý, hành động chính) và dòng thời gian vẫn là danh sách thô.
-- §7.2: chưa có sắp xếp ba trạng thái và `aria-sort`; chip bộ lọc đang áp dụng; chọn số dòng/trang (đang cố định 25); chọn nhiều hàng; menu "⋯" theo hàng; cột Danh mục, Người yêu cầu và "SLA còn lại" (đang hiện hạn xử lý, không đếm ngược); mặc định lọc "chưa đóng" và sắp theo SLA. Chữ ô 13 px đã có qua density.
+- §6: hai cột danh sách-chi tiết ở ≥ 1366 px chưa làm; mục "tài liệu tham chiếu" của trang chi tiết chưa có. Ô tìm ticket ở header, nút quay lại giữ bộ lọc, header tóm tắt dính và dòng thời gian đã làm ở HO-014.
+- §7.2: chưa có chọn nhiều hàng và menu "⋯" theo hàng (hiện chưa có hành động theo hàng nào); mặc định lọc "chưa đóng" do máy chủ thực hiện, sắp theo độ khẩn rồi hạn SLA chứ không phải chỉ theo SLA. Sắp xếp ba trạng thái, chip bộ lọc, chọn số dòng, các cột của hàng đợi và "SLA còn lại" đã làm ở HO-014. Chữ ô 13 px đã có qua density.
 - §7.3: kiểm tra khi rời trường và lỗi ngay dưới trường (`aria-invalid`, `aria-describedby`), đánh dấu "(tùy chọn)" thống nhất, hộp thoại xác nhận cho từ chối phê duyệt (lý do bắt buộc đã có ở giao diện và máy chủ, chưa có hộp thoại), cảnh báo rời trang: chưa làm (các form giữ cấu trúc cũ).
 - §7.5: toast, banner hệ thống, vùng `aria-live` riêng: chưa có.
 - §7.7: tự cuộn có điều kiện (≤ 80 px) và nút "Tin mới", nhãn bước lấy từ SSE đã có nhưng còn chữ mặc định "Trợ lý đang xử lý...", nút "Dừng", thông điệp riêng từng loại lỗi chat, giữ chiều cao bong bóng khi stream: chưa làm. Đã có `role="log"` và `aria-live`.

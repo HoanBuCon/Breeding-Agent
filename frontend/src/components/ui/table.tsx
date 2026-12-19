@@ -1,5 +1,8 @@
+import { ArrowDown, ArrowUp } from "lucide-react";
 import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import type { ListReturnState } from "@/lib/breadcrumb";
+import type { SortOrder } from "@/lib/sort";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "./tooltip";
 
@@ -36,6 +39,33 @@ export function TableHead({ className, numeric, ...props }: ThHTMLAttributes<HTM
   );
 }
 
+interface SortableTableHeadProps {
+  /** Null when the table is not sorted by this column. */
+  direction: SortOrder | null;
+  onSort: () => void;
+  numeric?: boolean;
+  children: ReactNode;
+}
+
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
+
+/** The title of a column that can be sorted: a button in the cell, and an arrow only on the column in use. */
+export function SortableTableHead({ direction, onSort, numeric, children }: SortableTableHeadProps) {
+  const Arrow = direction === "desc" ? ArrowDown : ArrowUp;
+  return (
+    <TableHead numeric={numeric} aria-sort={direction ? ARIA_SORT[direction] : undefined}>
+      <button
+        type="button"
+        onClick={onSort}
+        className="-mx-1 inline-flex min-h-6 items-center gap-1 rounded-sm px-1 hover:text-foreground"
+      >
+        {children}
+        {direction && <Arrow className="size-3.5" aria-hidden />}
+      </button>
+    </TableHead>
+  );
+}
+
 export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
   return <tr className={cn("h-(--row-height) border-b border-border last:border-b-0 hover:bg-accent", className)} {...props} />;
 }
@@ -61,11 +91,16 @@ export function TruncatedText({ text, className }: { text: string; className?: s
   );
 }
 
-/** The one link of a row. Its tooltip opens on focus too, so the full title is reachable by keyboard. */
+/**
+ * The one link of a row. Its tooltip opens on focus too, so the full title is reachable by keyboard.
+ * The list it was in travels with the link, so the detail page can lead back to the same filters.
+ */
 export function RowLink({ to, fullText, children }: { to: string; fullText: string; children: ReactNode }) {
+  const { pathname, search } = useLocation();
+  const state: ListReturnState = { from: pathname + search };
   return (
     <Tooltip content={fullText}>
-      <Link to={to} className="text-primary hover:underline">
+      <Link to={to} state={state} className="text-primary hover:underline">
         {children}
       </Link>
     </Tooltip>
