@@ -174,7 +174,7 @@ describe("list states", () => {
     const row = screen.getByRole("link", { name: "INC-000123" }).closest("tr")!;
     expect(within(row).getAllByRole("link")).toHaveLength(1);
     fireEvent.focus(within(row).getByRole("link"));
-    expect((await screen.findAllByText(longSubject)).length).toBeGreaterThan(1);
+    expect((await screen.findAllByText(`${longSubject}. Người yêu cầu: Nhân viên thường. Người xử lý: Nhân viên IT.`)).length).toBeGreaterThan(0);
   });
 
   it("marks a ticket past its SLA with text, and aligns date columns to the right", async () => {

@@ -22,6 +22,12 @@ describe("describeEvent", () => {
     expect(event("approval_decided", { outcome: "rejected" }, "staff").actor).toBe("IT");
   });
 
+  it("names the person the ticket was given to, and keeps the old sentence for an event that carries only an id", () => {
+    expect(event("assigned", { assignee_id: 7, assignee_code: "NV0101", assignee_name: "Trần Văn An" }).sentence).toBe("Người xử lý mới: Trần Văn An.");
+    expect(event("assigned", { assignee_id: 7 }).sentence).toBe("Nhận xử lý ticket.");
+    expect(event("assigned", { assignee_id: 7, assignee_name: "  " }).sentence).toBe("Nhận xử lý ticket.");
+  });
+
   it("writes a status change with the Vietnamese status names", () => {
     expect(event("status_changed", { from: "new", to: "in_progress" }).sentence).toBe("Đổi trạng thái từ Mới sang Đang xử lý.");
   });

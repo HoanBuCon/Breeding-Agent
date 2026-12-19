@@ -216,7 +216,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | ticket_id | FK | |
 | actor_type | TEXT | `agent` \| `employee` \| `staff` \| `system` |
 | actor_id | FK NULL | |
-| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được), `assigned`, `escalated`, `priority_changed`, `comment`, `approval_requested`, `approval_decided` (payload `approval_number`, `outcome`, `rejection_reason` khi bị từ chối: người yêu cầu đọc được), `sla_paused`, `sla_resumed`, `sla_breached`, `linked`, `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`) |
+| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được), `assigned` (payload `assignee_id`, `assignee_code`, `assignee_name`, chỉ IT thấy; sự kiện trước 2026-12-20 chỉ có `assignee_id`), `escalated`, `priority_changed`, `comment`, `approval_requested`, `approval_decided` (payload `approval_number`, `outcome`, `rejection_reason` khi bị từ chối: người yêu cầu đọc được), `sla_paused`, `sla_resumed`, `sla_breached`, `linked`, `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`) |
 | payload | JSON | |
 | created_at | DATETIME | |
 

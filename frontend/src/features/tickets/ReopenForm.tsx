@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/api/endpoints";
-import { Field } from "@/components/Shared";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
 import { REOPEN_REASON_MAX_CHARS } from "@/lib/limits";
@@ -61,7 +61,7 @@ export function ReopenForm({ number, until, onCancel, onReopened }: ReopenFormPr
             Nếu vấn đề vẫn chưa hết, hãy cho IT biết lý do. Bạn mở lại được đến <span className="tabular-nums">{formatDateTime(until)}</span>, sau đó ticket tự đóng.
           </p>
           <InlineError error={reopen.error} />
-          <Field label="Lý do mở lại" error={reasonError}>
+          <FormField label="Lý do mở lại" error={reasonError}>
             {(control) => (
               <Textarea
                 {...control}
@@ -77,7 +77,7 @@ export function ReopenForm({ number, until, onCancel, onReopened }: ReopenFormPr
                 onBlur={() => touched && check()}
               />
             )}
-          </Field>
+          </FormField>
           <div className="flex items-center gap-2">
             <Button type="submit" loading={reopen.isPending}>
               Gửi yêu cầu mở lại

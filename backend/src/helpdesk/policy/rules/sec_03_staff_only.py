@@ -13,6 +13,7 @@ from helpdesk.policy.rules.base import RuleInput, RuleKind
 STAFF_ROLES = frozenset({EmployeeRole.IT_AGENT.value, EmployeeRole.IT_ADMIN.value})
 _DESK_ACTIONS = (
     ActionType.CLAIM_TICKET,
+    ActionType.ASSIGN_TICKET,
     ActionType.CHANGE_TICKET_STATUS,
     ActionType.TRIAGE_TICKET,
     ActionType.ADD_TICKET_NOTE,

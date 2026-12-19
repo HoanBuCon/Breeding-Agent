@@ -58,6 +58,7 @@ class ActionType(StrEnum):
     LOGIN = "auth.login"
     CHANGE_OWN_PASSWORD = "auth.change_password"  # noqa: S105 - an action name
     CLAIM_TICKET = "ticket.claim"
+    ASSIGN_TICKET = "ticket.assign"
     CHANGE_TICKET_STATUS = "ticket.change_status"
     TRIAGE_TICKET = "ticket.triage"
     ADD_TICKET_NOTE = "ticket.add_note"

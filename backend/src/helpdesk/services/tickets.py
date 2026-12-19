@@ -401,7 +401,7 @@ def change_status(
     if to not in TRANSITIONS[current]:
         raise DomainError(
             "invalid_ticket_transition",
-            f"Không thể chuyển ticket từ trạng thái '{current.value}' sang '{to.value}'.",
+            "Ticket không chuyển được từ trạng thái hiện tại sang trạng thái này.",
         )
     now = clock.now()
     paused_before = ticket.sla_paused_since is not None

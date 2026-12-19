@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { ticketPage } from "./fixtures";
+import { messagePage, ticketPage } from "./fixtures";
 import {
   apiError,
   controlledStream,
@@ -30,7 +30,7 @@ function chatBackend(extra: Record<string, Handler> = {}) {
     "GET /api/auth/me": () => employee,
     "GET /api/conversations": () => [],
     "GET /api/conversations/c1": () => conversation(),
-    "GET /api/conversations/c1/messages": () => [],
+    "GET /api/conversations/c1/messages": () => messagePage([]),
     "GET /api/conversations/c1/events": NEVER_ENDING,
     ...extra,
   });
@@ -168,15 +168,16 @@ describe("chat", () => {
   it("renders the reply as safe markdown, never as HTML", async () => {
     chatBackend({
       "POST /api/conversations/c1/messages": () => ({ reply: "ok", ui_action: null }),
-      "GET /api/conversations/c1/messages": () => [
-        { seq: 1, role: "user", content: "<b>chào</b>", created_at: "2026-12-16T08:00:00Z" },
-        {
-          seq: 2,
-          role: "assistant",
-          content: '[bấm](javascript:alert(1)) ![x](https://evil.example/p.png) <img src=x onerror=alert(1)>',
-          created_at: "2026-12-16T08:00:01Z",
-        },
-      ],
+      "GET /api/conversations/c1/messages": () =>
+        messagePage([
+          { seq: 1, role: "user", content: "<b>chào</b>", created_at: "2026-12-16T08:00:00Z" },
+          {
+            seq: 2,
+            role: "assistant",
+            content: '[bấm](javascript:alert(1)) ![x](https://evil.example/p.png) <img src=x onerror=alert(1)>',
+            created_at: "2026-12-16T08:00:01Z",
+          },
+        ]),
     });
     const { container } = renderApp("/chat/c1");
     await screen.findByText("<b>chào</b>");
@@ -275,10 +276,11 @@ const KNOWN_SOURCE = {
 };
 
 describe("chat: sources of an answer", () => {
-  const history = (citations: unknown[]) => [
-    { seq: 1, role: "user", content: "Quy định mật khẩu?", created_at: "2026-12-16T08:00:00Z", citations: [] },
-    { seq: 2, role: "assistant", content: "Tối thiểu 12 ký tự [KB-023#2] và đổi định kỳ [CS-001#1].", created_at: "2026-12-16T08:00:03Z", citations },
-  ];
+  const history = (citations: unknown[]) =>
+    messagePage([
+      { seq: 1, role: "user", content: "Quy định mật khẩu?", created_at: "2026-12-16T08:00:00Z", citations: [] },
+      { seq: 2, role: "assistant", content: "Tối thiểu 12 ký tự [KB-023#2] và đổi định kỳ [CS-001#1].", created_at: "2026-12-16T08:00:03Z", citations },
+    ]);
 
   it("names the document and section for a source the viewer may see, and lists it under the answer", async () => {
     chatBackend({ "GET /api/conversations/c1/messages": () => history([KNOWN_SOURCE]) });
@@ -319,7 +321,7 @@ describe("chat: sources of an answer", () => {
         sent = true;
         return { reply: "ok", ui_action: null };
       },
-      "GET /api/conversations/c1/messages": () => (sent ? history([KNOWN_SOURCE]) : []),
+      "GET /api/conversations/c1/messages": () => (sent ? history([KNOWN_SOURCE]) : messagePage([])),
     });
     renderApp("/chat/c1");
     await user.type(await screen.findByLabelText("Tin nhắn"), "Quy định mật khẩu?{Enter}");

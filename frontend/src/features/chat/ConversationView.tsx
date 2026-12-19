@@ -1,16 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { describeError } from "@/api/client";
 import type { StreamEvent } from "@/api/sse";
-import type { Handoff } from "@/api/types";
+import type { Handoff, Message, MessagePage } from "@/api/types";
 import { ErrorState, InlineError, Loading } from "@/components/States";
 import { useStreamLostBanner } from "@/components/SystemBanner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { ME_KEY } from "@/features/auth/session";
 import { Bubble } from "./Bubble";
+import { newestSeq } from "./chatErrors";
+import { allMessages, appendOlderPage, mergeNewestPage, nextOlderParam, olderPageParam, splitHistory, type History } from "./history";
 import { noticeFromEvent, streamStartAfter, wantsOtp, type Notice } from "./events";
 import { NoticeCard } from "./Notices";
 import { OtpBox } from "./OtpBox";
@@ -22,9 +25,12 @@ import { useConversationStream } from "./useConversationStream";
 const messagesKey = (id: string) => ["conversation", id, "messages"] as const;
 const conversationKey = (id: string) => ["conversation", id] as const;
 const CONVERSATIONS_KEY = ["conversations"] as const;
-const EMPTY_MESSAGES: never[] = [];
 const EMPTY_MESSAGE_ERROR = "Hãy nhập nội dung tin nhắn.";
 const COMPOSER_ERROR_ID = "composer-error";
+
+const renderMessage = (message: Message) => (
+  <Bubble key={message.seq} role={message.role} content={message.content} citations={message.citations} />
+);
 
 export function ConversationView({ publicId, loggedIn }: { publicId: string; loggedIn: boolean }) {
   const queryClient = useQueryClient();
@@ -34,9 +40,11 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
     queryFn: () => api.getConversation(publicId),
     retry: false,
   });
-  const messages = useQuery({
+  const messages = useInfiniteQuery<MessagePage, Error, History, ReturnType<typeof messagesKey>, number | undefined>({
     queryKey: messagesKey(publicId),
-    queryFn: () => api.listMessages(publicId),
+    queryFn: ({ pageParam }) => api.listMessages(publicId, pageParam),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: olderPageParam,
     enabled: conversation.isSuccess,
   });
 
@@ -50,19 +58,22 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
   const composerRef = useRef<HTMLTextAreaElement>(null);
 
   const awaitingOtp = otpRequested ?? conversation.data?.awaiting_otp === true;
+  // Joined into what is loaded, not refetched page by page: older pages stay, and no hole opens.
+  const loadMessages = useCallback(async () => {
+    const fresh = await api.listMessages(publicId);
+    const merged = queryClient.setQueryData<History>(messagesKey(publicId), (current) => mergeNewestPage(current, fresh));
+    return allMessages(splitHistory(merged?.pages));
+  }, [queryClient, publicId]);
+  const [refreshError, setRefreshError] = useState<unknown>(null);
   const refreshMessages = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: messagesKey(publicId) }),
-    [queryClient, publicId],
-  );
-  const loadMessages = useCallback(
-    () =>
-      queryClient.fetchQuery({ queryKey: messagesKey(publicId), queryFn: () => api.listMessages(publicId), staleTime: 0 }),
-    [queryClient, publicId],
+    () => loadMessages().then(() => setRefreshError(null), setRefreshError),
+    [loadMessages],
   );
   // The side list shows the start of the first message, which exists only after a turn.
   const refreshList = useCallback(() => queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY }), [queryClient]);
 
-  const shown = messages.data ?? EMPTY_MESSAGES;
+  const { older: olderMessages, newest } = useMemo(() => splitHistory(messages.data?.pages), [messages.data]);
+  const shown = useMemo(() => allMessages({ older: olderMessages, newest }), [olderMessages, newest]);
   const turn = useChatTurn({
     publicId,
     messages: shown,
@@ -171,7 +182,8 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
     if (nearBottom.current) setUnseen(false);
   };
 
-  const contentSize = shown.length + notices.length + (handoff ? 1 : 0);
+  // The newest seq, not the count: older messages added above must neither follow nor flag new content.
+  const contentSize = newestSeq(shown) + notices.length + (handoff ? 1 : 0);
   const previousSize = useRef(contentSize);
   const { sending, detached, optimisticText } = turn;
   const hasFailure = turn.failure !== null;
@@ -181,6 +193,36 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
     if (decideScroll({ ownMessage: false, nearBottom: nearBottom.current }) === "follow") scrollToEnd();
     else if (grew) setUnseen(true);
   }, [contentSize, progress, awaitingOtp, detached, hasFailure, scrollToEnd]);
+  const olderAnchor = useRef<{ height: number; top: number } | null>(null);
+  const oldestSeq = shown[0]?.seq;
+  const olderBefore = nextOlderParam(messages.data);
+  const olderLoad = useMutation({
+    mutationFn: (beforeSeq: number) => api.listMessages(publicId, beforeSeq).then((page) => ({ page, beforeSeq })),
+    onSuccess: ({ page, beforeSeq }) => {
+      // Measured when the page arrives, not on the click: the person may have scrolled meanwhile.
+      const log = logRef.current;
+      if (log) {
+        olderAnchor.current = { height: log.scrollHeight, top: log.scrollTop };
+        // The button is disabled meanwhile and goes away with the last page; focus stays in the history, not on the body.
+        if (log.contains(document.activeElement)) log.focus({ preventScroll: true });
+      }
+      queryClient.setQueryData<History>(messagesKey(publicId), (current) => current && appendOlderPage(current, page, beforeSeq));
+    },
+  });
+  const loadingOlder = olderLoad.isPending;
+  useLayoutEffect(() => {
+    const log = logRef.current;
+    const anchor = olderAnchor.current;
+    if (!log || !anchor || loadingOlder) return;
+    olderAnchor.current = null;
+    log.scrollTop = anchor.top + (log.scrollHeight - anchor.height);
+  }, [oldestSeq, loadingOlder]);
+  const ownLoadFailed = messages.isError;
+  const loadError = ownLoadFailed ? messages.error : refreshError;
+  const retryLoad = () => void (ownLoadFailed ? messages.refetch() : refreshMessages());
+  const loadOlder = () => {
+    if (olderBefore !== undefined) olderLoad.mutate(olderBefore);
+  };
   useEffect(() => {
     if (sending && decideScroll({ ownMessage: true, nearBottom: nearBottom.current }) === "follow") scrollToEnd();
   }, [sending, scrollToEnd]);
@@ -205,20 +247,36 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
           ref={logRef}
           onScroll={onLogScroll}
           role="log"
+          tabIndex={-1}
           aria-label="Nội dung hội thoại"
-          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 outline-none"
           aria-live="polite"
         >
-          {messages.isError && <ErrorState error={messages.error} onRetry={() => void messages.refetch()} />}
+          {loadError !== null && <ErrorState error={loadError} onRetry={retryLoad} />}
           {messages.isPending && <Loading />}
-          {messages.isSuccess && shown.length === 0 && !optimisticText && (
+          {olderBefore !== undefined && (
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {olderLoad.isError && (
+                <span role="alert" className="text-destructive">
+                  Không tải được tin cũ hơn. {describeError(olderLoad.error)}
+                </span>
+              )}
+              <Button size="sm" variant="outline" loading={loadingOlder} onClick={loadOlder}>
+                {olderLoad.isError ? "Thử lại" : "Xem tin cũ hơn"}
+              </Button>
+            </div>
+          )}
+          {!messages.isPending && !messages.isError && shown.length === 0 && !optimisticText && (
             <p className="p-6 text-center text-muted-foreground">
               Hãy mô tả vấn đề hoặc yêu cầu của bạn. Trợ lý sẽ hỗ trợ hoặc chuyển cho kỹ thuật viên.
             </p>
           )}
-          {shown.map((message) => (
-            <Bubble key={message.seq} role={message.role} content={message.content} citations={message.citations} />
-          ))}
+          {olderMessages.length > 0 && (
+            <div aria-live="off" className="contents">
+              {olderMessages.map(renderMessage)}
+            </div>
+          )}
+          {newest.map(renderMessage)}
           {optimisticText && <Bubble role="user" content={optimisticText} />}
           {sending && <PendingRow label={progress ?? WAITING_LABEL} onStop={turn.stop} />}
           {detached && <DetachedRow kind={detached} onReload={() => void refreshMessages()} />}

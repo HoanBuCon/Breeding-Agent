@@ -7,6 +7,7 @@ from .fakes import ALICE, clock, make_ctx, make_state
 
 DESK_ACTIONS = (
     ActionType.CLAIM_TICKET,
+    ActionType.ASSIGN_TICKET,
     ActionType.CHANGE_TICKET_STATUS,
     ActionType.TRIAGE_TICKET,
     ActionType.ADD_TICKET_NOTE,

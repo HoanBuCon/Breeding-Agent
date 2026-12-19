@@ -9,7 +9,9 @@ The OTP has its own endpoint. The code is checked by the server, outside the mod
 is the thread resumed; no endpoint takes a resume value from the client.
 """
 
-from fastapi import APIRouter, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from helpdesk.agent.nodes.citations import cited_refs
@@ -31,6 +33,7 @@ from helpdesk.api.schemas import (
     HandoffOut,
     IdentityLevelName,
     MessageOut,
+    MessagePage,
     SendMessageRequest,
     SubmitOtpRequest,
     TurnOut,
@@ -54,6 +57,9 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 _CLIENT_ID_LENGTH = 22
 _ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 REPLY_EVENT = "reply"
+DEFAULT_MESSAGES_PER_PAGE = 50
+MAX_MESSAGES_PER_PAGE = 100
+MAX_SEQ = 2**31 - 1  # the column is int4; a larger value is an error of the database
 
 
 def _identity_level(conversation: Conversation) -> IdentityLevelName:
@@ -174,14 +180,24 @@ def get_conversation(conversation: Owned, core: Core):
 
 
 @router.get(
-    "/{public_id}/messages", operation_id="conversations_messages", response_model=list[MessageOut]
+    "/{public_id}/messages", operation_id="conversations_messages", response_model=MessagePage
 )
-def list_messages(conversation: Owned, core: Core):
-    """The history (FR-CHAT-04): what the person wrote and the assistant answered. A turn that
-    only called tools leaves no message here. An answer lists the sources it cites that the
-    viewer may read (FR-CHAT-05)."""
+def list_messages(
+    conversation: Owned,
+    core: Core,
+    limit: Annotated[int, Query(ge=1, le=MAX_MESSAGES_PER_PAGE)] = DEFAULT_MESSAGES_PER_PAGE,
+    before_seq: Annotated[
+        int | None, Query(ge=0, le=MAX_SEQ, description="Only messages older than this ``seq``")
+    ] = None,
+):
+    """The history (FR-CHAT-04): what the person wrote and the assistant answered, a page at a
+    time: the newest ``limit`` messages (older than ``before_seq`` when given), oldest first. A
+    turn that only called tools leaves no message here. An answer lists the sources it cites that
+    the viewer may read (FR-CHAT-05)."""
     with core.rc.session_factory() as session:
-        rows = conversations.shown_messages(session, conversation.id)
+        rows, has_more = conversations.shown_messages(
+            session, conversation.id, limit=limit, before_seq=before_seq
+        )
         answers = [row for row in rows if row.role == MessageRole.ASSISTANT.value]
         refs_of = {row.seq: cited_refs(row.content) for row in answers}
         found = citations.resolve(
@@ -189,7 +205,7 @@ def list_messages(conversation: Owned, core: Core):
             _viewer_context(session, conversation.id),
             [ref for refs in refs_of.values() for ref in refs],
         )
-    return [
+    items = [
         MessageOut(
             seq=row.seq,
             role=row.role,  # pyright: ignore[reportArgumentType]
@@ -209,6 +225,7 @@ def list_messages(conversation: Owned, core: Core):
         )
         for row in rows
     ]
+    return MessagePage(items=items, has_more=has_more)
 
 
 def _viewer_context(session: Session, conversation_id: int) -> ActionContext:

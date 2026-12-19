@@ -145,7 +145,7 @@ def test_a_message_gets_the_reply_and_the_history_shows_both(rc, world):
     turn = alice.post(f"/conversations/{public_id}/messages", {"text": "Xin chào"})
 
     assert turn.json() == {"reply": "Chào bạn, mình giúp được gì?", "ui_action": None}
-    history = alice.get(f"/conversations/{public_id}/messages").json()
+    history = alice.get(f"/conversations/{public_id}/messages").json()["items"]
     assert [(m["role"], m["content"]) for m in history] == [
         ("user", "Xin chào"),
         ("assistant", "Chào bạn, mình giúp được gì?"),
@@ -320,7 +320,7 @@ def test_the_technician_button_opens_one_ticket_with_the_summary(rc, world, owne
     assert ticket.escalated is True
     assert ticket.requester_id == world.alice.id
     assert "Máy in tầng 3 không in được" in (ticket.agent_summary or "")
-    history = alice.get(f"/conversations/{public_id}/messages").json()
+    history = alice.get(f"/conversations/{public_id}/messages").json()["items"]
     assert history[-1]["content"] == first.json()["reply"]
 
 

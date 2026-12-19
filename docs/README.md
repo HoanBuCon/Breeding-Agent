@@ -17,6 +17,11 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.9 — 2026-12-20
+Hoàn thiện giao diện cổng IT và chat (HO-019).
+- SRS FR-TKT-05: thêm giao việc cho nhân viên IT khác và điều kiện đổi người; chỉ đưa ra trạng thái chuyển được; xác nhận trước khi đóng hoặc hủy.
+- ERD: payload của sự kiện `assigned`. `GET /conversations/{id}/messages` trả `{items, has_more}` (phá tương thích, giao diện đã cập nhật).
+
 ### v0.5.8 — 2026-12-19
 Chủ dự án chốt: người yêu cầu thấy lý do từ chối phê duyệt (HO-018).
 - SRS FR-APR-02: lý do từ chối hiện ở thẻ kết quả và trang ticket; form báo trước cho người duyệt; ghi chú khi duyệt vẫn không gửi đi.

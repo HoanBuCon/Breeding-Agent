@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { messagePage } from "./fixtures";
 import { apiError, controlledStream, employee, mockBackend, renderApp, type Handler } from "./harness";
 
 const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
@@ -23,7 +24,7 @@ function chatBackend(extra: Record<string, Handler> = {}, loggedIn = true) {
     "GET /api/auth/me": () => (loggedIn ? employee : apiError(401, "not_authenticated", "x")),
     "GET /api/conversations": () => [],
     "GET /api/conversations/c1": () => conversation,
-    "GET /api/conversations/c1/messages": () => [],
+    "GET /api/conversations/c1/messages": () => messagePage([]),
     "GET /api/conversations/c1/events": NEVER_ENDING,
     ...extra,
   });
@@ -91,7 +92,7 @@ describe("stopping the wait", () => {
     const backend = chatBackend({
       "GET /api/conversations/c1/events": () => stream.response(),
       "GET /api/conversations/c1/messages": () =>
-        stored ? [userMessage(1, "mở khóa giúp tôi"), assistantMessage(2, "Đã mở khóa.")] : [],
+        messagePage(stored ? [userMessage(1, "mở khóa giúp tôi"), assistantMessage(2, "Đã mở khóa.")] : []),
     });
     hangSends(backend.fetchMock);
     const user = userEvent.setup();
@@ -112,7 +113,7 @@ describe("stopping the wait", () => {
   it("offers a manual reload that clears the note once the answer is stored", async () => {
     let stored = false;
     const backend = chatBackend({
-      "GET /api/conversations/c1/messages": () => (stored ? [userMessage(1, "chào"), assistantMessage(2, "Xin chào.")] : []),
+      "GET /api/conversations/c1/messages": () => messagePage(stored ? [userMessage(1, "chào"), assistantMessage(2, "Xin chào.")] : []),
     });
     hangSends(backend.fetchMock);
     const user = userEvent.setup();
@@ -158,7 +159,7 @@ describe("a message on its way", () => {
     const backend = chatBackend({
       "GET /api/conversations/c1/events": () => stream.response(),
       "GET /api/conversations/c1/messages": () =>
-        stored ? [userMessage(1, "mở khóa giúp tôi"), assistantMessage(2, "Đã mở khóa.")] : [],
+        messagePage(stored ? [userMessage(1, "mở khóa giúp tôi"), assistantMessage(2, "Đã mở khóa.")] : []),
     });
     hangSends(backend.fetchMock);
     const user = userEvent.setup();
@@ -212,7 +213,7 @@ describe("errors by kind", () => {
   it("does not send again when the lost request had reached the server", async () => {
     let reached = false;
     const backend = chatBackend({
-      "GET /api/conversations/c1/messages": () => (reached ? [userMessage(1, "chào")] : []),
+      "GET /api/conversations/c1/messages": () => messagePage(reached ? [userMessage(1, "chào")] : []),
       "POST /api/conversations/c1/messages": () => ({ reply: "ok", ui_action: null }),
     });
     const original = backend.fetchMock.getMockImplementation()!;
@@ -316,7 +317,7 @@ describe("scrolling", () => {
     let list = [userMessage(1, "chào")];
     chatBackend({
       "GET /api/conversations/c1/events": () => stream.response(),
-      "GET /api/conversations/c1/messages": () => list,
+      "GET /api/conversations/c1/messages": () => messagePage(list),
     });
     renderApp("/chat/c1");
     const log = await screen.findByRole("log");

@@ -2,19 +2,40 @@ import { useMutation, type UseMutationResult } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api } from "@/api/endpoints";
 import type { DeskTicket, Priority, TicketAction, TicketStatus } from "@/api/types";
-import { Field } from "@/components/Shared";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormField } from "@/components/ui/form-field";
 import { Input, Select, Textarea } from "@/components/ui/input";
-import { PRIORITIES, PRIORITY_LABEL, STATUSES, statusLabel } from "@/lib/format";
+import { useToast } from "@/components/ui/toast";
+import { useMe } from "@/features/auth/session";
+import { PRIORITIES, PRIORITY_LABEL, statusLabel } from "@/lib/format";
 import { NOTE_MAX_CHARS } from "@/lib/limits";
+import { AssignForm } from "./AssignForm";
 
-// The server refuses these two moves anyway (HO-007): new goes through triage, and only an
-// approval takes a ticket out of pending_approval. Offering them would only produce errors.
-const STATUS_CHOICES = STATUSES.filter((s) => s !== "new" && s !== "triaged" && s !== "pending_approval");
 const ENDED_STATUSES = ["closed", "rejected", "cancelled"];
 const NOTE_REQUIRED = "Hãy nhập nội dung ghi chú nội bộ.";
+
+interface IrreversibleMove {
+  title: (number: string) => string;
+  confirmLabel: string;
+  consequence: string;
+}
+
+// Nothing leaves these statuses (TRANSITIONS in services/tickets.py), so IT confirms first (UI_DESIGN 7.3).
+const IRREVERSIBLE_MOVES: Partial<Record<TicketStatus, IrreversibleMove>> = {
+  closed: {
+    title: (number) => `Đóng ticket ${number}?`,
+    confirmLabel: "Đóng ticket",
+    consequence: "Ticket đã đóng không mở lại được. Nếu vấn đề vẫn còn, người yêu cầu phải tạo ticket mới.",
+  },
+  cancelled: {
+    title: (number) => `Hủy ticket ${number}?`,
+    confirmLabel: "Hủy ticket",
+    consequence: "Ticket đã hủy không mở lại được. Nếu vẫn cần hỗ trợ, người yêu cầu phải tạo ticket mới.",
+  },
+};
 
 interface DeskActionsProps {
   ticket: DeskTicket;
@@ -26,26 +47,45 @@ interface DeskActionsProps {
 /** Each section is a form, so Enter submits; a button is blocked only while its request runs (UI_DESIGN 7.3). */
 export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
   const number = ticket.number;
+  const toast = useToast();
+  const me = useMe().data;
   const [priority, setPriority] = useState<Priority>(ticket.priority);
   const [triageNote, setTriageNote] = useState("");
-  const [status, setStatus] = useState<TicketStatus>("in_progress");
+  const [chosenStatus, setChosenStatus] = useState<TicketStatus | null>(null);
   const [statusNote, setStatusNote] = useState("");
   const [noteText, setNoteText] = useState("");
   const [noteError, setNoteError] = useState<string | null>(null);
   const [noteTouched, setNoteTouched] = useState(false);
+  const [confirmingStatus, setConfirmingStatus] = useState(false);
   const noteField = useRef<HTMLTextAreaElement>(null);
+
+  // The server says which moves the ticket can make; a choice it can no longer make falls back to the first.
+  const status = ticket.next_statuses.find((value) => value === chosenStatus) ?? ticket.next_statuses[0];
 
   const triage = useMutation({
     mutationFn: () => api.deskTriage(number, priority, triageNote.trim() || undefined),
-    onSuccess: () => { setTriageNote(""); onDone(); },
+    onSuccess: () => {
+      setTriageNote("");
+      toast.show({ message: `Đã xác nhận ưu tiên ${priority} cho ticket ${number}.` });
+      onDone();
+    },
   });
   const changeStatus = useMutation({
-    mutationFn: () => api.deskChangeStatus(number, status, statusNote.trim() || undefined),
-    onSuccess: () => { setStatusNote(""); onDone(); },
+    mutationFn: (to: TicketStatus) => api.deskChangeStatus(number, to, statusNote.trim() || undefined),
+    onSuccess: (_result, to) => {
+      setStatusNote("");
+      toast.show({ message: `Đã chuyển ticket ${number} sang trạng thái ${statusLabel(to).toLowerCase()}.` });
+      onDone();
+    },
+    onSettled: () => setConfirmingStatus(false),
   });
   const addNote = useMutation({
     mutationFn: () => api.deskAddNote(number, noteText.trim()),
-    onSuccess: () => { setNoteText(""); onDone(); },
+    onSuccess: () => {
+      setNoteText("");
+      toast.show({ message: `Đã thêm ghi chú nội bộ vào ticket ${number}.` });
+      onDone();
+    },
   });
 
   const checkNote = (): boolean => {
@@ -59,6 +99,12 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
       return;
     }
     addNote.mutate();
+  };
+
+  const irreversible = status && IRREVERSIBLE_MOVES[status];
+  const submitStatus = () => {
+    if (irreversible) setConfirmingStatus(true);
+    else if (status) changeStatus.mutate(status);
   };
 
   const isNew = ticket.status === "new";
@@ -76,9 +122,12 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
             <h3 id="claim-heading" className="font-semibold">Người xử lý</h3>
             <p className="text-muted-foreground">Hiện tại: {ticket.assignee_name ?? "chưa có người nhận"}.</p>
             <InlineError error={claim.error} />
-            <div>
-              <Button variant="outline" loading={claim.isPending} onClick={() => claim.mutate()}>Nhận ticket này</Button>
-            </div>
+            {ticket.assignee_code === null && (
+              <div>
+                <Button variant="outline" loading={claim.isPending} onClick={() => claim.mutate()}>Nhận ticket này</Button>
+              </div>
+            )}
+            {me && <AssignForm ticket={ticket} me={me} onDone={onDone} />}
           </section>
         )}
 
@@ -89,38 +138,38 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
               Ưu tiên đề xuất: {ticket.priority}. Giữ nguyên hoặc chọn mức khác rồi xác nhận.
             </p>
             <InlineError error={triage.error} />
-            <Field label="Ưu tiên">
+            <FormField label="Ưu tiên">
               {(control) => (
                 <Select {...control} className="w-48" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
                   {PRIORITIES.map((value) => <option key={value} value={value}>{value} - {PRIORITY_LABEL[value]}</option>)}
                 </Select>
               )}
-            </Field>
-            <Field label="Ghi chú phân loại" optional>
+            </FormField>
+            <FormField label="Ghi chú phân loại" optional>
               {(control) => <Input {...control} value={triageNote} maxLength={NOTE_MAX_CHARS} onChange={(e) => setTriageNote(e.target.value)} />}
-            </Field>
+            </FormField>
             <div><Button type="submit" variant="outline" loading={triage.isPending}>Xác nhận ưu tiên {priority}</Button></div>
           </form>
         )}
 
         {!isNew && !finished && (
-          <form aria-labelledby="status-heading" noValidate className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); changeStatus.mutate(); }}>
+          <form aria-labelledby="status-heading" noValidate className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); submitStatus(); }}>
             <h3 id="status-heading" tabIndex={-1} className="font-semibold outline-none">Đổi trạng thái</h3>
             {locked ? (
               <p className="text-muted-foreground">Ticket đang chờ phê duyệt; chỉ kết quả phê duyệt mới chuyển được.</p>
             ) : (
               <>
                 <InlineError error={changeStatus.error} />
-                <Field label="Trạng thái mới">
+                <FormField label="Trạng thái mới">
                   {(control) => (
-                    <Select {...control} className="w-60" value={status} onChange={(e) => setStatus(e.target.value as TicketStatus)}>
-                      {STATUS_CHOICES.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
+                    <Select {...control} className="w-60" value={status} onChange={(e) => setChosenStatus(e.target.value as TicketStatus)}>
+                      {ticket.next_statuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
                     </Select>
                   )}
-                </Field>
-                <Field label="Ghi chú đổi trạng thái" optional>
+                </FormField>
+                <FormField label="Ghi chú đổi trạng thái" optional>
                   {(control) => <Input {...control} value={statusNote} maxLength={NOTE_MAX_CHARS} onChange={(e) => setStatusNote(e.target.value)} />}
-                </Field>
+                </FormField>
                 <div><Button type="submit" variant="outline" loading={changeStatus.isPending}>Cập nhật trạng thái</Button></div>
               </>
             )}
@@ -131,7 +180,7 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
           <h3 id="note-heading" className="font-semibold">Ghi chú nội bộ</h3>
           <p className="text-muted-foreground">Người yêu cầu không nhìn thấy ghi chú này.</p>
           <InlineError error={addNote.error} />
-          <Field label="Nội dung ghi chú" error={noteError}>
+          <FormField label="Nội dung ghi chú" error={noteError}>
             {(control) => (
               <Textarea
                 {...control}
@@ -147,9 +196,26 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
                 onBlur={() => noteTouched && checkNote()}
               />
             )}
-          </Field>
+          </FormField>
           <div><Button type="submit" variant="outline" loading={addNote.isPending}>Thêm ghi chú nội bộ</Button></div>
         </form>
+        {irreversible && (
+          <ConfirmDialog
+            open={confirmingStatus}
+            onOpenChange={setConfirmingStatus}
+            title={irreversible.title(number)}
+            description={irreversible.consequence}
+            confirmLabel={irreversible.confirmLabel}
+            cancelLabel="Quay lại"
+            tone="destructive"
+            pending={changeStatus.isPending}
+            onConfirm={() => status && changeStatus.mutate(status)}
+          >
+            {statusNote.trim() !== "" && (
+              <blockquote className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-3">{statusNote.trim()}</blockquote>
+            )}
+          </ConfirmDialog>
+        )}
       </CardContent>
     </Card>
   );

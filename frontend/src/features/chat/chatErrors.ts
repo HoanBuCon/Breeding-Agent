@@ -33,15 +33,21 @@ export function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
-const userMessageCount = (messages: readonly Message[]) => messages.filter((m) => m.role === "user").length;
+/** The greatest `seq` of a history, which always holds the newest message even when only a part of it is loaded. */
+export const newestSeq = (messages: readonly Message[]): number => messages.at(-1)?.seq ?? 0;
 
-/** The server stored the message of an attempt when it holds more user messages than before it. */
-export function serverHasAttempt(messages: readonly Message[], baselineUserMessages: number): boolean {
-  return userMessageCount(messages) > baselineUserMessages;
+const storedAttempt = (messages: readonly Message[], seqBeforeAttempt: number) =>
+  messages.find((m) => m.role === "user" && m.seq > seqBeforeAttempt);
+
+/**
+ * The server stored the message of an attempt when it holds a user message newer than the last one
+ * known before sending. Seqs, not a count of messages: the history is loaded a page at a time.
+ */
+export function serverHasAttempt(messages: readonly Message[], seqBeforeAttempt: number): boolean {
+  return storedAttempt(messages, seqBeforeAttempt) !== undefined;
 }
 
-export function attemptAnswered(messages: readonly Message[], baselineUserMessages: number): boolean {
-  return serverHasAttempt(messages, baselineUserMessages) && messages.at(-1)?.role === "assistant";
+export function attemptAnswered(messages: readonly Message[], seqBeforeAttempt: number): boolean {
+  const stored = storedAttempt(messages, seqBeforeAttempt);
+  return stored !== undefined && messages.some((m) => m.role === "assistant" && m.seq > stored.seq);
 }
-
-export { userMessageCount };

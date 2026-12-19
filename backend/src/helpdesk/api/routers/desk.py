@@ -8,11 +8,14 @@ from fastapi import APIRouter, Query, Request
 from helpdesk.api.deps import Core, Staff, portal_context, transaction
 from helpdesk.api.errors import denial_response
 from helpdesk.api.schemas import (
+    NO_CONTROL_CHARACTERS,
     AddNoteRequest,
+    AssignTicketRequest,
     ChangeStatusRequest,
     DeskTicketOut,
     DeskTicketPage,
     DeskTicketSummaryOut,
+    StaffMemberOut,
     TicketActionOut,
     TriageRequest,
 )
@@ -20,14 +23,12 @@ from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
 from helpdesk.services import ticket_portal
 from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE, SortOrder
 
-router = APIRouter(prefix="/desk/tickets", tags=["desk"])
+router = APIRouter(prefix="/desk", tags=["desk"])
 
 MAX_SEARCH_CHARS = 100
-# NUL makes PostgreSQL reject the value; the other control characters are never typed in a search.
-NO_CONTROL_CHARACTERS = r"^[^\x00-\x1f\x7f]*$"
 
 
-@router.get("", operation_id="desk_queue", response_model=DeskTicketPage)
+@router.get("/tickets", operation_id="desk_queue", response_model=DeskTicketPage)
 def queue(
     request: Request,
     core: Core,
@@ -77,14 +78,14 @@ def queue(
         )
 
 
-@router.get("/{number}", operation_id="desk_get", response_model=DeskTicketOut)
+@router.get("/tickets/{number}", operation_id="desk_get", response_model=DeskTicketOut)
 def get_ticket(number: str, request: Request, core: Core, user: Staff):
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         return ticket_portal.ticket_detail(session, ctx, number)
 
 
-@router.post("/{number}/claim", operation_id="desk_claim", response_model=TicketActionOut)
+@router.post("/tickets/{number}/claim", operation_id="desk_claim", response_model=TicketActionOut)
 def claim(number: str, request: Request, core: Core, user: Staff):
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
@@ -96,7 +97,28 @@ def claim(number: str, request: Request, core: Core, user: Staff):
         return TicketActionOut.model_validate(result.data)
 
 
-@router.post("/{number}/triage", operation_id="desk_triage", response_model=TicketActionOut)
+@router.get("/staff", operation_id="desk_staff", response_model=list[StaffMemberOut])
+def staff(request: Request, core: Core, user: Staff):
+    """IT staff a ticket can be given to, by name."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        return ticket_portal.list_staff(session, ctx)
+
+
+@router.post("/tickets/{number}/assign", operation_id="desk_assign", response_model=TicketActionOut)
+def assign(number: str, body: AssignTicketRequest, request: Request, core: Core, user: Staff):
+    """Give a ticket to an IT colleague. Moving one a colleague holds is for ``it_admin``."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = ticket_portal.assign_ticket(
+            session, ctx, number, body.employee_code, policy=core.policy, clock=core.rc.clock
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return TicketActionOut.model_validate(result.data)
+
+
+@router.post("/tickets/{number}/triage", operation_id="desk_triage", response_model=TicketActionOut)
 def triage(number: str, body: TriageRequest, request: Request, core: Core, user: Staff):
     """``new`` to ``triaged`` with the priority confirmed (null) or corrected (FR-TKT-09)."""
     with transaction(core) as session:
@@ -115,7 +137,9 @@ def triage(number: str, body: TriageRequest, request: Request, core: Core, user:
         return TicketActionOut.model_validate(result.data)
 
 
-@router.post("/{number}/status", operation_id="desk_change_status", response_model=TicketActionOut)
+@router.post(
+    "/tickets/{number}/status", operation_id="desk_change_status", response_model=TicketActionOut
+)
 def change_status(
     number: str, body: ChangeStatusRequest, request: Request, core: Core, user: Staff
 ):
@@ -136,7 +160,9 @@ def change_status(
         return TicketActionOut.model_validate(result.data)
 
 
-@router.post("/{number}/notes", operation_id="desk_add_note", response_model=TicketActionOut)
+@router.post(
+    "/tickets/{number}/notes", operation_id="desk_add_note", response_model=TicketActionOut
+)
 def add_note(number: str, body: AddNoteRequest, request: Request, core: Core, user: Staff):
     """An internal note, which the requester does not see. Also where a manual identity check is
     written down (URD 3.6)."""

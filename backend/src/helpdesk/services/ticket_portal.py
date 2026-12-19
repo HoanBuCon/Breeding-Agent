@@ -19,14 +19,17 @@ from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.models.enums import (
     TERMINAL_TICKET_STATUSES,
+    AccountStatus,
     AssignedGroup,
     AuditOutcome,
+    EmployeeRole,
+    EmploymentStatus,
     Priority,
     TicketEventType,
     TicketStatus,
 )
 from helpdesk.models.itsm import Ticket, TicketEvent
-from helpdesk.models.org import Employee
+from helpdesk.models.org import Account, Employee
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
@@ -325,6 +328,7 @@ def ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str
         "sla_response_due": ticket.sla_response_due,
         "sla_paused_since": ticket.sla_paused_since,
         "reopen_count": ticket.reopen_count,
+        "next_statuses": next_statuses(TicketStatus(ticket.status)),
         "events": _events_of(session, ticket),
     }
 
@@ -397,7 +401,9 @@ def _succeed(
 
 def _require_open(ticket: Ticket) -> None:
     if TicketStatus(ticket.status) in TERMINAL_TICKET_STATUSES:
-        raise DomainError("ticket_not_open", "Ticket đã kết thúc nên không nhận được nữa.")
+        raise DomainError(
+            "ticket_not_open", "Ticket đã kết thúc nên không đổi người xử lý được nữa."
+        )
 
 
 def claim_ticket(
@@ -417,13 +423,90 @@ def claim_ticket(
         raise DomainError("already_assigned", "Ticket đã có người nhận xử lý.")
     changed = ticket.assignee_id is None
     if changed:
-        now = clock.now()
-        ticket.assignee_id = actor
-        ticket.updated_at = now
-        tickets.add_event(
-            session, ctx, ticket, TicketEventType.ASSIGNED, now, {"assignee_id": actor}
-        )
+        _assign(session, ctx, ticket, session.get_one(Employee, actor), clock)
     return _succeed(session, ctx, clock, ticket, action, decision, {"changed": changed})
+
+
+def _assignable_staff(*conditions: ColumnElement[bool]):
+    """IT staff who can log in: employed, with an active account that has a password."""
+    return (
+        select(Employee)
+        .join(Account, Account.employee_id == Employee.id)
+        .where(
+            Employee.role.in_(STAFF_ROLES),
+            Employee.employment_status == EmploymentStatus.ACTIVE.value,
+            Account.status == AccountStatus.ACTIVE.value,
+            Account.password_hash.is_not(None),
+            *conditions,
+        )
+    )
+
+
+def list_staff(session: Session, ctx: ActionContext) -> list[dict[str, Any]]:
+    """The IT staff a ticket can be given to, by name."""
+    _require_staff(ctx)
+    rows = session.scalars(_assignable_staff().order_by(Employee.full_name, Employee.id))
+    return [{"code": row.code, "name": row.full_name, "role": row.role} for row in rows]
+
+
+def _assign(
+    session: Session, ctx: ActionContext, ticket: Ticket, assignee: Employee, clock: Clock
+) -> None:
+    now = clock.now()
+    ticket.assignee_id = assignee.id
+    ticket.updated_at = now
+    tickets.add_event(
+        session,
+        ctx,
+        ticket,
+        TicketEventType.ASSIGNED,
+        now,
+        {
+            "assignee_id": assignee.id,
+            "assignee_code": assignee.code,
+            "assignee_name": assignee.full_name,
+        },
+    )
+
+
+def assign_ticket(
+    session: Session,
+    ctx: ActionContext,
+    number: str,
+    employee_code: str,
+    *,
+    policy: PolicyEngine,
+    clock: Clock,
+) -> ServiceResult:
+    """Give an open ticket to a member of IT staff. Anyone in IT may give a ticket nobody holds
+    or one they hold themselves; moving one held by a colleague is for ``it_admin``. Giving it
+    to the holder changes nothing. A code that is unknown, not IT staff or no longer active is
+    refused with the same message."""
+    opened = _open_for_desk(
+        session, ctx, number, ActionType.ASSIGN_TICKET, policy=policy, clock=clock
+    )
+    if isinstance(opened, ServiceResult):
+        return opened
+    ticket, action, decision = opened
+    _require_open(ticket)
+    actor = _require_staff(ctx)
+    if ticket.assignee_id not in (None, actor) and ctx.role != EmployeeRole.IT_ADMIN.value:
+        raise DomainError("already_assigned", "Ticket đã có người nhận xử lý.")
+    assignee = session.scalars(_assignable_staff(Employee.code == employee_code)).first()
+    if assignee is None:
+        raise DomainError("invalid_assignee", "Người được giao không phải nhân viên IT hợp lệ.")
+    changed = ticket.assignee_id != assignee.id
+    if changed:
+        _assign(session, ctx, ticket, assignee, clock)
+    return _succeed(
+        session,
+        ctx,
+        clock,
+        ticket,
+        action,
+        decision,
+        {"changed": changed, "assignee_code": assignee.code},
+    )
 
 
 def triage_ticket(
@@ -476,6 +559,16 @@ def triage_ticket(
         decision,
         {"priority_from": previous, "priority_to": ticket.priority},
     )
+
+
+def next_statuses(current: TicketStatus) -> list[TicketStatus]:
+    """The statuses ``change_ticket_status`` accepts from ``current``; the desk offers no other."""
+    if current == TicketStatus.PENDING_APPROVAL:
+        return []
+    moves = tickets.TRANSITIONS[current]
+    if current == TicketStatus.NEW:
+        moves = moves - {TicketStatus.TRIAGED}
+    return [status for status in TicketStatus if status in moves]
 
 
 def change_ticket_status(

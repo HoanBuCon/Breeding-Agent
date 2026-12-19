@@ -8,6 +8,7 @@ import {
   conversationItem,
   deskSummary,
   deskTicket,
+  messagePage,
   myTicket,
   ticketPage,
 } from "./fixtures";
@@ -51,7 +52,7 @@ const pages: PageCase[] = [
       "GET /api/auth/me": () => employee,
       "GET /api/conversations": () => [conversationItem],
       "GET /api/conversations/c1": () => conversation,
-      "GET /api/conversations/c1/messages": () => MESSAGES,
+      "GET /api/conversations/c1/messages": () => messagePage(MESSAGES),
       "GET /api/conversations/c1/events": NEVER_ENDING,
     },
     ready: /Tối thiểu 12 ký tự/,
