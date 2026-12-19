@@ -71,12 +71,14 @@ Thử làm sai code (sao lưu, sửa một điều kiện, chạy test liên qua
 **Chạy thật trên trình duyệt** (2026-12-19, 30 ticket mẫu; 1366x768 sáng và tối, 375x812 tối): sắp xếp, chip, header dính, và chuỗi phân loại, nhận, bắt đầu xử lý bằng nút chính. Bốn lỗi test không thấy, đã sửa:
 | Lỗi | Sửa | Test |
 |---|---|---|
-| 1366 px: bảng rộng hơn khung 62 px, cột "Cập nhật" bị cắt | Cột Danh mục chỉ hiện danh mục con; tên đầy đủ ở tooltip và cho trình đọc màn hình | tên ô (bề rộng thì không, jsdom không có layout) |
+| 1366 px: bảng rộng hơn khung 62 px, cột "Cập nhật" bị cắt | Cột Danh mục chỉ hiện danh mục con; tên đầy đủ ở tooltip và cho trình đọc màn hình | tên ô (bề rộng thì không, jsdom không có layout). **Chưa dứt điểm:** với tên dài và nhãn "Đã phân loại", bảng vẫn rộng hơn khung tới 63 px và phải cuộn ngang |
 | 375 px: ô tìm của IT chỉ rộng khoảng 48 px (nay 135 px) | Ẩn chữ "IT Helpdesk" với nhân viên IT ở màn hẹp, rút ngắn tên người dùng | không |
 | "Phân loại ticket" đưa focus tới form nhưng form nằm sát mép dưới | Cuộn tiêu đề form lên ngay dưới header dính | có |
 | Nút phụ nền xám trông như nút bị khóa | Đổi sang kiểu viền | không |
 
-Chưa kiểm chứng: kiểm bằng tay chỉ dùng bàn phím; mở lại ticket trên trình duyệt; hàng đợi ở 375 px vẫn là bảng cuộn ngang (cổng IT ưu tiên desktop). Axe (jsdom, không tính tương phản) đã chạy thêm cho 3 trang mới ở hai chế độ, 0 vi phạm nghiêm trọng.
+Sau khi gộp với nhánh chat (2026-12-19, 1366x768 sáng): trang không tràn, banner và header không đè nhau; mở lại ticket chạy đúng từ đầu đến cuối (thiếu lý do thì báo lỗi dưới ô, gửi xong ticket về "Đã phân loại", lịch sử có lý do).
+
+Chưa kiểm chứng: kiểm bằng tay chỉ dùng bàn phím; hàng đợi ở 375 px vẫn là bảng cuộn ngang (cổng IT ưu tiên desktop). Axe (jsdom, không tính tương phản) đã chạy thêm cho 3 trang mới ở hai chế độ, 0 vi phạm nghiêm trọng.
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - Chưa có review độc lập ngoài tech-lead.
