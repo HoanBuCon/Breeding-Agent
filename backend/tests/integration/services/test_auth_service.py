@@ -189,6 +189,29 @@ def test_a_weak_new_password_raises_before_anything_is_written(session, people, 
     assert account_of(session, people.alice).failed_login_count == 0
 
 
+@pytest.mark.parametrize(
+    ("length", "accepted"), [(11, False), (12, True), (128, True), (129, False)]
+)
+def test_a_new_password_has_12_to_128_characters(session, people, frozen_clock, length, accepted):
+    """The length is the one the published policy CS-001 states, so the two never disagree."""
+
+    def change():
+        return auth.change_own_password(
+            session,
+            portal(people.alice),
+            current_password=PASSWORD,
+            new_password="Qz7" + "k" * (length - 3),
+            policy=PolicyEngine(frozen_clock),
+            clock=frozen_clock,
+        )
+
+    if accepted:
+        assert change().status == "ok"
+    else:
+        with pytest.raises(DomainError, match="12 đến 128"):
+            change()
+
+
 def test_a_rule_can_refuse_a_password_change(session, people, frozen_clock):
     result = auth.change_own_password(
         session,

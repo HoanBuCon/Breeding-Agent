@@ -187,6 +187,8 @@ describe("approval decision: what the server answers and who may decide", () => 
     const note = await screen.findByLabelText(/Ghi chú quyết định/);
     await user.type(note, "x");
     await user.click(screen.getByRole("button", { name: "Từ chối yêu cầu" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Từ chối yêu cầu" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Cần ghi lý do khi từ chối yêu cầu.");
     expect(alert).toHaveAttribute("id", "decision-note-error");
@@ -203,6 +205,8 @@ describe("approval decision: what the server answers and who may decide", () => 
     const note = await screen.findByLabelText(/Ghi chú quyết định/);
     await user.type(note, "x");
     await user.click(screen.getByRole("button", { name: "Từ chối yêu cầu" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Từ chối yêu cầu" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await screen.findByRole("alert");
     await user.type(note, "y");
     expect(screen.queryByRole("alert")).toBeNull();

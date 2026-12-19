@@ -84,6 +84,7 @@ Thư mục `frontend/`, phiên bản ghim trong `frontend/package.json` và `pac
 | TypeScript | 5.9.3 (strict) | Ngôn ngữ giao diện; 5.x vì `openapi-typescript` và `typescript-eslint` chưa nhận 6/7 | Đang dùng | 002 |
 | Tailwind CSS | 4.3.5 (`@tailwindcss/vite`) | Giao diện | Đang dùng | 002 |
 | shadcn/ui | không có phiên bản (mã chép vào `src/components/ui/`) | Button, Input, Card, Badge viết theo kiểu shadcn: `@radix-ui/react-slot` 1.5.3, `class-variance-authority` 0.7.1, `clsx` 2.1.1, `tailwind-merge` 3.7.3, `lucide-react` 1.93.0 | Đang dùng (viết tay, chưa chạy CLI shadcn) | 002 |
+| Radix Dialog | 1.3.6 (`@radix-ui/react-dialog`) | Hộp thoại xác nhận (`components/ui/dialog.tsx`, `ConfirmDialog`): giữ focus, Esc, vai trò `dialog` | Đang dùng | — |
 | TanStack Query | 5.108.7 | Gọi API, cache phía client | Đang dùng | 002 |
 | React Router | 7.18.7 (`react-router-dom`) | Định tuyến phía client | Đang dùng | — |
 | react-markdown | 10.1.0 | Hiển thị câu trả lời của agent; không HTML thô, không ảnh, link theo allowlist (NFR-SEC-07) | Đang dùng | — |
