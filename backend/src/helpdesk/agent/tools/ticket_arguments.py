@@ -43,7 +43,8 @@ SUBCATEGORY_HELP = (
     "file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, "
     "internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, "
     "scan, driver · hardware: laptop, monitor, peripheral, request_new · software: "
-    "install_request, app_error, license · other: other."
+    "install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ "
+    "ngồi hay khu vực là wifi; không ra được internet là internet."
 )
 SERVICE_HELP = (
     "Mã dịch vụ SV-01..SV-13: SV-12 hỗ trợ sự cố, SV-13 hỏi quy định, SV-01 đặt lại mật "

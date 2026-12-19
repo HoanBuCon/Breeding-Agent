@@ -202,7 +202,7 @@ def test_handoff_rules_tell_the_agent_what_to_do_next(owner_session, gateway, se
     result = run(gateway, conv.id, msg.id, call("c1", "reset_password")).results[0]
 
     assert (result.status, rule in result.content["policy"]["rule_ids"]) == ("denied", True)
-    assert "escalate_to_human" in result.content["data"]["next_step"]
+    assert "create_ticket" in result.content["data"]["next_step"]
 
 
 def test_a_successful_reset_has_no_handoff_step_and_names_its_ticket(owner_session, gateway):

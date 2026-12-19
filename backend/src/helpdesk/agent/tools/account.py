@@ -18,8 +18,8 @@ class NoArgs(BaseModel):
 # handoff itself with a tool, so the next step is stated in the result and not left to the hint.
 _HANDOFF_RULES = frozenset({"BR-04", "BR-05", "BR-06"})
 _HANDOFF_STEP = (
-    "Gọi escalate_to_human (hoặc create_ticket) để chuyển yêu cầu cho bộ phận IT, "
-    "rồi báo người dùng số ticket."
+    "Gọi create_ticket với category account và subcategory password (đặt lại mật khẩu) hoặc "
+    "lockout (mở khóa) để chuyển yêu cầu cho bộ phận IT, rồi báo người dùng số ticket."
 )
 
 

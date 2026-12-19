@@ -95,6 +95,68 @@ def test_verified_reporter_gets_the_matrix_priority(setup, session, frozen_clock
     assert ticket.assigned_group == "L2_NETWORK"
 
 
+def account_draft(subcategory: str = "lockout") -> TicketDraft:
+    return incident_draft(
+        service_code="SV-02", category=TicketCategory.ACCOUNT, subcategory=subcategory
+    )
+
+
+@pytest.mark.parametrize(
+    ("account_state", "group"),
+    [
+        ({"status": "locked", "lock_reason": "security_hold"}, "IT_ADMIN"),
+        ({"is_privileged": True}, "IT_ADMIN"),
+        ({"status": "locked", "lock_reason": "failed_logins"}, "L1"),
+        ({}, "L1"),
+    ],
+    ids=["security_hold", "privileged", "failed_logins", "ordinary"],
+)
+def test_account_tickets_of_protected_accounts_go_to_it_admin(
+    setup, owner_session, session, frozen_clock, account_state, group
+):
+    world, conversation = setup
+    for field, value in account_state.items():
+        setattr(world.alice_account, field, value)
+    owner_session.commit()
+
+    ticket, _ = tickets.open_ticket(
+        session, verified_ctx(world.alice.id, conversation.id), account_draft(), clock=frozen_clock
+    )
+
+    assert ticket.assigned_group == group
+
+
+def test_other_tickets_of_a_privileged_employee_keep_their_queue(
+    setup, owner_session, session, frozen_clock
+):
+    world, conversation = setup
+    world.alice_account.is_privileged = True
+    owner_session.commit()
+
+    ticket, _ = tickets.open_ticket(
+        session, verified_ctx(world.alice.id, conversation.id), incident_draft(), clock=frozen_clock
+    )
+
+    assert ticket.assigned_group == "L2_NETWORK"
+
+
+def test_a_claimed_identity_does_not_reveal_that_the_account_is_protected(
+    setup, owner_session, session, frozen_clock
+):
+    world, conversation = setup
+    world.alice_account.is_privileged = True
+    owner_session.commit()
+
+    ticket, _ = tickets.open_ticket(
+        session,
+        agent_ctx(conversation.id, claimed_employee_id=world.alice.id),
+        account_draft(),
+        clock=frozen_clock,
+    )
+
+    assert ticket.assigned_group == "L1"
+
+
 def test_server_set_priority_is_not_capped_so_security_alerts_stay_p2(setup, session, frozen_clock):
     _, conversation = setup
     alert = incident_draft(
