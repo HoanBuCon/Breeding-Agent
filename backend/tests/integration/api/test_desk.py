@@ -332,3 +332,12 @@ def test_the_queue_refuses_a_sort_it_does_not_offer(api, world, rc, query):
     add_ticket(rc, world.alice)
 
     assert api.browser_of(world.dave).get(f"/desk/tickets?{query}").status_code == 422
+
+
+@pytest.mark.parametrize("path", ["/desk/tickets", "/tickets"])
+def test_a_page_is_never_larger_than_100_rows(api, world, rc, path):
+    add_ticket(rc, world.alice)
+    browser = api.browser_of(world.dave if path.startswith("/desk") else world.alice)
+
+    assert browser.get(f"{path}?limit=100").status_code == 200
+    assert browser.get(f"{path}?limit=101").status_code == 422

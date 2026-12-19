@@ -10,7 +10,8 @@ import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/component
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
 import { Select } from "@/components/ui/input";
 import { RowLink, SortableTableHead, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
-import { categoryText, GROUP_LABEL, groupLabel, formatDateTime, PRIORITIES, priorityLabel, STATUSES, statusLabel } from "@/lib/format";
+import { categoryLabel, categoryText, GROUP_LABEL, groupLabel, formatDateTime, PRIORITIES, priorityLabel, STATUSES, statusLabel, subcategoryLabel } from "@/lib/format";
+import { Tooltip } from "@/components/ui/tooltip";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { cleanSearchText } from "@/lib/search";
 import { useSort, type SortState } from "@/lib/sort";
@@ -200,12 +201,19 @@ function QueueTable({ items, busy, sort, onSort, now }: QueueTableProps) {
             <TableCell className="whitespace-nowrap tabular-nums">
               <RowLink to={`/desk/${ticket.number}`} fullText={ticket.subject}>{ticket.number}</RowLink>
             </TableCell>
-            <TableCell className="w-full min-w-48 max-w-0">
+            <TableCell className="w-full min-w-44 max-w-0">
               <TruncatedText text={ticket.subject} />
             </TableCell>
             <TableCell><StatusBadge status={ticket.status} /></TableCell>
             <TableCell><PriorityBadge priority={ticket.priority} /></TableCell>
-            <TableCell className="whitespace-nowrap">{categoryText(ticket.category, ticket.subcategory)}</TableCell>
+            <TableCell className="whitespace-nowrap">
+              <Tooltip content={categoryText(ticket.category, ticket.subcategory)}>
+                <span>
+                  <span className="sr-only">{categoryLabel(ticket.category)} /</span>{" "}
+                  {subcategoryLabel(ticket.subcategory)}
+                </span>
+              </Tooltip>
+            </TableCell>
             <TableCell className="whitespace-nowrap">{ticket.requester_name ?? "Chưa xác định"}</TableCell>
             <TableCell className="whitespace-nowrap">{ticket.assignee_name ?? "Chưa nhận"}</TableCell>
             <TableCell numeric className="whitespace-nowrap">

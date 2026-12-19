@@ -51,6 +51,25 @@ describe("the way back to the list", () => {
     expect(screen.getByRole("link", { name: "Về danh sách ticket" })).toHaveAttribute("href", "/tickets?status=resolved&sort=subject");
   });
 
+  it("keeps the filter when the list shows cards on a narrow screen", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    mockBackend({
+      "GET /api/auth/me": () => employee,
+      "GET /api/tickets": () => ticketPage([deskSummary()], 1),
+      "GET /api/tickets/INC-000123": () => myTicket(),
+    });
+    const user = userEvent.setup();
+    renderApp("/tickets?status=resolved&page=1");
+    await user.click(await screen.findByRole("link", { name: /INC-000123/ }));
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.getByRole("link", { name: "Về danh sách ticket" })).toHaveAttribute("href", "/tickets?status=resolved&page=1");
+  });
+
   it("keeps the tab of the approvals in the breadcrumb", async () => {
     mockBackend({
       "GET /api/auth/me": () => employee,
@@ -119,8 +138,13 @@ describe("the summary header of a ticket", () => {
     mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new" }) });
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
     await user.click(await screen.findByRole("button", { name: "Phân loại ticket" }));
-    expect(screen.getByRole("heading", { name: "Phân loại và xác nhận ưu tiên" })).toHaveFocus();
+    const heading = screen.getByRole("heading", { name: "Phân loại và xác nhận ưu tiên" });
+    expect(heading).toHaveFocus();
+    expect(scrolled.mock.contexts).toEqual([heading]);
+    expect(scrolled).toHaveBeenCalledWith({ block: "start" });
   });
 
   it("shows my ticket with its SLA and group, and never an assignee", async () => {

@@ -279,7 +279,7 @@ describe("the columns of the IT queue", () => {
     const [first, second] = screen.getAllByRole("row").slice(1);
     expect(within(first!).getByText("Nguyễn Thị Thu")).toBeInTheDocument();
     expect(within(first!).getByText("Chưa nhận")).toBeInTheDocument();
-    expect(within(first!).getByText("Mạng / VPN")).toBeInTheDocument();
+    expect(within(first!).getByRole("cell", { name: "Mạng / VPN" })).toBeInTheDocument();
     expect(within(second!).getByText("Chưa xác định")).toBeInTheDocument();
   });
 

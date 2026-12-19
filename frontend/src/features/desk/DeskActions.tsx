@@ -77,7 +77,7 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
             <p className="text-muted-foreground">Hiện tại: {ticket.assignee_name ?? "chưa có người nhận"}.</p>
             <InlineError error={claim.error} />
             <div>
-              <Button variant="secondary" loading={claim.isPending} onClick={() => claim.mutate()}>Nhận ticket này</Button>
+              <Button variant="outline" loading={claim.isPending} onClick={() => claim.mutate()}>Nhận ticket này</Button>
             </div>
           </section>
         )}
@@ -99,7 +99,7 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
             <Field label="Ghi chú phân loại" optional>
               {(control) => <Input {...control} value={triageNote} maxLength={NOTE_MAX_CHARS} onChange={(e) => setTriageNote(e.target.value)} />}
             </Field>
-            <div><Button type="submit" variant="secondary" loading={triage.isPending}>Xác nhận ưu tiên {priority}</Button></div>
+            <div><Button type="submit" variant="outline" loading={triage.isPending}>Xác nhận ưu tiên {priority}</Button></div>
           </form>
         )}
 
@@ -121,7 +121,7 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
                 <Field label="Ghi chú đổi trạng thái" optional>
                   {(control) => <Input {...control} value={statusNote} maxLength={NOTE_MAX_CHARS} onChange={(e) => setStatusNote(e.target.value)} />}
                 </Field>
-                <div><Button type="submit" variant="secondary" loading={changeStatus.isPending}>Cập nhật trạng thái</Button></div>
+                <div><Button type="submit" variant="outline" loading={changeStatus.isPending}>Cập nhật trạng thái</Button></div>
               </>
             )}
           </form>

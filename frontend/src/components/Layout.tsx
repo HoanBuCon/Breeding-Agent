@@ -19,6 +19,7 @@ import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { ME_KEY, useMe } from "@/features/auth/session";
 import { breadcrumbFor } from "@/lib/breadcrumb";
 import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { cn } from "@/lib/utils";
 
 const SIDEBAR_STORAGE_KEY = "sidebar-collapsed";
 const IT_PORTAL_PREFIX = "/desk";
@@ -78,7 +79,7 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" aria-label={`Tài khoản ${me.full_name}`}>
-          <span className="max-w-40 truncate">{me.full_name}</span>
+          <span className="max-w-24 truncate sm:max-w-40">{me.full_name}</span>
           <ChevronDown className="size-4" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -147,7 +148,8 @@ export function Layout() {
               </Button>
             </Tooltip>
           )}
-          <span className="font-semibold">IT Helpdesk</span>
+          {/* IT has the search box in the header, which needs this room on a phone. */}
+          <span className={cn("font-semibold", me.data?.is_it_staff && "max-sm:sr-only")}>IT Helpdesk</span>
           {me.data?.is_it_staff ? <HeaderSearch /> : null}
           <div className="ml-auto flex items-center gap-1">
             <ThemeToggle />

@@ -20,7 +20,12 @@ function PrimaryAction({ action, pending, onClaim, onStart }: { action: NextActi
   const run = () => {
     if (action.kind === "claim") onClaim();
     else if (action.kind === "start") onStart();
-    else document.getElementById(action.target)?.focus();
+    else {
+      const heading = document.getElementById(action.target);
+      // Focus alone scrolls just far enough to show the heading, which leaves its form below the fold.
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: "start" });
+    }
   };
   return (
     <Button loading={pending} onClick={run}>
