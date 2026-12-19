@@ -91,8 +91,15 @@ const NOTE_FIELDS: readonly { key: string; kind: string }[] = [
   { key: "public_note", kind: "Ghi chú gửi người yêu cầu" },
   { key: "text", kind: "Nội dung" },
   { key: "reason", kind: "Lý do" },
+  { key: "rejection_reason", kind: "Lý do từ chối" },
   { key: "summary", kind: "Tóm tắt" },
 ];
+
+/** The server records both the requester and the approver as `employee`; only an approver decides a request or rejects its ticket. */
+function actorOf({ event_type, actor_type, payload }: Pick<TicketEvent, "event_type" | "actor_type" | "payload">): string {
+  const byApprover = event_type === "approval_decided" || (event_type === "status_changed" && text(payload, "to") === "rejected");
+  return actor_type === "employee" && byApprover ? "Người duyệt" : (ACTOR_LABEL[actor_type] ?? "Hệ thống");
+}
 
 /** Plain Vietnamese for one event. Payload keys and values are never shown as they are: only the fields named here are read. */
 export function describeEvent(event: Pick<TicketEvent, "event_type" | "actor_type" | "payload">): TimelineEntry {
@@ -102,7 +109,7 @@ export function describeEvent(event: Pick<TicketEvent, "event_type" | "actor_typ
     return value ? [{ kind, text: value }] : [];
   });
   return {
-    actor: ACTOR_LABEL[event.actor_type] ?? "Hệ thống",
+    actor: actorOf(event),
     sentence: sentenceOf(event.event_type, payload),
     notes,
     internal: event.event_type === "comment" || text(payload, "note") !== undefined,

@@ -90,7 +90,7 @@ export function EventList({ events }: { events: readonly TicketEvent[] }) {
               {entry.internal && <Badge>Nội bộ</Badge>}
             </div>
             {entry.notes.map((note) => (
-              <p key={note.kind} className="rounded-md bg-muted px-3 py-2 whitespace-pre-wrap sm:ml-39">
+              <p key={note.kind} className="rounded-md bg-muted px-3 py-2 whitespace-pre-wrap break-words sm:ml-39">
                 <span className="font-medium">{note.kind}: </span>
                 {note.text}
               </p>

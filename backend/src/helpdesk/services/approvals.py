@@ -330,10 +330,13 @@ def _announce_outcome(
     ticket: Ticket,
     outcome: str,
     reason: str | None = None,
+    rejection_reason: str | None = None,
 ) -> None:
     payload: dict[str, Any] = {"approval_number": approval.number, "outcome": outcome}
     if reason is not None:
         payload["reason"] = reason
+    if rejection_reason is not None:
+        payload["rejection_reason"] = rejection_reason
     tickets.add_event(session, ctx, ticket, TicketEventType.APPROVAL_DECIDED, clock.now(), payload)
     if ticket.conversation_id is None:
         return
@@ -412,7 +415,9 @@ def decide(
         announce=False,
     )
     action_for(approval).on_closed(session, approval, ApprovalStatus.REJECTED, clock)
-    _announce_outcome(session, ctx, clock, approval, ticket, "rejected")
+    _announce_outcome(
+        session, ctx, clock, approval, ticket, "rejected", rejection_reason=cleaned_note
+    )
     return ServiceResult(decision, _decision_data(approval, ticket))
 
 

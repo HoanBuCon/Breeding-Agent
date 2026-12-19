@@ -193,7 +193,7 @@ describe("approval decision: what the server answers and who may decide", () => 
     expect(alert).toHaveTextContent("Cần ghi lý do khi từ chối yêu cầu.");
     expect(alert).toHaveAttribute("id", "decision-note-error");
     expect(note).toHaveAttribute("aria-invalid", "true");
-    expect(note).toHaveAttribute("aria-describedby", "decision-note-error");
+    expect(note).toHaveAttribute("aria-describedby", "decision-note-help decision-note-error");
     expect(note).toHaveValue("x");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
   });

@@ -174,14 +174,14 @@ describe("rejecting an approval", () => {
     return await screen.findByRole("dialog");
   };
 
-  it("asks first, repeats the reason, and does not promise the requester will read it", async () => {
+  it("asks first, repeats the reason, and says the requester will read it", async () => {
     const backend = approvalBackend();
     const user = userEvent.setup();
     renderApp("/approvals/APR-000045");
     const dialog = await openDialog(user, "Không đủ thẩm quyền");
     expect(dialog).toHaveTextContent("Không đủ thẩm quyền");
     expect(dialog).toHaveTextContent(/không thể hoàn tác/);
-    expect(dialog.textContent).not.toMatch(/người (yêu cầu|xin) (sẽ )?(nhận|đọc|thấy)/i);
+    expect(dialog).toHaveTextContent(/Người yêu cầu sẽ đọc được lý do/);
     expect(posts(backend, "/decision")).toHaveLength(0);
     await user.click(within(dialog).getByRole("button", { name: "Từ chối yêu cầu" }));
     await waitFor(() => expect(posts(backend, "/decision")).toHaveLength(1));
@@ -201,13 +201,29 @@ describe("rejecting an approval", () => {
     expect(posts(backend, "/decision")).toHaveLength(0);
   });
 
+  it("tells the approver before typing who reads the reason, and keeps that help with the error", async () => {
+    approvalBackend();
+    const user = userEvent.setup();
+    renderApp("/approvals/APR-000045");
+    const field = await screen.findByLabelText(/Ghi chú quyết định/);
+    expect(field).toHaveAccessibleDescription(/Người yêu cầu sẽ đọc được lý do từ chối\. Ghi chú khi phê duyệt không được gửi cho người yêu cầu\./);
+    await user.click(screen.getByRole("button", { name: "Từ chối yêu cầu" }));
+    expect(field).toHaveAccessibleDescription(/Người yêu cầu sẽ đọc được lý do từ chối.*Hãy nhập lý do từ chối\./);
+  });
+
+  it("limits the note to what the server accepts", async () => {
+    approvalBackend();
+    renderApp("/approvals/APR-000045");
+    expect(await screen.findByLabelText(/Ghi chú quyết định/)).toHaveAttribute("maxlength", "500");
+  });
+
   it("does not open without a reason", async () => {
     const user = userEvent.setup();
     approvalBackend();
     renderApp("/approvals/APR-000045");
     await user.click(await screen.findByRole("button", { name: "Từ chối yêu cầu" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByLabelText(/Ghi chú quyết định/)).toHaveAccessibleDescription("Hãy nhập lý do từ chối.");
+    expect(screen.getByLabelText(/Ghi chú quyết định/)).toHaveAccessibleDescription(/Hãy nhập lý do từ chối\./);
   });
 
   it("sends once however often the confirmation is pressed, and Escape does not close it meanwhile", async () => {
@@ -240,7 +256,7 @@ describe("rejecting an approval", () => {
     const dialog = await openDialog(user, "x");
     await user.click(within(dialog).getByRole("button", { name: "Từ chối yêu cầu" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByLabelText(/Ghi chú quyết định/)).toHaveAccessibleDescription("Cần ghi lý do khi từ chối yêu cầu.");
+    expect(screen.getByLabelText(/Ghi chú quyết định/)).toHaveAccessibleDescription(/Cần ghi lý do khi từ chối yêu cầu\./);
   });
 
   it("approves at once, with no confirmation", async () => {

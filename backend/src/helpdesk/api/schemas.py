@@ -362,6 +362,11 @@ class ApprovalDecidedEvent(BaseModel):
     outcome: Literal["executed", "rejected", "execution_failed"]
     ticket_number: str
     reason: str | None = None
+    rejection_reason: str | None = Field(
+        default=None,
+        description="Reason the approver wrote, present when ``outcome`` is rejected; shown to "
+        "the requester and never given to the agent",
+    )
     note: str | None = Field(default=None, description="Present when ``outcome`` is executed")
     resource_code: str | None = Field(default=None, description="grant_access only")
     resource_name: str | None = Field(default=None, description="grant_access only")

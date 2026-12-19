@@ -198,6 +198,18 @@ describe("the timeline of a ticket", () => {
   });
 });
 
+describe("a rejected request on the requester's ticket", () => {
+  it("shows the reason whole, and breaks a word longer than the line", async () => {
+    const reason = `Xem quy định tại https://intranet.example/${"a".repeat(200)}`;
+    const decided = { event_type: "approval_decided" as const, actor_type: "employee" as const, created_at: "2026-12-16T08:00:00Z", payload: { approval_number: "APR-000046", outcome: "rejected", rejection_reason: reason } };
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets/INC-000123": () => myTicket({ status: "rejected", events: [decided] }) });
+    renderApp("/tickets/INC-000123");
+    const note = (await screen.findByText("Lý do từ chối:")).closest("p");
+    expect(note).toHaveTextContent(reason);
+    expect(note).toHaveClass("break-words", "whitespace-pre-wrap");
+  });
+});
+
 describe("reopening my ticket", () => {
   const resolved = (until: string | null) => myTicket({ status: "resolved", reopen_until: until });
   const backendWith = (ticket: () => unknown) =>

@@ -14,6 +14,14 @@ describe("describeEvent", () => {
     expect(event("created", {}, actor).actor).toBe(label);
   });
 
+  it("names the approver, not the requester, for a decision", () => {
+    expect(event("approval_decided", { outcome: "rejected" }, "employee").actor).toBe("Người duyệt");
+    expect(event("status_changed", { from: "pending_approval", to: "rejected" }, "employee").actor).toBe("Người duyệt");
+    expect(event("status_changed", { from: "pending_approval", to: "cancelled" }, "employee").actor).toBe("Người yêu cầu");
+    expect(event("approval_decided", { outcome: "executed" }, "system").actor).toBe("Hệ thống");
+    expect(event("approval_decided", { outcome: "rejected" }, "staff").actor).toBe("IT");
+  });
+
   it("writes a status change with the Vietnamese status names", () => {
     expect(event("status_changed", { from: "new", to: "in_progress" }).sentence).toBe("Đổi trạng thái từ Mới sang Đang xử lý.");
   });
@@ -58,6 +66,12 @@ describe("describeEvent", () => {
     expect(entry.sentence).toBe("Thêm ghi chú nội bộ.");
     expect(entry.notes).toEqual([{ kind: "Nội dung", text: "Đã gọi điện xác minh" }]);
     expect(entry.internal).toBe(true);
+  });
+
+  it("shows the rejection reason as a note of the requester's own history, not as internal", () => {
+    const entry = event("approval_decided", { approval_number: "APR-000046", outcome: "rejected", rejection_reason: "Không đúng phòng ban" });
+    expect(entry.notes).toEqual([{ kind: "Lý do từ chối", text: "Không đúng phòng ban" }]);
+    expect(entry.internal).toBe(false);
   });
 
   it("does not mark an entry that carries nothing internal", () => {

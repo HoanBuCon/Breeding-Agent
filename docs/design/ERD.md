@@ -216,7 +216,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | ticket_id | FK | |
 | actor_type | TEXT | `agent` \| `employee` \| `staff` \| `system` |
 | actor_id | FK NULL | |
-| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được), `assigned`, `escalated`, `priority_changed`, `comment`, `approval_requested`, `approval_decided`, `sla_paused`, `sla_resumed`, `sla_breached`, `linked`, `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`) |
+| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được), `assigned`, `escalated`, `priority_changed`, `comment`, `approval_requested`, `approval_decided` (payload `approval_number`, `outcome`, `rejection_reason` khi bị từ chối: người yêu cầu đọc được), `sla_paused`, `sla_resumed`, `sla_breached`, `linked`, `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`) |
 | payload | JSON | |
 | created_at | DATETIME | |
 
@@ -321,7 +321,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 |---|---|---|
 | conversation_id | FK | |
 | kind | TEXT | `approval_decided` \| `ticket_status_changed` |
-| payload | JSON | Số ticket/phê duyệt, kết quả — do server sinh |
+| payload | JSON | Số ticket/phê duyệt, kết quả — do server sinh; riêng `rejection_reason` là lời của người duyệt, chỉ cho giao diện, `prepare` loại trước khi đưa cho agent |
 | created_at | DATETIME | Ghi **cùng transaction** với thay đổi nghiệp vụ |
 | delivered_at | DATETIME NULL | Node `prepare` đặt khi đã chèn vào lượt kế tiếp |
 

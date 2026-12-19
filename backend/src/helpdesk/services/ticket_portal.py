@@ -112,7 +112,7 @@ _REQUESTER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
     TicketEventType.CREATED.value: ("status", "priority"),
     TicketEventType.STATUS_CHANGED.value: ("from", "to", "public_note"),
     TicketEventType.APPROVAL_REQUESTED.value: ("approval_number",),
-    TicketEventType.APPROVAL_DECIDED.value: ("approval_number", "outcome"),
+    TicketEventType.APPROVAL_DECIDED.value: ("approval_number", "outcome", "rejection_reason"),
     TicketEventType.REOPENED.value: ("reason",),
 }
 
