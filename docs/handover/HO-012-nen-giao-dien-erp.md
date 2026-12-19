@@ -87,9 +87,9 @@ Những mục của UI_DESIGN chưa đạt:
 - §3.2 cột "chart-*": chưa khai báo.
 - §6: ô tìm kiếm ticket nằm trong thanh lọc của trang cổng IT (backend đã có `q`), chưa đặt ở header; nút quay lại **giữ bộ lọc** trước đó chưa có (breadcrumb dẫn về danh sách không kèm tham số); hai cột danh sách-chi tiết ở ≥ 1366 px chưa làm; chi tiết ticket chưa có "header tóm tắt" dính đủ mọi trường (mã, SLA, người xử lý, hành động chính) và dòng thời gian vẫn là danh sách thô.
 - §7.2: chưa có sắp xếp ba trạng thái và `aria-sort`; chip bộ lọc đang áp dụng; chọn số dòng/trang (đang cố định 25); chọn nhiều hàng; menu "⋯" theo hàng; cột Danh mục, Người yêu cầu và "SLA còn lại" (đang hiện hạn xử lý, không đếm ngược); mặc định lọc "chưa đóng" và sắp theo SLA. Chữ ô 13 px đã có qua density.
-- §7.3: kiểm tra khi rời trường và lỗi ngay dưới trường (`aria-invalid`, `aria-describedby`), đánh dấu "(tùy chọn)" thống nhất, hộp thoại xác nhận cho từ chối phê duyệt (lý do bắt buộc đã có ở giao diện và máy chủ, chưa có hộp thoại), cảnh báo rời trang: chưa làm (các form giữ cấu trúc cũ).
-- §7.5: toast, banner hệ thống, vùng `aria-live` riêng: chưa có.
-- §7.7: tự cuộn có điều kiện (≤ 80 px) và nút "Tin mới", nhãn bước lấy từ SSE đã có nhưng còn chữ mặc định "Trợ lý đang xử lý...", nút "Dừng", thông điệp riêng từng loại lỗi chat, giữ chiều cao bong bóng khi stream: chưa làm. Đã có `role="log"` và `aria-live`.
+- §7.3: đã làm ở HO-015 cho đăng nhập, đổi mật khẩu và hộp thoại từ chối phê duyệt (blur, lỗi dưới trường, `aria-invalid`/`aria-describedby`, focus vào trường lỗi đầu). Chưa làm: form ở cổng IT (ghi chú, ưu tiên, trạng thái) chưa chuyển sang `FormField`; cảnh báo rời trang có dữ liệu chưa lưu.
+- §7.5: toast, vùng `aria-live` và banner hệ thống (mất kết nối cập nhật, chế độ demo): đã làm ở HO-015. Chưa làm: toast "Hoàn tác" (chưa có hành động hoàn tác nào).
+- §7.7: tự cuộn có điều kiện (80 px) và nút "Tin mới", nhãn bước, nút "Dừng chờ", lỗi theo loại, giữ chiều cao tối thiểu và `memo` cho bong bóng: đã làm ở HO-015. Đã chạy trên trình duyệt (HO-015 mục 4).
 - §8: dropdown và tooltip dùng hoạt ảnh mặc định của Radix (chỉ khi có lớp CSS; hiện chưa khai báo nên không có chuyển động); `prefers-reduced-motion` đã tắt chuyển động chung.
 - §9: vùng bấm 24x24 px ở mọi nơi chưa kiểm hết (liên kết văn bản trong bảng có thể thấp hơn).
 - §10 mục 10 (thẻ lồng thẻ) và các mục "kiểm khi review" không tự động.

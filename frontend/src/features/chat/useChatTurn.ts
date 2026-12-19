@@ -101,7 +101,9 @@ export function useChatTurn({ publicId, messages, loadMessages, refreshMessages,
 
   const answered = detached !== null && attemptAnswered(messages, detached.attempt.baseline);
   const activeDetached = detached !== null && !answered ? detached : null;
-  const optimistic = pending ?? (activeDetached && !serverHasAttempt(messages, activeDetached.attempt.baseline) ? activeDetached.attempt : null);
+  // The stream can bring the stored message before the request answers: never show it twice.
+  const unstored = pending ?? activeDetached?.attempt ?? null;
+  const optimistic = unstored && !serverHasAttempt(messages, unstored.baseline) ? unstored : null;
 
   return {
     sending: pending !== null,

@@ -7,8 +7,8 @@ describe("newPasswordProblem", () => {
     expect(newPasswordProblem("a".repeat(MAX_PASSWORD_LENGTH), "old")).toBeNull();
   });
   it("refuses one character short or over", () => {
-    expect(newPasswordProblem("a".repeat(MIN_PASSWORD_LENGTH - 1), "old")).toMatch(/từ 10 đến 128/);
-    expect(newPasswordProblem("a".repeat(MAX_PASSWORD_LENGTH + 1), "old")).toMatch(/từ 10 đến 128/);
+    expect(newPasswordProblem("a".repeat(MIN_PASSWORD_LENGTH - 1), "old")).toMatch(/từ 12 đến 128/);
+    expect(newPasswordProblem("a".repeat(MAX_PASSWORD_LENGTH + 1), "old")).toMatch(/từ 12 đến 128/);
   });
   it("asks for a value before judging it", () => expect(newPasswordProblem("", "old")).toBe("Hãy nhập mật khẩu mới."));
   it("refuses the current password again", () => {

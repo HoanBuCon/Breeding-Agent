@@ -1,5 +1,5 @@
 /** Same limits as the server (services/auth.py), so most refusals show before a request. */
-export const MIN_PASSWORD_LENGTH = 10;
+export const MIN_PASSWORD_LENGTH = 12;
 export const MAX_PASSWORD_LENGTH = 128;
 
 export const WRONG_CURRENT_PASSWORD_CODE = "wrong_current_password";

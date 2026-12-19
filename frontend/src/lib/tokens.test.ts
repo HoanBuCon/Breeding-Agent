@@ -80,10 +80,10 @@ describe("theme token sets", () => {
 });
 
 describe("height of a list page", () => {
-  it("leaves room for the header and breadcrumb, and for the bottom bar where there is one", () => {
-    expect(css).toMatch(/:root\s*\{[^}]*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--breadcrumb-height\)\);/);
+  it("leaves room for the header, the banner and the breadcrumb, and for the bottom bar where there is one", () => {
+    expect(css).toMatch(/:root\s*\{[^}]*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--banner-height\) - var\(--breadcrumb-height\)\);/);
     expect(css).toMatch(
-      /\[data-bottom-nav\]\s*\{\s*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--breadcrumb-height\) - var\(--bottom-nav-height\)\);/,
+      /\[data-bottom-nav\]\s*\{\s*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--banner-height\) - var\(--breadcrumb-height\) - var\(--bottom-nav-height\)\);/,
     );
   });
 });

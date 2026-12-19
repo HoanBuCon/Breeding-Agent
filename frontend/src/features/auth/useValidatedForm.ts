@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FocusEvent } from "react";
 
 type Rules<V> = { [K in keyof V & string]?: (values: V) => string | null };
 
@@ -13,6 +13,16 @@ export function useValidatedForm<V>(rules: Rules<V>) {
     setErrors((current) => ({ ...current, [field]: message ?? undefined }));
 
   const check = (field: keyof V & string, values: V) => setError(field, rules[field]?.(values) ?? null);
+
+  /**
+   * The check on leaving a field. It skips a move to a link or button: the new message would push
+   * the target away between mouse down and mouse up and the click would be lost. Submitting
+   * checks every field anyway.
+   */
+  const checkOnBlur = (event: FocusEvent, field: keyof V & string, values: V) => {
+    if (event.relatedTarget?.closest("a, button")) return;
+    check(field, values);
+  };
 
   /** While typing, a shown message goes away as soon as the value is fine; none appears early. */
   const recheck = (field: keyof V & string, values: V) => {
@@ -34,7 +44,7 @@ export function useValidatedForm<V>(rules: Rules<V>) {
     return first === null;
   };
 
-  return { errors, setError, check, recheck, validateAll };
+  return { errors, checkOnBlur, recheck, validateAll };
 }
 
 export function focusField(form: HTMLFormElement, field: string) {

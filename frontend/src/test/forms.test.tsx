@@ -24,6 +24,20 @@ describe("login form", () => {
     expect(screen.getByLabelText("Mật khẩu")).not.toHaveAttribute("aria-invalid", "true");
   });
 
+  it.each([
+    ["link", "Chat với IT"],
+    ["button", "Đăng nhập"],
+  ])("does not push a %s away under a click on it", async (role, name) => {
+    loginBackend();
+    const user = userEvent.setup();
+    renderApp("/login");
+    const username = await screen.findByLabelText("Tên đăng nhập");
+    await user.click(username);
+    await user.pointer({ keys: "[MouseLeft>]", target: screen.getByRole(role, { name }) });
+    expect(username).not.toHaveFocus();
+    expect(username).not.toHaveAttribute("aria-invalid", "true");
+  });
+
   it("does not call the server with empty fields and focuses the first invalid one", async () => {
     const backend = loginBackend();
     const user = userEvent.setup();
@@ -93,7 +107,7 @@ describe("change password form", () => {
     renderApp("/change-password");
     await fill(user, "matkhaucu1", "ngan", "ngan");
     await user.click(screen.getByRole("button", { name: "Đổi mật khẩu" }));
-    expect(screen.getByLabelText("Mật khẩu mới")).toHaveAccessibleDescription("Mật khẩu mới cần từ 10 đến 128 ký tự.");
+    expect(screen.getByLabelText("Mật khẩu mới")).toHaveAccessibleDescription("Mật khẩu mới cần từ 12 đến 128 ký tự.");
     expect(screen.getByLabelText("Mật khẩu mới")).toHaveFocus();
     expect(posts(backend, "/auth/change-password")).toHaveLength(0);
   });

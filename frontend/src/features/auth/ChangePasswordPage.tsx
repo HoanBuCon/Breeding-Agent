@@ -101,7 +101,7 @@ export function ChangePasswordPage() {
                   type="password"
                   value={current}
                   onChange={(e) => edit("current", e.target.value, setCurrent)}
-                  onBlur={() => form.check("current", values)}
+                  onBlur={(e) => form.checkOnBlur(e, "current", values)}
                   autoComplete="current-password"
                   maxLength={200}
                 />
@@ -115,7 +115,7 @@ export function ChangePasswordPage() {
                   type="password"
                   value={next}
                   onChange={(e) => edit("next", e.target.value, setNext)}
-                  onBlur={() => form.check("next", values)}
+                  onBlur={(e) => form.checkOnBlur(e, "next", values)}
                   autoComplete="new-password"
                   maxLength={200}
                 />
@@ -129,7 +129,7 @@ export function ChangePasswordPage() {
                   type="password"
                   value={confirm}
                   onChange={(e) => edit("confirm", e.target.value, setConfirm)}
-                  onBlur={() => form.check("confirm", values)}
+                  onBlur={(e) => form.checkOnBlur(e, "confirm", values)}
                   autoComplete="new-password"
                   maxLength={200}
                 />

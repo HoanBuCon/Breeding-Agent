@@ -267,8 +267,8 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
         {closed ? (
           <p className="text-muted-foreground">Hội thoại này đã kết thúc.</p>
         ) : (
-          <form onSubmit={submit} noValidate className="flex items-end gap-2">
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2 md:flex-nowrap">
+            <div className="flex min-w-0 flex-1 basis-full flex-col gap-1 md:basis-0">
               <Textarea
                 ref={composerRef}
                 aria-label="Tin nhắn"

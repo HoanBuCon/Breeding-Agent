@@ -72,7 +72,7 @@ function LoginForm({ target }: { target: string }) {
   return (
     <div
       className={cn(
-        "mx-auto grid items-start gap-6 p-4",
+        "mx-auto grid grid-cols-1 items-start gap-6 p-4",
         demo.isSuccess ? "max-w-5xl lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]" : "max-w-md",
       )}
     >
@@ -93,7 +93,7 @@ function LoginForm({ target }: { target: string }) {
                     setUsername(e.target.value);
                     form.recheck("username", { ...values, username: e.target.value });
                   }}
-                  onBlur={() => form.check("username", values)}
+                  onBlur={(e) => form.checkOnBlur(e, "username", values)}
                   autoComplete="username"
                   maxLength={100}
                   autoFocus
@@ -111,7 +111,7 @@ function LoginForm({ target }: { target: string }) {
                     setPassword(e.target.value);
                     form.recheck("password", { ...values, password: e.target.value });
                   }}
-                  onBlur={() => form.check("password", values)}
+                  onBlur={(e) => form.checkOnBlur(e, "password", values)}
                   autoComplete="current-password"
                   maxLength={200}
                 />
@@ -143,7 +143,7 @@ function LoginForm({ target }: { target: string }) {
                 return (
                   <li
                     key={account.employee_code}
-                    className="flex items-start justify-between gap-3 rounded-md border border-border p-3"
+                    className="flex flex-col items-start justify-between gap-3 rounded-md border border-border p-3 sm:flex-row"
                   >
                     <div className="flex min-w-0 flex-col gap-1">
                       <p className="font-semibold">

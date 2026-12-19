@@ -6,7 +6,9 @@
   --header-height: 3rem;
   --bottom-nav-height: 3.5rem;
   --breadcrumb-height: 2.5rem;
-  --page-height: calc(100dvh - var(--header-height) - var(--breadcrumb-height));
+  /* Set by SystemBanner while a banner is shown. */
+  --banner-height: 0px;
+  --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--breadcrumb-height));
   --control-height: 2.5rem;
   --row-height: 3rem;
   --cell-font-size: 0.875rem;
@@ -82,7 +84,7 @@
 }
 
 [data-bottom-nav] {
-  --page-height: calc(100dvh - var(--header-height) - var(--breadcrumb-height) - var(--bottom-nav-height));
+  --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--breadcrumb-height) - var(--bottom-nav-height));
 }
 
 [data-density="compact"] {

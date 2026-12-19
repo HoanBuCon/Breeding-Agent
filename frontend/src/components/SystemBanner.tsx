@@ -34,6 +34,23 @@ export function pickBanner({ streamLost, demoMode }: { streamLost: boolean; demo
   return demoMode ? "demo" : null;
 }
 
+const BANNER_HEIGHT_VAR = "--banner-height";
+
+/** Publishes the height of the banner, which wraps on narrow screens, so that the pages that fill
+ * the window leave room for it. */
+function publishHeight(element: HTMLElement | null) {
+  if (!element) return;
+  const root = document.documentElement;
+  const apply = () => root.style.setProperty(BANNER_HEIGHT_VAR, `${element.offsetHeight}px`);
+  const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
+  observer?.observe(element);
+  apply();
+  return () => {
+    observer?.disconnect();
+    root.style.removeProperty(BANNER_HEIGHT_VAR);
+  };
+}
+
 /** Route layout between the shell and the pages: puts the banner at the top of the content area. */
 export function BannerLayout() {
   const [reload, setReload] = useState<{ run: () => void } | null>(null);
@@ -47,7 +64,7 @@ export function BannerLayout() {
   return (
     <BannerContext.Provider value={bannerApi}>
       {kind === "stream_lost" && (
-        <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-border-strong bg-warning-subtle px-4 py-2 text-warning">
+        <div ref={publishHeight} role="alert" className="flex flex-wrap items-center gap-3 border-b border-border-strong bg-warning-subtle px-4 py-2 text-warning">
           <span className="flex-1">Mất kết nối cập nhật trực tiếp. Câu trả lời mới có thể không tự hiện.</span>
           <Button size="sm" variant="outline" onClick={() => reload?.run()}>
             Tải lại tin nhắn
@@ -55,7 +72,7 @@ export function BannerLayout() {
         </div>
       )}
       {kind === "demo" && (
-        <div role="status" className="border-b border-border-strong bg-info-subtle px-4 py-2 text-info">
+        <div ref={publishHeight} role="status" className="border-b border-border-strong bg-info-subtle px-4 py-2 text-info">
           Chế độ demo: dữ liệu và tài khoản đều là giả để thử nghiệm.
         </div>
       )}

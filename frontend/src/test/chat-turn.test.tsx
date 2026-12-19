@@ -151,6 +151,27 @@ describe("stopping the wait", () => {
   });
 });
 
+describe("a message on its way", () => {
+  it("shows once when the stream reloads the messages before the request answers", async () => {
+    const stream = controlledStream();
+    let stored = false;
+    const backend = chatBackend({
+      "GET /api/conversations/c1/events": () => stream.response(),
+      "GET /api/conversations/c1/messages": () =>
+        stored ? [userMessage(1, "mở khóa giúp tôi"), assistantMessage(2, "Đã mở khóa.")] : [],
+    });
+    hangSends(backend.fetchMock);
+    const user = userEvent.setup();
+    renderApp("/chat/c1");
+    await typeAndSend(user, "mở khóa giúp tôi");
+    await screen.findByRole("button", { name: "Dừng chờ" });
+    stored = true;
+    stream.send('event: reply\ndata: {"type":"reply","reply":"Đã mở khóa.","ui_action":null}\n\n');
+    expect(await screen.findByText("Đã mở khóa.")).toBeInTheDocument();
+    expect(screen.getAllByText("mở khóa giúp tôi")).toHaveLength(1);
+  });
+});
+
 describe("waiting label", () => {
   it("is specific before the first step arrives, then follows the stream", async () => {
     const stream = controlledStream();
