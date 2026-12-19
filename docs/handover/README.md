@@ -22,4 +22,5 @@ Quy ước:
 | [HO-011](HO-011-tu-dong-dong-va-mo-lai-ticket.md) | Tự đóng ticket sau 3 ngày làm việc, tự giải quyết khi chờ người dùng quá 5 ngày, mở lại ticket | 2026-12-17 | M3 | Xong, đã review |
 | [HO-012](HO-012-nen-giao-dien-erp.md) | Nền giao diện chuẩn ERP: token sáng/tối, Inter, khung ứng dụng, badge, khối trạng thái, script kiểm luật, test tương phản, axe | 2026-12-18 | M3 | Xong một phần (bước 1-2 của UI_DESIGN §11; danh sách chưa đạt ở mục 5) |
 | [HO-013](HO-013-api-cho-giao-dien.md) | API cho giao diện: trích dẫn có cấu trúc, enum, SSE trong OpenAPI, lịch sử phê duyệt, tìm kiếm và phân trang | 2026-12-18 | M3 | Xong, chưa review |
+| [HO-015](HO-015-chat-form-thong-bao.md) | Chat (dừng chờ, tự cuộn, lỗi theo loại), form có kiểm lỗi, hộp thoại xác nhận, toast, banner hệ thống | 2026-12-19 | M3 | Xong một phần, đã review và chạy trên trình duyệt |
 | [HO-016](HO-016-makefile-dong-bo-env.md) | Makefile khởi động nhanh và đồng bộ `.env` an toàn | 2026-12-19 | Bổ sung | Xong, đã review |

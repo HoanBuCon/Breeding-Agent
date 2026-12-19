@@ -161,7 +161,7 @@ describe("chat", () => {
     renderApp("/chat/c1");
     const input = await screen.findByLabelText("Tin nhắn");
     await user.type(input, "xin chào{Enter}");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/thử lại sau ít giây/);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/vẫn đang xử lý tin nhắn trước/);
     expect(screen.getByLabelText("Tin nhắn")).toHaveValue("xin chào");
   });
 
