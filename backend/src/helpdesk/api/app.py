@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 
-from helpdesk.agent.bootstrap import open_configured_runtime
+from helpdesk.agent.bootstrap import build_configured_run_context, open_configured_runtime
 from helpdesk.agent.housekeeping import run_ticket_lifecycle
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.deps import AppCore, Core
@@ -22,7 +22,6 @@ from helpdesk.api.openapi import install_stream_schema
 from helpdesk.api.routers import approvals, auth, conversations, desk, events, phone, tickets
 from helpdesk.api.schemas import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
-from helpdesk.core.run_context import build_run_context
 from helpdesk.policy.engine import PolicyEngine
 
 logger = logging.getLogger(__name__)
@@ -48,7 +47,7 @@ def _run_ticket_lifecycle_at_startup(core: AppCore) -> None:
 def _production_core_lifespan(api: ApiSettings):
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        rc = build_run_context()
+        rc = build_configured_run_context()
         async with AsyncExitStack() as stack:
             stack.callback(rc.close)
             runtime = stack.enter_context(open_configured_runtime(rc))

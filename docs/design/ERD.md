@@ -267,7 +267,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | ord | INT | Mã trích dẫn = `documents.code#ord` |
 | heading_path | TEXT | Ví dụ `Đổi mật khẩu > Chu kỳ` |
 | text | TEXT | Bản gốc để hiển thị |
-| text_norm | TEXT | `heading_path` + `text` đã chuẩn hóa (chữ thường, bỏ dấu, `đ→d`) — nguồn tính tần suất từ cho BM25; BM25 tính trên tập đoạn ứng viên **lấy dưới RLS** của từng truy vấn (ADR-017) |
+| text_norm | TEXT | tên tài liệu + `heading_path` + `text` đã chuẩn hóa (chữ thường, bỏ dấu, `đ→d`) — nguồn tính tần suất từ cho BM25; BM25 tính trên tập đoạn ứng viên **lấy dưới RLS** của từng truy vấn (ADR-017) |
 | embedding | `vector` NULL (pgvector) | Đã chuẩn hóa L2; số chiều theo model (768 với `multilingual-e5-base`); NULL nếu chưa bật FR-DOC-05 |
 | embedding_model | TEXT NULL | Tên + phiên bản model; truy vấn chỉ so với vector cùng model |
 

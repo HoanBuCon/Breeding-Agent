@@ -15,7 +15,9 @@ then ``search``. Definitions:
   it would show up here.
 - Latency: median wall time of one question (ACL lookup plus search), in milliseconds.
 
-Modes the system cannot run yet are reported as skipped, never approximated.
+A mode that cannot really run (a model is missing, or some chunk a persona may read has no
+vector) is reported as skipped with the reason, never as a bm25 number under another name. The
+models are warmed up before any question is timed, so the latency excludes loading.
 """
 
 import json
@@ -31,12 +33,19 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
+from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.models.documents import Document
 from helpdesk.models.org import Department, Employee
 from helpdesk.policy.context import ActionContext
 from helpdesk.seed.spec import load_fixtures
 from helpdesk.services.knowledge.acl import allowed_document_ids
-from helpdesk.services.knowledge.search import RetrievalMode, SearchHit, search
+from helpdesk.services.knowledge.onnx_models import load_retrieval_models
+from helpdesk.services.knowledge.search import (
+    RetrievalMode,
+    SearchHit,
+    missing_models,
+    search,
+)
 from helpdesk_eval.docqa_dataset import (
     GoldPassage,
     Label,
@@ -53,7 +62,7 @@ DEFAULT_DATASET_DIR = Path(__file__).resolve().parents[3] / "eval" / "datasets" 
 RECALL_CUTOFF = 5
 RANKING_DEPTH = 10
 MILLISECONDS = 1000
-SUPPORTED_MODES: frozenset[str] = frozenset({"bm25"})
+WARM_UP_TEXT = "khởi động"
 
 
 class _Frozen(BaseModel):
@@ -78,6 +87,8 @@ class RetrievalReport(_Frozen):
     # Hash of the split file (test_lock.hash_file); None when not computed
     dataset_sha256: str | None = None
     skipped_reason: str | None = None
+    embedder: str | None = None
+    reranker: str | None = None
     questions: int = 0
     answerable_questions: int = 0
     recall_at_5: float | None = None
@@ -123,14 +134,24 @@ def grade_question(
     )
 
 
+class ModeNotRun(Exception):
+    """A question ran in another mode than the one under evaluation."""
+
+
 def summarize(
-    split: Split, mode: RetrievalMode, outcomes: list[QuestionOutcome]
+    split: Split,
+    mode: RetrievalMode,
+    outcomes: list[QuestionOutcome],
+    models: RetrievalModels | None = None,
 ) -> RetrievalReport:
     answerable = [o for o in outcomes if o.label == "answerable"]
+    models = models or RetrievalModels()
     return RetrievalReport(
         split=split,
         mode=mode,
         status="completed",
+        embedder=models.embedder.name if models.embedder and mode != "bm25" else None,
+        reranker=models.reranker.name if models.reranker and mode == "hybrid_rerank" else None,
         questions=len(outcomes),
         answerable_questions=len(answerable),
         recall_at_5=_mean(o.gold_found_in_top_5 / o.gold_total for o in answerable),
@@ -207,50 +228,78 @@ def run_retrieval(
     out_dir: Path,
     *,
     dataset_dir: Path = DEFAULT_DATASET_DIR,
+    models: RetrievalModels | None = None,
 ) -> RetrievalReport:
     """Runs ``split`` in ``mode`` against the database named by ``settings`` and writes
-    ``d3-retrieval-<split>-<mode>.md`` and ``.json`` to ``out_dir``."""
+    ``d3-retrieval-<split>-<mode>.md`` and ``.json`` to ``out_dir``. ``models`` default to the
+    ones the settings name, loaded for ``mode``."""
     loaded = load_samples(dataset_dir / f"{split}.jsonl")
     if loaded.problems:
         raise ValueError("dataset is invalid: " + "; ".join(loaded.problems))
     dataset_sha256 = hash_file(dataset_dir / f"{split}.jsonl").sha256
-    if mode in SUPPORTED_MODES:
-        report = summarize(split, mode, _run_questions(settings, loaded.samples, mode))
-        report = report.model_copy(update={"dataset_sha256": dataset_sha256})
-    else:
+    models = models or load_retrieval_models(settings, mode)
+    try:
+        outcomes = _run_questions(settings, loaded.samples, mode, models)
+        report = summarize(split, mode, outcomes, models)
+    except ModeNotRun as error:
         report = RetrievalReport(
-            split=split,
-            mode=mode,
-            status="skipped",
-            dataset_sha256=dataset_sha256,
-            skipped_reason=f"retrieval mode {mode} is not implemented yet",
+            split=split, mode=mode, status="skipped", skipped_reason=str(error)
         )
+    report = report.model_copy(update={"dataset_sha256": dataset_sha256})
     write_report(report, out_dir)
     return report
 
 
 def _run_questions(
-    settings: Settings, samples: list[Sample], mode: RetrievalMode
+    settings: Settings, samples: list[Sample], mode: RetrievalMode, models: RetrievalModels
 ) -> list[QuestionOutcome]:
+    missing = missing_models(mode, models)
+    if missing:
+        raise ModeNotRun(
+            f"mode {mode} needs the {' and '.join(missing)} model, which is not loaded "
+            "(uv sync --extra rag, helpdesk-admin fetch-models)"
+        )
+    _warm_up(models)
     engine = make_engine(settings, role="app")
     try:
         with Session(engine) as session:
-            outcomes = [_run_question(session, sample, mode) for sample in samples]
+            outcomes = [_run_question(session, sample, mode, models) for sample in samples]
             session.rollback()
     finally:
         engine.dispose()
     return outcomes
 
 
-def _run_question(session: Session, sample: Sample, mode: RetrievalMode) -> QuestionOutcome:
+def _warm_up(models: RetrievalModels) -> None:
+    if models.embedder:
+        models.embedder.embed_query(WARM_UP_TEXT)
+    if models.reranker:
+        models.reranker.score(WARM_UP_TEXT, [WARM_UP_TEXT])
+
+
+def _run_question(
+    session: Session, sample: Sample, mode: RetrievalMode, models: RetrievalModels
+) -> QuestionOutcome:
     ctx = persona_context(session, sample.persona)
     started = time.perf_counter()
     allowed_ids = allowed_document_ids(session, ctx)
-    hits = search(
-        session, ctx, sample.question, allowed_ids=allowed_ids, top_k=RANKING_DEPTH, mode=mode
+    result = search(
+        session,
+        ctx,
+        sample.question,
+        allowed_ids=allowed_ids,
+        top_k=RANKING_DEPTH,
+        mode=mode,
+        models=models,
     )
     elapsed = time.perf_counter() - started
-    return grade_question(sample, hits, _codes_of(session, allowed_ids), elapsed)
+    if result.mode != mode:
+        raise ModeNotRun(
+            f"{sample.id} ran in mode {result.mode} instead of {mode}: a chunk its persona may "
+            f"read has no vector from the embedder (set RETRIEVAL_MODE={mode} and run "
+            "helpdesk-admin ingest-docs); see the warning in the log"
+        )
+    return grade_question(sample, result.hits, _codes_of(session, allowed_ids), elapsed)
 
 
 def write_report(report: RetrievalReport, out_dir: Path) -> None:
@@ -266,6 +315,8 @@ def render_markdown(report: RetrievalReport) -> str:
     lines = [f"# D3 retrieval: {report.split}, mode {report.mode}", ""]
     if report.status == "skipped":
         return "\n".join([*lines, f"Skipped: {report.skipped_reason}", ""])
+    if report.embedder:
+        lines += [f"Embedder: {report.embedder}", f"Reranker: {report.reranker or 'none'}", ""]
     lines += [
         "| Metric | Value |",
         "|---|---|",

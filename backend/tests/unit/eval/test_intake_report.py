@@ -183,3 +183,28 @@ def test_csv_has_a_row_per_sample_with_gold_predicted_and_verdict() -> None:
     )
     assert rows[3]["recorded_intake"] == "False"
     assert rows[4]["all_correct"] == ""
+
+
+def with_metadata(metadata: RunMetadata) -> IntakeRecord:
+    return graded("IN-001", INCIDENT, INCIDENT).model_copy(update={"metadata": metadata})
+
+
+def test_the_report_says_which_retrieval_the_run_used() -> None:
+    hybrid = METADATA.model_copy(
+        update={"retrieval_mode": "hybrid_rerank", "embedder": "e5@abc/f1", "reranker": "mm@def/f1"}
+    )
+
+    text = markdown_intake_report([with_metadata(hybrid)])
+
+    assert "Retrieval: hybrid_rerank (embedder e5@abc/f1, reranker mm@def/f1)." in text
+
+
+def test_a_record_written_before_retrieval_was_recorded_loads_as_bm25() -> None:
+    old = METADATA.model_dump(exclude={"retrieval_mode", "embedder", "reranker"})
+
+    loaded = RunMetadata.model_validate(old)
+
+    assert (loaded.retrieval_mode, loaded.embedder, loaded.reranker) == ("bm25", None, None)
+    assert "Retrieval: bm25 (embedder none, reranker none)." in markdown_intake_report(
+        [with_metadata(loaded)]
+    )

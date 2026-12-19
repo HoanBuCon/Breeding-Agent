@@ -20,6 +20,7 @@ from helpdesk.agent.tools.intake import RECORD_INTAKE
 from helpdesk.core.clock import FrozenClock, SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
+from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.rng import SeededRng
 from helpdesk.core.run_context import RunContext, build_run_context
 from helpdesk.models.enums import InvocationDecision
@@ -34,7 +35,7 @@ from helpdesk_eval.agent_session import (
     turn_guard,
 )
 from helpdesk_eval.conversation import ConversationLog, RunAborted, converse
-from helpdesk_eval.database import RunDatabase, run_database
+from helpdesk_eval.database import RunDatabase, require_vectors, run_database
 from helpdesk_eval.intake_dataset import Sample
 from helpdesk_eval.intake_grading import (
     FieldValues,
@@ -47,6 +48,7 @@ from helpdesk_eval.intake_results import IntakeRecord, write_intake_record
 from helpdesk_eval.phone import Phone, phone_of
 from helpdesk_eval.references import ReferenceResolver
 from helpdesk_eval.results import RunMetadata, RunStatus, git_revision
+from helpdesk_eval.retrieval_setup import require_models, retrieval_fields
 from helpdesk_eval.scenario import Persona
 from helpdesk_eval.simulator import (
     Finish,
@@ -149,6 +151,7 @@ class IntakeSetup:
     repository: Path
     simulator_model: str | None = None
     dataset_sha256: str | None = None
+    retrieval_models: RetrievalModels = field(default_factory=RetrievalModels)
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,6 +193,7 @@ class IntakeRunner:
             raise ValueError(
                 f"the agent model {setup.settings.llm_model!r} has no configured price"
             )
+        require_models(setup.settings, setup.retrieval_models)
         self._setup = setup
 
     def run(self, request: IntakeRequest) -> IntakeRecord:
@@ -224,9 +228,11 @@ class IntakeRunner:
             clock=FrozenClock(self._setup.started_at),
             rng=SeededRng(seed_of(request)),
             database=database.name,
+            retrieval_models=self._setup.retrieval_models,
         )
         owner_engine = make_engine(settings, role="owner", database=database.name)
         try:
+            require_vectors(owner_engine, settings.retrieval_mode, self._setup.retrieval_models)
             self._converse_and_grade(attempt, rc, owner_engine)
         finally:
             owner_engine.dispose()
@@ -315,6 +321,7 @@ class IntakeRunner:
                 policy_mode=request.config.policy_mode,
                 seed=seed_of(request),
                 started_at=attempt.started.isoformat(),
+                **retrieval_fields(self._setup.settings, self._setup.retrieval_models),
             ),
         )
 

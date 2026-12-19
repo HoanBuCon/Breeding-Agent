@@ -53,10 +53,10 @@
 
 | Công nghệ | Dùng để | Trạng thái | ADR |
 |---|---|---|---|
-| BM25 tự viết bằng Python | Tìm theo từ khóa trên tập đoạn được phép xem | Dự kiến (T2, P0) | 015, 017 |
-| `intfloat/multilingual-e5-base` qua `sentence-transformers` | Embedding chạy local trên CPU | Dự kiến (T5, P1) | 012 |
-| `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Xếp hạng lại, chạy local | Dự kiến (T5, P1) | 012 |
-| PyTorch CPU | Chạy hai model trên; nằm trong nhóm tùy chọn `rag` | Dự kiến (T5) | 012 |
+| BM25 tự viết bằng Python | Tìm theo từ khóa trên tập đoạn được phép xem | Đang dùng | 015, 017 |
+| `intfloat/multilingual-e5-base` (ONNX, fp32) | Embedding chạy local trên CPU | Đang dùng | 012, 019 |
+| `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Xếp hạng lại, chạy local | Đang dùng | 012, 019 |
+| ONNX Runtime + `tokenizers` (<1.0) + `numpy` | Chạy hai model trên bằng CPU, thay PyTorch; nhóm tùy chọn `rag` | Đang dùng | 019 |
 | Jina Reranker API | Reranker ngoài, tắt mặc định | Tùy chọn (P2) | 012 |
 
 Thiếu nhóm `rag` thì hệ thống tự chạy ở chế độ `bm25`.

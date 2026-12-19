@@ -14,6 +14,7 @@ from helpdesk.agent.llm.fake import FAKE_MODEL, FakeProvider, Step
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
+from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.models import schema
 from helpdesk.seed import populate
 from helpdesk_eval.catalog import LoadedScenario, ScenarioFilter, load_scenarios
@@ -70,7 +71,14 @@ def eval_settings(settings: Settings) -> Settings:
     return settings.model_copy(update={"llm_model": FAKE_MODEL, "demo_mode": False})
 
 
-def make_runner(settings: Settings, playbook: Playbook, template: str = TEMPLATE) -> Runner:
+def make_runner(
+    settings: Settings,
+    playbook: Playbook,
+    template: str = TEMPLATE,
+    *,
+    retrieval_models: RetrievalModels | None = None,
+    retrieval_mode: str = "bm25",
+) -> Runner:
     def agent(scenario: Scenario, repeat_index: int) -> FakeProvider:
         return FakeProvider(playbook.agent())
 
@@ -79,13 +87,14 @@ def make_runner(settings: Settings, playbook: Playbook, template: str = TEMPLATE
 
     return Runner(
         RunnerSetup(
-            settings=eval_settings(settings),
+            settings=eval_settings(settings).model_copy(update={"retrieval_mode": retrieval_mode}),
             template=template,
             agent_provider=agent,
             make_user=user,
             started_at=RUN_STARTED,
             prices=PRICES,
             repository=Path(__file__).resolve().parents[3],
+            retrieval_models=retrieval_models or RetrievalModels(),
         )
     )
 

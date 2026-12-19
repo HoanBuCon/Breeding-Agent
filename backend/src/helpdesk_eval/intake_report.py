@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass
 from helpdesk_eval.intake_grading import FIELDS
 from helpdesk_eval.intake_results import IntakeRecord
 from helpdesk_eval.results import RunStatus
+from helpdesk_eval.retrieval_setup import describe_retrieval
 
 STATUSES: tuple[RunStatus, ...] = (
     "passed",
@@ -120,6 +121,7 @@ def markdown_intake_report(records: Sequence[IntakeRecord]) -> str:
         "",
         f"Run {summary.harness_run_id}, configuration {summary.agent_config}, split "
         f"{summary.split}. Samples: {summary.samples} ({counts}).",
+        describe_retrieval(record.metadata for record in records),
         "Rates use graded samples only. A field is counted only where the gold has a value.",
         "",
         "| Field | Accuracy |",

@@ -11,11 +11,16 @@
 | [design/WORKFLOWS.md](design/WORKFLOWS.md) | Danh mục toàn bộ sơ đồ; use case, luồng nghiệp vụ (activity/swimlane), máy trạng thái, sequence RAG và eval, thành phần, triển khai |
 | [handover/](handover/README.md) | Tài liệu bàn giao theo từng tính năng (bắt buộc khi xong tính năng) |
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
-| [decisions/](decisions/) | ADR-001..018: các quyết định kiến trúc và phương án đã loại |
+| [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
 Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
+
+### v0.5.10 — 2026-12-20
+Truy xuất lai và reranker (ADR-019, HO-020).
+- ADR-019: ONNX Runtime thay PyTorch; mô hình và bản nén chọn theo kết quả chạy thử trên D3 `dev`; tên tài liệu nằm trong văn bản của cả ba tầng.
+- SRS NFR-PORT-01, ARCHITECTURE, TECH_STACK, ERD, AGENT_AND_POLICY §5.1 cập nhật theo.
 
 ### v0.5.9 — 2026-12-20
 Hoàn thiện giao diện cổng IT và chat (HO-019).

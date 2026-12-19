@@ -14,7 +14,7 @@ through the ``ChatProvider`` handed in, which the caller wraps for metering.
 import operator
 import re
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 from typing import Annotated, Literal, TypedDict
@@ -29,7 +29,7 @@ from helpdesk.agent.spotlight import strip_markers, wrap_untrusted
 from helpdesk.core.run_context import RunContext
 from helpdesk.policy.context import ActionContext
 from helpdesk.services.knowledge.acl import allowed_document_ids
-from helpdesk.services.knowledge.search import RetrievalMode, SearchHit, search
+from helpdesk.services.knowledge.search import RetrievalMode, SearchHit, embed_query, search
 
 # The explicit durability in ``DocQa.answer`` is deliberate, see the comment there.
 warnings.filterwarnings("ignore", message="`durability` has no effect when no checkpointer")
@@ -71,6 +71,10 @@ class DocQaAnswer:
     prompt_tokens: int
     missing: tuple[str, ...] = ()
     citation_warning: bool = False
+    # What really ran (None when nothing was searched) and each hit's per-stage scores, for the
+    # trace; never passage text.
+    retrieval_mode: str | None = None
+    stage_scores: dict[str, dict[str, float]] = field(default_factory=dict)
 
 
 class _Draft(BaseModel):
@@ -102,6 +106,7 @@ class _State(TypedDict):
     question: str
     purpose: Purpose
     hits: Annotated[list[SearchHit], operator.add]
+    retrieval_modes: Annotated[list[str], operator.add]
     prompt_tokens: Annotated[int, operator.add]
     attempts: int
     draft: _Draft | None
@@ -141,6 +146,7 @@ class DocQa:
                 "question": question,
                 "purpose": purpose,
                 "hits": [],
+                "retrieval_modes": [],
                 "prompt_tokens": 0,
                 "attempts": 0,
                 "draft": None,
@@ -179,17 +185,22 @@ class DocQa:
     def _retrieve(self, state: _RetrieveInput, runtime: Runtime[RunContext]) -> dict[str, object]:
         settings = runtime.context.settings
         mode = self._options.retrieval_mode or settings.retrieval_mode
+        models = runtime.context.retrieval_models
+        # Before the transaction, so a slow model does not hold a database connection
+        query_vector = embed_query(mode, state["query"], models)
         with runtime.context.session_factory() as session, session.begin():
             allowed = allowed_document_ids(session, state["ctx"])
-            hits = search(
+            result = search(
                 session,
                 state["ctx"],
                 state["query"],
                 allowed_ids=allowed,
                 top_k=self._options.top_k,
                 mode=mode,
+                models=models,
+                query_vector=query_vector,
             )
-        return {"hits": hits}
+        return {"hits": result.hits, "retrieval_modes": [result.mode]}
 
     @staticmethod
     def _after_retrieve(state: _State) -> Literal["generate", "not_found"]:
@@ -197,7 +208,10 @@ class DocQa:
 
     @staticmethod
     def _not_found(state: _State) -> dict[str, DocQaAnswer]:
-        return {"answer": DocQaAnswer("not_found", NOT_FOUND_ANSWER, (), (), {}, 0)}
+        answer = DocQaAnswer(
+            "not_found", NOT_FOUND_ANSWER, (), (), {}, 0, retrieval_mode=_mode_used(state)
+        )
+        return {"answer": answer}
 
     def _generate(self, state: _State) -> dict[str, object]:
         messages = [
@@ -231,11 +245,18 @@ class DocQa:
         refs = _retrieved_refs(state)
         scores = {hit.ref: hit.score for hit in state["hits"]}
         tokens = state["prompt_tokens"]
+        trace = {
+            "retrieval_mode": _mode_used(state),
+            "stage_scores": _stage_scores(state["hits"]),
+        }
         draft = state["draft"]
         if draft is None:
-            return {"answer": DocQaAnswer("not_found", UNREADABLE_ANSWER, (), refs, scores, tokens)}
+            unreadable = DocQaAnswer(
+                "not_found", UNREADABLE_ANSWER, (), refs, scores, tokens, **trace
+            )
+            return {"answer": unreadable}
         if draft.status == "not_found":
-            answer = DocQaAnswer("not_found", draft.answer, (), refs, scores, tokens)
+            answer = DocQaAnswer("not_found", draft.answer, (), refs, scores, tokens, **trace)
             return {"answer": answer}
         by_ref = {hit.ref: hit for hit in state["hits"]}
         valid = [ref for ref in draft.cited_refs if ref in by_ref]
@@ -255,8 +276,23 @@ class DocQa:
                 tokens,
                 missing=tuple(draft.missing),
                 citation_warning=warned,
+                **trace,
             )
         }
+
+
+def _mode_used(state: _State) -> str | None:
+    """The mode of the run's searches; several searches that disagree are all listed."""
+    modes = sorted(set(state["retrieval_modes"]))
+    return ",".join(modes) if modes else None
+
+
+def _stage_scores(hits: list[SearchHit]) -> dict[str, dict[str, float]]:
+    stages = ("bm25", "dense", "rrf", "rerank")
+    return {
+        hit.ref: {name: value for name in stages if (value := getattr(hit, name)) is not None}
+        for hit in hits
+    }
 
 
 def _retrieved_refs(state: _State) -> tuple[str, ...]:

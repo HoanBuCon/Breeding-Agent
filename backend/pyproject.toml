@@ -25,6 +25,16 @@ dependencies = [
 helpdesk-admin = "helpdesk.cli:app"
 helpdesk-eval = "helpdesk_eval.cli:app"
 
+[project.optional-dependencies]
+# Local embedding and reranking (ADR-012, ADR-019), imported only by services/knowledge/onnx_models.py.
+# tokenizers 1.0 removed the API we use, hence the upper bound.
+rag = [
+  "onnxruntime>=1.32,<2",
+  "tokenizers>=0.23,<1",
+  "huggingface-hub>=2.8,<3",
+  "numpy>=2.5,<3",
+]
+
 [dependency-groups]
 dev = ["pytest>=9.2", "ruff>=0.17", "pyright>=1.1.414", "import-linter>=2.17", "types-pyyaml", "httpx>=0.29"]
 
@@ -58,10 +68,11 @@ venv = ".venv"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests/support"]
-addopts = "-ra --strict-markers -m 'not llm'"
+addopts = "-ra --strict-markers -m 'not llm and not models'"
 markers = [
   "db: needs the PostgreSQL container (docker compose up -d db)",
   "llm: calls a real LLM API and costs money; excluded by default",
+  "models: loads the real ONNX models from the local cache (make models); excluded by default",
 ]
 
 # Layering from docs/design/ARCHITECTURE.md section 3

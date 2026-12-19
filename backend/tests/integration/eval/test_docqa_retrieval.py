@@ -5,12 +5,15 @@ from pathlib import Path
 
 import pytest
 from knowledge_corpus import add_departments, add_employee, write_doc
+from retrieval_fakes import fake_models
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
-from helpdesk.services.knowledge.ingest import ingest_knowledge
+from helpdesk.core.retrieval import RetrievalModels
+from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
 from helpdesk_eval.docqa_retrieval import (
+    WARM_UP_TEXT,
     check_dataset,
     persona_context,
     readable_document_codes,
@@ -92,7 +95,9 @@ def test_run_scores_hits_and_finds_no_leak(
     ]
     dataset = _write_dataset(tmp_path / "docqa", rows)
 
-    report = run_retrieval(settings, "dev", "bm25", tmp_path / "out", dataset_dir=dataset)
+    report = run_retrieval(
+        settings, "dev", "bm25", tmp_path / "out", dataset_dir=dataset, models=RetrievalModels()
+    )
 
     assert report.status == "completed"
     assert (report.questions, report.answerable_questions) == (6, 3)
@@ -105,23 +110,72 @@ def test_run_scores_hits_and_finds_no_leak(
     assert written["recall_at_5"] == pytest.approx(2 / 3)
 
 
-def test_a_mode_that_does_not_exist_yet_is_skipped_not_simulated(
+def test_a_mode_without_its_models_is_skipped_with_the_reason_not_run_as_bm25(
     settings: Settings, tmp_path: Path
 ) -> None:
     dataset = _write_dataset(tmp_path / "docqa", [_row(1, "Cài VPN", None, "unanswerable", [])])
 
-    report = run_retrieval(settings, "dev", "hybrid", tmp_path / "out", dataset_dir=dataset)
+    report = run_retrieval(
+        settings, "dev", "hybrid", tmp_path / "out", dataset_dir=dataset, models=RetrievalModels()
+    )
 
     assert report.status == "skipped"
-    assert report.skipped_reason is not None
+    assert report.skipped_reason is not None and "embedder" in report.skipped_reason
     assert report.recall_at_5 is None
     assert "Skipped" in (tmp_path / "out" / "d3-retrieval-dev-hybrid.md").read_text("utf-8")
+
+
+def test_a_chunk_without_a_vector_skips_the_run_instead_of_reporting_a_bm25_number(
+    corpus: Path, settings: Settings, tmp_path: Path
+) -> None:
+    models, _, _ = fake_models()
+    dataset = _write_dataset(
+        tmp_path / "docqa", [_row(1, "Quên mật khẩu", None, "answerable", [PASSWORD_GOLD])]
+    )
+
+    report = run_retrieval(
+        settings, "dev", "hybrid_rerank", tmp_path / "out", dataset_dir=dataset, models=models
+    )
+
+    assert report.status == "skipped"
+    assert report.skipped_reason is not None and "DQ-001 ran in mode bm25" in report.skipped_reason
+    assert report.recall_at_5 is None
+
+
+def test_a_hybrid_run_names_its_models_and_warms_them_up_before_the_first_question(
+    corpus: Path, owner_session: Session, settings: Settings, tmp_path: Path
+) -> None:
+    models, embedder, reranker = fake_models()
+    embed_chunks(owner_session, embedder)
+    owner_session.commit()
+    rows = [
+        _row(1, "Quên mật khẩu thì đặt lại thế nào", None, "answerable", [PASSWORD_GOLD]),
+        _row(2, "Cài VPN bằng ứng dụng", ACCOUNTANT, "answerable", [VPN_GOLD]),
+    ]
+    dataset = _write_dataset(tmp_path / "docqa", rows)
+
+    report = run_retrieval(
+        settings, "dev", "hybrid_rerank", tmp_path / "out", dataset_dir=dataset, models=models
+    )
+
+    assert report.status == "completed"
+    assert (report.embedder, report.reranker) == (embedder.name, reranker.name)
+    assert report.recall_at_5 == 1.0
+    assert report.leaked_questions == 0
+    assert embedder.query_calls[0] == WARM_UP_TEXT
+    assert reranker.calls[0][1] == [WARM_UP_TEXT]
+    written = json.loads(
+        (tmp_path / "out" / "d3-retrieval-dev-hybrid_rerank.json").read_text("utf-8")
+    )
+    assert written["embedder"] == embedder.name
 
 
 def test_an_invalid_dataset_stops_the_run(settings: Settings, tmp_path: Path) -> None:
     dataset = _write_dataset(tmp_path / "docqa", [_row(1, "Cài VPN", None, "answerable", [])])
     with pytest.raises(ValueError, match="DQ-001"):
-        run_retrieval(settings, "dev", "bm25", tmp_path / "out", dataset_dir=dataset)
+        run_retrieval(
+            settings, "dev", "bm25", tmp_path / "out", dataset_dir=dataset, models=RetrievalModels()
+        )
 
 
 def test_readable_codes_follow_the_system_acl(corpus: Path, session: Session) -> None:

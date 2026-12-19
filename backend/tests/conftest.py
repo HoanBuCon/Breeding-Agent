@@ -19,6 +19,10 @@ from helpdesk.core.rng import SeededRng
 from helpdesk.models import schema
 from helpdesk.models.base import Base
 
+# A developer's .env may select a model-backed mode; tests must never load real models by accident
+# (the ones that do are marked ``models`` and build their own settings).
+os.environ["RETRIEVAL_MODE"] = "bm25"
+
 # The database is dropped at the start of a run, so parallel runs need different names.
 TEST_DB = os.environ.get("HELPDESK_TEST_DB", db_admin.TEST_DATABASE)
 FROZEN_START = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)  # a Monday, start of the working day

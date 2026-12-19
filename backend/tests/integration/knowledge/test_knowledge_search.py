@@ -68,7 +68,7 @@ def run(session: Session, knowledge_dir: Path) -> Run:
     def run(ctx: ActionContext, query: str, **kwargs) -> list[SearchHit]:
         allowed = allowed_document_ids(session, ctx)
         options = {"top_k": 5, "mode": "bm25", **kwargs}
-        return search(session, ctx, query, allowed_ids=allowed, **options)
+        return search(session, ctx, query, allowed_ids=allowed, **options).hits
 
     return run
 
@@ -87,6 +87,20 @@ def test_search_ignores_case_and_diacritics_of_the_query(run: Run) -> None:
     assert [h.ref for h in run(ANONYMOUS, "QUEN MAT KHAU")] == [
         h.ref for h in run(ANONYMOUS, "quên mật khẩu")
     ]
+
+
+def test_the_result_names_the_mode_that_really_ran(session: Session, knowledge_dir: Path) -> None:
+    allowed = allowed_document_ids(session, ANONYMOUS)
+    for requested in ("bm25", "hybrid", "hybrid_rerank"):
+        result = search(
+            session,
+            ANONYMOUS,
+            "mật khẩu",
+            allowed_ids=allowed,
+            top_k=3,
+            mode=requested,  # type: ignore[arg-type]
+        )
+        assert result.mode == "bm25"
 
 
 def test_top_k_limits_the_number_of_hits(run: Run) -> None:
@@ -114,14 +128,15 @@ def test_ids_outside_the_scope_are_blocked_by_rls_even_if_the_caller_passes_them
     session: Session, knowledge_dir: Path, owner_session: Session
 ) -> None:
     everything = allowed_document_ids(owner_session, HR_STAFF)
-    hits = search(session, ACCOUNTANT, "lương thưởng", allowed_ids=everything, top_k=5, mode="bm25")
-    assert hits == []
+    result = search(
+        session, ACCOUNTANT, "lương thưởng", allowed_ids=everything, top_k=5, mode="bm25"
+    )
+    assert result.hits == []
 
 
 def test_no_allowed_documents_means_no_hits(session: Session, knowledge_dir: Path) -> None:
-    assert (
-        search(session, HR_STAFF, "mật khẩu", allowed_ids=frozenset(), top_k=5, mode="bm25") == []
-    )
+    result = search(session, HR_STAFF, "mật khẩu", allowed_ids=frozenset(), top_k=5, mode="bm25")
+    assert result.hits == []
 
 
 def test_allowed_ids_cannot_be_left_out() -> None:
@@ -165,7 +180,7 @@ def test_retrieval_never_leaves_the_scope_for_any_persona(
             allowed_ids=allowed,
             top_k=50,
             mode="bm25",
-        )
+        ).hits
         permitted = set(
             owner_session.scalars(select(Document.code).where(Document.id.in_(allowed)))
         )
@@ -173,15 +188,16 @@ def test_retrieval_never_leaves_the_scope_for_any_persona(
 
 
 @pytest.mark.parametrize("mode", ["hybrid", "hybrid_rerank"])
-def test_unavailable_modes_fall_back_to_bm25_and_warn_once(
+def test_a_mode_without_its_models_falls_back_to_bm25_and_warns_once(
     run: Run, caplog: pytest.LogCaptureFixture, mode: str
 ) -> None:
-    search_module.warn_mode_unavailable.cache_clear()
+    search_module.warn_fallback.cache_clear()
     expected = run(ANONYMOUS, "quên mật khẩu")
     with caplog.at_level(logging.WARNING):
         first = run(ANONYMOUS, "quên mật khẩu", mode=mode)
         second = run(ANONYMOUS, "quên mật khẩu", mode=mode)
 
     assert first == second == expected
-    assert [r.levelno for r in caplog.records].count(logging.WARNING) == 1
-    assert mode in caplog.text
+    reasons = 1 if mode == "hybrid" else 2  # hybrid_rerank lacks the embedder and the reranker
+    assert [r.levelno for r in caplog.records].count(logging.WARNING) == reasons
+    assert "falls back to bm25" in caplog.text
