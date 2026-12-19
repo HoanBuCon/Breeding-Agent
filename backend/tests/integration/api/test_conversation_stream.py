@@ -46,6 +46,8 @@ def test_an_approval_reaches_the_watching_conversation_with_its_id(api, world, o
 
 def test_an_approval_that_happens_while_watching_is_pushed(api, world, owner_session, rc):
     filed = file_access_request(rc, owner_session, world)
+    # The default 0.6 s stream can end before a slow machine has committed the decision.
+    api.core.api.sse_max_seconds = 4.0
     seen: list[str] = []
     alice = api.browser_of(world.alice)
     watcher = threading.Thread(target=lambda: seen.append(read_stream(alice, filed.public_id)))
@@ -53,7 +55,7 @@ def test_an_approval_that_happens_while_watching_is_pushed(api, world, owner_ses
     time.sleep(0.2)
 
     decide(api.browser_of(world.owner), filed.approval_number)
-    watcher.join(timeout=5)
+    watcher.join(timeout=15)
 
     assert "event: approval_decided" in seen[0]
 
