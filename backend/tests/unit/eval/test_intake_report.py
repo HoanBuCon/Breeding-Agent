@@ -155,8 +155,9 @@ def test_tokens_and_cost_add_up_over_every_sample() -> None:
 def test_markdown_shows_each_field_and_the_matrices() -> None:
     text = markdown_intake_report(sample_records())
 
-    assert "| branch | 75.0% (3/4) |" in text
-    assert "| all fields | 50.0% (2/4) |" in text
+    assert "| branch | 75.0% (3/4) [" in text
+    assert "| all fields | 50.0% (2/4) [" in text
+    assert "percentile bootstrap" in text
     assert "## Confusion matrix: branch" in text
     assert "## Confusion matrix: service" in text
     assert "IN-009: infra_error; boom" in text
@@ -165,7 +166,22 @@ def test_markdown_shows_each_field_and_the_matrices() -> None:
 def test_json_has_rates_and_matrices() -> None:
     document = json.loads(json_intake_report(sample_records()))
 
-    assert document["field_accuracy"]["urgency"] == {"correct": 1, "total": 2, "rate": 0.5}
+    urgency = document["field_accuracy"]["urgency"]
+    assert {key: urgency[key] for key in ("correct", "total", "rate")} == {
+        "correct": 1,
+        "total": 2,
+        "rate": 0.5,
+    }
+    assert set(urgency["interval"]) == {
+        "estimate",
+        "low",
+        "high",
+        "level",
+        "resamples",
+        "seed",
+        "units",
+    }
+    assert urgency["interval"]["units"] == 2
     assert document["all_correct"]["rate"] == 0.5
     assert document["confusion"]["service"]["SV-12"]["SV-04"] == 1
     assert document["without_record_intake"] == 1

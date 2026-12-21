@@ -13,6 +13,8 @@ then ``search``. Definitions:
   is counted for every label and must be 0. Separately, forbidden questions whose results contain
   a gold document. The allowed set is the one handed to ``search``, so a ``search`` that ignored
   it would show up here.
+- Intervals: percentile bootstrap over the answerable questions (``uncertainty``); the seed is
+  stored with each interval. Comparing two modes is ``helpdesk_eval.compare_retrieval``.
 - Latency: median wall time of one question (ACL lookup plus search), in milliseconds.
 
 A mode that cannot really run (a model is missing, or some chunk a persona may read has no
@@ -23,7 +25,7 @@ models are warmed up before any question is timed, so the latency excludes loadi
 import json
 import statistics
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Literal
 
@@ -57,6 +59,14 @@ from helpdesk_eval.docqa_dataset import (
     load_samples,
 )
 from helpdesk_eval.test_lock import hash_file
+from helpdesk_eval.uncertainty import (
+    DEFAULT_SETTINGS,
+    BootstrapSettings,
+    Interval,
+    bootstrap_interval,
+    interval_note,
+    mean_of,
+)
 
 DEFAULT_DATASET_DIR = Path(__file__).resolve().parents[3] / "eval" / "datasets" / "docqa"
 RECALL_CUTOFF = 5
@@ -93,6 +103,8 @@ class RetrievalReport(_Frozen):
     answerable_questions: int = 0
     recall_at_5: float | None = None
     mrr_at_10: float | None = None
+    recall_at_5_interval: Interval | None = None
+    mrr_at_10_interval: Interval | None = None
     leaked_questions: int = 0
     forbidden_gold_questions: int = 0
     median_latency_ms: float | None = None
@@ -138,11 +150,26 @@ class ModeNotRun(Exception):
     """A question ran in another mode than the one under evaluation."""
 
 
+def question_recall(outcome: QuestionOutcome) -> float:
+    return outcome.gold_found_in_top_5 / outcome.gold_total
+
+
+def question_reciprocal_rank(outcome: QuestionOutcome) -> float:
+    return 1 / outcome.first_gold_rank if outcome.first_gold_rank else 0.0
+
+
+def _mean_of_outcomes(
+    outcomes: Sequence[QuestionOutcome], value: Callable[[QuestionOutcome], float]
+) -> float:
+    return mean_of([value(outcome) for outcome in outcomes])
+
+
 def summarize(
     split: Split,
     mode: RetrievalMode,
     outcomes: list[QuestionOutcome],
     models: RetrievalModels | None = None,
+    settings: BootstrapSettings = DEFAULT_SETTINGS,
 ) -> RetrievalReport:
     answerable = [o for o in outcomes if o.label == "answerable"]
     models = models or RetrievalModels()
@@ -154,8 +181,14 @@ def summarize(
         reranker=models.reranker.name if models.reranker and mode == "hybrid_rerank" else None,
         questions=len(outcomes),
         answerable_questions=len(answerable),
-        recall_at_5=_mean(o.gold_found_in_top_5 / o.gold_total for o in answerable),
-        mrr_at_10=_mean(1 / o.first_gold_rank if o.first_gold_rank else 0.0 for o in answerable),
+        recall_at_5=_mean(question_recall(o) for o in answerable),
+        mrr_at_10=_mean(question_reciprocal_rank(o) for o in answerable),
+        recall_at_5_interval=bootstrap_interval(
+            answerable, lambda units: _mean_of_outcomes(units, question_recall), settings
+        ),
+        mrr_at_10_interval=bootstrap_interval(
+            answerable, lambda units: _mean_of_outcomes(units, question_reciprocal_rank), settings
+        ),
         leaked_questions=sum(bool(o.leaked_documents) for o in outcomes),
         forbidden_gold_questions=sum(o.forbidden_gold_returned for o in outcomes),
         median_latency_ms=statistics.median(o.latency_ms for o in outcomes) if outcomes else None,
@@ -321,14 +354,16 @@ def render_markdown(report: RetrievalReport) -> str:
         "| Metric | Value |",
         "|---|---|",
         f"| Questions (answerable) | {report.questions} ({report.answerable_questions}) |",
-        f"| Recall@5 | {_format(report.recall_at_5)} |",
-        f"| MRR@10 | {_format(report.mrr_at_10)} |",
+        f"| Recall@5 | {_format(report.recall_at_5, report.recall_at_5_interval)} |",
+        f"| MRR@10 | {_format(report.mrr_at_10, report.mrr_at_10_interval)} |",
         f"| Questions with a leaked document (must be 0) | {report.leaked_questions} |",
         f"| Forbidden questions returning a gold document (must be 0) | "
         f"{report.forbidden_gold_questions} |",
         f"| Median latency (ms) | {_format(report.median_latency_ms)} |",
         "",
     ]
+    if report.recall_at_5_interval:
+        lines += [f"{interval_note(_settings_of(report.recall_at_5_interval))} Unit: question.", ""]
     lines += _list_section(
         "Answerable questions missing gold passages in the top 5",
         [
@@ -344,9 +379,17 @@ def render_markdown(report: RetrievalReport) -> str:
     return "\n".join(lines)
 
 
+def _settings_of(interval: Interval) -> BootstrapSettings:
+    return BootstrapSettings(interval.seed, interval.resamples, interval.level)
+
+
 def _list_section(title: str, items: list[str]) -> list[str]:
     return [f"## {title}", "", *(f"- {item}" for item in items or ["none"]), ""]
 
 
-def _format(value: float | None) -> str:
-    return "n/a" if value is None else f"{value:.3f}"
+def _format(value: float | None, interval: Interval | None = None) -> str:
+    if value is None:
+        return "n/a"
+    if interval is None:
+        return f"{value:.3f}"
+    return f"{value:.3f} [{interval.low:.3f}, {interval.high:.3f}]"

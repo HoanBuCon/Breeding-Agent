@@ -1,4 +1,5 @@
-"""Loads ``knowledge/**/*.md`` into the document tables (FR-DOC-02).
+"""Loads ``knowledge/`` into the document tables (FR-DOC-02): Markdown files (metadata in the
+front matter) and Word or PDF files (metadata in ``_catalog.yaml``).
 
 Run it with the OWNER role: the application role may only read these tables. The caller owns
 the transaction. Every file is parsed and checked before anything is written, so a bad file
@@ -18,8 +19,9 @@ from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError
 from helpdesk.core.retrieval import Embedder
 from helpdesk.models.documents import Document, DocumentAcl, DocumentChunk
-from helpdesk.models.enums import SourceFormat
 from helpdesk.models.org import Department, Employee
+from helpdesk.services.knowledge.binary_documents import BINARY_SUFFIXES, parse_binary_document
+from helpdesk.services.knowledge.catalog import CATALOG_FILE, Catalog, read_catalog
 from helpdesk.services.knowledge.markdown import (
     KnowledgeFormatError,
     ParsedDocument,
@@ -28,11 +30,12 @@ from helpdesk.services.knowledge.markdown import (
 from helpdesk.services.knowledge.passages import passage_text, search_text
 
 # Part of every content hash: bump it when chunking or the text built from a chunk changes, so
-# stored chunks are rebuilt. 2: the document title is part of ``text_norm``.
+# stored chunks are rebuilt. 2: the document title is part of ``text_norm``. Also bump it when the
+# Word or PDF text extraction changes: it is not visible in the Markdown hashes.
 CHUNKING_VERSION = 2
 EMBEDDING_BATCH_SIZE = 16
 _SKIPPED_STEMS = {"readme"}
-_SKIPPED_PREFIX = "_"
+_SKIPPED_PREFIXES = ("_", "~$")  # "~$" is the lock file Word leaves next to an open document
 
 
 class KnowledgeIngestError(DomainError):
@@ -113,46 +116,107 @@ def embed_chunks(session: Session, embedder: Embedder) -> int:
 
 def content_hash(document: ParsedDocument) -> str:
     """Covers metadata and ACL as well as text: a changed audience must trigger a re-ingest."""
-    canonical = {
+    canonical: dict[str, object] = {
         "chunking_version": CHUNKING_VERSION,
         "source_path": document.source_path,
         "meta": document.meta.model_dump(mode="json"),
         "chunks": [[c.ord, c.heading_path, c.text] for c in document.chunks],
     }
+    if document.source_sha256 is not None:
+        canonical["source_sha256"] = document.source_sha256
     payload = json.dumps(canonical, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def source_files(directory: Path) -> Iterator[Path]:
-    for path in sorted(directory.rglob("*.md")):
-        if path.name.startswith(_SKIPPED_PREFIX) or path.stem.lower() in _SKIPPED_STEMS:
+    """The Markdown files."""
+    yield from _files_with_suffixes(directory, (".md",))
+
+
+def binary_source_files(directory: Path) -> Iterator[Path]:
+    """The Word and PDF files."""
+    yield from _files_with_suffixes(directory, BINARY_SUFFIXES)
+
+
+def has_knowledge_sources(directory: Path) -> bool:
+    return any(source_files(directory)) or any(binary_source_files(directory))
+
+
+def _files_with_suffixes(directory: Path, suffixes: tuple[str, ...]) -> Iterator[Path]:
+    for path in sorted(directory.rglob("*")):
+        if path.suffix.lower() not in suffixes or not path.is_file():
+            continue
+        if path.name.startswith(_SKIPPED_PREFIXES) or path.stem.lower() in _SKIPPED_STEMS:
             continue
         yield path
 
 
 def _parse_all(directory: Path) -> list[ParsedDocument]:
-    parsed: list[ParsedDocument] = []
-    problems: list[str] = []
-    first_file_of: dict[str, str] = {}
-    for path in source_files(directory):
-        relative = path.relative_to(directory).as_posix()
-        try:
-            document = parse_markdown(relative, path.read_text(encoding="utf-8"))
-        except UnicodeDecodeError:
-            problems.append(f"{relative}: the file is not valid UTF-8")
-            continue
-        except KnowledgeFormatError as error:
-            problems.append(str(error))
-            continue
-        code = document.meta.code
-        if code in first_file_of:
-            problems.append(f"{relative}: code {code} is already used by {first_file_of[code]}")
-            continue
-        first_file_of[code] = relative
-        parsed.append(document)
+    catalog = read_catalog(directory)
+    problems = list(catalog.problems)
+    parsed = _parse_markdown_files(directory, problems)
+    parsed += _parse_binary_files(directory, catalog, problems)
+    problems += _duplicate_codes(parsed)
     if problems:
         raise KnowledgeIngestError(problems)
     return sorted(parsed, key=lambda d: d.meta.code)
+
+
+def _parse_markdown_files(directory: Path, problems: list[str]) -> list[ParsedDocument]:
+    parsed: list[ParsedDocument] = []
+    for path in source_files(directory):
+        relative = path.relative_to(directory).as_posix()
+        try:
+            parsed.append(parse_markdown(relative, path.read_text(encoding="utf-8")))
+        except UnicodeDecodeError:
+            problems.append(f"{relative}: the file is not valid UTF-8")
+        except KnowledgeFormatError as error:
+            problems.append(str(error))
+    return parsed
+
+
+def _parse_binary_files(
+    directory: Path, catalog: Catalog, problems: list[str]
+) -> list[ParsedDocument]:
+    parsed: list[ParsedDocument] = []
+    found: set[str] = set()
+    for path in binary_source_files(directory):
+        relative = path.relative_to(directory).as_posix()
+        found.add(relative)
+        meta = catalog.entries.get(relative)
+        if meta is None:
+            if relative not in catalog.listed_paths:
+                problems.append(f"{relative}: no entry in {CATALOG_FILE}")
+            continue
+        try:
+            parsed.append(parse_binary_document(relative, path.read_bytes(), meta))
+        except KnowledgeFormatError as error:
+            problems.append(str(error))
+    for listed in sorted(catalog.listed_paths - found):
+        problems.append(f"{CATALOG_FILE}:{listed}: {_why_not_a_source(directory, listed)}")
+    return parsed
+
+
+def _why_not_a_source(directory: Path, listed: str) -> str:
+    if not listed.lower().endswith(BINARY_SUFFIXES):
+        return "only .docx and .pdf files belong in the catalog (Markdown has a front matter)"
+    if not (directory / listed).is_file():
+        return "no such file"
+    return "the file is not read (its name starts with '_' or '~$', or is a README)"
+
+
+def _duplicate_codes(parsed: list[ParsedDocument]) -> list[str]:
+    first_file_of: dict[str, str] = {}
+    problems: list[str] = []
+    for document in sorted(parsed, key=lambda d: d.source_path):
+        code = document.meta.code
+        if code in first_file_of:
+            problems.append(
+                f"{document.source_path}: code {code} is already used by {first_file_of[code]}"
+            )
+        else:
+            first_file_of[code] = document.source_path
+    return problems
 
 
 def _check_references(session: Session, documents: list[ParsedDocument]) -> None:
@@ -198,7 +262,7 @@ def _store(
     row.version = meta.version
     row.effective_date = meta.effective_date
     row.source_path = document.source_path
-    row.source_format = SourceFormat.MD
+    row.source_format = document.source_format
     row.source_note = meta.source_note
     row.content_hash = digest
     row.ingested_at = clock.now()

@@ -26,8 +26,8 @@ from helpdesk.seed.demo import demo_accounts
 from helpdesk.services.knowledge.ingest import (
     IngestReport,
     embed_chunks,
+    has_knowledge_sources,
     ingest_knowledge,
-    source_files,
 )
 from helpdesk.services.knowledge.onnx_models import (
     ModelUnavailable,
@@ -91,7 +91,7 @@ def _populate_hook(settings: Settings, database: str, empty: bool) -> schema.Pop
                 secret=settings.app_secret_key.get_secret_value(),
             )
             typer.echo("seeded: " + ", ".join(f"{n} {kind}" for kind, n in counts.items()))
-            if settings.knowledge_dir.is_dir() and any(source_files(settings.knowledge_dir)):
+            if settings.knowledge_dir.is_dir() and has_knowledge_sources(settings.knowledge_dir):
                 models = load_retrieval_models(settings)
                 typer.echo(_describe(*_ingest_documents(engine, settings, models)))
         setup_checkpoint_tables(settings, database)
@@ -146,7 +146,7 @@ def ingest_docs(
         str | None, typer.Option(help="Database to load into; default DB_NAME from the settings")
     ] = None,
 ) -> None:
-    """Load knowledge/*.md into the database; unchanged files are skipped, deleted ones removed."""
+    """Load knowledge/ (Markdown, Word, PDF) into the database; skips unchanged, removes deleted."""
     settings = Settings()  # pyright: ignore[reportCallIssue]
     name = database or settings.db_name
     try:
