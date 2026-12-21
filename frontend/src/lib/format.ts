@@ -2,10 +2,10 @@ import type { ApprovalActionType, ApprovalStatus, Priority, TicketStatus } from 
 
 export const UNKNOWN_LABEL = "Không rõ";
 
-type LabelTable = Readonly<Record<string, string>>;
+export type LabelTable = Readonly<Record<string, string>>;
 
 /** Own keys only, so a value such as "constructor" never resolves to something from Object.prototype. */
-function labelFrom(table: LabelTable, value: string | null | undefined, fallback = UNKNOWN_LABEL): string {
+export function labelFrom(table: LabelTable, value: string | null | undefined, fallback = UNKNOWN_LABEL): string {
   return value && Object.hasOwn(table, value) ? table[value]! : fallback;
 }
 
@@ -84,7 +84,7 @@ const SUBCATEGORY_LABEL: LabelTable = {
   other: "Khác",
 };
 
-const CHANNEL_LABEL: LabelTable = { agent: "Trợ lý AI", portal: "Cổng thông tin", system: "Hệ thống" };
+export const CHANNEL_LABEL: LabelTable = { agent: "Trợ lý AI", portal: "Cổng thông tin", system: "Hệ thống" };
 
 const IMPACT_LABEL: LabelTable = {
   org: "Cả tổ chức",

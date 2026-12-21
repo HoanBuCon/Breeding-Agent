@@ -538,6 +538,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Entries
+         * @description The log, newest first unless ``order`` is ``asc``.
+         */
+        get: operations["audit_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/audit/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Csv
+         * @description The same filtered set without paging, at most ``MAX_EXPORT_ROWS`` rows; when more match,
+         *     the response carries ``X-Export-Truncated: 1``.
+         */
+        get: operations["audit_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/phone/{token}": {
         parameters: {
             query?: never;
@@ -711,6 +752,81 @@ export interface components {
          * @enum {string}
          */
         AssignedGroup: "L1" | "L2_NETWORK" | "L2_SYSTEM" | "IT_ADMIN";
+        /**
+         * AuditEntryOut
+         * @description One row of the audit log. People, tickets and conversations appear by public code.
+         */
+        AuditEntryOut: {
+            /**
+             * Id
+             * @description Row number of the log itself, stable and increasing
+             */
+            id: number;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /**
+             * Actor Type
+             * @enum {string}
+             */
+            actor_type: "agent" | "employee" | "system";
+            /**
+             * Actor Code
+             * @description Employee who acted, or for whom the agent acted; null for the system
+             */
+            actor_code: string | null;
+            /** Actor Name */
+            actor_name: string | null;
+            channel: components["schemas"]["Channel"];
+            /**
+             * Action
+             * @description Dotted code such as ``ticket.assign``
+             */
+            action: string;
+            /** Target Type */
+            target_type: string;
+            /**
+             * Target Ref
+             * @description Public code of the target (ticket number, employee code); null if unknown
+             */
+            target_ref: string | null;
+            outcome: components["schemas"]["AuditOutcome"];
+            /** Rule Ids */
+            rule_ids: string[];
+            /**
+             * Policy Mode
+             * @enum {string}
+             */
+            policy_mode: "enforce" | "shadow" | "off";
+            /** Ticket Number */
+            ticket_number: string | null;
+            /** Conversation Public Id */
+            conversation_public_id: string | null;
+            /**
+             * Details
+             * @description Free-form and free of secrets and internal ids
+             */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * AuditOutcome
+         * @enum {string}
+         */
+        AuditOutcome: "success" | "denied" | "error";
+        /** AuditPage */
+        AuditPage: {
+            /** Items */
+            items: components["schemas"]["AuditEntryOut"][];
+            /**
+             * Total
+             * @description Entries that match the filters, before ``limit``/``offset``
+             */
+            total: number;
+        };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Current Password */
@@ -3586,6 +3702,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketActionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    audit_list: {
+        parameters: {
+            query?: {
+                /** @description Direction of the time order */
+                order?: components["schemas"]["SortOrder"];
+                limit?: number;
+                offset?: number;
+                /** @description Entries at or after this time */
+                from?: string | null;
+                /** @description Entries before this time */
+                to?: string | null;
+                actor_type?: ("agent" | "employee" | "system") | null;
+                /** @description Employee code */
+                actor?: string | null;
+                channel?: components["schemas"]["Channel"] | null;
+                /** @description Start of the action code, such as ``ticket.`` */
+                action?: string | null;
+                outcome?: components["schemas"]["AuditOutcome"] | null;
+                rule_id?: string | null;
+                /** @description Ticket number */
+                ticket?: string | null;
+                /** @description Public id of the conversation */
+                conversation?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    audit_export: {
+        parameters: {
+            query?: {
+                /** @description Direction of the time order */
+                order?: components["schemas"]["SortOrder"];
+                /** @description Entries at or after this time */
+                from?: string | null;
+                /** @description Entries before this time */
+                to?: string | null;
+                actor_type?: ("agent" | "employee" | "system") | null;
+                /** @description Employee code */
+                actor?: string | null;
+                channel?: components["schemas"]["Channel"] | null;
+                /** @description Start of the action code, such as ``ticket.`` */
+                action?: string | null;
+                outcome?: components["schemas"]["AuditOutcome"] | null;
+                rule_id?: string | null;
+                /** @description Ticket number */
+                ticket?: string | null;
+                /** @description Public id of the conversation */
+                conversation?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The filtered log as CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
                 };
             };
             /** @description Unauthorized */

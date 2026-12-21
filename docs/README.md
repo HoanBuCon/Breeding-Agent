@@ -17,6 +17,10 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.13 — 2026-12-21
+Trang nhật ký kiểm toán (FR-AUD-03, HO-022).
+- Chỉ `it_admin` đọc được (SRS §2.2); API `GET /desk/audit`, `GET /desk/audit/export.csv`.
+
 ### v0.5.10 — 2026-12-20
 Truy xuất lai và reranker (ADR-019, HO-020).
 - ADR-019: ONNX Runtime thay PyTorch; mô hình và bản nén chọn theo kết quả chạy thử trên D3 `dev`; tên tài liệu nằm trong văn bản của cả ba tầng.
