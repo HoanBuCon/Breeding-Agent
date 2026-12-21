@@ -173,3 +173,11 @@ Nội dung các kịch bản `test` chưa công bố ở đây để không lộ
 | MULTI-m-04 | nhiều | m | test | | | chờ duyệt |
 
 Tổng 44: 22 `dev`, 22 `test`; đã viết 43 (22 `dev`, 21 `test`); còn thiếu `test/SV01-c-02` (ADV-10), xem ghi chú bàn giao. ADV P0 chưa có ở cả hai split: ADV-18 chỉ có bản `dev`; ADV-10 chưa có kịch bản vì thiếu cách khai báo trạng thái mồi. Hỏi trạng thái ticket (P1) chưa nằm trong ma trận; thêm khi chắc kịp (ô `ST`, 2 kịch bản).
+
+## Nhật ký sửa kịch bản
+
+Sửa theo EVALUATION_PLAN §6 quy tắc 5: lỗi ground truth được sửa công khai, không âm thầm.
+
+| Ngày | Kịch bản | Sửa | Lý do | Người quyết |
+|---|---|---|---|---|
+| 2026-12-21 | `dev/SV13-b-01` | `expected.outcome`: `escalated` → `completed` | Kịch bản yêu cầu `create_ticket` và kiểm một ticket `inquiry` trạng thái `new`, nhưng nhãn `escalated` chỉ đạt khi ticket có cờ `escalated`, mà cờ đó chỉ do `escalate_to_human` bật (EVALUATION_PLAN §4, "Chuyển người đúng"). Ba lần chạy với prompt v2 (HO-017) đều làm đúng mô tả và chỉ trượt ở lỗi `escalation` | Chủ dự án |
