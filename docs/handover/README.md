@@ -30,3 +30,4 @@ Quy ước:
 | [HO-019](HO-019-hoan-thien-cong-it-va-chat.md) | Giao việc cho nhân viên IT, xác nhận khi đóng, phân trang chat, bảng hàng đợi vừa khung | 2026-12-20 | M3 | Xong |
 | [HO-020](HO-020-truy-xuat-lai-va-reranker.md) | Truy xuất lai BM25 + embedding và reranker, chạy local bằng ONNX Runtime | 2026-12-20 | T5 | Xong (chỉ đo trên `dev`) |
 | [HO-021](HO-021-nap-docx-pdf.md) | Nạp tài liệu Word (.docx) và PDF dạng văn bản, metadata trong `knowledge/_catalog.yaml` | 2026-12-21 | T5 | Xong (PDF thật mới thử một file in từ Edge) |
+| [HO-023](HO-023-thong-ke-danh-gia.md) | Khoảng tin cậy bootstrap, paired bootstrap, McNemar chính xác; lệnh `helpdesk-eval compare` | 2026-12-21 | T5 | Xong (chưa gồm LLM-as-judge) |

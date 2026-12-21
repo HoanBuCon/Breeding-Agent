@@ -17,6 +17,10 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.12 — 2026-12-21
+Thống kê cho kết quả đánh giá (HO-023).
+- EVALUATION_PLAN §4: thêm mục "Phương pháp cụ thể": đơn vị lấy mẫu lại, seed cố định, luật kết luận gộp khoảng tin cậy và McNemar.
+
 ### v0.5.11 — 2026-12-21
 Nạp tài liệu Word và PDF (FR-DOC-02, HO-021).
 - TECH_STACK: thêm python-docx 1.2.0 và pypdf 6.21.4.

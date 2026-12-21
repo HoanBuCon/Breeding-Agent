@@ -1,7 +1,9 @@
 """``helpdesk-eval``: run scenarios or the intake benchmark against the real LLM and report. Calls
 the model, so it costs money; the test split additionally needs ``--allow-test-split``."""
 
+import io
 import logging
+import sys
 from pathlib import Path
 from typing import Annotated, cast, get_args
 
@@ -16,6 +18,8 @@ from helpdesk.services.knowledge.onnx_models import load_retrieval_models
 from helpdesk.services.knowledge.search import RetrievalMode
 from helpdesk_eval.agent_configs import agent_config
 from helpdesk_eval.catalog import FrozenSplitError, ScenarioFilter, load_scenarios
+from helpdesk_eval.compare_runs import compare_locations
+from helpdesk_eval.comparison import ComparisonRefused, markdown_comparison
 from helpdesk_eval.docqa_dataset import Split
 from helpdesk_eval.docqa_retrieval import check_dataset, run_retrieval
 from helpdesk_eval.harness import HarnessPlan, new_harness_run_id, run_harness
@@ -35,6 +39,11 @@ from helpdesk_eval.runner import Runner, RunnerSetup
 from helpdesk_eval.scenario import Scenario
 from helpdesk_eval.simulator import SimulatedUser
 from helpdesk_eval.test_lock import LockError, check_lock, hash_file, relock
+from helpdesk_eval.uncertainty import (
+    DEFAULT_BOOTSTRAP_SEED,
+    DEFAULT_RESAMPLES,
+    BootstrapSettings,
+)
 
 REPOSITORY = Path(__file__).resolve().parents[3]
 DEFAULT_SCENARIOS = REPOSITORY / "eval" / "scenarios"
@@ -166,6 +175,41 @@ def intake_report(
     _write_intake_report(directory, read_intake_records(directory))
 
 
+@app.command("compare")
+def compare(
+    location_a: Annotated[Path, typer.Argument(help="Results of run A (folder or D3 JSON file)")],
+    location_b: Annotated[Path, typer.Argument(help="Results of run B, same kind as A")],
+    config_a: Annotated[
+        str | None, typer.Option(help="Agent configuration of A when its folder has several")
+    ] = None,
+    config_b: Annotated[
+        str | None, typer.Option(help="Agent configuration of B when its folder has several")
+    ] = None,
+    seed: Annotated[int, typer.Option(help="Seed of the bootstrap")] = DEFAULT_BOOTSTRAP_SEED,
+    resamples: Annotated[
+        int, typer.Option(min=100, help="Bootstrap resamples")
+    ] = DEFAULT_RESAMPLES,
+    output: Annotated[Path | None, typer.Option(help="Also write the Markdown here")] = None,
+) -> None:
+    """Paired comparison of two runs on the same scenarios, samples or questions (no LLM call)."""
+    try:
+        comparison = compare_locations(
+            location_a,
+            location_b,
+            config_a=config_a,
+            config_b=config_b,
+            settings=BootstrapSettings(seed=seed, resamples=resamples),
+        )
+    except ComparisonRefused as error:
+        typer.echo(f"not compared: {error}", err=True)
+        raise typer.Exit(code=2) from error
+    text = markdown_comparison(comparison)
+    _use_utf8_output()
+    typer.echo(text)
+    if output is not None:
+        output.write_text(text, encoding="utf-8")
+
+
 @app.command("check-test-lock")
 def check_test_lock(
     relock_name: Annotated[
@@ -230,6 +274,13 @@ def docqa_retrieval(
     )
     typer.echo(f"{report.status}: recall@5={report.recall_at_5} leaks={report.leaked_questions}")
     typer.echo(f"report written to {out_dir}")
+
+
+def _use_utf8_output() -> None:
+    """The verdicts are Vietnamese; a Windows console or pipe defaults to a code page that cannot
+    encode them."""
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
 
 
 def _selected_samples(samples: list[Sample], ids: list[str], limit: int | None) -> list[Sample]:

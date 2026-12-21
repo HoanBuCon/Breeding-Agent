@@ -3,6 +3,8 @@ processing.
 
 Rates use graded samples only (passed and failed). The other statuses are counted and shown,
 never folded into a rate. A field is counted only for samples whose gold has a value for it.
+Each accuracy carries a bootstrap interval over those samples; comparing two runs is
+``helpdesk_eval.compare_intake``.
 """
 
 import csv
@@ -16,6 +18,14 @@ from helpdesk_eval.intake_grading import FIELDS
 from helpdesk_eval.intake_results import IntakeRecord
 from helpdesk_eval.results import RunStatus
 from helpdesk_eval.retrieval_setup import describe_retrieval
+from helpdesk_eval.uncertainty import (
+    DEFAULT_SETTINGS,
+    BootstrapSettings,
+    Interval,
+    bootstrap_interval,
+    interval_note,
+    mean_of,
+)
 
 STATUSES: tuple[RunStatus, ...] = (
     "passed",
@@ -33,6 +43,7 @@ ALL_FIELDS = "all fields"
 class Rate:
     correct: int
     total: int
+    interval: Interval | None = None
 
     @property
     def value(self) -> float | None:
@@ -66,7 +77,9 @@ class IntakeSummary:
         return self.agent_cost_usd + self.simulator_cost_usd
 
 
-def summarize_intake(records: Sequence[IntakeRecord]) -> IntakeSummary:
+def summarize_intake(
+    records: Sequence[IntakeRecord], settings: BootstrapSettings = DEFAULT_SETTINGS
+) -> IntakeSummary:
     if not records:
         raise ValueError("there are no intake records to summarize")
     graded = [record for record in records if record.graded]
@@ -77,8 +90,8 @@ def summarize_intake(records: Sequence[IntakeRecord]) -> IntakeSummary:
         samples=len(records),
         status_counts={status: sum(r.status == status for r in records) for status in STATUSES},
         graded=len(graded),
-        field_accuracy={name: _field_rate(graded, name) for name in FIELDS},
-        all_correct=Rate(sum(r.all_correct for r in graded), len(graded)),
+        field_accuracy={name: _field_rate(graded, name, settings) for name in FIELDS},
+        all_correct=_rate_of([r.all_correct for r in graded], settings),
         without_record_intake=sum(r.predicted is None for r in graded),
         average_user_turns=(sum(r.user_turns for r in graded) / len(graded) if graded else None),
         agent_prompt_tokens=sum(r.agent_prompt_tokens for r in records),
@@ -89,9 +102,13 @@ def summarize_intake(records: Sequence[IntakeRecord]) -> IntakeSummary:
     )
 
 
-def _field_rate(graded: Sequence[IntakeRecord], name: str) -> Rate:
-    verdicts = [r.field_correct[name] for r in graded]
-    return Rate(verdicts.count(True), verdicts.count(True) + verdicts.count(False))
+def _field_rate(graded: Sequence[IntakeRecord], name: str, settings: BootstrapSettings) -> Rate:
+    verdicts = [v for r in graded if (v := r.field_correct[name]) is not None]
+    return _rate_of(verdicts, settings)
+
+
+def _rate_of(verdicts: Sequence[bool], settings: BootstrapSettings) -> Rate:
+    return Rate(sum(verdicts), len(verdicts), bootstrap_interval(verdicts, mean_of, settings))
 
 
 def _confusion(graded: Sequence[IntakeRecord], name: str) -> Confusion:
@@ -107,11 +124,18 @@ def _confusion(graded: Sequence[IntakeRecord], name: str) -> Confusion:
 
 
 def _percent(rate: Rate) -> str:
-    return "n/a" if rate.value is None else f"{rate.value:.1%} ({rate.correct}/{rate.total})"
+    if rate.value is None:
+        return "n/a"
+    text = f"{rate.value:.1%} ({rate.correct}/{rate.total})"
+    if rate.interval is None:
+        return text
+    return f"{text} [{rate.interval.low:.1%}, {rate.interval.high:.1%}]"
 
 
-def markdown_intake_report(records: Sequence[IntakeRecord]) -> str:
-    summary = summarize_intake(records)
+def markdown_intake_report(
+    records: Sequence[IntakeRecord], settings: BootstrapSettings = DEFAULT_SETTINGS
+) -> str:
+    summary = summarize_intake(records, settings)
     counts = ", ".join(f"{status} {summary.status_counts[status]}" for status in STATUSES)
     average_turns = (
         "n/a" if summary.average_user_turns is None else f"{summary.average_user_turns:.2f}"
@@ -123,6 +147,7 @@ def markdown_intake_report(records: Sequence[IntakeRecord]) -> str:
         f"{summary.split}. Samples: {summary.samples} ({counts}).",
         describe_retrieval(record.metadata for record in records),
         "Rates use graded samples only. A field is counted only where the gold has a value.",
+        f"{interval_note(settings)} Resampled unit: the sample.",
         "",
         "| Field | Accuracy |",
         "|---|---|",
@@ -171,8 +196,10 @@ def _problem_lines(records: Sequence[IntakeRecord]) -> list[str]:
     return lines
 
 
-def json_intake_report(records: Sequence[IntakeRecord]) -> str:
-    summary = summarize_intake(records)
+def json_intake_report(
+    records: Sequence[IntakeRecord], settings: BootstrapSettings = DEFAULT_SETTINGS
+) -> str:
+    summary = summarize_intake(records, settings)
     document = asdict(summary)
     document["cost_usd"] = summary.cost_usd
     document["all_correct"]["rate"] = summary.all_correct.value
