@@ -48,6 +48,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --locked
+      # requirements*.txt are generated from uv.lock (make requirements); they must not drift
+      - run: uv run --no-project python ../scripts/export_requirements.py --check
       - run: uv run ruff format --check
       - run: uv run ruff check
       - run: uv run pyright

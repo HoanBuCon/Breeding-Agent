@@ -9,7 +9,7 @@ PY := uv run --no-project --python 3.12 python
 BACKEND := uv run --directory backend
 
 .PHONY: help quickstart setup env env-check db-up db-stop db-reset db-docs models demo-accounts api web \
-	check check-backend check-web test test-web format openapi
+	check check-backend check-web test test-web format openapi requirements
 
 help: ## Hiện danh sách lệnh này
 	@$(PY) scripts/make_help.py
@@ -88,3 +88,6 @@ format: ## Tự định dạng code Python bằng ruff format (sửa file)
 
 openapi: ## Sinh lại frontend/openapi.json và schema.d.ts sau khi đổi API
 	npm run api:sync --prefix frontend
+
+requirements: ## Sinh lại backend/requirements*.txt (phiên bản đã khóa, có hash) từ uv.lock sau khi đổi phụ thuộc
+	@$(PY) scripts/export_requirements.py

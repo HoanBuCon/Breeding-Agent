@@ -17,6 +17,11 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.14 — 2026-12-21
+File phụ thuộc cho pip và quy ước ngôn ngữ.
+- TECH_STACK: `backend/requirements.txt`, `requirements-rag.txt` xuất từ `uv.lock` (có hash), `make requirements`, CI kiểm không lệch.
+- CLAUDE.md: commit, PR, comment PR viết tiếng Việt; tên nhánh phụ tiếng Anh.
+
 ### v0.5.13 — 2026-12-21
 Trang nhật ký kiểm toán (FR-AUD-03, HO-022).
 - Chỉ `it_admin` đọc được (SRS §2.2); API `GET /desk/audit`, `GET /desk/audit/export.csv`.

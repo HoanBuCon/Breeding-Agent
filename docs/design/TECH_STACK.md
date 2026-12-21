@@ -1,6 +1,6 @@
 # TECH_STACK — Công nghệ sử dụng
 
-> Phiên bản 1.1 · 2026-12-19 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` và `frontend/package-lock.json`. Lý do chọn và phương án đã loại nằm trong ADR.
+> Phiên bản 1.1 · 2026-12-19 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` và `frontend/package-lock.json`. `backend/requirements.txt` (và `requirements-rag.txt` có nhóm `rag`) là bản xuất từ `uv.lock`, đã khóa phiên bản và có hash, chỉ gồm phụ thuộc chạy (không có công cụ dev), cho ai cài bằng pip (`pip install --require-hashes -r backend/requirements.txt`); sinh lại bằng `make requirements`, CI kiểm không lệch. Lý do chọn và phương án đã loại nằm trong ADR.
 >
 > Trạng thái: **Đang dùng** = đã cài và có code/test chạy qua · **Dự kiến** = đã chốt trong thiết kế, chưa cài · **Tùy chọn** = P2 hoặc chờ quyết định.
 
