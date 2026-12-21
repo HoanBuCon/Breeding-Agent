@@ -17,6 +17,11 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.11 — 2026-12-21
+Nạp tài liệu Word và PDF (FR-DOC-02, HO-021).
+- TECH_STACK: thêm python-docx 1.2.0 và pypdf 6.21.4.
+- SRS, ERD, ARCHITECTURE đã mô tả đúng (`source_format`, `_catalog.yaml`), không sửa.
+
 ### v0.5.10 — 2026-12-20
 Truy xuất lai và reranker (ADR-019, HO-020).
 - ADR-019: ONNX Runtime thay PyTorch; mô hình và bản nén chọn theo kết quả chạy thử trên D3 `dev`; tên tài liệu nằm trong văn bản của cả ba tầng.
