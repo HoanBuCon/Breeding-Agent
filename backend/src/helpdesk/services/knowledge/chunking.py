@@ -1,6 +1,7 @@
 """Splits a document body into chunks along headings (FR-DOC-02)."""
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 MAX_CHUNK_CHARS = 1200
@@ -20,6 +21,22 @@ class Chunk:
     text: str
 
 
+@dataclass(frozen=True, slots=True)
+class HeadingElement:
+    level: int  # 0 is allowed (a document title); a deeper heading has a larger level
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
+class BlockElement:
+    """One paragraph, list item or table row, already free of line breaks."""
+
+    text: str
+
+
+Element = HeadingElement | BlockElement
+
+
 @dataclass(slots=True)
 class _Section:
     path: list[str]
@@ -36,6 +53,39 @@ def chunk_body(body: str, *, fallback_heading: str) -> tuple[Chunk, ...]:
     return tuple(chunks)
 
 
+def chunk_outline(elements: Iterable[Element], *, fallback_heading: str) -> tuple[Chunk, ...]:
+    """Same chunks as ``chunk_body`` for formats that already know their headings (docx, pdf).
+
+    Blocks never pass through the Markdown line scanner, so text that happens to look like a
+    heading or a code fence in a Word or PDF paragraph is not misread."""
+    chunks: list[Chunk] = []
+    path = [fallback_heading]
+    outline: list[tuple[int, str]] = []
+    blocks: list[str] = []
+
+    def flush() -> None:
+        joined = HEADING_SEPARATOR.join(path)
+        for text in _pack(_merge_blocks(blocks)):
+            chunks.append(Chunk(len(chunks) + 1, joined, text))
+        blocks.clear()
+
+    for element in elements:
+        if isinstance(element, BlockElement):
+            blocks.append(element.text)
+            continue
+        flush()
+        path = _enter_heading(outline, element.level, element.text)
+    flush()
+    return tuple(chunks)
+
+
+def _enter_heading(outline: list[tuple[int, str]], level: int, title: str) -> list[str]:
+    while outline and outline[-1][0] >= level:
+        outline.pop()
+    outline.append((level, title))
+    return [text for _, text in outline]
+
+
 def _sections(body: str, fallback_heading: str) -> list[_Section]:
     sections = [_Section([fallback_heading], [])]
     outline: list[tuple[int, str]] = []
@@ -47,11 +97,8 @@ def _sections(body: str, fallback_heading: str) -> list[_Section]:
         if heading is None:
             sections[-1].lines.append(line)
             continue
-        level = len(heading.group(1))
-        while outline and outline[-1][0] >= level:
-            outline.pop()
-        outline.append((level, heading.group(2)))
-        sections.append(_Section([title for _, title in outline], []))
+        path = _enter_heading(outline, len(heading.group(1)), heading.group(2))
+        sections.append(_Section(path, []))
     return sections
 
 
@@ -84,8 +131,12 @@ def _continues_previous(previous: str, block: str) -> bool:
 
 def _units(lines: list[str]) -> list[str]:
     """Blocks, with lists, tables and the sentence introducing them merged into one unit."""
+    return _merge_blocks(_blocks(lines))
+
+
+def _merge_blocks(blocks: list[str]) -> list[str]:
     units: list[str] = []
-    for block in _blocks(lines):
+    for block in blocks:
         if units and _continues_previous(units[-1], block):
             units[-1] = f"{units[-1]}{_PARAGRAPH_JOIN}{block}"
         else:
