@@ -28,6 +28,7 @@ from helpdesk.api.security import (
 from helpdesk.core.errors import ForbiddenError, NotFoundError
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation
+from helpdesk.models.enums import EmployeeRole
 from helpdesk.models.org import Department
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
@@ -170,10 +171,17 @@ def staff_user(user: Annotated[CurrentUser, Depends(current_user)]):
     return user
 
 
+def admin_user(user: Annotated[CurrentUser, Depends(staff_user)]):
+    if user.role != EmployeeRole.IT_ADMIN.value:
+        raise ForbiddenError("admin_only", "Chỉ quản trị IT mới dùng được chức năng này.")
+    return user
+
+
 MaybeUser = Annotated[CurrentUser | None, Depends(optional_user)]
 LoggedIn = Annotated[CurrentUser, Depends(current_user)]
 LoggedInAnyPasswordState = Annotated[CurrentUser, Depends(user_any_password_state)]
 Staff = Annotated[CurrentUser, Depends(staff_user)]
+Admin = Annotated[CurrentUser, Depends(admin_user)]
 
 
 def portal_context(

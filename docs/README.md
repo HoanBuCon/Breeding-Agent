@@ -22,6 +22,14 @@ File phụ thuộc cho pip và quy ước ngôn ngữ.
 - TECH_STACK: `backend/requirements.txt`, `requirements-rag.txt` xuất từ `uv.lock` (có hash), `make requirements`, CI kiểm không lệch.
 - CLAUDE.md: commit, PR, comment PR viết tiếng Việt; tên nhánh phụ tiếng Anh.
 
+### v0.5.13 — 2026-12-21
+Trang nhật ký kiểm toán (FR-AUD-03, HO-022).
+- Chỉ `it_admin` đọc được (SRS §2.2); API `GET /desk/audit`, `GET /desk/audit/export.csv`.
+
+### v0.5.12 — 2026-12-21
+Thống kê cho kết quả đánh giá (HO-023).
+- EVALUATION_PLAN §4: thêm mục "Phương pháp cụ thể": đơn vị lấy mẫu lại, seed cố định, luật kết luận gộp khoảng tin cậy và McNemar.
+
 ### v0.5.11 — 2026-12-21
 Nạp tài liệu Word và PDF (FR-DOC-02, HO-021).
 - TECH_STACK: thêm python-docx 1.2.0 và pypdf 6.21.4.

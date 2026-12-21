@@ -19,7 +19,7 @@ from helpdesk.api.deps import AppCore, Core
 from helpdesk.api.errors import install_error_handlers
 from helpdesk.api.hub import EventHub
 from helpdesk.api.openapi import install_stream_schema
-from helpdesk.api.routers import approvals, auth, conversations, desk, events, phone, tickets
+from helpdesk.api.routers import approvals, audit, auth, conversations, desk, events, phone, tickets
 from helpdesk.api.schemas import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
 from helpdesk.policy.engine import PolicyEngine
@@ -87,7 +87,7 @@ def create_app(core: AppCore | None = None) -> FastAPI:
         prefix=API_PREFIX,
         responses={status: {"model": ErrorResponse} for status in _ERROR_STATUSES},
     )
-    for module in (auth, conversations, events, tickets, approvals, desk, phone):
+    for module in (auth, conversations, events, tickets, approvals, desk, audit, phone):
         root.include_router(module.router)
 
     @root.get("/health", operation_id="health", response_model=Health, tags=["health"])

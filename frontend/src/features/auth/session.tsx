@@ -61,20 +61,50 @@ export function RequireUser({ children }: { children: ReactNode }) {
   return children;
 }
 
-/** Hides the IT desk from everyone else; the server enforces the same rule (SEC-03). */
-export function RequireIt({ children }: { children: ReactNode }) {
+interface RoleGateProps {
+  allowed: (user: User | null | undefined) => boolean;
+  title: string;
+  hint: string;
+  children: ReactNode;
+}
+
+function RoleGate({ allowed, title, hint, children }: RoleGateProps) {
   const me = useMe();
   if (me.isPending) return <Loading />;
-  if (!me.data?.is_it_staff) {
+  if (!allowed(me.data)) {
     return (
       <div className="mx-auto max-w-2xl p-4">
-        <RestrictedState
-          title="Khu vực này chỉ dành cho nhân viên IT."
-          hint="Nếu cần quyền truy cập, hãy nhờ trợ lý chuyển yêu cầu cho kỹ thuật viên."
-          backTo={{ to: "/chat", label: "Quay lại chat" }}
-        />
+        <RestrictedState title={title} hint={hint} backTo={{ to: "/chat", label: "Quay lại chat" }} />
       </div>
     );
   }
   return children;
+}
+
+/** Hides the IT desk from everyone else; the server enforces the same rule (SEC-03). */
+export function RequireIt({ children }: { children: ReactNode }) {
+  return (
+    <RoleGate
+      allowed={(user) => Boolean(user?.is_it_staff)}
+      title="Khu vực này chỉ dành cho nhân viên IT."
+      hint="Nếu cần quyền truy cập, hãy nhờ trợ lý chuyển yêu cầu cho kỹ thuật viên."
+    >
+      {children}
+    </RoleGate>
+  );
+}
+
+export const IT_ADMIN_ROLE = "it_admin";
+
+/** The audit log is for the IT admin alone (SRS 2.2); the server enforces it too. */
+export function RequireItAdmin({ children }: { children: ReactNode }) {
+  return (
+    <RoleGate
+      allowed={(user) => user?.role === IT_ADMIN_ROLE}
+      title="Khu vực này chỉ dành cho quản trị IT."
+      hint="Nhật ký kiểm toán chỉ quản trị IT xem được. Nếu cần tra cứu, hãy nhờ quản trị IT."
+    >
+      {children}
+    </RoleGate>
+  );
 }

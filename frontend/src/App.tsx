@@ -5,9 +5,10 @@ import { BannerLayout } from "@/components/SystemBanner";
 import { ToastProvider } from "@/components/ui/toast";
 import { ApprovalPage } from "@/features/approvals/ApprovalPage";
 import { ApprovalsPage } from "@/features/approvals/ApprovalsPage";
+import { AuditLogPage } from "@/features/audit/AuditLogPage";
 import { ChangePasswordPage } from "@/features/auth/ChangePasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
-import { RequireIt, RequireUser } from "@/features/auth/session";
+import { RequireIt, RequireItAdmin, RequireUser } from "@/features/auth/session";
 import { ChatPage } from "@/features/chat/ChatPage";
 import { DeskQueuePage, DeskTicketPage } from "@/features/desk/DeskPages";
 import { PhonePage } from "@/features/phone/PhonePage";
@@ -31,6 +32,7 @@ export function App() {
               <Route path="/approvals/:number" element={<RequireUser><ApprovalPage /></RequireUser>} />
               <Route path="/desk" element={<RequireUser><RequireIt><DeskQueuePage /></RequireIt></RequireUser>} />
               <Route path="/desk/:number" element={<RequireUser><RequireIt><DeskTicketPage /></RequireIt></RequireUser>} />
+              <Route path="/desk/audit" element={<RequireUser><RequireItAdmin><AuditLogPage /></RequireItAdmin></RequireUser>} />
               <Route path="*" element={<Navigate to="/chat" replace />} />
             </Route>
           </Route>
