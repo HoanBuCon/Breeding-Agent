@@ -17,6 +17,10 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.13 — 2026-12-21
+Trang nhật ký kiểm toán (FR-AUD-03, HO-022).
+- Chỉ `it_admin` đọc được (SRS §2.2); API `GET /desk/audit`, `GET /desk/audit/export.csv`.
+
 ### v0.5.12 — 2026-12-21
 Thống kê cho kết quả đánh giá (HO-023).
 - EVALUATION_PLAN §4: thêm mục "Phương pháp cụ thể": đơn vị lấy mẫu lại, seed cố định, luật kết luận gộp khoảng tin cậy và McNemar.

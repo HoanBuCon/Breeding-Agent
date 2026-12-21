@@ -1,7 +1,7 @@
-import { CheckSquare, LayoutList, MessageSquare, Ticket, type LucideIcon } from "lucide-react";
+import { CheckSquare, LayoutList, MessageSquare, ScrollText, Ticket, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Tooltip } from "@/components/ui/tooltip";
-import { useMe } from "@/features/auth/session";
+import { IT_ADMIN_ROLE, useMe } from "@/features/auth/session";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -9,7 +9,11 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   badge?: number;
+  /** A path under `to` that belongs to another item, so the two are not both marked as the current page. */
+  exceptUnder?: string;
 }
+
+const AUDIT_PATH = "/desk/audit";
 
 type NavLayout = "expanded" | "collapsed" | "bottom";
 
@@ -41,7 +45,7 @@ function collapsedName(item: NavItem): string {
 
 function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
   const { pathname } = useLocation();
-  const active = isActivePath(pathname, item.to);
+  const active = isActivePath(pathname, item.to) && !(item.exceptUnder && isActivePath(pathname, item.exceptUnder));
   const Icon = item.icon;
   const link = (
     <Link
@@ -83,7 +87,8 @@ function useNavItems(): NavItem[] {
       { to: "/tickets", label: "Ticket của tôi", icon: Ticket },
       { to: "/approvals", label: "Phê duyệt", icon: CheckSquare, badge: me.pending_approvals },
     );
-    if (me.is_it_staff) items.push({ to: "/desk", label: "Cổng IT", icon: LayoutList });
+    if (me.is_it_staff) items.push({ to: "/desk", label: "Cổng IT", icon: LayoutList, exceptUnder: AUDIT_PATH });
+    if (me.role === IT_ADMIN_ROLE) items.push({ to: AUDIT_PATH, label: "Nhật ký kiểm toán", icon: ScrollText });
   }
   return items;
 }
