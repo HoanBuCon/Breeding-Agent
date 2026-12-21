@@ -17,6 +17,10 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.12 — 2026-12-21
+Thống kê cho kết quả đánh giá (HO-023).
+- EVALUATION_PLAN §4: thêm mục "Phương pháp cụ thể": đơn vị lấy mẫu lại, seed cố định, luật kết luận gộp khoảng tin cậy và McNemar.
+
 ### v0.5.10 — 2026-12-20
 Truy xuất lai và reranker (ADR-019, HO-020).
 - ADR-019: ONNX Runtime thay PyTorch; mô hình và bản nén chọn theo kết quả chạy thử trên D3 `dev`; tên tài liệu nằm trong văn bản của cả ba tầng.
