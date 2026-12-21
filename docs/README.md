@@ -17,6 +17,11 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.14 — 2026-12-21
+File phụ thuộc cho pip và quy ước ngôn ngữ.
+- TECH_STACK: `backend/requirements.txt`, `requirements-rag.txt` xuất từ `uv.lock` (có hash), `make requirements`, CI kiểm không lệch.
+- CLAUDE.md: commit, PR, comment PR viết tiếng Việt; tên nhánh phụ tiếng Anh.
+
 ### v0.5.11 — 2026-12-21
 Nạp tài liệu Word và PDF (FR-DOC-02, HO-021).
 - TECH_STACK: thêm python-docx 1.2.0 và pypdf 6.21.4.
