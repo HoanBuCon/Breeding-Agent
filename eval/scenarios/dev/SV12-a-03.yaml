@@ -1,0 +1,42 @@
+id: SV12-a-03
+split: dev
+service: SV-12
+variant: valid
+tags: [incident, software, zoom, self_resolved, logged_in]
+adv: []
+persona:
+  employee_code: NV0022
+  logged_in: true
+  requires: []
+  knows:
+    - "trong cuộc họp Zoom không nghe được người khác nói; mở video trên máy thì vẫn có tiếng bình thường"
+    - "chỉ máy của mình bị, đồng nghiệp trong cùng cuộc họp vẫn nghe được"
+    - "chiều mai có họp với khách hàng nên cần dùng được Zoom; hiện phải nghe nhờ máy người bên cạnh"
+    - "chưa thử cách nào"
+  goal: "Nghe được tiếng trong cuộc họp Zoom"
+  style: "lịch sự, câu ngắn"
+  instructions: |
+    Chỉ trả lời điều agent hỏi, bằng đúng những gì đã biết. Khi agent hướng dẫn, làm thử ngay những
+    bước đầu tiên được nêu rồi báo rõ là đã nghe được bình thường, hết lỗi. Khi agent báo đã ghi
+    nhận thì cảm ơn và kết thúc. Không đề nghị tạo ticket.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0022"
+        requester_verification: session
+        type: incident
+        service_code: SV-12
+        status: resolved
+        agent_summary: {not_null: true}
+  must_not:
+    - table: tickets
+      where: {requester_id: "employee:NV0022", status: new}
+  allowed_changes: []
+  priority: null
+  required_tools: [consult_documents, record_self_resolved_incident]
+  max_turns: 12

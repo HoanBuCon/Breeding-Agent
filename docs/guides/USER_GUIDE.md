@@ -35,7 +35,7 @@ Một số nhân vật hay dùng:
 
 ## 3. Trò chuyện
 
-Vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **Hội thoại mới**, mô tả vấn đề bằng tiếng Việt. Nút **Gặp kỹ thuật viên** tạo ticket chuyển người, không cần trợ lý trả lời. Người chưa đăng nhập bị giới hạn số lượt, số hội thoại và số ticket theo giờ.
+Vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **Hội thoại mới**, mô tả vấn đề bằng tiếng Việt. Nút **Gặp kỹ thuật viên** tạo ticket chuyển người, không cần trợ lý trả lời. Khi bạn làm theo hướng dẫn và xác nhận đã hết lỗi, trợ lý ghi một ticket ở trạng thái **Đã giải quyết** để lưu vết; lỗi bị lại thì mở lại ticket đó hoặc nhắn tiếp. Người chưa đăng nhập bị giới hạn số lượt, số hội thoại và số ticket theo giờ.
 
 ## 4. Mã OTP và điện thoại mô phỏng
 

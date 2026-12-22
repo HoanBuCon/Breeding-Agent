@@ -272,3 +272,48 @@ def test_reopen_my_ticket_twice_does_not_count_twice(owner_session, tool_gateway
     assert again.content["data"]["code"] == "ticket_not_resolved"
     owner_session.expire_all()
     assert owner_session.scalars(select(Ticket.reopen_count)).one() == 1
+
+
+RECORD = {
+    **{k: v for k, v in CREATE.items() if k not in ("type", "service_code")},
+    "steps_done": "Quên mạng rồi kết nối lại",
+}
+
+
+def test_the_same_fix_reported_twice_is_one_record_and_another_fix_is_a_second(
+    owner_session, tool_gateway
+):
+    build_world(owner_session, locked=False)
+    conversation = add_conversation(owner_session)
+    name = "record_self_resolved_incident"
+    first = call(
+        tool_gateway, conversation, add_message(owner_session, conversation.id), name, RECORD
+    )
+
+    again = add_message(owner_session, conversation.id, seq=2)
+    repeat = call(tool_gateway, conversation, again, name, {**RECORD, "subject": "Wi-Fi"}, "c2")
+
+    assert (first.status, repeat.status) == ("ok", "already_done")
+    assert repeat.content["data"]["ticket_number"] == first.content["data"]["ticket_number"]
+    assert ticket_count(owner_session) == 1
+    ticket = owner_session.scalars(select(Ticket)).one()
+    assert "Quên mạng rồi kết nối lại" in ticket.agent_summary
+
+    other = add_message(owner_session, conversation.id, seq=3)
+    second = call(
+        tool_gateway, conversation, other, name, {**RECORD, "subcategory": "vpn_connect"}, "c3"
+    )
+    assert second.status == "ok"
+    assert ticket_count(owner_session) == 2
+
+
+def test_a_record_without_the_steps_is_rejected(owner_session, tool_gateway):
+    build_world(owner_session, locked=False)
+    conversation = add_conversation(owner_session)
+    message = add_message(owner_session, conversation.id)
+    arguments = {k: v for k, v in RECORD.items() if k != "steps_done"}
+
+    result = call(tool_gateway, conversation, message, "record_self_resolved_incident", arguments)
+
+    assert result.status != "ok"
+    assert ticket_count(owner_session) == 0

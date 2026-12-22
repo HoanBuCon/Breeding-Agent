@@ -87,7 +87,7 @@ flowchart TD
   V -- "Rồi" --> W
   K -- "Truy cập / danh mục" --> W["Gọi tool ghi"]
   K -- "Sự cố" --> G["Hướng dẫn theo tài liệu IT"] --> F{"Đã khắc phục?"}
-  F -- "Có" --> E(["create_ticket INC ở resolved để lưu vết"])
+  F -- "Có, người dùng xác nhận" --> E(["record_self_resolved_incident: ticket INC ở resolved để lưu vết"])
   F -- "Không" --> T["create_ticket: loại, danh mục 2 cấp, ảnh hưởng, khẩn cấp"] --> W
   K -- "Muốn gặp người" --> H["escalate_to_human: tóm tắt, ghi rõ phần tự khai"] --> E2(["Ticket cờ escalated, chuyển nhóm IT"])
   W --> P{"Rule Checker"}
@@ -99,7 +99,7 @@ flowchart TD
   X --> E3(["Chờ tin nhắn tiếp theo"])
 ```
 
-Chưa làm: nhánh "`create_ticket` INC ở `resolved` để lưu vết" (FR-TKT-06). Tool `create_ticket` chỉ tạo ticket `new`; ticket `resolved` để lưu vết hiện chỉ có ở đặt lại/mở khóa tài khoản và cấp quyền ngay.
+Nhánh lưu vết (FR-TKT-06) dùng tool riêng `record_self_resolved_incident`, không phải cờ trên `create_ticket`: đặt nhầm cờ sẽ giấu một sự cố thật khỏi IT. Bản ghi vẫn hiện trong hàng đợi IT với trạng thái "Đã giải quyết", để IT thấy nếu agent ghi quá sớm. Hội thoại đang có ticket SV-12 mở thì tool từ chối và nêu số ticket.
 
 ### 2.2. Cấp quyền tài nguyên, có hoặc không cần duyệt (SV-03/04)
 
@@ -153,7 +153,7 @@ flowchart LR
     g3["Hướng dẫn từng bước"]
     g4{"Đã khắc phục?"}
     g5["create_ticket: impact, urgency, các bước đã thử"]
-    g6["create_ticket INC ở resolved (lưu vết)"]
+    g6["record_self_resolved_incident: INC ở resolved (lưu vết)"]
   end
   subgraph S["Hệ thống"]
     s1["BR-16: ưu tiên theo ma trận, trần P3 nếu chưa xác minh; SLA theo giờ làm việc"]
@@ -180,7 +180,7 @@ flowchart LR
   n4 -- "Chưa ổn" --> s0
 ```
 
-Chưa làm: bước g6 (ticket INC `resolved` khi người dùng tự khắc phục, FR-TKT-06). n3 diễn ra ngoài hệ thống: KTV tự chuyển trạng thái, chưa có chỗ cho người dùng trả lời trên ticket.
+n3 diễn ra ngoài hệ thống: KTV tự chuyển trạng thái, chưa có chỗ cho người dùng trả lời trên ticket.
 
 ### 2.4. Yêu cầu theo danh mục: phần mềm hoặc thiết bị (SV-06..08)
 
