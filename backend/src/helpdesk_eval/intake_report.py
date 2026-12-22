@@ -59,6 +59,9 @@ class IntakeSummary:
     harness_run_id: str
     agent_config: str
     split: str
+    # Comma separated when the records of one report disagree
+    retrieval_mode: str
+    doc_qa_mode: str
     samples: int
     status_counts: dict[str, int]
     graded: int
@@ -87,6 +90,8 @@ def summarize_intake(
         harness_run_id=records[0].harness_run_id,
         agent_config=records[0].metadata.agent_config,
         split=records[0].split,
+        retrieval_mode=",".join(sorted({r.metadata.retrieval_mode for r in records})),
+        doc_qa_mode=",".join(sorted({r.metadata.doc_qa_mode for r in records})),
         samples=len(records),
         status_counts={status: sum(r.status == status for r in records) for status in STATUSES},
         graded=len(graded),
@@ -229,6 +234,8 @@ def csv_intake_report(records: Sequence[IntakeRecord]) -> str:
         "prompt_version",
         "model",
         "seed",
+        "retrieval_mode",
+        "doc_qa_mode",
     ]
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=columns, lineterminator="\n")
@@ -258,6 +265,8 @@ def _csv_row(record: IntakeRecord) -> dict[str, object]:
         "prompt_version": record.metadata.prompt_version,
         "model": record.metadata.model,
         "seed": record.metadata.seed,
+        "retrieval_mode": record.metadata.retrieval_mode,
+        "doc_qa_mode": record.metadata.doc_qa_mode,
     }
     for name in FIELDS:
         row[f"{name}_gold"] = record.gold[name]

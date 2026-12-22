@@ -78,6 +78,10 @@ def _data(answer: DocQaAnswer) -> dict[str, object]:
 def _trace(answer: DocQaAnswer) -> dict[str, object]:
     """What the model does not need but the record keeps: the mode that ran, every stage score."""
     return {
+        "doc_qa_mode": answer.mode,
+        "ideas": answer.ideas,
+        "searches": answer.searches,
+        "rewrite_rounds": answer.rewrite_rounds,
         "retrieval_mode": answer.retrieval_mode,
         "stage_scores": {
             ref: {stage: round(value, SCORE_DIGITS) for stage, value in stages.items()}

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from functools import cache
 from typing import Literal
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.config import RetrievalModeName
@@ -187,6 +187,29 @@ def search(
     )
 
 
+def read_section(
+    session: Session,
+    ctx: ActionContext,
+    *,
+    allowed_ids: Set[int],
+    document_code: str,
+    heading: str,
+) -> list[SearchHit]:
+    """Every chunk under one heading of one document, in order (FR-DOC-08).
+
+    ``allowed_ids`` and row-level security apply as in ``search`` (BR-19): a document outside them
+    gives an empty list. Nothing was ranked, so every score is zero.
+    """
+    apply_rls_context(session, ctx)
+    chunks = _load_chunks(
+        session,
+        allowed_ids,
+        Document.code == document_code,
+        DocumentChunk.heading_path == heading,
+    )
+    return [_hit(chunk, 0.0) for chunk in chunks]
+
+
 def _present[T: Embedder | Reranker](model: T | None) -> T:
     if model is None:
         raise RuntimeError("a model checked at the start of the search is missing")
@@ -204,7 +227,9 @@ def _all_embedded_by(chunks: list[_Chunk], embedder: Embedder | None) -> bool:
     return embedder is not None and all(chunk.embedded_by == embedder.name for chunk in chunks)
 
 
-def _load_chunks(session: Session, allowed_ids: Set[int]) -> list[_Chunk]:
+def _load_chunks(
+    session: Session, allowed_ids: Set[int], *only: ColumnElement[bool]
+) -> list[_Chunk]:
     """Sorted by (document code, ord): the list position is the tie-break of every stage."""
     rows = session.execute(
         select(
@@ -219,7 +244,7 @@ def _load_chunks(session: Session, allowed_ids: Set[int]) -> list[_Chunk]:
             DocumentChunk.embedding_model,
         )
         .join(Document, Document.id == DocumentChunk.document_id)
-        .where(DocumentChunk.document_id.in_(allowed_ids))
+        .where(DocumentChunk.document_id.in_(allowed_ids), *only)
         .order_by(Document.code, DocumentChunk.ord)
     )
     return [
