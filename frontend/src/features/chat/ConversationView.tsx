@@ -27,10 +27,9 @@ const conversationKey = (id: string) => ["conversation", id] as const;
 const CONVERSATIONS_KEY = ["conversations"] as const;
 const EMPTY_MESSAGE_ERROR = "Hãy nhập nội dung tin nhắn.";
 const COMPOSER_ERROR_ID = "composer-error";
-
-const renderMessage = (message: Message) => (
-  <Bubble key={message.seq} role={message.role} content={message.content} citations={message.citations} />
-);
+const COMPOSER_NOTICE_ID = "composer-notice";
+const COMPOSER_NOTICE =
+  "Tin nhắn dẫn tới ticket hoặc yêu cầu phê duyệt có thể được IT và người duyệt đọc. Đừng gửi mật khẩu trong chat.";
 
 export function ConversationView({ publicId, loggedIn }: { publicId: string; loggedIn: boolean }) {
   const queryClient = useQueryClient();
@@ -237,6 +236,15 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
       />
     );
   }
+  const renderMessage = (message: Message) => (
+    <Bubble
+      key={message.seq}
+      role={message.role}
+      content={message.content}
+      citations={message.citations}
+      linkTickets={loggedIn}
+    />
+  );
   const closed = conversation.data.status !== "active";
   const busy = sending || submitOtp.isPending;
 
@@ -326,13 +334,13 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
         {closed ? (
           <p className="text-muted-foreground">Hội thoại này đã kết thúc.</p>
         ) : (
-          <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2 md:flex-nowrap">
+          <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2">
             <div className="flex min-w-0 flex-1 basis-full flex-col gap-1 md:basis-0">
               <Textarea
                 ref={composerRef}
                 aria-label="Tin nhắn"
                 aria-invalid={emptyError}
-                aria-describedby={emptyError ? COMPOSER_ERROR_ID : undefined}
+                aria-describedby={emptyError ? `${COMPOSER_ERROR_ID} ${COMPOSER_NOTICE_ID}` : COMPOSER_NOTICE_ID}
                 className="min-h-10 resize-none"
                 rows={2}
                 value={draft}
@@ -361,6 +369,10 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
             <Button variant="outline" loading={requestHuman.isPending} disabled={busy} onClick={() => requestHuman.mutate()}>
               Gặp kỹ thuật viên
             </Button>
+            {/* Always there, so nothing moves while the person types. */}
+            <p id={COMPOSER_NOTICE_ID} className="basis-full text-xs text-muted-foreground">
+              {COMPOSER_NOTICE}
+            </p>
           </form>
         )}
       </div>

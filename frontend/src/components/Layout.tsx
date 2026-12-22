@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, LogOut, KeyRound, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronDown, LogOut, KeyRound, ShieldCheck, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Fragment, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
@@ -88,6 +88,9 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
           {me.full_name} <span className="tabular-nums">({me.employee_code})</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => navigate("/access")}>
+          <ShieldCheck className="size-4" aria-hidden /> Quyền của tôi
+        </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate("/change-password")}>
           <KeyRound className="size-4" aria-hidden /> Đổi mật khẩu
         </DropdownMenuItem>

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock, local_iso
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
-from helpdesk.models.catalog import CatalogRequest
+from helpdesk.models.catalog import CatalogItem, CatalogRequest
 from helpdesk.models.enums import (
     AuditOutcome,
     CatalogRequestStatus,
@@ -40,6 +40,7 @@ NO_REPLY_NOTE = (
     f"Tự chuyển sang đã giải quyết vì chưa nhận được phản hồi sau {NO_REPLY_WORKING_DAYS} ngày "
     "làm việc. Bạn có thể mở lại ticket trong thời hạn cho phép."
 )
+CANCELLED_ITEM_NOTE = "Yêu cầu {item_name} đi kèm chưa được giao nên đã bị hủy."
 
 # WORKFLOWS 3.1: the states in which nobody in IT has started working on the ticket.
 CANCELLABLE_BY_REQUESTER = frozenset(
@@ -178,13 +179,21 @@ def _close_one(
 
 
 def _resolve_one(session: Session, ctx: ActionContext, ticket: Ticket, clock: Clock) -> None:
+    note = NO_REPLY_NOTE
+    details = None
+    request = catalog_state.queued_request_of(session, ticket)
+    if request is not None:
+        item = session.get_one(CatalogItem, request.item_id)
+        note = f"{note} {CANCELLED_ITEM_NOTE.format(item_name=item.name)}"
+        details = {catalog_state.CANCELLED_REQUEST_KEY: request.id}
     tickets.change_status(
         session,
         ctx,
         ticket,
         TicketStatus.RESOLVED,
         clock=clock,
-        public_note=NO_REPLY_NOTE,
+        public_note=note,
+        details=details,
     )
     catalog_state.cancel_undelivered(session, ticket, clock)
 
@@ -323,9 +332,13 @@ def resolve_unanswered_tickets(
 def apply_ticket_lifecycle(
     session: Session, ctx: ActionContext, *, policy: PolicyEngine, clock: Clock
 ) -> ServiceResult:
-    """Both automatic moves, closing first: a ticket resolved for no reply in this run starts its
-    own ``AUTO_CLOSE_WORKING_DAYS`` and is not closed by it. ``data`` has ``closed``,
-    ``resolved`` and ``skipped``."""
+    """Every job without a scheduler: the approval sweep (FR-APR-04), then both automatic ticket
+    moves, closing first, so that a ticket resolved for no reply in this run starts its own
+    ``AUTO_CLOSE_WORKING_DAYS`` and is not closed by it. ``data`` has ``closed``, ``resolved``,
+    ``expired``, ``reassigned``, ``unrouted`` and ``skipped``."""
+    sweeping = approvals.sweep_requests(session, ctx, policy=policy, clock=clock)
+    if not sweeping.ok:
+        return sweeping
     closing = close_resolved_tickets(session, ctx, policy=policy, clock=clock)
     if not closing.ok:
         return closing
@@ -337,7 +350,12 @@ def apply_ticket_lifecycle(
         {
             "closed": closing.data["closed"],
             "resolved": resolving.data["resolved"],
-            "skipped": [*closing.data["skipped"], *resolving.data["skipped"]],
+            **{key: sweeping.data[key] for key in ("expired", "reassigned", "unrouted")},
+            "skipped": [
+                *sweeping.data["skipped"],
+                *closing.data["skipped"],
+                *resolving.data["skipped"],
+            ],
         },
     )
 
@@ -385,6 +403,7 @@ def reopen_ticket(
     tickets.change_status(
         session, ctx, ticket, TicketStatus.TRIAGED, clock=clock, reopen_reason=reason.strip()
     )
+    catalog.restore_after_reopen(session, ctx, ticket, policy=policy, clock=clock)
     audit.record(
         session,
         clock,

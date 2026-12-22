@@ -1,5 +1,12 @@
 import { buildUrl, request } from "./client";
 import type {
+  AccessRevoked,
+  Department,
+  MyAccess,
+  Offboarded,
+  Onboarded,
+  PeoplePage,
+  Transferred,
   ApprovalDetail,
   ApprovalList,
   AuditOutcome,
@@ -30,6 +37,8 @@ import type {
   TicketPage,
   Turn,
   User,
+  TraceDetail,
+  TraceList,
 } from "./types";
 
 const enc = encodeURIComponent;
@@ -105,7 +114,24 @@ export const api = {
       body: { verification_note: note, reset_password: resetPassword },
     }),
 
+  people: (filter: PeopleFilter) => request<PeoplePage>("GET", "/people", { query: filter }),
+  peopleDepartments: () => request<Department[]>("GET", "/people/departments"),
+  onboard: (employeeCode: string, phoneNumber?: string) =>
+    request<Onboarded>("POST", `/people/${enc(employeeCode)}/onboard`, {
+      body: phoneNumber ? { phone_number: phoneNumber } : undefined,
+    }),
+  transfer: (employeeCode: string, departmentCode: string) =>
+    request<Transferred>("POST", `/people/${enc(employeeCode)}/transfer`, { body: { department_code: departmentCode } }),
+  offboard: (employeeCode: string) => request<Offboarded>("POST", `/people/${enc(employeeCode)}/offboard`),
+  myAccess: () => request<MyAccess[]>("GET", "/access/mine"),
+  revokeAccess: (resourceCode: string) => request<AccessRevoked>("POST", `/access/${enc(resourceCode)}/revoke`),
+
   auditList: (filter: AuditFilter) => request<AuditPage>("GET", "/desk/audit", { query: filter }),
+
+  traceList: (filter: TraceFilter) => request<TraceList>("GET", "/desk/trace", { query: filter }),
+
+  traceGet: (publicId: string, page: { limit: number; offset: number }) =>
+    request<TraceDetail>("GET", `/desk/trace/${enc(publicId)}`, { query: page }),
 
   phone: (token: string, afterId?: number) =>
     request<Phone>("GET", `/phone/${enc(token)}`, { query: { after_id: afterId } }),
@@ -139,6 +165,21 @@ export type DeskFilter = {
 
 export type SecurityHoldsFilter = {
   q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type PeopleFilter = {
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type TraceFilter = {
+  ticket?: string;
+  employee?: string;
+  conversation?: string;
+  blocked?: boolean;
   limit?: number;
   offset?: number;
 };

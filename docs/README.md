@@ -14,9 +14,14 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.25** (2026-12-22).
+Trạng thái chung: **v0.5.26** (2026-12-22).
 
 ## Nhật ký thay đổi
+
+### v0.5.26 — 2026-12-22
+- Vòng đời nhân viên (SV-09..11) và tự gỡ quyền (SV-05) có trên cổng web; BR-11, BR-12 đã cài đặt, tool cho agent chưa làm (HO-031). SRS 0.5.5, ERD, WORKFLOWS, AGENT_AND_POLICY, ARCHITECTURE.
+- Thêm trang trace hội thoại (FR-AUD-03, HO-032); nội dung tài liệu hiển thị theo quyền người xem (NFR-SEC-05). Lời gọi LLM trong `doc_qa` nay gắn với hội thoại.
+- Xử lý vấn đề tồn (HO-033): quét phê duyệt quá hạn, báo ticket trùng, kiểm tên model khi khởi động.
 
 ### v0.5.25 — 2026-12-22
 - HO-030: người duyệt và IT đọc được lời gốc của người yêu cầu; FR-APR-02 phần "nguyên văn" đã đạt. Sửa AGENT_AND_POLICY §9.

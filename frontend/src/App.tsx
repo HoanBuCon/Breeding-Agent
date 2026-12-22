@@ -17,8 +17,14 @@ import { MyTicketPage, MyTicketsPage } from "@/features/tickets/TicketsPages";
 const DeskQueuePage = lazy(() => import("@/features/desk/DeskPages").then((pages) => ({ default: pages.DeskQueuePage })));
 const DeskTicketPage = lazy(() => import("@/features/desk/DeskPages").then((pages) => ({ default: pages.DeskTicketPage })));
 const AuditLogPage = lazy(() => import("@/features/audit/AuditLogPage").then((page) => ({ default: page.AuditLogPage })));
+const TraceListPage = lazy(() => import("@/features/trace/TraceListPage").then((page) => ({ default: page.TraceListPage })));
+const TraceDetailPage = lazy(() => import("@/features/trace/TraceDetailPage").then((page) => ({ default: page.TraceDetailPage })));
 const SecurityHoldsPage = lazy(() => import("@/features/security/SecurityHoldsPage").then((page) => ({ default: page.SecurityHoldsPage })));
+const PeoplePage = lazy(() => import("@/features/people/PeoplePage").then((page) => ({ default: page.PeoplePage })));
+const MyAccessPage = lazy(() => import("@/features/access/MyAccessPage").then((page) => ({ default: page.MyAccessPage })));
 const PhonePage = lazy(() => import("@/features/phone/PhonePage").then((page) => ({ default: page.PhonePage })));
+
+const TRACE_HINT = "Trace hội thoại chỉ quản trị IT xem được. Nếu cần tra cứu, hãy nhờ quản trị IT.";
 
 export function App() {
   const { pathname } = useLocation();
@@ -36,9 +42,13 @@ export function App() {
               <Route path="/tickets/:number" element={<RequireUser><MyTicketPage /></RequireUser>} />
               <Route path="/approvals" element={<RequireUser><ApprovalsPage /></RequireUser>} />
               <Route path="/approvals/:number" element={<RequireUser><ApprovalPage /></RequireUser>} />
+              <Route path="/people" element={<RequireUser><PeoplePage /></RequireUser>} />
+              <Route path="/access" element={<RequireUser><MyAccessPage /></RequireUser>} />
               <Route path="/desk" element={<RequireUser><RequireIt><DeskQueuePage /></RequireIt></RequireUser>} />
               <Route path="/desk/:number" element={<RequireUser><RequireIt><DeskTicketPage /></RequireIt></RequireUser>} />
               <Route path="/desk/audit" element={<RequireUser><RequireItAdmin hint="Nhật ký kiểm toán chỉ quản trị IT xem được. Nếu cần tra cứu, hãy nhờ quản trị IT."><AuditLogPage /></RequireItAdmin></RequireUser>} />
+              <Route path="/desk/trace" element={<RequireUser><RequireItAdmin hint={TRACE_HINT}><TraceListPage /></RequireItAdmin></RequireUser>} />
+              <Route path="/desk/trace/:publicId" element={<RequireUser><RequireItAdmin hint={TRACE_HINT}><TraceDetailPage /></RequireItAdmin></RequireUser>} />
               <Route path="/desk/security-holds" element={<RequireUser><RequireItAdmin hint="Chỉ quản trị IT mở khóa được tài khoản đang bị giữ vì lý do bảo mật."><SecurityHoldsPage /></RequireItAdmin></RequireUser>} />
               <Route path="*" element={<Navigate to="/chat" replace />} />
             </Route>

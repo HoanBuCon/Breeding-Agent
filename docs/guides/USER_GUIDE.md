@@ -10,7 +10,7 @@
 | Nhân viên (`employee`, `hr`, `executive`) | Trò chuyện, xem, hủy và mở lại ticket của mình, đổi mật khẩu, trang **Phê duyệt** (yêu cầu được giao cho mình) |
 | Người duyệt (ví dụ trưởng phòng `dept_head`) | Quyết định yêu cầu ở trang **Phê duyệt** |
 | Kỹ thuật viên (`it_agent`) | Thêm **Cổng IT** |
-| Quản trị IT (`it_admin`) | Thêm **Nhật ký kiểm toán** và **Tài khoản bị giữ**; đổi được người xử lý ticket của đồng nghiệp |
+| Quản trị IT (`it_admin`) | Thêm **Nhật ký kiểm toán**, **Trace hội thoại** và **Tài khoản bị giữ**; đổi được người xử lý ticket của đồng nghiệp |
 
 Ai duyệt yêu cầu nào do quy tắc BR-08 quyết định, không chỉ do vai trò.
 
@@ -32,6 +32,7 @@ Một số nhân vật hay dùng:
 | NV0010 | nganltk | dept_head | Duyệt yêu cầu của phòng Kế toán |
 | NV0005 | haint | it_agent | Cổng IT |
 | NV0004 | tuandv | it_admin | Cổng IT và nhật ký |
+| NV0007 | anhntl | hr | Tiếp nhận, chuyển phòng, cho nghỉ việc |
 
 ## 3. Trò chuyện
 
@@ -65,12 +66,26 @@ Tin nhắn dẫn tới một ticket hoặc yêu cầu phê duyệt được hi�
 
 ## 8. Nhật ký kiểm toán
 
-Chỉ `it_admin`. Lọc theo thời gian, tác nhân, kênh, hành động, kết quả, mã quy tắc, ticket, hội thoại; **Tải CSV** xuất theo bộ lọc hiện tại, có giới hạn số dòng. Nhật ký chỉ ghi thêm.
+Chỉ `it_admin`. Lọc theo thời gian, tác nhân, kênh, hành động, kết quả, mã quy tắc, ticket, hội thoại; **Tải CSV** xuất theo bộ lọc hiện tại, có giới hạn số dòng. Nhật ký chỉ ghi thêm. Ở phần chi tiết của một dòng, mã hội thoại dẫn sang trang trace.
+
+**Trace hội thoại** (chỉ `it_admin`): danh sách hội thoại, mới nhất trước, lọc theo mã ticket, mã nhân viên, mã hội thoại hoặc chỉ hội thoại có lời gọi bị chặn (mở thẳng được bằng `/desk/trace?ticket=INC-000001`). Trang của một hội thoại hiện theo từng lượt: tin nhắn, lời gọi công cụ (được phép hay bị chặn, theo quy tắc nào), lời gọi LLM và chi phí, sự kiện hệ thống, ticket phát sinh. Nội dung thuộc tài liệu bạn không có quyền đọc bị ẩn, kể cả câu trả lời của trợ lý sau lần tra cứu đó.
 
 ## 9. Tài khoản bị giữ vì lý do bảo mật
 
 Chỉ `it_admin`. Trang **Tài khoản bị giữ** liệt kê các tài khoản bị khóa vì lý do bảo mật (`security_hold`); trợ lý AI không mở được các tài khoản này. Xác minh đúng người trước (gặp trực tiếp, gọi số đã đăng ký...), bấm **Mở khóa**, ghi **Cách đã xác minh danh tính** (bắt buộc) rồi xác nhận. Ô **Đặt lại mật khẩu** bật sẵn: mật khẩu cũ hết hiệu lực, mật khẩu tạm gửi tới thiết bị đã đăng ký. Bỏ chọn thì người dùng đăng nhập bằng mật khẩu hiện tại (ai biết mật khẩu này cũng đăng nhập được trước họ). Người chưa đăng ký thiết bị chỉ mở khóa được, không đặt lại được. Cả hai cách đều buộc đổi mật khẩu ở lần đăng nhập kế tiếp và đóng các phiên đăng nhập cũ. Nội dung đã ghi nằm trong nhật ký kiểm toán, không ghi mật khẩu hay mã OTP vào đó.
 
-## 10. Giao diện
+## 10. Nhân sự
+
+Mục **Nhân sự** trên thanh điều hướng chỉ hiện với phòng Nhân sự (`hr`) và trưởng phòng có nhân viên thao tác được (trưởng phòng IT không có, vì nhân viên IT do quản trị IT xử lý). HR tiếp nhận, chuyển phòng, cho nghỉ việc; trưởng phòng chỉ cho nhân viên phòng mình nghỉ. Mỗi thao tác có hộp xác nhận và tạo một ticket đã giải quyết để lưu vết.
+
+- **Tiếp nhận** (hồ sơ chưa vào làm): kích hoạt tài khoản, thêm nhóm mặc định, gửi mật khẩu tạm tới thiết bị đã đăng ký. Hồ sơ chưa có thiết bị thì hộp thoại hỏi **Số điện thoại nhận mật khẩu tạm** (di động Việt Nam, ví dụ 0912 345 678) và đăng ký số đó. Hồ sơ đã có thiết bị thì không đổi được số ở đây. Ở chế độ demo, sau khi tiếp nhận, trang đăng nhập có liên kết **Điện thoại mô phỏng** của người mới.
+- **Chuyển phòng**: gỡ quyền thuộc phòng cũ, thêm nhóm mặc định của phòng mới; quyền toàn công ty được giữ.
+- **Cho nghỉ việc**: vô hiệu hóa tài khoản, gỡ mọi quyền, ngừng thiết bị đã đăng ký, đóng phiên đăng nhập. Không hoàn tác được trên cổng. Người còn là trưởng phòng, chủ sở hữu tài nguyên hoặc người duyệt một món trong danh mục phải bàn giao trước. Yêu cầu phê duyệt của người đã nghỉ được duyệt sau đó sẽ không được thực thi.
+
+## 11. Quyền của tôi
+
+Mở menu tài khoản ở góc trên, chọn **Quyền của tôi** để xem nhóm và tài nguyên đang có. **Gỡ quyền** bỏ quyền của chính bạn với một tài nguyên (có xác nhận, tạo ticket); cần lại thì xin lại trong khung chat. Nhóm mặc định của phòng và toàn công ty không gỡ được.
+
+## 12. Giao diện
 
 Nút ở góc trên đổi Sáng, Tối hoặc Theo hệ thống. Trên màn hình hẹp, thanh điều hướng nằm ở cuối trang.

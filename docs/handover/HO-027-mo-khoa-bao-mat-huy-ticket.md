@@ -48,8 +48,7 @@ npm run typecheck; npm run lint; npm test; npm run build
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - Mở khóa mà không đặt lại mật khẩu (hoặc người không có thiết bị): ai biết mật khẩu hiện tại vẫn đăng nhập được trước người dùng.
-- Đóng hoặc giải quyết ticket cha không thông báo ticket trùng; hủy ticket cha không đụng tới ticket trùng.
-- Ticket tự giải quyết rồi được mở lại giữ yêu cầu danh mục ở `cancelled`; IT giao món đó thì yêu cầu không chuyển `fulfilled`.
+- Thông báo ticket trùng và khôi phục yêu cầu danh mục khi mở lại: đã làm ở HO-033.
 - Trang chat không tự chuyển người đang bị buộc đổi mật khẩu sang trang đổi mật khẩu (chỉ sửa đường đăng nhập).
 - Chưa có giao diện để **đặt** `security_hold` (ngoài phạm vi).
 - Không có test chạy song song hai lần mở khóa cùng lúc; lần thứ hai tuần tự đã có test.
@@ -58,4 +57,4 @@ npm run typecheck; npm run lint; npm test; npm run build
 - Thêm đường nào chuyển ticket đang `pending_approval` thì khóa phê duyệt trước ticket (`approvals.lock_request_of_ticket`).
 
 ## 7. Bước tiếp theo đề xuất
-- Quyết định có thông báo ticket trùng khi ticket gốc được giải quyết hay không.
+- Xem HO-033.

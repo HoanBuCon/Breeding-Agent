@@ -1,10 +1,13 @@
 """The agentic and section-expanding variants of the doc_qa subgraph (FR-AGT-11, FR-DOC-08)."""
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from access_rows import add_conversation
 from company_rows import run_context
 from knowledge_corpus import add_departments, write_doc
 from sqlalchemy import Engine, select
@@ -14,6 +17,7 @@ from helpdesk.agent.bootstrap import build_doc_qa
 from helpdesk.agent.doc_qa import DocQa, DocQaAnswer, DocQaOptions, evidence
 from helpdesk.agent.llm.fake import FakeProvider, text_reply
 from helpdesk.agent.llm.provider import ChatResult, LLMError, Usage
+from helpdesk.agent.prompts import load_prompt_file
 from helpdesk.agent.runtime import metered_provider
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
@@ -348,14 +352,81 @@ def test_each_step_is_metered_under_its_purpose(rc, owner_session: Session) -> N
     rc = replace(rc, settings=settings)
     fake = FakeProvider([ideas("xylophone"), rewritten({1: "quên mật khẩu"}), draft("KB-001#1")])
 
-    ask(build_doc_qa(metered_provider(rc, fake), rc))
+    conversation = new_conversation(owner_session, "c-metered")
 
-    rows = owner_session.execute(select(LlmCall.purpose, LlmCall.graph_node).order_by(LlmCall.id))
+    ask(
+        build_doc_qa(metered_provider(rc, fake), rc),
+        ctx=ANONYMOUS.model_copy(update={"conversation_id": conversation}),
+    )
+
+    rows = owner_session.execute(
+        select(LlmCall.purpose, LlmCall.graph_node, LlmCall.conversation_id).order_by(LlmCall.id)
+    )
     assert [tuple(row) for row in rows] == [
-        ("doc_qa_decompose", "doc_qa.decompose"),
-        ("doc_qa_rewrite", "doc_qa.rewrite"),
-        ("doc_qa_generate", "doc_qa"),
+        ("doc_qa_decompose", "doc_qa.decompose", conversation),
+        ("doc_qa_rewrite", "doc_qa.rewrite", conversation),
+        ("doc_qa_generate", "doc_qa", conversation),
     ]
+
+
+def new_conversation(owner_session: Session, public_id: str) -> int:
+    row = add_conversation(owner_session, public_id)
+    owner_session.commit()
+    return row.id
+
+
+def test_a_lookup_outside_any_conversation_is_recorded_without_one(
+    rc, owner_session: Session
+) -> None:
+    fake = FakeProvider([draft("KB-001#1")])
+
+    ask(
+        build_doc_qa(metered_provider(rc, fake), rc),
+        ctx=ANONYMOUS.model_copy(update={"conversation_id": None}),
+    )
+
+    assert owner_session.scalars(select(LlmCall.conversation_id)).all() == [None]
+
+
+class _BothAtOnce:
+    """Answers each doc_qa step and holds it until the other conversation is at the same step,
+    so that the calls of the two really interleave. The token count tells whose call it was."""
+
+    def __init__(self, tokens_by_marker: dict[str, int]) -> None:
+        self._tokens = tokens_by_marker
+        self._together = threading.Barrier(len(tokens_by_marker), timeout=30)
+
+    def complete(self, messages, tools=(), options=None) -> ChatResult:
+        text = "\n".join(m.content for m in messages)
+        tokens = next(count for marker, count in self._tokens.items() if marker in text)
+        step = messages[0].content
+        self._together.wait()
+        if step == load_prompt_file("doc_qa_decompose.v1.md"):
+            return ideas(f"xylophone-{tokens}", tokens=tokens)
+        if step == load_prompt_file("doc_qa_rewrite.v1.md"):
+            return rewritten({1: "quên mật khẩu"}, tokens=tokens)
+        return draft("KB-001#1", tokens=tokens)
+
+
+def test_two_conversations_looking_up_at_once_keep_their_own_calls(
+    rc, owner_session: Session
+) -> None:
+    rc = replace(rc, settings=rc.settings.model_copy(update={"doc_qa_mode": "agentic"}))
+    markers = {"ALPHA": 11, "BRAVO": 22}
+    conversations = {marker: new_conversation(owner_session, f"c-{marker}") for marker in markers}
+    qa = build_doc_qa(metered_provider(rc, _BothAtOnce(markers)), rc)
+
+    def look_up(marker: str) -> None:
+        ctx = ANONYMOUS.model_copy(update={"conversation_id": conversations[marker]})
+        ask(qa, ctx=ctx, question=f"{marker} quên mật khẩu")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(look_up, markers))
+
+    owner_session.expire_all()
+    rows = owner_session.execute(select(LlmCall.conversation_id, LlmCall.prompt_tokens)).all()
+    expected = [(conversations[m], tokens) for m, tokens in markers.items()] * 3
+    assert sorted(map(tuple, rows)) == sorted(expected)
 
 
 def test_forged_markers_reach_no_prompt_and_an_oversized_query_is_cut(build) -> None:

@@ -12,13 +12,21 @@ const OUTCOME_LABEL = {
 
 export function NoticeCard({ notice }: { notice: Notice }) {
   if (notice.kind === "ticket_status") {
+    const link = (
+      <Link to={`/tickets/${notice.ticketNumber}`} className="text-primary underline">
+        {notice.ticketNumber}
+      </Link>
+    );
     return (
       <div className="rounded-md border border-border bg-card p-3" role="status">
-        Ticket{" "}
-        <Link to={`/tickets/${notice.ticketNumber}`} className="text-primary underline">
-          {notice.ticketNumber}
-        </Link>{" "}
-        chuyển sang trạng thái <strong>{statusLabel(notice.toStatus)}</strong>.
+        {notice.toStatus === null ? (
+          <p className="font-medium">Cập nhật về {link}</p>
+        ) : (
+          <p>
+            Ticket {link} chuyển sang trạng thái <strong>{statusLabel(notice.toStatus)}</strong>.
+          </p>
+        )}
+        {notice.note && <p className="mt-1 whitespace-pre-wrap break-words">{notice.note}</p>}
       </div>
     );
   }

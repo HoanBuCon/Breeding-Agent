@@ -215,7 +215,9 @@ def close_resolved_tickets_command(
     ] = None,
 ) -> None:
     """Close resolved tickets whose reopen window has ended and resolve the ones that waited too
-    long for the requester (FR-TKT-08, SRS A7). Exits with 1 when a ticket had to be skipped."""
+    long for the requester (FR-TKT-08, SRS A7). Also expires overdue approvals and replaces
+    approvers who left (FR-APR-04). Exits with 1 when something had to be skipped or an approval
+    has no eligible approver."""
     settings = Settings()  # pyright: ignore[reportCallIssue]
     name = database or settings.db_name
     try:
@@ -233,8 +235,13 @@ def close_resolved_tickets_command(
         typer.echo(
             f"{kind} {len(numbers)} ticket(s)" + (": " + ", ".join(numbers) if numbers else "")
         )
+    for kind in ("expired", "reassigned"):
+        typer.echo(f"{kind} {len(report[kind])} approval(s): {', '.join(report[kind]) or '-'}")
+    if report["unrouted"]:
+        typer.echo("no eligible approver: " + ", ".join(report["unrouted"]), err=True)
     if report["skipped"]:
         typer.echo("skipped (see the log): " + ", ".join(report["skipped"]), err=True)
+    if report["unrouted"] or report["skipped"]:
         raise typer.Exit(code=1)
 
 

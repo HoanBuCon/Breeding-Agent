@@ -50,6 +50,10 @@ class ActionType(StrEnum):
     RELEASE_SECURITY_HOLD = "account.release_security_hold"
     LINK_DUPLICATE_TICKET = "ticket.link_duplicate"
     REQUEST_ACCESS = "access.request"
+    REVOKE_ACCESS = "access.revoke"
+    ONBOARD_EMPLOYEE = "jml.onboard"
+    TRANSFER_EMPLOYEE = "jml.transfer"
+    OFFBOARD_EMPLOYEE = "jml.offboard"
     REQUEST_CATALOG_ITEM = "catalog.request"
     CANCEL_CATALOG_REQUEST = "catalog.cancel"
     FULFIL_CATALOG_REQUEST = "catalog.fulfil"
@@ -69,6 +73,9 @@ class ActionType(StrEnum):
     CANCEL_OWN_TICKET = "ticket.cancel"
     AUTO_CLOSE_TICKETS = "ticket.auto_close"
     AUTO_RESOLVE_TICKETS = "ticket.auto_resolve"
+    SWEEP_APPROVALS = "approval.sweep"
+    EXPIRE_APPROVAL = "approval.expire"
+    REASSIGN_APPROVER = "approval.reassign"
 
 
 class Action(BaseModel):
@@ -77,9 +84,10 @@ class Action(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     type: ActionType
-    # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT, RELEASE_SECURITY_HOLD
+    # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT, RELEASE_SECURITY_HOLD, the JML actions,
+    # REVOKE_ACCESS
     target_employee_id: int | None = None
-    resource_code: str | None = None  # REQUEST_ACCESS
+    resource_code: str | None = None  # REQUEST_ACCESS, REVOKE_ACCESS
     item_code: str | None = None  # REQUEST_CATALOG_ITEM
     catalog_request_id: int | None = None  # CANCEL_CATALOG_REQUEST, FULFIL_CATALOG_REQUEST
     approval_id: int | None = None  # DECIDE_APPROVAL, EXECUTE_APPROVAL

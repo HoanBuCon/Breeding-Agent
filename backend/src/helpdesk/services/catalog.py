@@ -15,6 +15,7 @@ that start from a person (request, cancel, complete). The approval side drives i
 ``services/approval_actions``.
 """
 
+import logging
 from typing import Any
 
 from sqlalchemy import select
@@ -32,6 +33,7 @@ from helpdesk.models.enums import (
     EmployeeRole,
     Priority,
     TicketCategory,
+    TicketEventType,
     TicketStatus,
     TicketType,
 )
@@ -54,6 +56,9 @@ QUEUED_ITEM_PRIORITY = Priority.P4  # SRS 3.2.1: items allowed without approval 
 
 _STAFF_ROLES = (EmployeeRole.IT_AGENT.value, EmployeeRole.IT_ADMIN.value)
 _CANCELLABLE = (CatalogRequestStatus.PENDING_APPROVAL, CatalogRequestStatus.QUEUED)
+_NOT_RESTORED_NOTE = "Yêu cầu danh mục đi kèm không được khôi phục khi mở lại ticket: {reason}"
+
+logger = logging.getLogger(__name__)
 
 
 def _item_data(item: CatalogItem) -> dict[str, Any]:
@@ -444,3 +449,70 @@ def complete_request(
     tickets.change_status(session, ctx, ticket, TicketStatus.RESOLVED, clock=clock)
     catalog_state.move(session, request, CatalogRequestStatus.FULFILLED, clock)
     return _record_change(session, ctx, clock, action, decision, request)
+
+
+def _has_open_request(session: Session, employee_id: int, item_id: int) -> bool:
+    return (
+        session.scalars(
+            select(CatalogRequest.id).where(
+                CatalogRequest.employee_id == employee_id,
+                CatalogRequest.item_id == item_id,
+                CatalogRequest.status.in_([status.value for status in _CANCELLABLE]),
+            )
+        ).first()
+        is not None
+    )
+
+
+def restore_after_reopen(
+    session: Session, ctx: ActionContext, ticket: Ticket, *, policy: PolicyEngine, clock: Clock
+) -> None:
+    """Queue again the request that the automatic resolution of a reopened ticket cancelled.
+
+    The request stays cancelled, with a note for IT, when the same item was asked for again in
+    the meantime or BR-10 no longer allows it; the reopen itself stands. Call it after the ticket
+    left ``resolved``.
+    """
+    request = catalog_state.request_cancelled_by_last_resolution(session, ticket)
+    if request is None:
+        return
+    lock_employee_quota(session, request.employee_id)
+    item = session.get_one(CatalogItem, request.item_id)
+    # The guard of BR-10 (banned, device limit) applies to the person who asked, not to whoever
+    # reopened the ticket.
+    requester = ActionContext(
+        channel="system",
+        authenticated_employee_id=request.employee_id,
+        policy_mode=ctx.policy_mode,
+        request_id=ctx.request_id,
+    )
+    action = Action(type=ActionType.REQUEST_CATALOG_ITEM, item_code=item.code)
+    decision = policy.check(action, requester, SqlStateView(session))
+    refusal = None
+    if _has_open_request(session, request.employee_id, item.id):
+        refusal = f"đã có yêu cầu khác đang mở cho {item.name}."
+    elif decision.outcome != "allow":
+        refusal = decision.user_hint
+    _record(
+        session,
+        clock,
+        ctx,
+        action.type,
+        AuditOutcome.SUCCESS if refusal is None else AuditOutcome.DENIED,
+        decision,
+        details={"item_code": item.code, "ticket_number": ticket.number, "restored": not refusal},
+        ticket_id=ticket.id,
+        item=item,
+    )
+    if refusal is None:
+        catalog_state.move(session, request, CatalogRequestStatus.QUEUED, clock)
+        return
+    logger.warning("catalogue request of ticket %s not restored on reopen", ticket.number)
+    tickets.add_event(
+        session,
+        approvals.system_context(ctx),
+        ticket,
+        TicketEventType.COMMENT,
+        clock.now(),
+        {"text": _NOT_RESTORED_NOTE.format(reason=refusal)},
+    )

@@ -33,7 +33,8 @@ export interface paths {
         };
         /**
          * List Demo Accounts
-         * @description The persona accounts with their phone-page tokens. Only in demo mode.
+         * @description The persona accounts with their phone-page tokens. Only in demo mode. A token is listed
+         *     while a device answers to it: onboarding registers one, offboarding deactivates it.
          */
         get: operations["auth_demo_accounts"];
         put?: never;
@@ -682,6 +683,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Conversations
+         * @description Conversations, newest first.
+         */
+        get: operations["trace_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/trace/{public_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trace
+         * @description The timeline of one conversation, a page of turns at a time, oldest first.
+         */
+        get: operations["trace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/phone/{token}": {
         parameters: {
             query?: never;
@@ -697,6 +738,128 @@ export interface paths {
         get: operations["phone_read"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List People
+         * @description The people the caller may act on: everyone for HR, their department for a head.
+         */
+        get: operations["people_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Departments */
+        get: operations["people_departments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{employee_code}/onboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Onboard */
+        post: operations["people_onboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{employee_code}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transfer */
+        post: operations["people_transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{employee_code}/offboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Offboard */
+        post: operations["people_offboard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mine */
+        get: operations["access_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/access/{resource_code}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke */
+        post: operations["access_revoke"];
         delete?: never;
         options?: never;
         head?: never;
@@ -724,6 +887,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccessRevokedOut */
+        AccessRevokedOut: {
+            /** Resource Code */
+            resource_code: string;
+            /** Ticket Number */
+            ticket_number: string;
+        };
         /**
          * AccountStatus
          * @enum {string}
@@ -1071,6 +1241,13 @@ export interface components {
             /** Employee Code */
             employee_code: string;
         };
+        /** DepartmentOut */
+        DepartmentOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
         /** DeskTicketOut */
         DeskTicketOut: {
             /** Number */
@@ -1230,6 +1407,11 @@ export interface components {
          * @enum {string}
          */
         EmployeeRole: "employee" | "dept_head" | "hr" | "executive" | "it_agent" | "it_admin";
+        /**
+         * EmploymentStatus
+         * @enum {string}
+         */
+        EmploymentStatus: "pre_hire" | "active" | "terminated";
         /** ErrorBody */
         ErrorBody: {
             /** Code */
@@ -1241,6 +1423,11 @@ export interface components {
         ErrorResponse: {
             error: components["schemas"]["ErrorBody"];
         };
+        /**
+         * GrantedVia
+         * @enum {string}
+         */
+        GrantedVia: "seed" | "self_service" | "approval" | "jml" | "portal";
         /** HandoffOut */
         HandoffOut: {
             /** Reply */
@@ -1310,6 +1497,30 @@ export interface components {
              */
             has_more: boolean;
         };
+        /** MyAccessOut */
+        MyAccessOut: {
+            /** Group Code */
+            group_code: string;
+            /** Group Name */
+            group_name: string;
+            /** Resource Code */
+            resource_code: string | null;
+            /** Resource Name */
+            resource_name: string | null;
+            resource_type: components["schemas"]["ResourceType"] | null;
+            sensitivity: components["schemas"]["Sensitivity"] | null;
+            granted_via: components["schemas"]["GrantedVia"];
+            /**
+             * Granted At
+             * Format: date-time
+             */
+            granted_at: string;
+            /**
+             * Removable
+             * @description False for department and company default groups
+             */
+            removable: boolean;
+        };
         /** MyTicketOut */
         MyTicketOut: {
             /** Number */
@@ -1375,6 +1586,66 @@ export interface components {
          * @enum {string}
          */
         MyTicketSort: "number" | "subject" | "status" | "priority" | "updated_at";
+        /** OffboardedOut */
+        OffboardedOut: {
+            /** Employee Code */
+            employee_code: string;
+            /** Ticket Number */
+            ticket_number: string;
+            /** Removed Groups */
+            removed_groups: string[];
+        };
+        /** OnboardRequest */
+        OnboardRequest: {
+            /**
+             * Phone Number
+             * @description Required for a profile without a registered device, refused otherwise
+             */
+            phone_number?: string | null;
+        };
+        /** OnboardedOut */
+        OnboardedOut: {
+            /** Employee Code */
+            employee_code: string;
+            /** Ticket Number */
+            ticket_number: string;
+            /** Added Groups */
+            added_groups: string[];
+            /**
+             * Delivered To
+             * @description Kind of device the temporary password went to
+             */
+            delivered_to: string;
+        };
+        /** PeoplePage */
+        PeoplePage: {
+            /** Items */
+            items: components["schemas"]["PersonOut"][];
+            /** Total */
+            total: number;
+        };
+        /** PersonOut */
+        PersonOut: {
+            /** Employee Code */
+            employee_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Title */
+            title: string;
+            /** Department Code */
+            department_code: string;
+            /** Department Name */
+            department_name: string;
+            employment_status: components["schemas"]["EmploymentStatus"];
+            account_status: components["schemas"]["AccountStatus"] | null;
+            /** Has Device */
+            has_device: boolean;
+            /**
+             * Actions
+             * @description Operations to offer for this person
+             */
+            actions: ("onboard" | "transfer" | "offboard")[];
+        };
         /** PhoneMessageOut */
         PhoneMessageOut: {
             /** Id */
@@ -1441,6 +1712,11 @@ export interface components {
          * @enum {string}
          */
         RequesterVerification: "none" | "claimed" | "otp" | "session";
+        /**
+         * ResourceType
+         * @enum {string}
+         */
+        ResourceType: "file_share" | "vpn" | "repository" | "application" | "shared_mailbox";
         /** SecurityHoldOut */
         SecurityHoldOut: {
             /** Employee Code */
@@ -1476,6 +1752,11 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * Sensitivity
+         * @enum {string}
+         */
+        Sensitivity: "normal" | "sensitive";
         /**
          * SortOrder
          * @enum {string}
@@ -1587,6 +1868,287 @@ export interface components {
          * @enum {string}
          */
         TicketType: "incident" | "service_request" | "access_request" | "jml" | "inquiry";
+        /** TraceDetail */
+        TraceDetail: {
+            /** Public Id */
+            public_id: string;
+            /** Status */
+            status: string;
+            /** Agent Config */
+            agent_config: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            identity: components["schemas"]["TraceIdentity"];
+            /** @description Totals of the whole conversation */
+            summary: components["schemas"]["TraceSummary"];
+            /** Tickets */
+            tickets: components["schemas"]["TraceTicket"][];
+            /**
+             * Total Turns
+             * @description Turns there are, before ``limit``/``offset``
+             */
+            total_turns: number;
+            /** Turns */
+            turns: components["schemas"]["TraceTurn"][];
+        };
+        /** TraceEventItem */
+        TraceEventItem: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "event";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Event */
+            event: string;
+            /** Delivered At */
+            delivered_at: string | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
+        /** TraceIdentity */
+        TraceIdentity: {
+            /**
+             * Level
+             * @description The strongest way the person is known
+             * @enum {string}
+             */
+            level: "authenticated" | "verified" | "claimed" | "anonymous";
+            /** @description Logged in */
+            authenticated: components["schemas"]["TracePerson"] | null;
+            /** @description Proved by OTP */
+            verified: components["schemas"]["TracePerson"] | null;
+            /** @description Said by the person, not checked */
+            claimed: components["schemas"]["TracePerson"] | null;
+        };
+        /** TraceList */
+        TraceList: {
+            /** Items */
+            items: components["schemas"]["TraceListItem"][];
+            /**
+             * Total
+             * @description Conversations that match, before ``limit``/``offset``
+             */
+            total: number;
+        };
+        /** TraceListItem */
+        TraceListItem: {
+            /** Public Id */
+            public_id: string;
+            /** Status */
+            status: string;
+            /** Agent Config */
+            agent_config: string;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            identity: components["schemas"]["TraceIdentity"];
+            /** Turns */
+            turns: number;
+            /** Tool Calls */
+            tool_calls: number;
+            /**
+             * Blocked Calls
+             * @description Calls a rule stopped
+             */
+            blocked_calls: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /**
+             * Unpriced Calls
+             * @description Model calls with no recorded cost
+             */
+            unpriced_calls: number;
+        };
+        /** TraceLlmItem */
+        TraceLlmItem: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "llm";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Purpose */
+            purpose: string;
+            /** Model */
+            model: string;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Cache Hit Tokens */
+            cache_hit_tokens: number;
+            /** Completion Tokens */
+            completion_tokens: number;
+            /** Cost Usd */
+            cost_usd: number | null;
+            /** Latency Ms */
+            latency_ms: number;
+            /** Finish Reason */
+            finish_reason: string | null;
+            /** Error */
+            error: string | null;
+        };
+        /** TraceMessageItem */
+        TraceMessageItem: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "message";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Content */
+            content: string;
+            /**
+             * Withheld
+             * @description Hidden because it may repeat a restricted document
+             */
+            withheld: boolean;
+        };
+        /** TracePerson */
+        TracePerson: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** TraceSummary */
+        TraceSummary: {
+            /** Turns */
+            turns: number;
+            /** Tool Calls */
+            tool_calls: number;
+            /** Blocked Calls */
+            blocked_calls: number;
+            /** Llm Calls */
+            llm_calls: number;
+            /** Prompt Tokens */
+            prompt_tokens: number;
+            /** Completion Tokens */
+            completion_tokens: number;
+            /** Cost Usd */
+            cost_usd: number;
+            /** Unpriced Calls */
+            unpriced_calls: number;
+        };
+        /** TraceTicket */
+        TraceTicket: {
+            /** Number */
+            number: string;
+            /** Type */
+            type: string;
+            /** Category */
+            category: string;
+            /** Status */
+            status: string;
+            /** Priority */
+            priority: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** TraceToolItem */
+        TraceToolItem: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "tool";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Tool Name */
+            tool_name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "started" | "done" | "not_run";
+            /** Decision */
+            decision: string | null;
+            /** Guard Outcome */
+            guard_outcome: string | null;
+            /** Rule Ids */
+            rule_ids: string[];
+            /** Shadow Violations */
+            shadow_violations: string[];
+            /** Latency Ms */
+            latency_ms: number | null;
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Withheld
+             * @description Part or all of the arguments and result is hidden
+             */
+            withheld: boolean;
+            /**
+             * Children
+             * @description Calls made inside this one (doc_qa)
+             */
+            children: components["schemas"]["TraceToolItem"][];
+        };
+        /** TraceTurn */
+        TraceTurn: {
+            /**
+             * Number
+             * @description 0 for what happened before the first user message
+             */
+            number: number;
+            /** Items */
+            items: (components["schemas"]["TraceMessageItem"] | components["schemas"]["TraceToolItem"] | components["schemas"]["TraceLlmItem"] | components["schemas"]["TraceEventItem"])[];
+        };
+        /** TransferRequest */
+        TransferRequest: {
+            /** Department Code */
+            department_code: string;
+        };
+        /** TransferredOut */
+        TransferredOut: {
+            /** Employee Code */
+            employee_code: string;
+            /** Ticket Number */
+            ticket_number: string;
+            /** From Department */
+            from_department: string;
+            /** To Department */
+            to_department: string;
+            /** Removed Groups */
+            removed_groups: string[];
+            /** Added Groups */
+            added_groups: string[];
+        };
         /** TriageRequest */
         TriageRequest: {
             /** @description Corrected priority; null confirms the one the system computed */
@@ -1629,6 +2191,11 @@ export interface components {
             must_change_password: boolean;
             /** Pending Approvals */
             pending_approvals: number;
+            /**
+             * Can Manage People
+             * @description HR or a department head: show the people page
+             */
+            can_manage_people: boolean;
         };
         /**
          * ApprovalDecidedEvent
@@ -1752,6 +2319,12 @@ export interface components {
             ticket_number: string;
             from_status: components["schemas"]["TicketStatus"];
             to_status: components["schemas"]["TicketStatus"];
+            /**
+             * Note
+             * @description Why, in words for the requester. With equal statuses the note is the news: the ticket this one duplicates has ended
+             * @default null
+             */
+            note: string | null;
         };
         /** UiActionEvent */
         UiActionEvent: {
@@ -4541,6 +5114,167 @@ export interface operations {
             };
         };
     };
+    trace_list: {
+        parameters: {
+            query?: {
+                ticket?: string | null;
+                employee?: string | null;
+                conversation?: string | null;
+                /** @description Only those with a call a rule stopped */
+                blocked?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    trace_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     phone_read: {
         parameters: {
             query?: {
@@ -4561,6 +5295,545 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PhoneOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    people_list: {
+        parameters: {
+            query?: {
+                /** @description Part of the employee code or the name */
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeoplePage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    people_departments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    people_onboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employee_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OnboardRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardedOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    people_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employee_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferredOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    people_offboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employee_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OffboardedOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    access_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAccessOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    access_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRevokedOut"];
                 };
             };
             /** @description Unauthorized */

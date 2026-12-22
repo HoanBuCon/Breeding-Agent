@@ -312,7 +312,8 @@ stateDiagram-v2
   [*] --> pending : tạo, gắn action_hash
   pending --> approved : người duyệt đồng ý (BR-08)
   pending --> rejected : người duyệt từ chối
-  pending --> expired : quá 7 ngày, đóng khi người dùng xin lại (quét định kỳ: P2, chưa làm)
+  pending --> expired : quá 7 ngày (tác vụ quét khi API khởi động và theo lệnh, hoặc khi người dùng xin lại)
+  pending --> pending : người duyệt không còn active, tác vụ quét chọn người khác (BR-08)
   approved --> executed : UPDATE có điều kiện, đúng 1 lần, kiểm lại BR-08/10/13
   approved --> execution_failed : kiểm lại thất bại
   executed --> [*]
@@ -357,6 +358,8 @@ stateDiagram-v2
   disabled --> [*]
 ```
 
+Onboarding và offboarding làm trên cổng (`services/employee_lifecycle.py`, HO-031): onboarding cần hồ sơ `pre_hire` và thiết bị đã đăng ký (chưa có thì HR nhập số điện thoại, đăng ký ngay trong thao tác đó); offboarding đặt `disabled`, gỡ mọi nhóm, ngừng thiết bị, và phiên đăng nhập đang mở hết hiệu lực ngay ở yêu cầu kế tiếp.
+
 ### 3.5. Yêu cầu danh mục (`catalog_requests.status`)
 
 ```mermaid
@@ -368,6 +371,7 @@ stateDiagram-v2
   pending_approval --> cancelled : người yêu cầu hủy
   queued --> fulfilled : IT cài đặt / bàn giao, đóng ticket
   queued --> cancelled : người yêu cầu hủy, IT hủy hoặc đánh dấu trùng, hoặc ticket tự giải quyết vì không phản hồi
+  cancelled --> queued : mở lại ticket đã tự giải quyết vì không phản hồi (chỉ yêu cầu do chính lần đó hủy)
   fulfilled --> [*]
   rejected --> [*]
   cancelled --> [*]
@@ -430,7 +434,7 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   subgraph API["api/"]
-    r1["routers: auth, conversations, events SSE, tickets, approvals, desk, audit, phone"]
+    r1["routers: auth, conversations, events SSE, tickets, approvals, desk, audit, trace, phone"]
   end
   subgraph AGT["agent/"]
     rt["runtime.py: khóa hội thoại, lọc bí mật, invoke/resume"]

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 import { GROUP_LABEL, groupLabel } from "@/lib/format";
 import { REOPEN_REASON_MAX_CHARS } from "@/lib/limits";
 
@@ -33,6 +34,8 @@ export function GroupForm({ ticket, onDone }: { ticket: DeskTicket; onDone: () =
       onDone();
     },
   });
+
+  useUnsavedWarning(reason.trim() !== "");
 
   const submit = () => {
     if (reason.trim() === "") {

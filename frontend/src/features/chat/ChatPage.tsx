@@ -1,15 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquarePlus } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import type { ConversationListItem } from "@/api/types";
-import { ErrorState, InlineError } from "@/components/States";
+import { ErrorState, InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
 import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
-import { useMe } from "@/features/auth/session";
+import { CHANGE_PASSWORD_PATH, useMe } from "@/features/auth/session";
 import { ConversationView } from "./ConversationView";
 
 const NEW_CONVERSATION_LABEL = "Hội thoại mới";
@@ -23,13 +23,16 @@ export function ChatPage() {
   const { publicId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const loggedIn = Boolean(useMe().data);
+  const me = useMe();
+  const loggedIn = Boolean(me.data);
+  // Chat is open to visitors, so it has no RequireUser; an account held to a password change is sent there.
+  const mustChangePassword = me.data?.must_change_password === true;
   const narrow = useMediaQuery(NARROW_QUERY);
 
   const list = useQuery({
     queryKey: ["conversations"],
     queryFn: api.listConversations,
-    enabled: loggedIn,
+    enabled: loggedIn && !mustChangePassword,
   });
   const open = useMutation({
     mutationFn: api.openConversation,
@@ -45,6 +48,10 @@ export function ChatPage() {
       <MessageSquarePlus className="size-4" aria-hidden /> {NEW_CONVERSATION_LABEL}
     </Button>
   );
+
+  // Waiting for the account keeps the conversation from being asked for and refused first.
+  if (me.isPending) return <Loading />;
+  if (mustChangePassword) return <Navigate to={CHANGE_PASSWORD_PATH} replace />;
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-var(--header-height)-var(--banner-height))] max-w-6xl flex-col gap-4 p-4 max-md:h-[calc(100dvh-var(--header-height)-var(--banner-height)-var(--bottom-nav-height))] md:flex-row">

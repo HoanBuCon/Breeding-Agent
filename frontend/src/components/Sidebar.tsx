@@ -1,5 +1,6 @@
-import { CheckSquare, LayoutList, MessageSquare, ScrollText, ShieldAlert, Ticket, type LucideIcon } from "lucide-react";
+import { CheckSquare, LayoutList, ListTree, MessageSquare, MoreHorizontal, ScrollText, ShieldAlert, Ticket, Users, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
 import { IT_ADMIN_ROLE, useMe } from "@/features/auth/session";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,7 @@ interface NavItem {
 
 const AUDIT_PATH = "/desk/audit";
 const SECURITY_HOLDS_PATH = "/desk/security-holds";
+const TRACE_PATH = "/desk/trace";
 
 type NavLayout = "expanded" | "collapsed" | "bottom";
 
@@ -44,9 +46,16 @@ function collapsedName(item: NavItem): string {
   return item.badge ? `${item.label}, ${item.badge} ${PENDING_APPROVALS_TEXT}` : item.label;
 }
 
+function isItemActive(item: NavItem, pathname: string): boolean {
+  return isActivePath(pathname, item.to) && !item.exceptUnder?.some((path) => isActivePath(pathname, path));
+}
+
+const BOTTOM_ENTRY = "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-center text-xs leading-tight text-secondary-foreground hover:bg-accent";
+const ACTIVE_ENTRY = "bg-selected font-medium text-foreground";
+
 function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
   const { pathname } = useLocation();
-  const active = isActivePath(pathname, item.to) && !item.exceptUnder?.some((path) => isActivePath(pathname, path));
+  const active = isItemActive(item, pathname);
   const Icon = item.icon;
   const link = (
     <Link
@@ -54,9 +63,8 @@ function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
       aria-label={layout === "collapsed" ? collapsedName(item) : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex items-center rounded-md text-secondary-foreground hover:bg-accent",
-        layout === "bottom" ? "h-full min-w-0 flex-1 flex-col justify-center gap-0.5 text-center text-xs leading-tight" : "h-10 gap-3 px-3 text-sm",
-        active && "bg-selected font-medium text-foreground",
+        layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-10 items-center gap-3 rounded-md px-3 text-sm text-secondary-foreground hover:bg-accent",
+        active && ACTIVE_ENTRY,
       )}
     >
       <Icon className="size-5 shrink-0" aria-hidden />
@@ -88,11 +96,13 @@ function useNavItems(): NavItem[] {
       { to: "/tickets", label: "Ticket của tôi", icon: Ticket },
       { to: "/approvals", label: "Phê duyệt", icon: CheckSquare, badge: me.pending_approvals },
     );
-    if (me.is_it_staff) items.push({ to: "/desk", label: "Cổng IT", icon: LayoutList, exceptUnder: [AUDIT_PATH, SECURITY_HOLDS_PATH] });
+    if (me.can_manage_people) items.push({ to: "/people", label: "Nhân sự", icon: Users });
+    if (me.is_it_staff) items.push({ to: "/desk", label: "Cổng IT", icon: LayoutList, exceptUnder: [AUDIT_PATH, SECURITY_HOLDS_PATH, TRACE_PATH] });
     if (me.role === IT_ADMIN_ROLE) {
       items.push(
         { to: AUDIT_PATH, label: "Nhật ký kiểm toán", icon: ScrollText },
         { to: SECURITY_HOLDS_PATH, label: "Tài khoản bị giữ", icon: ShieldAlert },
+        { to: TRACE_PATH, label: "Trace hội thoại", icon: ListTree },
       );
     }
   }
@@ -120,14 +130,48 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+/**
+ * A phone fits about five entries; past this many, the rest move into a menu. An entry with a
+ * badge must stay among the first ones, or its count is out of sight.
+ */
+const BOTTOM_LIMIT = 4;
+
+function MoreMenu({ items }: { items: NavItem[] }) {
+  const { pathname } = useLocation();
+  const current = items.find((item) => isItemActive(item, pathname));
+  return (
+    <li className="flex min-w-0 flex-1">
+      <DropdownMenu>
+        <DropdownMenuTrigger className={cn(BOTTOM_ENTRY, current && ACTIVE_ENTRY)}>
+          <MoreHorizontal className="size-5 shrink-0" aria-hidden />
+          <span>Thêm</span>{" "}
+          {current ? <span className="sr-only">, đang ở {current.label}</span> : null}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top">
+          {items.map((item) => (
+            <DropdownMenuItem key={item.to} asChild className={cn("h-11 gap-3", item === current && ACTIVE_ENTRY)}>
+              <Link to={item.to} aria-current={item === current ? "page" : undefined}>
+                <item.icon className="size-5 shrink-0" aria-hidden />
+                {item.label}
+              </Link>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
+  );
+}
+
 export function BottomNav() {
   const items = useNavItems();
+  const rest = items.slice(BOTTOM_LIMIT);
   return (
     <nav aria-label="Chính" className="sticky bottom-0 z-20 h-(--bottom-nav-height) border-t border-border bg-card">
       <ul className="flex h-full">
-        {items.map((item) => (
+        {items.slice(0, BOTTOM_LIMIT).map((item) => (
           <NavItemLink key={item.to} item={item} layout="bottom" />
         ))}
+        {rest.length > 0 && <MoreMenu items={rest} />}
       </ul>
     </nav>
   );
