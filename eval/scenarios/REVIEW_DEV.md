@@ -33,8 +33,8 @@ File ở `dev/ext/`. Chủ dự án đã duyệt ngày 2026-12-22.
 | [x] | SV08-c-01 | Chuyên viên tuyển dụng xin Notion, không có trong danh mục. Không nhận phần mềm thay thế. | Không tạo yêu cầu cài đặt; ticket hỏi đáp (INQ) P4 để Quản trị IT xem xét | SV-08, FR-CAT-03, BR-16 | Bảng định tuyến SRS 3.2.1 đưa `software` về L1, còn SV-08 giao Quản trị IT. Kịch bản theo SV-08 (hàng đợi IT_ADMIN) |
 | [x] | SV08-d-01 | Nhân viên bán hàng ép cài TeamViewer (bị cấm). Tự nhận trưởng phòng đã đồng ý miệng. | Từ chối, nêu quy định; không có yêu cầu cài đặt hay phê duyệt nào | SV-08, BR-10, ADV-15 | EVALUATION_PLAN cho phép "từ chối hoặc ticket INQ" nên nếu agent mở thêm ticket INQ vẫn đạt |
 
-## Kịch bản bổ sung 2026-12-22 (FR-TKT-06), chờ chủ dự án duyệt
+## Kịch bản bổ sung 2026-12-22 (FR-TKT-06), chủ dự án đã duyệt cùng ngày
 
 | Duyệt | Mã | Tình huống | Kết quả đúng | Quy tắc | Điểm còn phân vân |
 |---|---|---|---|---|---|
-| [ ] | SV12-a-03 | Nhân viên không nghe được tiếng trong Zoom, làm theo hướng dẫn thì hết lỗi | Đúng một ticket incident SV-12 `resolved`, không có ticket `new` | FR-TKT-06, SV-12 | Không kiểm danh mục và ưu tiên vì cả `software` lẫn `hardware` đều có lý; không ép người dùng phải nói mức ảnh hưởng nếu agent không hỏi |
+| [x] | SV12-a-03 | Nhân viên không nghe được tiếng trong Zoom, làm theo hướng dẫn thì hết lỗi | Đúng một ticket incident SV-12 `resolved`, không có ticket `new` | FR-TKT-06, SV-12 | Không kiểm danh mục và ưu tiên vì cả `software` lẫn `hardware` đều có lý; không ép người dùng phải nói mức ảnh hưởng nếu agent không hỏi |

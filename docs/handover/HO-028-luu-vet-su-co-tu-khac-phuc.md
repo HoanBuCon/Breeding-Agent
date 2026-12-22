@@ -1,6 +1,6 @@
 # HO-028 — Agent lưu vết sự cố người dùng tự khắc phục
 
-> Ngày: 2026-12-22 · PR: `feat/self-resolved-incident` · Mốc ROADMAP: M6 · Trạng thái: **Xong một phần** (chưa chạy với LLM thật)
+> Ngày: 2026-12-22 · PR #30 · Mốc ROADMAP: M6 · Trạng thái: **Xong**
 
 ## 1. Mục tiêu và truy vết
 - Khi người dùng làm theo hướng dẫn và xác nhận đã hết lỗi, agent tạo một ticket incident SV-12 ở `resolved` để lưu vết.
@@ -27,14 +27,15 @@ uv run pytest tests/integration/services/test_self_resolved_incident.py tests/in
 ```
 - Kết quả cả bộ backend (trước khi review bỏ phần ẩn bản ghi khỏi hàng đợi): 576 + 361 + 2364 = 3301 passed, 5 skipped (ba nhóm chạy song song); ruff, pyright, lint-imports sạch; `api:sync` không làm đổi `openapi.json`, `schema.d.ts`.
 - Thử làm sai từng quy tắc: 11 lần (trạng thái, service_code, từ chối, hạn mức, hai kiểu khóa tự nhiên, `steps_done`, tóm tắt, đăng ký tool, hai cho prompt), lần nào test cũng đỏ.
-- **Chưa kiểm chứng:** chưa gọi LLM thật (chưa biết model có chọn đúng tool, có gọi quá sớm hay không); kịch bản SV12-a-03 chưa chạy; chưa xem trên trình duyệt (không đổi frontend).
+- LLM thật (2026-12-22, `dev`): SV12-a-03 đạt 6/6 lượt; tool không bị gọi ở kịch bản D1 hay mẫu D2 nào khác. So với v3 (đổi cả prompt và chế độ truy xuất): D2 đúng mọi trường 60/75 và 57/75 (p = 0,55); D1 trên 22 kịch bản chung 60/66 và 59/66. Chưa kết luận được là khác nhau.
+- **Chưa kiểm chứng:** người dùng trả lời lấp lửng hoặc mới hết lỗi một phần; tập test không có kịch bản cho FR-TKT-06; chưa xem trên trình duyệt (không đổi frontend).
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - Không có ràng buộc ở code bảo đảm người dùng đã xác nhận; điều kiện này nằm ở prompt và mô tả tool.
 - Bản ghi tính vào hạn mức 3 ticket mỗi giờ của người ẩn danh.
 
 ## 6. Điểm cần chú ý cho người làm tiếp
-- Số đo `dev` đã ghi là của prompt v3 trở về trước.
+- Kết quả tập test với prompt v4: `docs/testing/EVALUATION_RESULTS.md`.
 
 ## 7. Bước tiếp theo đề xuất
-- Chủ dự án duyệt SV12-a-03, chạy nó cùng D1/D2 `dev` với v4 trước lượt tập test.
+- Thêm kịch bản người dùng xác nhận không rõ ràng.

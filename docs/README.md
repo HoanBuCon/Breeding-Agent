@@ -11,11 +11,16 @@
 | [design/WORKFLOWS.md](design/WORKFLOWS.md) | Danh mục toàn bộ sơ đồ; use case, luồng nghiệp vụ (activity/swimlane), máy trạng thái, sequence RAG và eval, thành phần, triển khai |
 | [handover/](handover/README.md) | Tài liệu bàn giao theo từng tính năng (bắt buộc khi xong tính năng) |
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
+| [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
+Trạng thái chung: **v0.5.22** (2026-12-22).
 
 ## Nhật ký thay đổi
+
+### v0.5.22 — 2026-12-22
+- [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md): kết quả tập test (E1, bộ mở rộng, D2, E3, E5), chạy một lần với cấu hình đóng băng.
+- HO-028: kịch bản SV12-a-03 đã duyệt, đạt 6/6 lượt với LLM thật.
 
 ### v0.5.21 — 2026-12-22
 - HO-028: tool `record_self_resolved_incident` lưu vết sự cố người dùng tự khắc phục (FR-TKT-06); prompt mặc định `system.v4`; kịch bản `dev` SV12-a-03 chờ duyệt. Chưa chạy với LLM thật.
