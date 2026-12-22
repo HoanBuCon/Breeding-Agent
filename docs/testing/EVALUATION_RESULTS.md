@@ -1,6 +1,8 @@
 # Kết quả trên tập test
 
-> Chạy một lần ngày 2026-12-22 (11:18 đến 12:04), sau khi đóng băng cấu hình ở [EVALUATION_PLAN §6.1](EVALUATION_PLAN.md). Commit `deaf239`, cây sạch, prompt `system.v4`, model `deepseek-flash`, truy xuất `hybrid_rerank`. Không có lỗi hạ tầng, không lượt nào chạy lại. Chi phí khoảng 0,86 USD.
+> Chạy một lần ngày 2026-12-22 (11:18 đến 12:04), sau khi đóng băng cấu hình ở [EVALUATION_PLAN §6.1](EVALUATION_PLAN.md). Commit `deaf239`, cây sạch, prompt `system.v4`, model `deepseek-flash`, truy xuất `hybrid_rerank`. Không có lỗi hạ tầng. Chi phí khoảng 0,86 USD.
+
+**Chạy bù (quy tắc ghi trước khi chạy bù, sau khi đã thấy kết quả lượt chính).** EVALUATION_PLAN quy định lượt `simulator_error` phải chạy lại; lượt chính có 6 lượt như vậy. Mỗi lượt thiếu được chạy bù đúng một lần, cùng cấu hình, seed gốc 20261222; nếu lại lệch vai thì bỏ trống. Bảng E1 giữ số của lượt chính, số sau chạy bù ghi riêng.
 
 Khoảng trong ngoặc vuông là bootstrap 95%, 10.000 lần lấy mẫu lại, seed 20261221. Số do máy chấm được giữ nguyên trạng; phần đọc tay ghi riêng.
 
