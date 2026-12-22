@@ -42,6 +42,17 @@ describe("the audit log page", () => {
     expect(within(row).getByText("16/12/2026 15:00")).toBeInTheDocument();
   });
 
+  it.each([
+    ["/desk/audit", "false"],
+    ["/desk/audit?outcome=denied", "false"],
+    ["/desk/audit?rule=BR-08", "true"],
+  ])("at %s has the rarer filters unfolded: %s, so none in force is out of sight", async (address, unfolded) => {
+    backend(() => auditPage([auditEntry()]));
+    renderApp(address);
+    const toggle = await screen.findByRole("button", { name: /Thêm bộ lọc|Ẩn bớt bộ lọc/ });
+    expect(toggle).toHaveAttribute("aria-expanded", unfolded);
+  });
+
   it("shows an action it does not know by its raw code", async () => {
     backend(() => auditPage([auditEntry({ action: "billing.refund_everything" })]));
     renderApp("/desk/audit");

@@ -1,6 +1,6 @@
 # HO-034 — Thiết kế lại giao diện web và trang chủ
 
-> Ngày: 2026-12-22 · Commit: `ba6669f` (bản lưu tạm giai đoạn 1) cộng thay đổi giai đoạn 2 chưa commit · Mốc ROADMAP: M6 · Trạng thái: **Xong** (chưa review)
+> Ngày: 2026-12-22 · Nhánh: `feat/ui-redesign` · Mốc ROADMAP: M6 · Trạng thái: **Xong**, đã review
 
 ## 1. Mục tiêu và truy vết
 - Thay giao diện bị đánh giá là giống sản phẩm sinh tự động: màu xám trung tính và một màu nhấn, bỏ thẻ, một bảng kích thước duy nhất, bố cục thống nhất, tên "Agent 67", thêm trang chủ.
@@ -34,6 +34,7 @@ npm run build
 ```
 - Kết quả: lint (gồm `check-ui-rules`) và typecheck không lỗi; `Test Files 55 passed (55)`, `Tests 1088 passed (1088)`; `vite build` thành công, còn cảnh báo cỡ chunk.
 - Thử làm sai từng quy tắc rồi khôi phục, test đều đỏ: gửi hai lần (lúc đầu không bắt được, đã thêm test với lịch sử có sẵn), giữ lại state, gửi vào hội thoại đã có tin, gợi ý tự gửi, khách gọi API cần phiên, hàng đợi hiện cho mọi người, gọi phê duyệt khi không chờ gì, hiện ticket đã xong, mất đường quay lại sau đăng nhập, đổi trang mặc định, gửi ô rỗng, không đặt tiêu đề tab, nhãn AI cho mọi tác nhân, thứ tự thanh đáy.
+- Review thử thêm: bỏ nhãn mức xác minh yếu ở danh sách phê duyệt, bỏ xác nhận khi đóng ticket, bỏ cảnh báo ghi chú chưa gửi, ẩn bộ lọc nâng cao đang có hiệu lực, bỏ nhãn danh tính yếu ở trang trace. Hai mục cuối lúc đầu không bị bắt, đã thêm test.
 - Đo trên trang thật (Edge không đầu, script ngoài repo): chiều cao, đệm, gap, bo góc, lệch hàng, tràn ngang ở 1366 và 375 px: 0 phát hiện ngoài các ngoại lệ ở UI_DESIGN §4.
 - Ảnh mọi trang ở sáng, tối, 375 px đã xem bằng mắt.
 - **Chưa kiểm chứng:** axe trên trang thật, trình đọc màn hình, thiết bị cảm ứng thật, trình duyệt ngoài Edge, gửi từ trang chủ với LLM thật (máy chủ thử không có khóa), chạy lại toàn bộ kịch bản demo.
@@ -49,4 +50,4 @@ npm run build
 - Kích thước mới phải vào token hoặc `components/ui`, không đặt riêng ở màn hình.
 
 ## 7. Bước tiếp theo đề xuất
-- Review độc lập, chạy lại kịch bản demo với LLM thật, chụp lại ảnh.
+- Chạy lại kịch bản demo với LLM thật, chụp lại ảnh.

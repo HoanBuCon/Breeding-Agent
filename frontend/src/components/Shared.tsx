@@ -121,14 +121,14 @@ export function EventList({ events }: { events: readonly TicketEvent[] }) {
         const entry = describeEvent(event);
         return (
           <li key={`${event.created_at}-${index}`} className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">
-              <time dateTime={event.created_at} className="w-36 text-muted-foreground tabular-nums max-sm:text-xs">
-                {formatDateTime(event.created_at)}
-              </time>
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <time dateTime={event.created_at} className="w-36 text-muted-foreground tabular-nums max-sm:text-xs">
+              {formatDateTime(event.created_at)}
+            </time>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="font-medium">{entry.actor}</span>
               <span>{entry.sentence}</span>
               {entry.internal && <Badge>Nội bộ</Badge>}
-              </div>
+            </div>
             {entry.notes.map((note) => (
               <p key={note.kind} className="max-w-3xl border-l-2 border-border pl-3 text-secondary-foreground whitespace-pre-wrap break-words sm:col-start-2">
                 <span className="font-medium">{note.kind}: </span>

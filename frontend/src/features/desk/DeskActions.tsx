@@ -1,4 +1,5 @@
 import { useMutation, type UseMutationResult } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { api } from "@/api/endpoints";
 import type { DeskTicket, Priority, TicketAction, TicketStatus } from "@/api/types";
@@ -106,115 +107,116 @@ export function DeskActions({ ticket, claim, onDone, properties }: DeskActionsPr
   return (
     <>
       <h2 className="sr-only">Thao tác</h2>
-        {isNew && (
-          <form aria-labelledby="triage-heading" noValidate className={PANEL_SECTION} onSubmit={(event) => { event.preventDefault(); triage.mutate(); }}>
-            <h3 id="triage-heading" tabIndex={-1} className="text-cell font-semibold outline-none">Phân loại và xác nhận ưu tiên</h3>
-            <p className="text-muted-foreground">
-              Ưu tiên đề xuất: {ticket.priority}. Giữ nguyên hoặc chọn mức khác rồi xác nhận.
-            </p>
-            <InlineError error={triage.error} />
-            <FormField label="Ưu tiên">
-              {(control) => (
-                <Select {...control} className="w-full" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
-                  {PRIORITIES.map((value) => <option key={value} value={value}>{value} - {PRIORITY_LABEL[value]}</option>)}
-                </Select>
-              )}
-            </FormField>
-            <FormField label="Ghi chú phân loại" optional>
-              {(control) => <Input {...control} value={triageNote} maxLength={NOTE_MAX_CHARS} onChange={(e) => setTriageNote(e.target.value)} />}
-            </FormField>
-            <div><Button type="submit" variant="outline" loading={triage.isPending}>Xác nhận ưu tiên {priority}</Button></div>
-          </form>
-        )}
+      {isNew && (
+        <form aria-labelledby="triage-heading" noValidate className={PANEL_SECTION} onSubmit={(event) => { event.preventDefault(); triage.mutate(); }}>
+          <h3 id="triage-heading" tabIndex={-1} className="text-cell font-semibold outline-none">Phân loại và xác nhận ưu tiên</h3>
+          <p className="text-muted-foreground">
+            Ưu tiên đề xuất: {ticket.priority}. Giữ nguyên hoặc chọn mức khác rồi xác nhận.
+          </p>
+          <InlineError error={triage.error} />
+          <FormField label="Ưu tiên">
+            {(control) => (
+              <Select {...control} className="w-full" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
+                {PRIORITIES.map((value) => <option key={value} value={value}>{value} - {PRIORITY_LABEL[value]}</option>)}
+              </Select>
+            )}
+          </FormField>
+          <FormField label="Ghi chú phân loại" optional>
+            {(control) => <Input {...control} value={triageNote} maxLength={NOTE_MAX_CHARS} onChange={(e) => setTriageNote(e.target.value)} />}
+          </FormField>
+          <div><Button type="submit" variant="outline" loading={triage.isPending}>Xác nhận ưu tiên {priority}</Button></div>
+        </form>
+      )}
 
-        {!finished && (locked || status) && (
-          <form aria-labelledby="status-heading" noValidate className={PANEL_SECTION} onSubmit={(event) => { event.preventDefault(); submitStatus(); }}>
-            <h3 id="status-heading" tabIndex={-1} className="text-cell font-semibold outline-none">{statusTitle}</h3>
-            {locked ? (
-              <p className="text-muted-foreground">Ticket đang chờ phê duyệt; chỉ kết quả phê duyệt mới chuyển được.</p>
-            ) : (
-              <>
-                <InlineError error={changeStatus.error} />
-                {isNew && <p className="text-muted-foreground">Dùng khi người yêu cầu không còn cần hỗ trợ. Ticket trùng thì dùng mục Đánh dấu trùng.</p>}
-                {!isNew && (
-                  <div className="flex items-end gap-2">
-                    <div className="min-w-0 flex-1">
-                      <FormField label="Trạng thái mới" hideLabel>
-                        {(control) => (
-                          <Select {...control} className="w-full" value={status} onChange={(e) => setChosenStatus(e.target.value as TicketStatus)}>
-                            {ticket.next_statuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
-                          </Select>
-                        )}
-                      </FormField>
-                    </div>
-                    <Button type="submit" variant={statusIsNext ? "primary" : "outline"} aria-label="Cập nhật trạng thái" loading={changeStatus.isPending}>Cập nhật</Button>
+      {!finished && (locked || status) && (
+        <form aria-labelledby="status-heading" noValidate className={PANEL_SECTION} onSubmit={(event) => { event.preventDefault(); submitStatus(); }}>
+          <h3 id="status-heading" tabIndex={-1} className="text-cell font-semibold outline-none">{statusTitle}</h3>
+          {locked ? (
+            <p className="text-muted-foreground">Ticket đang chờ phê duyệt; chỉ kết quả phê duyệt mới chuyển được.</p>
+          ) : (
+            <>
+              <InlineError error={changeStatus.error} />
+              {isNew && <p className="text-muted-foreground">Dùng khi người yêu cầu không còn cần hỗ trợ. Ticket trùng thì dùng mục Đánh dấu trùng.</p>}
+              {!isNew && (
+                <div className="flex items-end gap-2">
+                  <div className="min-w-0 flex-1">
+                    <FormField label="Trạng thái mới" hideLabel>
+                      {(control) => (
+                        <Select {...control} className="w-full" value={status} onChange={(e) => setChosenStatus(e.target.value as TicketStatus)}>
+                          {ticket.next_statuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
+                        </Select>
+                      )}
+                    </FormField>
                   </div>
-                )}
-                <FormField label={isNew ? "Lý do hủy" : "Ghi chú đổi trạng thái"} optional hideLabel>
-                  {(control) => <Input {...control} value={statusNote} maxLength={NOTE_MAX_CHARS} placeholder={isNew ? "Lý do hủy (tùy chọn)" : "Ghi chú đổi trạng thái (tùy chọn)"} onChange={(e) => setStatusNote(e.target.value)} />}
-                </FormField>
-                {isNew && <div><Button type="submit" variant="outline" loading={changeStatus.isPending}>Hủy ticket</Button></div>}
-              </>
-            )}
-          </form>
-        )}
-
-        {finished ? (
-          <p className={`${PANEL_SECTION} text-muted-foreground`}>Ticket đã kết thúc nên không nhận hay đổi trạng thái được nữa; vẫn thêm được ghi chú nội bộ.</p>
-        ) : (
-          <section aria-labelledby="claim-heading" className={PANEL_SECTION}>
-            <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-              <h3 id="claim-heading" className="text-cell font-semibold">Người xử lý</h3>
-              {ticket.assignee_code === null && (
-                <Button variant="outline" size="sm" loading={claim.isPending} onClick={() => claim.mutate()}>Nhận ticket này</Button>
+                  <Button type="submit" variant={statusIsNext ? "primary" : "outline"} aria-label="Cập nhật trạng thái" loading={changeStatus.isPending}>Cập nhật</Button>
+                </div>
               )}
-            </div>
-            <InlineError error={claim.error} />
-            {me && <AssignForm ticket={ticket} me={me} onDone={onDone} />}
-          </section>
-        )}
+              <FormField label={isNew ? "Lý do hủy" : "Ghi chú đổi trạng thái"} optional hideLabel>
+                {(control) => <Input {...control} value={statusNote} maxLength={NOTE_MAX_CHARS} placeholder={isNew ? "Lý do hủy (tùy chọn)" : "Ghi chú đổi trạng thái (tùy chọn)"} onChange={(e) => setStatusNote(e.target.value)} />}
+              </FormField>
+              {isNew && <div><Button type="submit" variant="outline" loading={changeStatus.isPending}>Hủy ticket</Button></div>}
+            </>
+          )}
+        </form>
+      )}
 
-        <section className={PANEL_SECTION} aria-label="Thuộc tính">
-          {properties}
-        </section>
-        {!finished && ticket.status !== "resolved" && me && canAssign(ticket, me) && (
-          <Disclosure title="Chuyển nhóm xử lý">
-            <GroupForm ticket={ticket} onDone={onDone} />
-          </Disclosure>
-        )}
-
-        {ticket.next_statuses.includes("cancelled") && ticket.duplicate_numbers.length === 0 && (
-          <Disclosure title="Đánh dấu trùng">
-            <DuplicateForm number={number} onDone={onDone} />
-          </Disclosure>
-        )}
-
-        {irreversible && (
-          <ConfirmDialog
-            open={confirmingStatus}
-            onOpenChange={setConfirmingStatus}
-            title={irreversible.title(number)}
-            description={irreversible.consequence}
-            confirmLabel={irreversible.confirmLabel}
-            cancelLabel="Quay lại"
-            tone="destructive"
-            pending={changeStatus.isPending}
-            onConfirm={() => status && changeStatus.mutate(status)}
-          >
-            {statusNote.trim() !== "" && (
-              <blockquote className="whitespace-pre-wrap break-words rounded-md bg-muted p-2">{statusNote.trim()}</blockquote>
+      {finished ? (
+        <p className={`${PANEL_SECTION} text-muted-foreground`}>Ticket đã kết thúc nên không nhận hay đổi trạng thái được nữa; vẫn thêm được ghi chú nội bộ.</p>
+      ) : (
+        <section aria-labelledby="claim-heading" className={PANEL_SECTION}>
+          <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+            <h3 id="claim-heading" className="text-cell font-semibold">Người xử lý</h3>
+            {ticket.assignee_code === null && (
+              <Button variant="outline" size="sm" loading={claim.isPending} onClick={() => claim.mutate()}>Nhận ticket này</Button>
             )}
-          </ConfirmDialog>
-        )}
+          </div>
+          <InlineError error={claim.error} />
+          {me && <AssignForm ticket={ticket} me={me} onDone={onDone} />}
+        </section>
+      )}
+
+      <section className={PANEL_SECTION} aria-label="Thuộc tính">
+        {properties}
+      </section>
+      {!finished && ticket.status !== "resolved" && me && canAssign(ticket, me) && (
+        <Disclosure title="Chuyển nhóm xử lý">
+          <GroupForm ticket={ticket} onDone={onDone} />
+        </Disclosure>
+      )}
+
+      {ticket.next_statuses.includes("cancelled") && ticket.duplicate_numbers.length === 0 && (
+        <Disclosure title="Đánh dấu trùng">
+          <DuplicateForm number={number} onDone={onDone} />
+        </Disclosure>
+      )}
+
+      {irreversible && (
+        <ConfirmDialog
+          open={confirmingStatus}
+          onOpenChange={setConfirmingStatus}
+          title={irreversible.title(number)}
+          description={irreversible.consequence}
+          confirmLabel={irreversible.confirmLabel}
+          cancelLabel="Quay lại"
+          tone="destructive"
+          pending={changeStatus.isPending}
+          onConfirm={() => status && changeStatus.mutate(status)}
+        >
+          {statusNote.trim() !== "" && (
+            <blockquote className="whitespace-pre-wrap break-words rounded-md bg-muted p-2">{statusNote.trim()}</blockquote>
+          )}
+        </ConfirmDialog>
+      )}
     </>
   );
 }
 
 function Disclosure({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="border-b border-border last:border-b-0">
-      <summary className="flex min-h-8 cursor-pointer items-center px-4 text-cell font-medium hover:bg-accent pointer-coarse:min-h-11">
+    <details className="group border-b border-border last:border-b-0">
+      <summary className="flex min-h-8 cursor-pointer items-center justify-between gap-2 px-4 text-cell font-medium hover:bg-accent pointer-coarse:min-h-11">
         {title}
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground group-open:rotate-90" aria-hidden />
       </summary>
       <div className="px-4 pt-1 pb-3">{children}</div>
     </details>

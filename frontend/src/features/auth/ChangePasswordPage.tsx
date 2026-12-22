@@ -83,59 +83,59 @@ export function ChangePasswordPage() {
     <PageShell>
       <PageHeader title="Đổi mật khẩu" />
       <div className="max-w-sm px-4 pb-4">
-          {me.data?.must_change_password && (
-            <p role="status" className="mb-3 rounded-md bg-warning-subtle px-3 py-2 text-warning">
-              Bạn đang dùng mật khẩu tạm. Hãy đặt mật khẩu mới trước khi tiếp tục.
-            </p>
-          )}
-          <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-3">
-            {!serverField && <InlineError error={change.error} />}
-            <FormField label="Mật khẩu hiện tại" error={fieldError("current")}>
-              {(control) => (
-                <Input
-                  {...control}
-                  name="current"
-                  type="password"
-                  value={current}
-                  onChange={(e) => edit("current", e.target.value, setCurrent)}
-                  onBlur={(e) => form.checkOnBlur(e, "current", values)}
-                  autoComplete="current-password"
-                  maxLength={200}
-                />
-              )}
-            </FormField>
-            <FormField label="Mật khẩu mới" error={fieldError("next")}>
-              {(control) => (
-                <Input
-                  {...control}
-                  name="next"
-                  type="password"
-                  value={next}
-                  onChange={(e) => edit("next", e.target.value, setNext)}
-                  onBlur={(e) => form.checkOnBlur(e, "next", values)}
-                  autoComplete="new-password"
-                  maxLength={200}
-                />
-              )}
-            </FormField>
-            <FormField label="Nhập lại mật khẩu mới" error={form.errors.confirm}>
-              {(control) => (
-                <Input
-                  {...control}
-                  name="confirm"
-                  type="password"
-                  value={confirm}
-                  onChange={(e) => edit("confirm", e.target.value, setConfirm)}
-                  onBlur={(e) => form.checkOnBlur(e, "confirm", values)}
-                  autoComplete="new-password"
-                  maxLength={200}
-                />
-              )}
-            </FormField>
-            <Button type="submit" className="self-start" loading={change.isPending}>
-              Đổi mật khẩu
-            </Button>
-          </form>
+        {me.data?.must_change_password && (
+          <p role="status" className="mb-3 rounded-md bg-warning-subtle px-3 py-2 text-warning">
+            Bạn đang dùng mật khẩu tạm. Hãy đặt mật khẩu mới trước khi tiếp tục.
+          </p>
+        )}
+        <form ref={formRef} onSubmit={submit} noValidate className="flex flex-col gap-3">
+          {!serverField && <InlineError error={change.error} />}
+          <FormField label="Mật khẩu hiện tại" error={fieldError("current")}>
+            {(control) => (
+              <Input
+                {...control}
+                name="current"
+                type="password"
+                value={current}
+                onChange={(e) => edit("current", e.target.value, setCurrent)}
+                onBlur={(e) => form.checkOnBlur(e, "current", values)}
+                autoComplete="current-password"
+                maxLength={200}
+              />
+            )}
+          </FormField>
+          <FormField label="Mật khẩu mới" error={fieldError("next")}>
+            {(control) => (
+              <Input
+                {...control}
+                name="next"
+                type="password"
+                value={next}
+                onChange={(e) => edit("next", e.target.value, setNext)}
+                onBlur={(e) => form.checkOnBlur(e, "next", values)}
+                autoComplete="new-password"
+                maxLength={200}
+              />
+            )}
+          </FormField>
+          <FormField label="Nhập lại mật khẩu mới" error={form.errors.confirm}>
+            {(control) => (
+              <Input
+                {...control}
+                name="confirm"
+                type="password"
+                value={confirm}
+                onChange={(e) => edit("confirm", e.target.value, setConfirm)}
+                onBlur={(e) => form.checkOnBlur(e, "confirm", values)}
+                autoComplete="new-password"
+                maxLength={200}
+              />
+            )}
+          </FormField>
+          <Button type="submit" className="self-start" loading={change.isPending}>
+            Đổi mật khẩu
+          </Button>
+        </form>
       </div>
     </PageShell>
   );

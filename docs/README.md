@@ -14,9 +14,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.26** (2026-12-22).
+Trạng thái chung: **v0.5.27** (2026-12-22).
 
 ## Nhật ký thay đổi
+
+### v0.5.27 — 2026-12-22
+- [design/UI_DESIGN.md](design/UI_DESIGN.md) 1.1: viết lại chuẩn giao diện (xám trung tính, một màu nhấn, không thẻ, một bảng kích thước); tên hiển thị "Agent 67", thêm trang chủ (HO-034). Sửa DEMO, INSTALL, USER_GUIDE theo nhãn mới.
 
 ### v0.5.26 — 2026-12-22
 - Vòng đời nhân viên (SV-09..11) và tự gỡ quyền (SV-05) có trên cổng web; BR-11, BR-12 đã cài đặt, tool cho agent chưa làm (HO-031). SRS 0.5.5, ERD, WORKFLOWS, AGENT_AND_POLICY, ARCHITECTURE.

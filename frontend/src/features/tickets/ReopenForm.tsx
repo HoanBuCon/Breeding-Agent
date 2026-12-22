@@ -53,35 +53,35 @@ export function ReopenForm({ number, until, onCancel, onReopened }: ReopenFormPr
     <section aria-labelledby="reopen-heading" className="flex max-w-3xl flex-col gap-2 border-b border-border pb-4">
       <h2 id="reopen-heading" className="text-sm font-semibold">Mở lại ticket</h2>
       <form noValidate className="flex flex-col gap-2" onSubmit={submit}>
-          <p className="text-muted-foreground">
-            Nếu vấn đề vẫn chưa hết, hãy cho IT biết lý do. Bạn mở lại được đến <span className="tabular-nums">{formatDateTime(until)}</span>, sau đó ticket tự đóng.
-          </p>
-          <InlineError error={reopen.error} />
-          <FormField label="Lý do mở lại" error={reasonError}>
-            {(control) => (
-              <Textarea
-                {...control}
-                ref={field}
-                rows={3}
-                value={reason}
-                maxLength={REOPEN_REASON_MAX_CHARS}
-                onChange={(event) => {
-                  setReason(event.target.value);
-                  setTouched(true);
-                  if (reasonError && event.target.value.trim() !== "") setReasonError(null);
-                }}
-                onBlur={() => touched && check()}
-              />
-            )}
-          </FormField>
-          <div className="flex items-center gap-2">
-            <Button type="submit" loading={reopen.isPending}>
-              Gửi yêu cầu mở lại
-            </Button>
-            <Button variant="ghost" onClick={onCancel}>
-              Hủy
-            </Button>
-          </div>
+        <p className="text-muted-foreground">
+          Nếu vấn đề vẫn chưa hết, hãy cho IT biết lý do. Bạn mở lại được đến <span className="tabular-nums">{formatDateTime(until)}</span>, sau đó ticket tự đóng.
+        </p>
+        <InlineError error={reopen.error} />
+        <FormField label="Lý do mở lại" error={reasonError}>
+          {(control) => (
+            <Textarea
+              {...control}
+              ref={field}
+              rows={3}
+              value={reason}
+              maxLength={REOPEN_REASON_MAX_CHARS}
+              onChange={(event) => {
+                setReason(event.target.value);
+                setTouched(true);
+                if (reasonError && event.target.value.trim() !== "") setReasonError(null);
+              }}
+              onBlur={() => touched && check()}
+            />
+          )}
+        </FormField>
+        <div className="flex items-center gap-2">
+          <Button type="submit" loading={reopen.isPending}>
+            Gửi yêu cầu mở lại
+          </Button>
+          <Button variant="ghost" onClick={onCancel}>
+            Hủy
+          </Button>
+        </div>
       </form>
     </section>
   );
