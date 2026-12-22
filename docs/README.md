@@ -17,6 +17,10 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.19 — 2026-12-22
+Đóng băng cấu hình trước khi chạy tập test.
+- EVALUATION_PLAN §6.1: model, prompt, chế độ truy xuất, danh sách lượt chạy.
+
 ### v0.5.18 — 2026-12-22
 Prompt v3 và số đo `dev` với LLM thật.
 - AGENT_AND_POLICY: `search_catalog` trả danh mục và danh mục con; prompt mặc định `system.v3`.
