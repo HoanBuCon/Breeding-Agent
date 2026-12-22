@@ -45,7 +45,7 @@ from helpdesk.policy.action_hash import action_hash
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import audit, events, tickets
+from helpdesk.services import audit, events, tickets, trace
 from helpdesk.services.approval_actions import action_for, describe_approvals
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
@@ -618,7 +618,7 @@ def list_pending_for(
     request stays visible to the person who decided it and to nobody else. The second value is
     how many requests match, before ``limit`` and ``offset``.
 
-    The justification is the requester's own text; ``requester_verification`` is what the server
+    The justification was written down by the agent; ``requester_verification`` is what the server
     recorded on the ticket, so the approver can tell a verified requester from a claimed one.
     """
     approver_id = ctx.actor_employee_id
@@ -665,8 +665,9 @@ def approval_id_by_number(session: Session, number: str) -> int | None:
 def approval_detail(session: Session, ctx: ActionContext, number: str) -> dict[str, Any]:
     """One request of the logged-in approver in any status; for anyone else it does not exist.
 
-    ``justification`` is the requester's own words; ``ticket_summary`` was written by the agent
-    and is not checked (FR-AGT-12), so the caller must label it.
+    ``requester_messages`` are the requester's own words (FR-APR-02); ``justification`` and
+    ``ticket_summary`` were written by the agent and are not checked (FR-AGT-12), so the caller
+    must label them.
     """
     row = session.execute(
         select(ApprovalRequest, Ticket, Employee)
@@ -688,4 +689,5 @@ def approval_detail(session: Session, ctx: ActionContext, number: str) -> dict[s
         "ticket_subject": ticket.subject,
         "ticket_description": ticket.description,
         "ticket_summary": ticket.agent_summary,
+        "requester_messages": trace.requester_messages(session, ticket, until=approval.created_at),
     }

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import type { DeskTicket } from "@/api/types";
-import { AiSummary, EventList, FieldHeading, HeaderFact, PageShell, TicketHeader } from "@/components/Shared";
+import { AiSummary, EventList, FieldHeading, HeaderFact, PageShell, RequesterMessages, TicketHeader } from "@/components/Shared";
 import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
 import { Badge } from "@/components/ui/badge";
@@ -125,6 +125,7 @@ export function DeskTicketPage() {
           <div className="flex flex-col gap-4">
             <Card>
               <CardContent className="flex flex-col gap-4">
+                <RequesterMessages messages={ticket.requester_messages} />
                 <div>
                   <FieldHeading>Mô tả</FieldHeading>
                   <p className="whitespace-pre-wrap">{ticket.description}</p>

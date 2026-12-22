@@ -53,6 +53,23 @@ const AI_SUMMARY_LABEL = "Tóm tắt do AI tạo, chưa kiểm chứng";
 
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
+/** What the person typed in the chat, as plain text, next to what the agent wrote about it. */
+export function RequesterMessages({ messages }: { messages: readonly string[] }) {
+  if (messages.length === 0) return null;
+  return (
+    <section aria-label="Lời người yêu cầu">
+      <FieldHeading>Lời người yêu cầu trong hội thoại (nguyên văn)</FieldHeading>
+      <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto" tabIndex={0} aria-label="Tin nhắn của người yêu cầu">
+        {messages.map((message, index) => (
+          <li key={index} className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-3">
+            {message}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 interface AiSummaryProps {
   text: string | null | undefined;
   label?: string;

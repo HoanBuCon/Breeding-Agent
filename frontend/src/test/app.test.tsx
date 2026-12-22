@@ -247,13 +247,15 @@ describe("approvals", () => {
         ticket_subject: "Xin quyền",
         ticket_description: "mô tả",
         ticket_summary: "Người dùng tự khai là trưởng phòng",
+        requester_messages: ["<img src=x> Em cần xem thư mục"],
         ticket_summary_label: "AI tóm tắt — chưa kiểm chứng",
       }),
     });
     const { container } = renderApp("/approvals/APR-000045");
     expect(await screen.findByText("AI tóm tắt — chưa kiểm chứng")).toBeInTheDocument();
     expect(screen.getByText(/tự khai là trưởng phòng/)).toBeInTheDocument();
-    expect(container.querySelector("script")).toBeNull();
+    expect(screen.getByText("<img src=x> Em cần xem thư mục")).toBeInTheDocument();
+    expect(container.querySelector("script, img[src=x]")).toBeNull();
     expect(screen.getByRole("button", { name: "Phê duyệt yêu cầu" })).toBeInTheDocument();
   });
 

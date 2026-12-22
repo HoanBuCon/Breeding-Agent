@@ -387,3 +387,17 @@ describe("cancelling a new ticket", () => {
     expect(screen.queryByRole("button", { name: "Hủy ticket" })).toBeNull();
   });
 });
+
+describe("the requester's own words", () => {
+  it("shows them to IT, and no empty box when there was no conversation", async () => {
+    deskBackend(deskTicket());
+    const { unmount } = renderApp("/desk/INC-000123");
+    expect(await screen.findByRole("region", { name: "Lời người yêu cầu" })).toHaveTextContent("VPN của em không vào được từ sáng");
+    unmount();
+
+    deskBackend(deskTicket({ requester_messages: [] }));
+    renderApp("/desk/INC-000123");
+    await screen.findByText("Mô tả");
+    expect(screen.queryByRole("region", { name: "Lời người yêu cầu" })).toBeNull();
+  });
+});

@@ -224,6 +224,10 @@ class DeskTicketOut(DeskTicketSummaryOut):
     description: str
     agent_summary: str | None
     agent_summary_label: str = AGENT_SUMMARY_LABEL
+    requester_messages: list[str] = Field(
+        description="What the requester typed before the ticket, unchanged except for "
+        "removed secrets; empty when there was no conversation"
+    )
     requester_verification: RequesterVerification
     impact: Impact | None
     urgency: Urgency | None
@@ -370,7 +374,7 @@ class ApprovalSummaryOut(BaseModel):
     requester_verification: RequesterVerification = Field(
         description="Set by the server: how sure the system is of who asked"
     )
-    justification: str = Field(description="The requester's own words, unchanged")
+    justification: str = Field(description="The reason as the agent wrote it down, unchecked")
     created_at: datetime
     expires_at: datetime
     action_type: ApprovalActionType
@@ -389,6 +393,10 @@ class ApprovalDetailOut(ApprovalSummaryOut):
     ticket_subject: str
     ticket_description: str
     ticket_summary: str | None
+    requester_messages: list[str] = Field(
+        description="What the requester typed before the request, unchanged except for "
+        "removed secrets; empty when there was no conversation"
+    )
     ticket_summary_label: str = AGENT_SUMMARY_LABEL
 
 

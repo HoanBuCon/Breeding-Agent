@@ -49,7 +49,9 @@ Xem trạng thái, hạn và lịch sử. Lý do từ chối phê duyệt hiện
 
 ## 6. Phê duyệt
 
-Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt yêu cầu** hoặc **Từ chối yêu cầu** (từ chối phải nêu lý do).
+Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt yêu cầu** hoặc **Từ chối yêu cầu** (từ chối phải nêu lý do). Mục **Lời người yêu cầu trong hội thoại** là tin nhắn gốc; phần lý do và mô tả do trợ lý AI ghi lại.
+
+Tin nhắn dẫn tới một ticket hoặc yêu cầu phê duyệt được hiện cho IT và cho người duyệt yêu cầu đó.
 
 ## 7. Cổng IT
 

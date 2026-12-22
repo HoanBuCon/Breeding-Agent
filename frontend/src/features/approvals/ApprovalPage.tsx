@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { AiSummary, DetailHeader, FieldHeading, PageShell } from "@/components/Shared";
+import { AiSummary, DetailHeader, FieldHeading, PageShell, RequesterMessages } from "@/components/Shared";
 import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
 import { Button } from "@/components/ui/button";
@@ -96,6 +96,7 @@ export function ApprovalPage() {
                     </div>
                   ))}
                 </dl>
+                <RequesterMessages messages={approval.requester_messages} />
                 <div>
                   <FieldHeading>Lý do của người xin (trợ lý AI ghi lại)</FieldHeading>
                   <blockquote className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-3">

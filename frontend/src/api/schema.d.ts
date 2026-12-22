@@ -371,8 +371,8 @@ export interface paths {
         };
         /**
          * Get Approval
-         * @description The justification is the requester's own words; ``ticket_summary`` is written by the agent
-         *     and comes with a label saying it is unchecked (FR-AGT-12).
+         * @description ``requester_messages`` are the requester's own words; the justification and
+         *     ``ticket_summary`` are written by the agent and unchecked (FR-AGT-12).
          */
         get: operations["approvals_get"];
         put?: never;
@@ -753,7 +753,7 @@ export interface components {
             requester_verification: components["schemas"]["RequesterVerification"];
             /**
              * Justification
-             * @description The requester's own words, unchanged
+             * @description The reason as the agent wrote it down, unchecked
              */
             justification: string;
             /**
@@ -785,6 +785,11 @@ export interface components {
             ticket_description: string;
             /** Ticket Summary */
             ticket_summary: string | null;
+            /**
+             * Requester Messages
+             * @description What the requester typed before the request, unchanged except for removed secrets; empty when there was no conversation
+             */
+            requester_messages: string[];
             /**
              * Ticket Summary Label
              * @default AI tóm tắt, chưa kiểm chứng
@@ -825,7 +830,7 @@ export interface components {
             requester_verification: components["schemas"]["RequesterVerification"];
             /**
              * Justification
-             * @description The requester's own words, unchanged
+             * @description The reason as the agent wrote it down, unchecked
              */
             justification: string;
             /**
@@ -1118,6 +1123,11 @@ export interface components {
              * @default AI tóm tắt, chưa kiểm chứng
              */
             agent_summary_label: string;
+            /**
+             * Requester Messages
+             * @description What the requester typed before the ticket, unchanged except for removed secrets; empty when there was no conversation
+             */
+            requester_messages: string[];
             requester_verification: components["schemas"]["RequesterVerification"];
             impact: components["schemas"]["Impact"] | null;
             urgency: components["schemas"]["Urgency"] | null;

@@ -34,7 +34,7 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
-from helpdesk.services import audit, catalog_state, sla, ticket_lifecycle, tickets
+from helpdesk.services import audit, catalog_state, sla, ticket_lifecycle, tickets, trace
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
@@ -327,6 +327,7 @@ def ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str
         **_with_people(session, ticket),
         "description": ticket.description,
         "agent_summary": ticket.agent_summary,
+        "requester_messages": trace.requester_messages(session, ticket, until=ticket.created_at),
         "requester_verification": ticket.requester_verification,
         "impact": ticket.impact,
         "urgency": ticket.urgency,

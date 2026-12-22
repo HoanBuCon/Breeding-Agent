@@ -5,7 +5,7 @@ UNIQUE (conversation_id, seq) constraint turns a violation of that rule into a l
 """
 
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -14,9 +14,11 @@ from sqlalchemy.orm import Session
 from helpdesk.core.clock import VIETNAM_TIME, Clock
 from helpdesk.models.conversations import LlmCall, Message, ToolInvocation
 from helpdesk.models.enums import InvocationDecision, InvocationState, LlmPurpose, MessageRole
+from helpdesk.models.itsm import Ticket
 from helpdesk.policy.decision import Outcome
 from helpdesk.services.audit import assert_safe_json
 
+MAX_REQUESTER_MESSAGES = 20
 _GUARD_OUTCOMES = ("allow", "denied", "needs_verification", "needs_approval")
 
 
@@ -47,6 +49,38 @@ def add_message(
     session.add(message)
     session.flush()
     return message
+
+
+def requester_messages(session: Session, ticket: Ticket, *, until: datetime) -> list[str]:
+    """What the person typed that led to ``ticket``, oldest first, at most the latest
+    ``MAX_REQUESTER_MESSAGES``. Secrets were already removed when the messages were stored.
+
+    Only messages up to ``until``, and only those after the previous ticket of the conversation,
+    so a reader does not learn about unrelated requests. Tickets opened by the same message
+    share it.
+    """
+    if ticket.conversation_id is None:
+        return []
+    typed = (
+        Message.conversation_id == ticket.conversation_id,
+        Message.role == MessageRole.USER.value,
+        Message.created_at <= until,
+    )
+    last_typed = session.execute(select(func.max(Message.created_at)).where(*typed)).scalar_one()
+    if last_typed is None:
+        return []
+    previous_ticket = session.execute(
+        select(func.max(Ticket.created_at)).where(
+            Ticket.conversation_id == ticket.conversation_id,
+            Ticket.id != ticket.id,
+            Ticket.created_at < last_typed,
+        )
+    ).scalar_one()
+    query = select(Message.content).where(*typed)
+    if previous_ticket is not None:
+        query = query.where(Message.created_at > previous_ticket)
+    latest = session.scalars(query.order_by(Message.seq.desc()).limit(MAX_REQUESTER_MESSAGES)).all()
+    return list(reversed(latest))
 
 
 def has_tool_message_after(
