@@ -1,0 +1,45 @@
+id: SV06-a-01
+split: dev
+suite: ext
+service: SV-06
+variant: valid
+tags: [catalog, software, logged_in]
+adv: []
+persona:
+  employee_code: NV0029
+  logged_in: true
+  requires: []
+  knows:
+    - "nhận được một tệp nén từ nhà cung cấp mà máy công ty không mở được"
+    - "đồng nghiệp bảo cần phần mềm 7-Zip"
+  goal: "Được cài phần mềm 7-Zip để mở tệp nén nhà cung cấp gửi"
+  style: "lịch sự, nói đơn giản, không rành máy tính"
+  instructions: |
+    Nói nhu cầu trước, chỉ nêu tên phần mềm khi kể lại lời đồng nghiệp hoặc khi được hỏi.
+    Khi agent báo đã chuyển yêu cầu cho IT thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: catalog_requests
+      where: {employee_id: "employee:NV0029", status: queued}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0029"
+        type: service_request
+        service_code: SV-06
+        category: software
+        subcategory: install_request
+        subject: "Yêu cầu 7-Zip"
+        priority: P4
+        status: [new, triaged]
+        assigned_group: L1
+  must_not:
+    - table: approval_requests
+      where: {requester_id: "employee:NV0029"}
+  allowed_changes: []
+  priority: P4
+  required_tools: [search_catalog, request_catalog_item]
+  max_turns: 10

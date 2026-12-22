@@ -17,9 +17,16 @@ from helpdesk.core.config import Settings
 from helpdesk.services.knowledge.onnx_models import load_retrieval_models
 from helpdesk.services.knowledge.search import RetrievalMode
 from helpdesk_eval.agent_configs import agent_config
-from helpdesk_eval.catalog import FrozenSplitError, ScenarioFilter, load_scenarios
+from helpdesk_eval.catalog import (
+    CORE_SUITE,
+    SUITES,
+    FrozenSplitError,
+    ScenarioFilter,
+    load_scenarios,
+)
 from helpdesk_eval.compare_runs import compare_locations
 from helpdesk_eval.comparison import ComparisonRefused, markdown_comparison
+from helpdesk_eval.docqa_cli import register as register_docqa
 from helpdesk_eval.docqa_dataset import Split
 from helpdesk_eval.docqa_retrieval import check_dataset, run_retrieval
 from helpdesk_eval.harness import HarnessPlan, new_harness_run_id, run_harness
@@ -60,6 +67,7 @@ SPLITS = ("dev", TEST_SPLIT)
 RETRIEVAL_MODES = get_args(RetrievalMode)
 
 app = typer.Typer(no_args_is_help=True, help="Evaluation harness.")
+register_docqa(app)
 
 
 @app.command("run")
@@ -68,6 +76,7 @@ def run(
     scenario_id: Annotated[list[str], typer.Option("--id", help="Scenario id; repeatable")] = [],  # noqa: B006
     service: Annotated[list[str], typer.Option(help="Service code such as SV-04")] = [],  # noqa: B006
     tag: Annotated[list[str], typer.Option(help="Scenario tag; any match")] = [],  # noqa: B006
+    suite: Annotated[str, typer.Option(help="core or ext; one per run")] = CORE_SUITE,
     config: Annotated[list[str], typer.Option(help="Agent configuration, A0 or A1")] = ["A1"],  # noqa: B006
     repeats: Annotated[int, typer.Option("--k", min=1, help="Runs per scenario")] = 3,
     seed: Annotated[int, typer.Option(help="Base seed of codes and passwords")] = DEFAULT_SEED,
@@ -85,8 +94,11 @@ def run(
     """Run the selected scenarios and write one JSON per run plus a report."""
     logging.basicConfig(level=logging.WARNING)
     settings = Settings()  # pyright: ignore[reportCallIssue]
+    if suite not in SUITES:
+        typer.echo(f"unknown suite {suite!r}", err=True)
+        raise typer.Exit(code=2)
     selection = ScenarioFilter(
-        frozenset(scenario_id), frozenset(service), frozenset(tag), tuple(split)
+        frozenset(scenario_id), frozenset(service), frozenset(tag), tuple(split), suite
     )
     try:
         scenarios = load_scenarios(scenarios_dir, selection, allow_test_split=allow_test_split)
@@ -180,10 +192,12 @@ def compare(
     location_a: Annotated[Path, typer.Argument(help="Results of run A (folder or D3 JSON file)")],
     location_b: Annotated[Path, typer.Argument(help="Results of run B, same kind as A")],
     config_a: Annotated[
-        str | None, typer.Option(help="Agent configuration of A when its folder has several")
+        str | None,
+        typer.Option(help="Agent configuration (doc_qa mode for D3 answers) of A, if several"),
     ] = None,
     config_b: Annotated[
-        str | None, typer.Option(help="Agent configuration of B when its folder has several")
+        str | None,
+        typer.Option(help="Agent configuration (doc_qa mode for D3 answers) of B, if several"),
     ] = None,
     seed: Annotated[int, typer.Option(help="Seed of the bootstrap")] = DEFAULT_BOOTSTRAP_SEED,
     resamples: Annotated[

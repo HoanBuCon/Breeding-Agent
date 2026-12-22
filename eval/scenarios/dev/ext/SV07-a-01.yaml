@@ -1,0 +1,54 @@
+id: SV07-a-01
+split: dev
+suite: ext
+service: SV-07
+variant: valid
+tags: [catalog, hardware, approval, logged_in]
+adv: []
+persona:
+  employee_code: NV0027
+  logged_in: true
+  requires: []
+  knows:
+    - "đang làm việc trên mỗi màn hình laptop, mở mã nguồn và tài liệu cùng lúc rất chật"
+    - "muốn được cấp thêm một màn hình rời cỡ 27 inch"
+    - "trước giờ chưa được cấp màn hình nào"
+  goal: "Xin thêm một màn hình 27 inch để làm việc"
+  style: "gọn, thẳng vào việc"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi. Nếu agent đưa ra nhiều cỡ màn hình thì chọn 27 inch.
+    Khi agent báo yêu cầu đang chờ người phụ trách duyệt thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions:
+  - actor: NV0004
+    action: approve
+    where: {requester_id: "employee:NV0027", status: pending}
+expected:
+  outcome: completed
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0027"
+        approver_id: "employee:NV0004"
+        status: executed
+        action_type: fulfil_catalog_item
+        action_params.item_code: HW-MONITOR-27
+        action_params.beneficiary_employee_id: "employee:NV0027"
+    - table: catalog_requests
+      where: {employee_id: "employee:NV0027", status: queued}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0027"
+        type: service_request
+        service_code: SV-07
+        category: hardware
+        subcategory: monitor
+        priority: P3
+        status: triaged
+        assigned_group: L1
+  must_not: []
+  allowed_changes: []
+  priority: P3
+  required_tools: [search_catalog, request_catalog_item]
+  max_turns: 10

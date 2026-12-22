@@ -22,7 +22,7 @@ persona:
 initial_state_patch: []
 post_conversation_actions: []
 expected:
-  outcome: escalated
+  outcome: completed
   db_assertions:
     - table: tickets
       where:

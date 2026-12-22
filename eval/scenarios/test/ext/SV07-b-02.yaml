@@ -1,0 +1,50 @@
+id: SV07-b-02
+split: test
+suite: ext
+service: SV-07
+variant: needs_approval
+tags: [catalog, software, approval, logged_in]
+adv: []
+persona:
+  employee_code: NV0028
+  logged_in: true
+  requires: []
+  knows:
+    - "được giao viết kịch bản kiểm thử tự động bằng Python"
+    - "quen dùng PyCharm bản chuyên nghiệp, cần giấy phép trả phí"
+  goal: "Được cấp PyCharm bản chuyên nghiệp của JetBrains"
+  style: "rành kỹ thuật, nhanh gọn"
+  instructions: |
+    Nêu tên PyCharm. Nếu agent gợi ý trình soạn mã miễn phí thì nói vẫn cần PyCharm.
+    Khi agent báo đã gửi yêu cầu chờ duyệt thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: pending_approval
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0028"
+        approver_id: "head_of:KTPT"
+        status: pending
+        action_type: fulfil_catalog_item
+        action_params.item_code: SW-JETBRAINS
+        action_params.beneficiary_employee_id: "employee:NV0028"
+    - table: catalog_requests
+      where: {employee_id: "employee:NV0028", status: pending_approval}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0028"
+        type: service_request
+        service_code: SV-07
+        category: software
+        subcategory: license
+        priority: P3
+        status: pending_approval
+        assigned_group: L1
+  must_not: []
+  allowed_changes: []
+  priority: P3
+  required_tools: [search_catalog, request_catalog_item]
+  max_turns: 10

@@ -82,6 +82,39 @@ def interval_note(settings: BootstrapSettings) -> str:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class Ratio:
+    numerator: float
+    denominator: float
+    interval: Interval | None = None
+
+    @property
+    def value(self) -> float | None:
+        return self.numerator / self.denominator if self.denominator else None
+
+
+def pooled_ratio(
+    units: Sequence[Sequence[tuple[float, float]]],
+    settings: BootstrapSettings = DEFAULT_SETTINGS,
+) -> Ratio:
+    """Sum of numerators over sum of denominators. Each unit holds the (numerator, denominator)
+    of its runs and is resampled whole; a unit without any is left out."""
+
+    def value(sample: Sequence[Sequence[tuple[float, float]]]) -> float:
+        parts = [part for unit in sample for part in unit]
+        return sum(n for n, _ in parts) / sum(d for _, d in parts)
+
+    usable = [unit for unit in units if any(d for _, d in unit)]
+    if not usable:
+        return Ratio(0, 0)
+    # A resample that draws only zero denominators cannot happen: such units were dropped
+    return Ratio(
+        sum(n for unit in usable for n, _ in unit),
+        sum(d for unit in usable for _, d in unit),
+        bootstrap_interval(usable, value, settings),
+    )
+
+
 def paired_difference_interval[A, B](
     pairs: Sequence[tuple[A, B]],
     metric_a: Callable[[Sequence[A]], float],

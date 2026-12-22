@@ -547,18 +547,23 @@ Checkpoint lưu sau mỗi node theo `thread_id` = `conversations.public_id`. `re
 
 ```mermaid
 flowchart TD
-  S(["START"]) --> mode{"agentic?"}
-  mode -->|"false (đối chứng E5)"| r1["retrieve: nguyên câu hỏi"] --> gen
-  mode -->|"true"| dec["decompose: 1-3 ý (LLM)"]
-  dec --> ret["retrieve: mỗi ý một nhánh song song (Send), mỗi nhánh một Session, xóa kênh kết quả đầu vòng"]
-  ret --> grade{"grade: ý nào thiếu chứng cứ?"}
-  grade -->|"thiếu, còn vòng (tối đa 2)"| rw["rewrite: viết lại truy vấn cho ý thiếu (LLM)"] --> ret
-  grade -->|"đủ hoặc hết vòng"| exp["expand: lấy trọn mục, vẫn lọc quyền"]
+  S(["START"]) --> mode{"DOC_QA_MODE = agentic?"}
+  mode -->|"không"| ret["retrieve: mỗi ý một nhánh song song (Send), mỗi nhánh một Session; không agentic thì một ý là nguyên câu hỏi"]
+  mode -->|"có"| dec["decompose: 1-3 ý (LLM)"]
+  dec --> ret
+  ret --> grade{"grade: gom đoạn; agentic: ý nào thiếu chứng cứ?"}
+  grade -->|"agentic, thiếu, còn vòng (tối đa 2)"| rw["rewrite: viết lại truy vấn cho ý thiếu (LLM)"]
+  rw -->|"có truy vấn mới"| ret
+  rw -->|"trả lời không dùng được"| any
+  grade -->|"còn lại"| any{"có đoạn nào không?"}
+  any -->|"không"| nf["not_found, không gọi generate"]
+  any -->|"có, single"| gen
+  any -->|"có, single_expand hoặc agentic"| exp["expand: lấy trọn mục, vẫn lọc quyền"]
   exp --> gen["generate: nháp + trích dẫn + ý không có chứng cứ (LLM)"]
   gen --> ver{"verify: BR-20"}
   ver -->|"sai, lần đầu"| gen
   ver -->|"hợp lệ, hoặc đã gỡ trích dẫn sai"| E(["END: answered / partial / not_found"])
-  ret -->|"hết ngân sách token doc_qa"| E
+  nf --> E
 ```
 
 ### 7.3. Xác minh OTP bằng interrupt / resume

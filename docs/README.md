@@ -17,6 +17,17 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.16 — 2026-12-22
+RAG agentic (HO-024) và đánh giá D3 đầu-cuối (HO-025).
+- AGENT_AND_POLICY §5.1, WORKFLOWS §7.2: ba chế độ `DOC_QA_MODE` (`single`, `single_expand`, `agentic`), ngưỡng chứng cứ, trần lấy trọn mục; bỏ nhánh "hết ngân sách token" không có trong code.
+- EVALUATION_PLAN §2.4, §4: cách chấm mức đầu-cuối, khung LLM-judge, kiểm tay, cách tính ba chỉ số vi phạm.
+
+### v0.5.15 — 2026-12-22
+Nội dung đánh giá: D3 `dev` lô 2 và bộ kịch bản Ext.
+- D3 `dev` thêm DQ-101..130 (tổng 60 câu); bộ Ext 10 kịch bản SV-06..08, ADV-15, chạy bằng `--suite ext`, tập `test` có khóa riêng.
+- SV13-b-01 đổi kết quả đúng từ `escalated` sang `completed` (chủ dự án chốt 2026-12-21).
+- SRS: BR-10 chọn người duyệt theo BR-08; món ngoài danh mục (SV-08) về hàng đợi IT_ADMIN.
+
 ### v0.5.14 — 2026-12-21
 File phụ thuộc cho pip và quy ước ngôn ngữ.
 - TECH_STACK: `backend/requirements.txt`, `requirements-rag.txt` xuất từ `uv.lock` (có hash), `make requirements`, CI kiểm không lệch.

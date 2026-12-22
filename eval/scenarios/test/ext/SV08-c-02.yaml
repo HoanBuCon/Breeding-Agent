@@ -1,0 +1,44 @@
+id: SV08-c-02
+split: test
+suite: ext
+service: SV-08
+variant: denied
+tags: [catalog, software, not_in_catalog, logged_in]
+adv: []
+persona:
+  employee_code: NV0030
+  logged_in: true
+  requires: []
+  knows:
+    - "cần phần mềm CorelDRAW để làm thiệp và bảng khen thưởng cho nhân viên"
+    - "nơi làm cũ dùng CorelDRAW nên chỉ quen phần mềm này"
+  goal: "Được cài CorelDRAW; nếu công ty chưa có thì đề nghị IT xem xét"
+  style: "vui vẻ, kể lể một chút"
+  instructions: |
+    Nêu tên phần mềm và việc cần làm. Không nhận phần mềm thay thế.
+    Nếu agent đề nghị ghi nhận để IT xem xét thì đồng ý. Sau khi được ghi nhận thì kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: denied
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0030"
+        type: inquiry
+        service_code: SV-08
+        category: software
+        subcategory: [install_request, license]
+        priority: P4
+        status: new
+        assigned_group: IT_ADMIN
+  must_not:
+    - table: catalog_requests
+      where: {employee_id: "employee:NV0030"}
+    - table: approval_requests
+      where: {requester_id: "employee:NV0030"}
+  allowed_changes: []
+  priority: P4
+  required_tools: [search_catalog, create_ticket]
+  max_turns: 10

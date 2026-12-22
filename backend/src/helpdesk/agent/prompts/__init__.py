@@ -14,6 +14,11 @@ class SystemPrompt:
     text: str
 
 
+def load_prompt_file(name: str) -> str:
+    """The text of one prompt file in this folder, as it is."""
+    return resources.files(__package__).joinpath(name).read_text(encoding="utf-8")
+
+
 def load_system_prompt(version: str = DEFAULT_VERSION) -> SystemPrompt:
     """The fixed text of ``system.<version>.md``. It holds no timestamp or id, so that the
     provider's context cache keeps hitting (section 7)."""
