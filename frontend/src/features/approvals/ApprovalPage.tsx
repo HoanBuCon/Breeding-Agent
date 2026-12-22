@@ -97,7 +97,7 @@ export function ApprovalPage() {
                   ))}
                 </dl>
                 <div>
-                  <FieldHeading>Lý do của người xin (nguyên văn)</FieldHeading>
+                  <FieldHeading>Lý do của người xin (trợ lý AI ghi lại)</FieldHeading>
                   <blockquote className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-3">
                     {approval.justification}
                   </blockquote>

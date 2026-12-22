@@ -1,6 +1,6 @@
 # HO-026 — Đóng gói chạy một tiến trình và tài liệu hướng dẫn
 
-> Ngày: 2026-12-22 · Nhánh `feat/release-prep` · Mốc ROADMAP: M6 · Trạng thái: **Xong một phần** (chưa chạy với LLM thật, chưa thử Linux)
+> Ngày: 2026-12-22 · Nhánh `feat/release-prep` · Mốc ROADMAP: M6 · Trạng thái: **Xong một phần** (chưa thử hết trên Linux)
 
 ## 1. Mục tiêu và truy vết
 Cài, chạy và trình diễn được từ bản clone sạch: một lệnh, một địa chỉ, có hướng dẫn.
@@ -42,7 +42,7 @@ Bổ sung 2026-12-22 (nhánh `feat/install-hardening`):
 ## 5. Chưa làm, hạn chế
 - Liên kết tới ticket dưới câu trả lời chuyển kỹ thuật viên chỉ có ngay sau khi bấm; tải lại trang thì còn câu trả lời (có mã ticket), không còn liên kết (có từ trước).
 - Tải trang lười thất bại (bản build vừa đổi) thì nút **Thử lại** không tải lại được; phải F5.
-- Chưa thử: `make db-up` và giao diện trên Linux, `make models`, `make db-stop` (container dùng chung), bấm nút **Tải CSV** để lưu file, kịch bản demo với LLM thật.
+- Chưa thử: `make db-up` và giao diện trên Linux, `make models`, `make db-stop` (container dùng chung), bấm nút **Tải CSV** để lưu file. Kịch bản demo đã chạy với LLM thật ngày 2026-12-22 (`docs/guides/DEMO.md`).
 - Lệnh đánh giá khi khóa rỗng dừng bằng traceback (dòng cuối nêu rõ lỗi).
 
 ## 6. Điểm cần chú ý

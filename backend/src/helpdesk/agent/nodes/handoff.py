@@ -35,6 +35,13 @@ HANDOFF_WITH_TICKET = (
     "Mình chưa xử lý trọn vẹn được yêu cầu này nên đã chuyển cho kỹ thuật viên IT. "
     "Số ticket của bạn là {ticket_number}. Kỹ thuật viên sẽ liên hệ lại với bạn."
 )
+REQUESTED_WITH_TICKET = (
+    "Mình đã chuyển yêu cầu của bạn cho kỹ thuật viên IT. "
+    "Số ticket của bạn là {ticket_number}. Kỹ thuật viên sẽ liên hệ lại với bạn."
+)
+REQUESTED_WITHOUT_TICKET = (
+    "Mình chưa tạo được ticket. Bạn vui lòng liên hệ trực tiếp bộ phận IT để được hỗ trợ."
+)
 HANDOFF_WITHOUT_TICKET = (
     "Mình chưa xử lý trọn vẹn được yêu cầu này. Bạn vui lòng liên hệ trực tiếp bộ phận IT "
     "để được hỗ trợ."
@@ -84,6 +91,13 @@ def handoff_text(ticket: dict[str, Any] | None) -> str:
     if ticket is None or "ticket_number" not in ticket:
         return HANDOFF_WITHOUT_TICKET
     return HANDOFF_WITH_TICKET.format(ticket_number=ticket["ticket_number"])
+
+
+def requested_handoff_text(ticket: dict[str, Any] | None) -> str:
+    """The person pressed the button, so the text must not say that the assistant gave up."""
+    if ticket is None or "ticket_number" not in ticket:
+        return REQUESTED_WITHOUT_TICKET
+    return REQUESTED_WITH_TICKET.format(ticket_number=ticket["ticket_number"])
 
 
 def make_handoff_node(
