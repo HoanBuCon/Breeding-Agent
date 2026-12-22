@@ -18,9 +18,12 @@ export function Table({ className, label, busy, ...props }: HTMLAttributes<HTMLT
       aria-label={label}
       aria-busy={busy || undefined}
       tabIndex={0}
-      className="relative min-h-40 overflow-auto border-y border-border bg-card"
+      className="relative min-h-40 overflow-auto border-t border-border bg-card"
     >
-      <table className={cn("w-full border-collapse text-left", className)} {...props} />
+      <table className={cn(
+          "w-full border-collapse text-left [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4",
+          className,
+        )} {...props} />
     </div>
   );
 }
@@ -57,7 +60,7 @@ export function SortableTableHead({ direction, onSort, numeric, children }: Sort
       <button
         type="button"
         onClick={onSort}
-        className="-mx-1 inline-flex min-h-6 items-center gap-1 rounded-sm px-1 hover:text-foreground"
+        className="-mx-1 inline-flex min-h-7 items-center gap-1 rounded-sm px-1 hover:text-foreground"
       >
         {children}
         {direction && <Arrow className="size-3.5" aria-hidden />}
@@ -67,7 +70,7 @@ export function SortableTableHead({ direction, onSort, numeric, children }: Sort
 }
 
 export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("h-(--row-height) border-b border-border last:border-b-0 hover:bg-accent", className)} {...props} />;
+  return <tr className={cn("h-(--row-height) border-b border-border hover:bg-accent", className)} {...props} />;
 }
 
 interface TableCellProps extends TdHTMLAttributes<HTMLTableCellElement> {

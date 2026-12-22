@@ -70,10 +70,10 @@ const ICON_TONE: Record<BadgeTone, string> = {
 };
 
 /** A status in a table stays quiet: the shape and colour of the icon next to plain words, no fill. */
-function StatusMark({ appearance, children }: { appearance: Appearance; children: string }) {
+export function StatusMark({ appearance, children }: { appearance: Appearance; children: string }) {
   const Icon = appearance.icon;
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+    <span className="flex w-fit items-center gap-1 whitespace-nowrap">
       <Icon className={cn(BADGE_ICON_CLASS, ICON_TONE[appearance.tone])} aria-hidden />
       {children}
     </span>
@@ -92,7 +92,7 @@ export function PriorityBadge({ priority }: { priority: string }) {
   if (!appearance) return <Badge>{priority}</Badge>;
   const Icon = appearance.icon;
   return (
-    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap tabular-nums", priority === "P1" && "font-semibold text-destructive")}>
+    <span className={cn("flex w-fit items-center gap-1 whitespace-nowrap tabular-nums", priority === "P1" && "font-semibold text-destructive")}>
       <Icon className={cn(BADGE_ICON_CLASS, ICON_TONE[appearance.tone])} aria-hidden />
       {priority}
       <span className="sr-only">{PRIORITY_LABEL[priority as Priority]}</span>

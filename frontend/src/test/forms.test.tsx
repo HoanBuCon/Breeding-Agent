@@ -155,7 +155,7 @@ describe("change password form", () => {
     await user.click(screen.getByRole("button", { name: "Đổi mật khẩu" }));
     const region = screen.getByRole("region", { name: "Thông báo" });
     expect(await within(region).findByText("Đã đổi mật khẩu.")).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: /Trò chuyện/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /IT giúp việc gì/ })).toBeInTheDocument();
   });
 });
 

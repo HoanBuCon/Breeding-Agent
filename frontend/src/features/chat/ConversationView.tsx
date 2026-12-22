@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { describeError } from "@/api/client";
 import type { StreamEvent } from "@/api/sse";
@@ -11,7 +11,9 @@ import { useStreamLostBanner } from "@/components/SystemBanner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { ME_KEY } from "@/features/auth/session";
+import { formatDateTime } from "@/lib/format";
 import { Bubble } from "./Bubble";
+import { COMPOSER_NOTICE, MESSAGE_MAX_CHARS, type FirstMessageState } from "./composer";
 import { newestSeq } from "./chatErrors";
 import { allMessages, appendOlderPage, mergeNewestPage, nextOlderParam, olderPageParam, splitHistory, type History } from "./history";
 import { noticeFromEvent, streamStartAfter, wantsOtp, type Notice } from "./events";
@@ -28,10 +30,15 @@ const CONVERSATIONS_KEY = ["conversations"] as const;
 const EMPTY_MESSAGE_ERROR = "Hãy nhập nội dung tin nhắn.";
 const COMPOSER_ERROR_ID = "composer-error";
 const COMPOSER_NOTICE_ID = "composer-notice";
-const COMPOSER_NOTICE =
-  "Tin nhắn dẫn tới ticket hoặc yêu cầu phê duyệt có thể được IT và người duyệt đọc. Đừng gửi mật khẩu trong chat.";
 
-export function ConversationView({ publicId, loggedIn }: { publicId: string; loggedIn: boolean }) {
+interface ConversationViewProps {
+  publicId: string;
+  loggedIn: boolean;
+  /** How the conversation starts, known from the list of a signed-in user. */
+  title?: string;
+}
+
+export function ConversationView({ publicId, loggedIn, title }: ConversationViewProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const conversation = useQuery({
@@ -88,6 +95,22 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
     restoreText: useCallback((text: string) => setDraft((current) => current || text), []),
     consumeText: useCallback((text: string) => setDraft((current) => (current.trim() === text ? "" : current)), []),
   });
+
+  // A first message typed on the home page is sent here, once: the state is dropped from history
+  // before sending, so a reload or going back finds nothing to send, and a conversation that already
+  // has messages is never written to.
+  const location = useLocation();
+  const handedOver = useRef(false);
+  const firstMessage = (location.state as Partial<FirstMessageState> | null)?.firstMessage;
+  const historyReady = messages.isSuccess;
+  const { send } = turn;
+  const hasMessages = shown.length > 0;
+  useEffect(() => {
+    if (handedOver.current || typeof firstMessage !== "string" || !historyReady) return;
+    handedOver.current = true;
+    navigate(location.pathname, { replace: true, state: null });
+    if (!hasMessages) void send(firstMessage);
+  }, [firstMessage, historyReady, hasMessages, send, navigate, location.pathname]);
 
   const onStreamEvent = (event: StreamEvent) => {
     if (event.name === "progress") {
@@ -250,6 +273,10 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <div className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-border px-4 max-md:hidden">
+        <h2 className="truncate text-sm font-semibold">{title || "Hội thoại mới"}</h2>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">Bắt đầu {formatDateTime(conversation.data.started_at)}</span>
+      </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={logRef}
@@ -275,7 +302,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
             </div>
           )}
           {!messages.isPending && !messages.isError && shown.length === 0 && !optimisticText && (
-            <p className="p-6 text-center text-muted-foreground">
+            <p className="p-4 text-center text-muted-foreground">
               Hãy mô tả vấn đề hoặc yêu cầu của bạn. Trợ lý sẽ hỗ trợ hoặc chuyển cho kỹ thuật viên.
             </p>
           )}
@@ -293,7 +320,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
           ))}
           {/* The answer itself is stored by the server and shown with the history; this only adds the way to the ticket. */}
           {handoff?.ticket_number && (
-            <div role="status" className="border-l-2 border-border-strong py-0.5 pl-3">
+            <div role="status" className="border-l-2 border-border-strong pl-3">
               {loggedIn ? (
                 <Link to={`/tickets/${handoff.ticket_number}`} className="text-primary underline">
                   Xem ticket {handoff.ticket_number}
@@ -344,7 +371,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
                 className="min-h-10 resize-none border-0 bg-transparent -outline-offset-2"
                 rows={2}
                 value={draft}
-                maxLength={4000}
+                maxLength={MESSAGE_MAX_CHARS}
                 placeholder="Nhập tin nhắn..."
                 onChange={(e) => {
                   setDraft(e.target.value);
@@ -357,7 +384,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
                   }
                 }}
               />
-              <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5">
+              <div className="flex items-center justify-between gap-2 px-1 pb-1">
                 <Button size="sm" variant="ghost" loading={requestHuman.isPending} disabled={busy} onClick={() => requestHuman.mutate()}>
                   <UserRound className="size-4" aria-hidden /> Gặp kỹ thuật viên
                 </Button>

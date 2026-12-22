@@ -60,7 +60,7 @@ export function ChatPage() {
         <div className="flex items-center gap-2 border-b border-border bg-chrome px-3 py-2">
           <label className="flex min-w-0 flex-1 items-center gap-2">
             <span className="sr-only">Hội thoại</span>
-            <Select value={publicId ?? ""} onChange={(e) => e.target.value && navigate(`/chat/${e.target.value}`)}>
+            <Select className="w-full" value={publicId ?? ""} onChange={(e) => e.target.value && navigate(`/chat/${e.target.value}`)}>
               <option value="">Chọn hội thoại cũ</option>
               {conversations.map((item) => (
                 <option key={item.public_id} value={item.public_id}>
@@ -89,7 +89,7 @@ export function ChatPage() {
                   <Link
                     to={`/chat/${item.public_id}`}
                     className={cn(
-                      "block border-b border-border px-3 py-1.5 text-cell hover:bg-accent",
+                      "block border-b border-border px-3 py-1 text-cell hover:bg-accent",
                       item.public_id === publicId && "bg-selected",
                     )}
                   >
@@ -106,9 +106,9 @@ export function ChatPage() {
       )}
       <section className="min-h-0 min-w-0 flex-1" aria-label="Hội thoại">
         {publicId ? (
-          <ConversationView key={publicId} publicId={publicId} loggedIn={loggedIn} />
+          <ConversationView key={publicId} publicId={publicId} loggedIn={loggedIn} title={conversations.find((item) => item.public_id === publicId)?.preview} />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+          <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
             <p className="max-w-prose text-muted-foreground">
               {loggedIn
                 ? narrow

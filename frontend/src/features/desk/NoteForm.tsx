@@ -44,30 +44,30 @@ export function NoteForm({ number, onDone }: { number: string; onDone: () => voi
   };
 
   return (
-    <form aria-label="Ghi chú nội bộ" noValidate className="flex max-w-prose flex-col items-start gap-2" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+    <form aria-label="Ghi chú nội bộ" noValidate className="flex flex-col gap-1" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <InlineError error={add.error} />
-      <div className="w-full">
-        <FormField label="Nội dung ghi chú" error={error}>
-          {(control) => (
-            <Textarea
-              {...control}
-              ref={field}
-              rows={2}
-              value={text}
-              maxLength={NOTE_MAX_CHARS}
-              onChange={(e) => {
-                setText(e.target.value);
-                setTouched(true);
-                if (error && e.target.value.trim() !== "") setError(null);
-              }}
-              onBlur={() => touched && check()}
-            />
-          )}
-        </FormField>
-      </div>
-      <div className="flex w-full flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">Người yêu cầu không nhìn thấy ghi chú này.</p>
-        <Button type="submit" variant="outline" size="sm" loading={add.isPending}>Thêm ghi chú nội bộ</Button>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <FormField label="Nội dung ghi chú" error={error} hideLabel>
+            {(control) => (
+              <Textarea
+                {...control}
+                ref={field}
+                rows={text ? 3 : 1}
+                placeholder="Ghi chú nội bộ, người yêu cầu không nhìn thấy"
+                value={text}
+                maxLength={NOTE_MAX_CHARS}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setTouched(true);
+                  if (error && e.target.value.trim() !== "") setError(null);
+                }}
+                onBlur={() => touched && check()}
+              />
+            )}
+          </FormField>
+        </div>
+        <Button type="submit" variant="outline" aria-label="Thêm ghi chú nội bộ" loading={add.isPending}>Thêm ghi chú</Button>
       </div>
     </form>
   );

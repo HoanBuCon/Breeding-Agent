@@ -39,7 +39,7 @@ export function FilterChips({ chips, onRemove, onClear, fallbackFocus, hideClear
   };
 
   return (
-    <div className={cn("mb-3 flex shrink-0 flex-wrap items-center gap-2", className)}>
+    <div className={cn("flex shrink-0 flex-wrap items-center gap-2", className)}>
       <ul ref={list} aria-label="Bộ lọc đang áp dụng" className="flex flex-wrap items-center gap-2">
         {chips.map((chip, index) => (
           <li key={chip.id} className="flex items-center gap-1 rounded-sm border border-border-strong bg-muted py-0.5 pr-0.5 pl-2 text-xs">

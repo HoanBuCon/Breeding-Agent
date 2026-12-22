@@ -36,22 +36,6 @@ describe("application frame", () => {
     expect(await screen.findByRole("button", { name: "Mở rộng thanh điều hướng" })).toBeInTheDocument();
   });
 
-  it("uses the compact density only in the IT portal", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => staff,
-      "GET /api/desk/tickets": () => ({ items: [], total: 0 }),
-      "GET /api/tickets": () => ticketPage([]),
-    });
-    const view = renderApp("/desk");
-    await screen.findByText(/Hàng đợi trống/);
-    expect(view.container.querySelector("[data-density]")).toHaveAttribute("data-density", "compact");
-    view.unmount();
-
-    const other = renderApp("/tickets");
-    await screen.findByText("Bạn chưa có yêu cầu nào.");
-    expect(other.container.querySelector("[data-density]")).toHaveAttribute("data-density", "comfortable");
-  });
-
   it("shows a breadcrumb on a detail page and none in the chat", async () => {
     mockBackend({
       "GET /api/auth/me": () => staff,
@@ -59,7 +43,6 @@ describe("application frame", () => {
     });
     renderApp("/desk/INC-000123");
     const trail = await screen.findByRole("navigation", { name: "Đường dẫn" });
-    expect(within(trail).getByText("Cổng IT")).toBeInTheDocument();
     expect(within(trail).getByRole("link", { name: "Hàng đợi" })).toHaveAttribute("href", "/desk");
     expect(within(trail).getByText("INC-000123")).toHaveAttribute("aria-current", "page");
   });
@@ -194,7 +177,7 @@ describe("list states", () => {
 
 describe("bottom navigation on a phone", () => {
   const admin: User = { ...staff, role: "it_admin", pending_approvals: 3 };
-  const overflow = ["Nhật ký kiểm toán", "Tài khoản bị giữ", "Trace hội thoại"];
+  const overflow = ["Nhật ký kiểm toán", "Tài khoản bị giữ", "Trace hội thoại", "Ticket của tôi"];
 
   beforeEach(() => {
     vi.stubGlobal("matchMedia", (query: string) => ({
@@ -208,16 +191,16 @@ describe("bottom navigation on a phone", () => {
     mockBackend({ "GET /api/auth/me": () => user });
     renderApp(path);
     const nav = await screen.findByRole("navigation", { name: "Chính" });
-    await within(nav).findByRole("link", { name: /Ticket của tôi/ });
+    await within(nav).findByRole("link", { name: /Phê duyệt/ });
     return nav;
   }
 
   it("shows four entries, keeps the approval count in sight and puts the rest under 'Thêm'", async () => {
     const user = userEvent.setup();
-    const nav = await openAt("/tickets", admin);
+    const nav = await openAt("/approvals", admin);
     expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/",
       "/chat",
-      "/tickets",
       "/approvals",
       "/desk",
     ]);
@@ -239,7 +222,7 @@ describe("bottom navigation on a phone", () => {
     const nav = await openAt("/desk/audit", admin);
     const more = within(nav).getByRole("button", { name: "Thêm , đang ở Nhật ký kiểm toán" });
     expect(more).toHaveClass("bg-selected");
-    expect(within(nav).getByRole("link", { name: "Cổng IT" })).not.toHaveAttribute("aria-current");
+    expect(within(nav).getByRole("link", { name: "Hàng đợi" })).not.toHaveAttribute("aria-current");
 
     await user.click(more);
     expect(await screen.findByRole("menuitem", { name: "Nhật ký kiểm toán" })).toHaveAttribute("aria-current", "page");
@@ -248,7 +231,7 @@ describe("bottom navigation on a phone", () => {
 
   it("opens, moves and follows an entry with the keyboard, and Escape gives the focus back", async () => {
     const user = userEvent.setup();
-    const nav = await openAt("/tickets", admin);
+    const nav = await openAt("/approvals", admin);
     const more = within(nav).getByRole("button", { name: "Thêm" });
     more.focus();
     await user.keyboard("{Enter}");
@@ -262,9 +245,10 @@ describe("bottom navigation on a phone", () => {
     expect(await screen.findByRole("button", { name: "Thêm , đang ở Tài khoản bị giữ" })).toBeInTheDocument();
   });
 
-  it("has no 'Thêm' when everything fits", async () => {
+  it("has no 'Thêm' when everything fits, and keeps own tickets on the bar of an employee", async () => {
     const nav = await openAt("/tickets", employee);
-    expect(within(nav).getAllByRole("link")).toHaveLength(3);
+    expect(within(nav).getByRole("link", { name: "Ticket của tôi" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getAllByRole("link")).toHaveLength(4);
     expect(within(nav).queryByRole("button")).toBeNull();
   });
 });

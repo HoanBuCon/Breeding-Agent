@@ -5,7 +5,8 @@ import type { DeskFilter } from "@/api/endpoints";
 import type { AssignedGroup, DeskSortKey, DeskTicketPage, DeskTicketSummary, Priority, TicketStatus } from "@/api/types";
 import { FilterChips, type FilterChip } from "@/components/FilterChips";
 import { Pager } from "@/components/Pager";
-import { PageShell } from "@/components/Shared";
+import { RowLinkEntry, RowList } from "@/components/Lists";
+import { FilterPanel, PageHeader, PageShell } from "@/components/Shared";
 import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
 import { Select } from "@/components/ui/input";
@@ -15,6 +16,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { cleanSearchText } from "@/lib/search";
 import { useSort, type SortState } from "@/lib/sort";
+import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useNow } from "@/lib/useNow";
 import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
 
@@ -28,7 +30,7 @@ const REFRESH_MS = 20_000;
 const NO_REQUESTER = "Chưa xác định";
 const NO_ASSIGNEE = "Chưa nhận";
 // Dense cells and capped people columns keep all nine columns inside a 1366 px screen (UI_DESIGN 5.1).
-const DENSE_CELLS = "[&_td]:px-2 [&_th]:px-2 [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4";
+const DENSE_CELLS = "[&_td]:px-2 [&_th]:px-2";
 const PERSON_CELL = "max-w-26 2xl:max-w-44";
 
 const rowTooltip = (ticket: DeskTicketSummary) =>
@@ -59,10 +61,10 @@ interface FilterBarProps extends Omit<Filters, "q"> {
 
 function FilterBar({ status, priority, group, mine, firstControl, onChange }: FilterBarProps) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-cell">
+    <>
       <label className="flex items-center gap-2">
         Trạng thái
-        <Select ref={firstControl} className="w-40" value={status} onChange={(e) => onChange("status", e.target.value)}>
+        <Select ref={firstControl} value={status} onChange={(e) => onChange("status", e.target.value)}>
           <option value="">Tất cả</option>
           {STATUSES.map((value) => (
             <option key={value} value={value}>{statusLabel(value)}</option>
@@ -71,7 +73,7 @@ function FilterBar({ status, priority, group, mine, firstControl, onChange }: Fi
       </label>
       <label className="flex items-center gap-2">
         Ưu tiên
-        <Select className="w-24" value={priority} onChange={(e) => onChange("priority", e.target.value)}>
+        <Select value={priority} onChange={(e) => onChange("priority", e.target.value)}>
           <option value="">Tất cả</option>
           {PRIORITIES.map((value) => (
             <option key={value}>{value}</option>
@@ -80,7 +82,7 @@ function FilterBar({ status, priority, group, mine, firstControl, onChange }: Fi
       </label>
       <label className="flex items-center gap-2">
         Nhóm
-        <Select className="w-28" value={group} onChange={(e) => onChange("group", e.target.value)}>
+        <Select value={group} onChange={(e) => onChange("group", e.target.value)}>
           <option value="">Tất cả</option>
           {GROUPS.map((value) => (
             <option key={value} value={value}>{GROUP_LABEL[value]}</option>
@@ -96,7 +98,7 @@ function FilterBar({ status, priority, group, mine, firstControl, onChange }: Fi
         />
         Của tôi
       </label>
-    </div>
+    </>
   );
 }
 
@@ -106,6 +108,7 @@ export function DeskQueuePage() {
   const [group] = useSearchParam("group");
   const [qParam] = useSearchParam("q");
   const [mineParam] = useSearchParam("mine");
+  const narrow = useMediaQuery(NARROW_QUERY);
   const q = cleanSearchText(qParam);
   const mine = mineParam === MINE_ON;
   const { pageSize, setPageSize } = usePageSize();
@@ -142,39 +145,66 @@ export function DeskQueuePage() {
   const noMatch = queue.isSuccess && total === 0 && filtered;
 
   return (
-    <PageShell wide fill flush>
-      <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
-        <h1 className="text-base font-semibold">Hàng đợi IT</h1>
+    <PageShell fill growOnNarrow>
+      <PageHeader title="Hàng đợi">
         {!hasNothingYet && (
-          <FilterBar
-            status={status}
-            priority={priority}
-            group={group}
-            mine={mine}
-            firstControl={firstControl}
-            onChange={(name, value) => changeFilter({ [name]: value })}
-          />
+          <FilterPanel active={chips.length}>
+            <FilterBar
+              status={status}
+              priority={priority}
+              group={group}
+              mine={mine}
+              firstControl={firstControl}
+              onChange={(name, value) => changeFilter({ [name]: value })}
+            />
+          </FilterPanel>
         )}
-      </div>
+      </PageHeader>
       {!hasNothingYet && (
-          <FilterChips
-            chips={chips}
-            onRemove={(id) => changeFilter({ [id]: "" })}
-            onClear={clearFilters}
-            fallbackFocus={firstControl}
-            hideClearAll={noMatch}
-            className="mb-0 px-4 pb-2"
-          />
+        <FilterChips
+          chips={chips}
+          onRemove={(id) => changeFilter({ [id]: "" })}
+          onClear={clearFilters}
+          fallbackFocus={firstControl}
+          hideClearAll={noMatch}
+          className="px-4 pb-2"
+        />
       )}
       {queue.isPending && <TableSkeleton columns={SORT_KEYS.length + 3} />}
       {queue.isError && <ErrorState error={queue.error} onRetry={() => void queue.refetch()} backTo={BACK_TO_QUEUE} />}
       {noMatch && <NoMatchState subject="ticket" onClear={clearFilters} />}
       {hasNothingYet && <EmptyState title="Hàng đợi trống." hint="Chưa có ticket nào cần xử lý." />}
-      {items.length > 0 && <QueueTable items={items} busy={queue.isPlaceholderData} sort={sort} onSort={toggle} now={now} />}
+      {items.length > 0 &&
+        (narrow ? (
+          <QueueRows items={items} busy={queue.isPlaceholderData} now={now} />
+        ) : (
+          <QueueTable items={items} busy={queue.isPlaceholderData} sort={sort} onSort={toggle} now={now} />
+        ))}
       {queue.isSuccess && (
-        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={queue.isPlaceholderData} className="mt-auto px-4" />
+        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={queue.isPlaceholderData} className="mt-auto" />
       )}
     </PageShell>
+  );
+}
+
+/** Two lines a ticket: what state it is in and how much time is left, then its title. */
+function QueueRows({ items, busy, now }: { items: readonly DeskTicketSummary[]; busy: boolean; now: Date }) {
+  return (
+    <RowList label="Danh sách ticket trong hàng đợi" busy={busy}>
+      {items.map((ticket) => (
+        <RowLinkEntry key={ticket.number} to={`/desk/${ticket.number}`}>
+          <span className="flex flex-wrap items-center gap-x-3 text-cell">
+            <span className="font-medium text-primary tabular-nums">{ticket.number}</span>
+            <PriorityBadge priority={ticket.priority} />
+            <StatusBadge status={ticket.status} />
+            <span className="ml-auto tabular-nums">
+              <SlaText status={ticket.status} due={ticket.sla_resolve_due} createdAt={ticket.created_at} breached={ticket.sla_breached} now={now} />
+            </span>
+          </span>
+          <span className="line-clamp-2">{ticket.subject}</span>
+        </RowLinkEntry>
+      ))}
+    </RowList>
   );
 }
 

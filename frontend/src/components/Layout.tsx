@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, LogOut, KeyRound, ShieldCheck, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { useState } from "react";
+import { ChevronDown, CircleUserRound, LogOut, KeyRound, ShieldCheck, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { HeaderSearch } from "@/components/HeaderSearch";
-import { DemoTag } from "@/components/SystemBanner";
+import { BrandMark } from "@/components/BrandMark";
 import { BottomNav, Sidebar } from "@/components/Sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -18,11 +18,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { ME_KEY, useMe } from "@/features/auth/session";
+import { APP_NAME, pageTitle } from "@/lib/pageTitle";
 import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_STORAGE_KEY = "sidebar-collapsed";
-const IT_PORTAL_PREFIX = "/desk";
 const LOGIN_PATH = "/login";
 
 function readCollapsed(): boolean {
@@ -51,7 +51,8 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="shell" size="sm" aria-label={`Tài khoản ${me.full_name}`}>
-          <span className="max-w-20 truncate sm:max-w-40">{me.full_name}</span>
+          <CircleUserRound className="size-4 sm:hidden" aria-hidden />
+          <span className="max-w-40 truncate max-sm:hidden">{me.full_name}</span>
           <ChevronDown className="size-4" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -101,7 +102,9 @@ export function Layout() {
   };
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
-  const density = pathname.startsWith(IT_PORTAL_PREFIX) ? "compact" : "comfortable";
+  useEffect(() => {
+    document.title = pageTitle(pathname);
+  }, [pathname]);
   const visitorOnLogin = pathname === LOGIN_PATH && !me.data;
   const showSidebar = !narrow && !visitorOnLogin;
   const showBottomNav = narrow && !visitorOnLogin;
@@ -123,18 +126,20 @@ export function Layout() {
               </Button>
             </Tooltip>
           )}
-          {/* IT has the search box in the header, which needs this room on a phone. */}
-          <span className={cn("pr-3 font-semibold", me.data?.is_it_staff && "max-sm:sr-only")}>IT Helpdesk</span>
+          <Link to="/" className="flex h-8 shrink-0 items-center gap-2 rounded-md px-1 font-semibold pointer-coarse:h-11">
+            <BrandMark />
+            {/* IT has the search box in the header, which needs this room on a phone. */}
+            <span className={cn(me.data?.is_it_staff && "max-sm:sr-only")}>{APP_NAME}</span>
+          </Link>
           {me.data?.is_it_staff ? <HeaderSearch /> : null}
           <div className="ml-auto flex items-center gap-1">
-            <DemoTag />
             <ThemeToggle />
             <AccountMenu onLogout={() => logout.mutate()} loggingOut={logout.isPending} />
           </div>
         </header>
         <div className="flex flex-1">
           {showSidebar && <Sidebar collapsed={collapsed} />}
-          <div className="min-w-0 flex-1" data-density={density} data-bottom-nav={showBottomNav ? "" : undefined}>
+          <div className="min-w-0 flex-1" data-bottom-nav={showBottomNav ? "" : undefined}>
             <main id="main-content" tabIndex={-1} className="outline-none">
               <Outlet />
             </main>

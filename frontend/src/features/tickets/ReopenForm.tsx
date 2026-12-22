@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/api/endpoints";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
@@ -51,12 +50,9 @@ export function ReopenForm({ number, until, onCancel, onReopened }: ReopenFormPr
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Mở lại ticket</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form noValidate className="flex flex-col gap-3" onSubmit={submit}>
+    <section aria-labelledby="reopen-heading" className="flex max-w-3xl flex-col gap-2 border-b border-border pb-4">
+      <h2 id="reopen-heading" className="text-sm font-semibold">Mở lại ticket</h2>
+      <form noValidate className="flex flex-col gap-2" onSubmit={submit}>
           <p className="text-muted-foreground">
             Nếu vấn đề vẫn chưa hết, hãy cho IT biết lý do. Bạn mở lại được đến <span className="tabular-nums">{formatDateTime(until)}</span>, sau đó ticket tự đóng.
           </p>
@@ -86,8 +82,7 @@ export function ReopenForm({ number, until, onCancel, onReopened }: ReopenFormPr
               Hủy
             </Button>
           </div>
-        </form>
-      </CardContent>
-    </Card>
+      </form>
+    </section>
   );
 }

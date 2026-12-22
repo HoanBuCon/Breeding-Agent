@@ -201,13 +201,12 @@ describe("the ways into the trace", () => {
 
     const nav = await screen.findByRole("navigation", { name: "Chính" });
     await waitFor(() => expect(within(nav).getByRole("link", { name: "Trace hội thoại" })).toHaveAttribute("aria-current", "page"));
-    expect(within(nav).getByRole("link", { name: "Cổng IT" })).not.toHaveAttribute("aria-current");
+    expect(within(nav).getByRole("link", { name: "Hàng đợi" })).not.toHaveAttribute("aria-current");
   });
 
   it("builds the trail back to the list", () => {
-    expect(breadcrumbFor("/desk/trace")).toEqual([{ label: "Cổng IT" }, { label: "Trace hội thoại" }]);
+    expect(breadcrumbFor("/desk/trace")).toEqual([{ label: "Trace hội thoại" }]);
     expect(breadcrumbFor("/desk/trace/pub-1", { from: "/desk/trace?blocked=1" })).toEqual([
-      { label: "Cổng IT" },
       { label: "Trace hội thoại", to: "/desk/trace?blocked=1" },
       { label: "Chi tiết" },
     ]);

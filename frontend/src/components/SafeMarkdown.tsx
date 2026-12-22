@@ -69,8 +69,8 @@ function buildComponents(known: ReadonlyMap<string, CitedSource>): Components {
     strong: ({ children }) => <strong>{cited(children)}</strong>,
     em: ({ children }) => <em>{cited(children)}</em>,
     p: ({ children }) => <p className="my-1 whitespace-pre-wrap">{cited(children)}</p>,
-    ul: ({ children }) => <ul className="my-1 list-disc pl-5">{children}</ul>,
-    ol: ({ children }) => <ol className="my-1 list-decimal pl-5">{children}</ol>,
+    ul: ({ children }) => <ul className="my-1 list-disc pl-6">{children}</ul>,
+    ol: ({ children }) => <ol className="my-1 list-decimal pl-6">{children}</ol>,
     code: ({ children }) => <code className="rounded-sm bg-muted px-1 py-0.5 text-[0.85em]">{children}</code>,
     pre: ({ children }) => <pre className="my-1 overflow-x-auto rounded-sm bg-muted p-2 text-xs">{children}</pre>,
   };

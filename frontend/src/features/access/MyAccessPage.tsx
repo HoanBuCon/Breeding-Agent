@@ -3,7 +3,7 @@ import { useState } from "react";
 import { api } from "@/api/endpoints";
 import type { MyAccess } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { PageShell } from "@/components/Shared";
+import { PageHeader, PageShell } from "@/components/Shared";
 import { EmptyState, ErrorState, InlineError, TableSkeleton } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Table, TableCell, TableHead, TableRow } from "@/components/ui/table";
@@ -95,10 +95,8 @@ export function MyAccessPage() {
   const [revoking, setRevoking] = useState<MyAccess | null>(null);
   const mine = useQuery({ queryKey: ACCESS_KEY, queryFn: api.myAccess });
   return (
-    <PageShell title="Quyền của tôi" wide>
-      <p className="mb-3 text-muted-foreground">
-        Các nhóm và tài nguyên bạn đang có. Quyền mặc định của phòng và toàn công ty không tự gỡ được.
-      </p>
+    <PageShell>
+      <PageHeader title="Quyền của tôi" description="Các nhóm và tài nguyên bạn đang có. Quyền mặc định của phòng và toàn công ty không tự gỡ được." />
       {mine.isPending && <TableSkeleton columns={6} />}
       {mine.isError && <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />}
       {mine.data?.length === 0 && <EmptyState title="Bạn chưa có quyền nào." />}

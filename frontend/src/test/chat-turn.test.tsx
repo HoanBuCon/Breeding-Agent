@@ -368,27 +368,6 @@ describe("system banners", () => {
     await user.click(within(banner.parentElement as HTMLElement).getByRole("button", { name: "Tải lại tin nhắn" }));
     await waitFor(() => expect(messageLoads(backend)).toBeGreaterThan(before));
   });
-
-  it("keeps the demo mark in the shell bar while the lost connection has the banner", async () => {
-    chatBackend({
-      "GET /api/health": () => ({ status: "ok", demo_mode: true }),
-      "GET /api/conversations/c1/events": () => apiError(404, "not_found", "x"),
-    });
-    renderApp("/chat/c1");
-    await screen.findByText(/Mất kết nối cập nhật trực tiếp/);
-    expect(within(screen.getByRole("banner")).getByText(/Chế độ demo: dữ liệu/)).toBeInTheDocument();
-  });
-
-  it("marks demo mode in a healthy chat, and not when the API says it is off", async () => {
-    chatBackend({ "GET /api/health": () => ({ status: "ok", demo_mode: true }) });
-    const view = renderApp("/chat/c1");
-    expect(await screen.findByText(/Chế độ demo: dữ liệu/)).toBeInTheDocument();
-    view.unmount();
-    chatBackend({ "GET /api/health": () => ({ status: "ok", demo_mode: false }) });
-    renderApp("/chat/c1");
-    await screen.findByLabelText("Tin nhắn");
-    expect(screen.queryByText(/Chế độ demo: dữ liệu/)).toBeNull();
-  });
 });
 
 describe("talking to a technician", () => {

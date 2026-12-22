@@ -96,7 +96,7 @@ export function MyTicketPage() {
       )}
       <div>
         <FieldHeading>Mô tả</FieldHeading>
-        <p className="whitespace-pre-wrap">{data.description}</p>
+        <p className="max-w-3xl whitespace-pre-wrap">{data.description}</p>
       </div>
       <AiSummary text={data.agent_summary} label={data.agent_summary_label} unlessSameAs={data.description} />
       <div>

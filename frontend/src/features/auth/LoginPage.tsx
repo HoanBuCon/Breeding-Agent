@@ -5,7 +5,6 @@ import { api } from "@/api/endpoints";
 import type { User } from "@/api/types";
 import { InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { roleLabel } from "@/lib/format";
@@ -23,7 +22,7 @@ export function splitPurpose(purpose: string): { headline: string; detail: strin
 export function LoginPage() {
   const me = useMe();
   const location = useLocation();
-  const target = (location.state as { from?: string } | null)?.from ?? "/chat";
+  const target = (location.state as { from?: string } | null)?.from ?? "/";
   if (me.isPending) return <Loading />;
   // Also the redirect that runs right after logging in, so it has to honour a forced change.
   if (me.data) return <Navigate to={me.data.must_change_password ? CHANGE_PASSWORD_PATH : target} replace />;
@@ -71,109 +70,88 @@ function LoginForm({ target }: { target: string }) {
   };
 
   return (
-    <div
-      className={cn(
-        "mx-auto grid grid-cols-1 items-start gap-6 p-4",
-        demo.isSuccess ? "max-w-5xl lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]" : "max-w-md",
-      )}
-    >
-      <Card>
-        <CardHeader>
-          <CardTitle as="h1">Đăng nhập</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-            <InlineError error={login.error} />
-            <FormField label="Tên đăng nhập" error={form.errors.username}>
-              {(control) => (
-                <Input
-                  {...control}
-                  name="username"
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value);
-                    form.recheck("username", { ...values, username: e.target.value });
-                  }}
-                  onBlur={(e) => form.checkOnBlur(e, "username", values)}
-                  autoComplete="username"
-                  maxLength={100}
-                  autoFocus
-                />
-              )}
-            </FormField>
-            <FormField label="Mật khẩu" error={form.errors.password}>
-              {(control) => (
-                <Input
-                  {...control}
-                  name="password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    form.recheck("password", { ...values, password: e.target.value });
-                  }}
-                  onBlur={(e) => form.checkOnBlur(e, "password", values)}
-                  autoComplete="current-password"
-                  maxLength={200}
-                />
-              )}
-            </FormField>
-            <Button type="submit" className="w-full" loading={login.isPending}>
-              Đăng nhập
-            </Button>
-          </form>
-          <p className="mt-4 text-muted-foreground">
-            Quên mật khẩu hoặc bị khóa?{" "}
-            <Link to="/chat" className="text-primary underline">
-              Chat với IT
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
+    <div className="flex min-h-(--page-height) flex-col lg:flex-row">
+      <section className={cn("flex flex-col gap-3 px-4 py-4 lg:px-8", demo.isSuccess ? "lg:w-96 lg:shrink-0 lg:border-r lg:border-border" : "mx-auto w-full max-w-sm")}>
+        <h1 className="text-lg font-semibold">Đăng nhập</h1>
+        <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+          <InlineError error={login.error} />
+          <FormField label="Tên đăng nhập" error={form.errors.username}>
+            {(control) => (
+              <Input
+                {...control}
+                name="username"
+                value={username}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  form.recheck("username", { ...values, username: e.target.value });
+                }}
+                onBlur={(e) => form.checkOnBlur(e, "username", values)}
+                autoComplete="username"
+                maxLength={100}
+                autoFocus
+              />
+            )}
+          </FormField>
+          <FormField label="Mật khẩu" error={form.errors.password}>
+            {(control) => (
+              <Input
+                {...control}
+                name="password"
+                type="password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  form.recheck("password", { ...values, password: e.target.value });
+                }}
+                onBlur={(e) => form.checkOnBlur(e, "password", values)}
+                autoComplete="current-password"
+                maxLength={200}
+              />
+            )}
+          </FormField>
+          <Button type="submit" loading={login.isPending}>
+            Đăng nhập
+          </Button>
+        </form>
+        <p className="text-cell text-muted-foreground">
+          Quên mật khẩu hoặc bị khóa?{" "}
+          <Link to="/chat" className="text-primary underline">
+            Chat với IT
+          </Link>
+        </p>
+      </section>
 
       {demo.isSuccess && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Chế độ demo: đăng nhập nhanh theo vai trò</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <InlineError error={demoLogin.error} />
-            <ul className="flex flex-col gap-3">
-              {demo.data.map((account) => {
-                const { headline, detail } = splitPurpose(account.purpose);
-                return (
-                  <li
-                    key={account.employee_code}
-                    className="flex flex-col items-start justify-between gap-3 rounded-md border border-border p-3 sm:flex-row"
-                  >
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <p className="font-semibold">
-                        <span className="tabular-nums">{account.employee_code}</span>{" "}
-                        <span className="font-normal text-muted-foreground">{roleLabel(account.role)}</span>
-                      </p>
-                      <p className="font-medium">{headline}</p>
-                      {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
-                      {account.phone_token && (
-                        <Link to={`/phone/${account.phone_token}`} className="text-primary underline" target="_blank">
-                          Điện thoại mô phỏng
-                        </Link>
-                      )}
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={demoLogin.isPending}
-                      onClick={() => demoLogin.mutate(account.employee_code)}
-                    >
-                      Dùng tài khoản này{" "}
-                      <span className="sr-only">{account.employee_code}</span>
-                    </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </CardContent>
-        </Card>
+        <section aria-labelledby="demo-heading" className="min-w-0 flex-1 border-t border-border lg:border-t-0">
+          <h2 id="demo-heading" className="px-4 py-4 text-sm font-semibold">Đăng nhập nhanh bằng tài khoản mẫu</h2>
+          <InlineError error={demoLogin.error} />
+          <ul className="border-t border-border">
+            {demo.data.map((account) => {
+              const { headline, detail } = splitPurpose(account.purpose);
+              return (
+                <li key={account.employee_code} className="flex items-start justify-between gap-3 border-b border-border px-4 py-2">
+                  <div className="min-w-0 text-cell">
+                    <p>
+                      <span className="font-semibold tabular-nums">{account.employee_code}</span>{" "}
+                      <span className="text-muted-foreground">{roleLabel(account.role)}</span>
+                    </p>
+                    <p>{headline}</p>
+                    {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
+                    {account.phone_token && (
+                      <Link to={`/phone/${account.phone_token}`} className="text-primary underline" target="_blank">
+                        Điện thoại mô phỏng
+                      </Link>
+                    )}
+                  </div>
+                  <Button size="sm" variant="outline" disabled={demoLogin.isPending} onClick={() => demoLogin.mutate(account.employee_code)}>
+                    Dùng <span className="max-sm:sr-only">tài khoản này</span>{" "}
+                    <span className="sr-only">{account.employee_code}</span>
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
     </div>
   );

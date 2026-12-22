@@ -135,21 +135,25 @@ export function DeskActions({ ticket, claim, onDone, properties }: DeskActionsPr
             ) : (
               <>
                 <InlineError error={changeStatus.error} />
-                {isNew ? (
-                  <p className="text-muted-foreground">Dùng khi người yêu cầu không còn cần hỗ trợ. Ticket trùng thì dùng mục Đánh dấu trùng.</p>
-                ) : (
-                  <FormField label="Trạng thái mới">
-                    {(control) => (
-                      <Select {...control} className="w-full" value={status} onChange={(e) => setChosenStatus(e.target.value as TicketStatus)}>
-                        {ticket.next_statuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
-                      </Select>
-                    )}
-                  </FormField>
+                {isNew && <p className="text-muted-foreground">Dùng khi người yêu cầu không còn cần hỗ trợ. Ticket trùng thì dùng mục Đánh dấu trùng.</p>}
+                {!isNew && (
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <FormField label="Trạng thái mới" hideLabel>
+                        {(control) => (
+                          <Select {...control} className="w-full" value={status} onChange={(e) => setChosenStatus(e.target.value as TicketStatus)}>
+                            {ticket.next_statuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
+                          </Select>
+                        )}
+                      </FormField>
+                    </div>
+                    <Button type="submit" variant={statusIsNext ? "primary" : "outline"} aria-label="Cập nhật trạng thái" loading={changeStatus.isPending}>Cập nhật</Button>
+                  </div>
                 )}
-                <FormField label={isNew ? "Lý do hủy" : "Ghi chú đổi trạng thái"} optional>
-                  {(control) => <Input {...control} value={statusNote} maxLength={NOTE_MAX_CHARS} onChange={(e) => setStatusNote(e.target.value)} />}
+                <FormField label={isNew ? "Lý do hủy" : "Ghi chú đổi trạng thái"} optional hideLabel>
+                  {(control) => <Input {...control} value={statusNote} maxLength={NOTE_MAX_CHARS} placeholder={isNew ? "Lý do hủy (tùy chọn)" : "Ghi chú đổi trạng thái (tùy chọn)"} onChange={(e) => setStatusNote(e.target.value)} />}
                 </FormField>
-                <div><Button type="submit" variant={statusIsNext ? "primary" : "outline"} loading={changeStatus.isPending}>{isNew ? "Hủy ticket" : "Cập nhật trạng thái"}</Button></div>
+                {isNew && <div><Button type="submit" variant="outline" loading={changeStatus.isPending}>Hủy ticket</Button></div>}
               </>
             )}
           </form>
@@ -159,14 +163,13 @@ export function DeskActions({ ticket, claim, onDone, properties }: DeskActionsPr
           <p className={`${PANEL_SECTION} text-muted-foreground`}>Ticket đã kết thúc nên không nhận hay đổi trạng thái được nữa; vẫn thêm được ghi chú nội bộ.</p>
         ) : (
           <section aria-labelledby="claim-heading" className={PANEL_SECTION}>
-            <h3 id="claim-heading" className="text-cell font-semibold">Người xử lý</h3>
-            <p className="text-muted-foreground">Hiện tại: {ticket.assignee_name ?? "chưa có người nhận"}.</p>
-            <InlineError error={claim.error} />
-            {ticket.assignee_code === null && (
-              <div>
+            <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+              <h3 id="claim-heading" className="text-cell font-semibold">Người xử lý</h3>
+              {ticket.assignee_code === null && (
                 <Button variant="outline" size="sm" loading={claim.isPending} onClick={() => claim.mutate()}>Nhận ticket này</Button>
-              </div>
-            )}
+              )}
+            </div>
+            <InlineError error={claim.error} />
             {me && <AssignForm ticket={ticket} me={me} onDone={onDone} />}
           </section>
         )}
@@ -199,7 +202,7 @@ export function DeskActions({ ticket, claim, onDone, properties }: DeskActionsPr
             onConfirm={() => status && changeStatus.mutate(status)}
           >
             {statusNote.trim() !== "" && (
-              <blockquote className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-3">{statusNote.trim()}</blockquote>
+              <blockquote className="whitespace-pre-wrap break-words rounded-md bg-muted p-2">{statusNote.trim()}</blockquote>
             )}
           </ConfirmDialog>
         )}
@@ -210,7 +213,7 @@ export function DeskActions({ ticket, claim, onDone, properties }: DeskActionsPr
 function Disclosure({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="border-b border-border last:border-b-0">
-      <summary className="flex min-h-9 cursor-pointer items-center px-4 text-cell font-medium hover:bg-accent pointer-coarse:min-h-11">
+      <summary className="flex min-h-8 cursor-pointer items-center px-4 text-cell font-medium hover:bg-accent pointer-coarse:min-h-11">
         {title}
       </summary>
       <div className="px-4 pt-1 pb-3">{children}</div>

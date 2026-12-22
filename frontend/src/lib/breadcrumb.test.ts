@@ -8,7 +8,6 @@ describe("breadcrumbFor", () => {
 
   it("links the list and ends with the ticket number on a detail page", () => {
     expect(breadcrumbFor("/desk/HD-2026-0012")).toEqual([
-      { label: "Cổng IT" },
       { label: "Hàng đợi", to: "/desk" },
       { label: "HD-2026-0012" },
     ]);
@@ -37,7 +36,7 @@ describe("breadcrumbFor", () => {
 describe("the way back to the list", () => {
   it("leads the list crumb to the filtered list the user came from", () => {
     const state = { from: "/desk?status=new&page=2&sort=priority" };
-    expect(breadcrumbFor("/desk/INC-000001", state)[1]).toEqual({ label: "Hàng đợi", to: "/desk?status=new&page=2&sort=priority" });
+    expect(breadcrumbFor("/desk/INC-000001", state)[0]).toEqual({ label: "Hàng đợi", to: "/desk?status=new&page=2&sort=priority" });
     expect(breadcrumbFor("/tickets/INC-000001", { from: "/tickets?status=resolved" })[0]).toEqual({
       label: "Ticket của tôi",
       to: "/tickets?status=resolved",
@@ -57,7 +56,7 @@ describe("the way back to the list", () => {
     { from: "/tickets?status=new" },
     { from: "/deskx" },
   ])("falls back to the plain list for the state %j", (state) => {
-    expect(breadcrumbFor("/desk/INC-000001", state)[1]?.to).toBe("/desk");
+    expect(breadcrumbFor("/desk/INC-000001", state)[0]?.to).toBe("/desk");
   });
 
   it("accepts the bare list path", () => {

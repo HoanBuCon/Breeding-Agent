@@ -21,7 +21,7 @@ export function OtpBox({ pending, error, onSubmit }: OtpBoxProps) {
     onSubmit(trimmed);
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 rounded-md bg-warning-subtle p-3" aria-label="Nhập mã OTP">
+    <form onSubmit={submit} className="flex flex-col gap-2 rounded-md bg-warning-subtle px-3 py-2" aria-label="Nhập mã OTP">
       <label htmlFor="otp-code" className="block font-medium">
         Nhập mã xác minh (OTP) đã gửi tới điện thoại của bạn
       </label>

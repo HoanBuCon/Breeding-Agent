@@ -39,7 +39,7 @@ export function HeaderSearch() {
       <button
         type="submit"
         aria-label="Tìm"
-        className="absolute top-1/2 left-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-shell-muted hover:text-shell-foreground"
+        className="absolute top-1/2 left-0.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-shell-muted hover:text-shell-foreground"
       >
         <Search className="size-4" aria-hidden />
       </button>
@@ -48,7 +48,7 @@ export function HeaderSearch() {
         type="search"
         aria-label="Tìm theo mã hoặc tiêu đề"
         placeholder="Tìm mã, tiêu đề"
-        className="h-8 border-transparent bg-shell-hover pl-9 text-shell-foreground placeholder:text-shell-muted"
+        className="border-transparent bg-shell-hover pl-8 text-shell-foreground placeholder:text-shell-muted"
         maxLength={MAX_SEARCH_CHARS}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}

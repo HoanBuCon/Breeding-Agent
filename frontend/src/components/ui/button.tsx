@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:border disabled:border-border disabled:bg-muted disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-md text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:border disabled:border-border disabled:bg-muted disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent",
   {
     variants: {
       variant: {
@@ -21,8 +21,9 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-(--control-height) px-3 pointer-coarse:min-h-11",
-        sm: "h-7 px-2.5 text-cell pointer-coarse:min-h-11",
-        icon: "size-8 pointer-coarse:size-11",
+        sm: "h-(--control-height-sm) px-2 text-cell pointer-coarse:min-h-11",
+        icon: "size-(--control-height) pointer-coarse:size-11",
+        "icon-sm": "size-(--control-height-sm) pointer-coarse:size-11",
       },
     },
     defaultVariants: { variant: "primary", size: "default" },

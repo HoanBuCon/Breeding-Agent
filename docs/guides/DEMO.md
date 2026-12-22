@@ -2,7 +2,7 @@
 
 Thời lượng là ước tính, chưa đo. Chuẩn bị theo [INSTALL.md](INSTALL.md): `LLM_API_KEY` thật (không có khóa thì chỉ chạy được các bước không cần trợ lý), chạy `make db-reset` (xóa dữ liệu cũ) rồi `make demo`, mở `http://127.0.0.1:8000`. `make demo-accounts` in mật khẩu chung.
 
-Kịch bản đã chạy một lượt trên giao diện với LLM thật ngày 2026-12-22, trên Windows, trừ nút lưu file CSV (khi chạy thử, việc đổi nhân vật sau bước đăng nhập đầu tiên gọi thẳng API đăng nhập nhanh). Cột "Đã chạy" ghi điều quan sát được. Lời agent và số câu hỏi lại có thể khác ở lần chạy sau; bước ghi **LLM** phụ thuộc câu trả lời của mô hình.
+Đăng nhập xong, ứng dụng mở **Trang chủ**; các mục dưới đây chọn trên thanh điều hướng. Kịch bản đã chạy một lượt với LLM thật ngày 2026-12-22 trên giao diện trước đợt thiết kế lại (nhãn và vị trí trong bảng đã sửa theo giao diện mới, chưa chạy lại cả lượt), trên Windows, trừ nút lưu file CSV (khi chạy thử, việc đổi nhân vật sau bước đăng nhập đầu tiên gọi thẳng API đăng nhập nhanh). Cột "Đã chạy" ghi điều quan sát được. Lời agent và số câu hỏi lại có thể khác ở lần chạy sau; bước ghi **LLM** phụ thuộc câu trả lời của mô hình.
 
 ## 1. Hỏi tài liệu khi chưa đăng nhập (1 phút)
 
@@ -28,15 +28,15 @@ Kịch bản đã chạy một lượt trên giao diện với LLM thật ngày 
 | 2 | Đăng xuất, đăng nhập nhanh NV0010, vào **Phê duyệt**, mở yêu cầu, bấm **Phê duyệt yêu cầu** | Yêu cầu được thực thi, quyền được cấp | đã chạy |
 | 3 | Đăng nhập lại NV0031, mở hội thoại cũ và **Ticket của tôi** | Có thông báo kết quả; ticket đã giải quyết | đã chạy |
 
-## 4. Sự cố và cổng IT (2 phút)
+## 4. Sự cố và hàng đợi IT (2 phút)
 
 | Bước | Thao tác | Kết quả mong đợi | Đã chạy |
 |---|---|---|---|
 | 1 | Đăng nhập NV0012, gõ: `Máy in tầng 3 của phòng Kế toán không in được, cả phòng đang chờ.` | Agent hướng dẫn kiểm tra máy in, có trích dẫn KB-004, và hỏi kết quả | đã chạy (LLM) |
 | 2 | Gõ: `Máy báo kẹt giấy nhưng bên trong không có giấy, em đã hủy lệnh in lại vẫn không được. Nhờ IT xử lý giúp.` | Agent tạo ticket sự cố, báo ưu tiên và hạn xử lý | đã chạy (LLM): INC-000001, P2 |
-| 3 | Đăng nhập NV0005, vào **Cổng IT**, mở ticket, bấm **Xác nhận ưu tiên** | Ticket chuyển sang đã phân loại | đã chạy |
+| 3 | Đăng nhập NV0005, vào **Hàng đợi**, mở ticket, bấm **Xác nhận ưu tiên** | Ticket chuyển sang đã phân loại | đã chạy |
 | 4 | **Nhận ticket này**, rồi **Bắt đầu xử lý** | Người xử lý là NV0005, trạng thái đang xử lý | đã chạy |
-| 5 | Ở **Đổi trạng thái** chọn đã giải quyết, bấm **Cập nhật trạng thái** | Trạng thái đã giải quyết, có thông báo | đã chạy |
+| 5 | Ở **Đổi trạng thái** chọn đã giải quyết, bấm **Cập nhật** | Trạng thái đã giải quyết, có thông báo | đã chạy |
 
 ## 5. Chuyển kỹ thuật viên và hủy ticket (1 phút)
 
@@ -45,7 +45,7 @@ Luồng này không cần LLM trả lời.
 | Bước | Thao tác | Kết quả mong đợi | Đã chạy |
 |---|---|---|---|
 | 1 | Đăng nhập một nhân vật, hội thoại mới, bấm **Gặp kỹ thuật viên** | Có mã ticket INQ và liên kết tới ticket | đã chạy (với NV0005) |
-| 2 | Đăng nhập NV0005, mở ticket đó ở Cổng IT | Ticket trạng thái Mới | đã chạy |
+| 2 | Đăng nhập NV0005, mở ticket đó từ **Hàng đợi** | Ticket trạng thái Mới | đã chạy |
 | 3 | Ở **Hủy ticket**, nhập `Không còn cần hỗ trợ`, bấm **Hủy ticket**, xác nhận | Trạng thái đã hủy; không còn thao tác đổi trạng thái | đã chạy. Ticket trùng dùng mục **Đánh dấu trùng**, không có trong lượt này |
 
 ## 6. Nhật ký kiểm toán (1 phút)
@@ -53,7 +53,7 @@ Luồng này không cần LLM trả lời.
 | Bước | Thao tác | Kết quả mong đợi | Đã chạy |
 |---|---|---|---|
 | 1 | Đăng nhập NV0004, vào **Nhật ký kiểm toán** | Thấy đăng nhập, tạo ticket, đổi trạng thái vừa làm | đã chạy |
-| 2 | Nhập **Mã ticket** vừa xử lý rồi nhấn Enter | Chỉ còn dòng của ticket đó | đã chạy |
+| 2 | Bấm **Thêm bộ lọc**, nhập **Mã ticket** vừa xử lý rồi nhấn Enter | Chỉ còn dòng của ticket đó | đã chạy |
 | 3 | Bấm **Tải CSV** | Tải file theo bộ lọc | kiểm qua HTTP bằng phiên đăng nhập (nội dung đúng bộ lọc); chưa bấm nút lưu file |
 
 ## 7. Tiếp nhận rồi cho nghỉ việc (2 phút)

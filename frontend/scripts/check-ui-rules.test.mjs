@@ -5,6 +5,23 @@ const violationIds = (source, path = "components/Sample.tsx") => checkSource(pat
 
 const cases = [
   {
+    rule: "8-spacing-scale",
+    violating: [
+      '<div className="p-5" />',
+      '<div className="px-2.5" />',
+      '<div className="gap-1.5" />',
+      '<div className="md:pt-10" />',
+      '<div className="-mx-7" />',
+      '<div className="space-y-3.5" />',
+    ],
+    valid: ['<div className="p-0.5 px-1 py-2 gap-3 m-4 pr-8 -mb-px" />', '<div className="w-72 h-5 size-10 top-5 max-w-40" />'],
+  },
+  {
+    rule: "3-radius-scale",
+    violating: ['<div className="rounded" />', '<div className="border rounded-lg" />', 'cn("rounded-t", open)'],
+    valid: ['<div className="rounded-sm rounded-md rounded-full rounded-none" />', "// numbers are rounded down"],
+  },
+  {
     rule: "1-gradient",
     violating: [
       '<div className="bg-gradient-to-r" />',

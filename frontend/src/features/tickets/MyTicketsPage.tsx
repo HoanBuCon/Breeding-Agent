@@ -1,17 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api, type MyTicketsFilter } from "@/api/endpoints";
 import type { MySortKey, TicketPage, TicketStatus, TicketSummary } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
 import { Pager } from "@/components/Pager";
-import { PageShell } from "@/components/Shared";
+import { RowLinkEntry, RowList } from "@/components/Lists";
+import { PageHeader, PageShell } from "@/components/Shared";
 import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
 import { PriorityBadge, SlaBreachedBadge, StatusBadge } from "@/components/TicketBadges";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { RowLink, SortableTableHead, Table, TableCell, TableRow, TruncatedText } from "@/components/ui/table";
-import type { ListReturnState } from "@/lib/breadcrumb";
 import { formatDateTime, STATUSES, statusLabel } from "@/lib/format";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { useSort, type SortState } from "@/lib/sort";
@@ -70,26 +70,22 @@ function TicketTable({ tickets, busy, sort, onSort }: TicketTableProps) {
   );
 }
 
-function TicketCards({ tickets }: { tickets: readonly TicketSummary[] }) {
-  const { pathname, search } = useLocation();
-  const state: ListReturnState = { from: pathname + search };
+function TicketRows({ tickets }: { tickets: readonly TicketSummary[] }) {
   return (
-    <ul className="relative flex min-h-0 flex-col gap-3 overflow-y-auto">
+    <RowList label="Danh sách ticket của tôi">
       {tickets.map((ticket) => (
-        <li key={ticket.number}>
-          <Link to={`/tickets/${ticket.number}`} state={state} className="flex flex-col gap-2 rounded-md border border-border bg-card p-3">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-primary tabular-nums">{ticket.number}</span>
-              <StatusBadge status={ticket.status} />
-              <PriorityBadge priority={ticket.priority} />
-              {ticket.sla_breached && <SlaBreachedBadge />}
-            </span>
-            <span className="font-medium">{ticket.subject}</span>
-            <span className="text-muted-foreground tabular-nums">Cập nhật {formatDateTime(ticket.updated_at)}</span>
-          </Link>
-        </li>
+        <RowLinkEntry key={ticket.number} to={`/tickets/${ticket.number}`}>
+          <span className="flex flex-wrap items-center gap-x-3 text-cell">
+            <span className="font-medium text-primary tabular-nums">{ticket.number}</span>
+            <PriorityBadge priority={ticket.priority} />
+            <StatusBadge status={ticket.status} />
+            {ticket.sla_breached && <SlaBreachedBadge />}
+          </span>
+          <span className="line-clamp-2">{ticket.subject}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">Cập nhật {formatDateTime(ticket.updated_at)}</span>
+        </RowLinkEntry>
       ))}
-    </ul>
+    </RowList>
   );
 }
 
@@ -119,12 +115,12 @@ export function MyTicketsPage() {
   const hasNothingYet = tickets.isSuccess && total === 0 && !status;
   const noMatch = tickets.isSuccess && total === 0 && Boolean(status);
   return (
-    <PageShell title="Ticket của tôi" fill>
-      {!hasNothingYet && (
-        <>
-          <label className="mb-3 flex shrink-0 items-center gap-2">
+    <PageShell fill>
+      <PageHeader title="Ticket của tôi">
+        {!hasNothingYet && (
+          <label className="flex items-center gap-2 text-cell">
             Trạng thái
-            <Select ref={statusSelect} className="w-52" value={status} onChange={(e) => changeFilter({ status: e.target.value })}>
+            <Select ref={statusSelect} value={status} onChange={(e) => changeFilter({ status: e.target.value })}>
               <option value="">Tất cả</option>
               {STATUSES.map((value) => (
                 <option key={value} value={value}>
@@ -133,14 +129,17 @@ export function MyTicketsPage() {
               ))}
             </Select>
           </label>
-          <FilterChips
-            chips={status ? [{ id: "status", label: `Trạng thái: ${statusLabel(status)}` }] : []}
-            onRemove={() => changeFilter({ status: "" })}
-            onClear={clearFilters}
-            fallbackFocus={statusSelect}
-            hideClearAll={noMatch}
-          />
-        </>
+        )}
+      </PageHeader>
+      {!hasNothingYet && (
+        <FilterChips
+          chips={status ? [{ id: "status", label: `Trạng thái: ${statusLabel(status)}` }] : []}
+          onRemove={() => changeFilter({ status: "" })}
+          onClear={clearFilters}
+          fallbackFocus={statusSelect}
+          hideClearAll={noMatch}
+          className="px-4 pb-2"
+        />
       )}
       {tickets.isPending && <TableSkeleton columns={5} />}
       {tickets.isError && <ErrorState error={tickets.error} onRetry={() => void tickets.refetch()} backTo={BACK_TO_LIST} />}
@@ -157,9 +156,9 @@ export function MyTicketsPage() {
         />
       )}
       {items.length > 0 &&
-        (narrow ? <TicketCards tickets={items} /> : <TicketTable tickets={items} busy={tickets.isPlaceholderData} sort={sort} onSort={toggle} />)}
+        (narrow ? <TicketRows tickets={items} /> : <TicketTable tickets={items} busy={tickets.isPlaceholderData} sort={sort} onSort={toggle} />)}
       {tickets.isSuccess && (
-        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={tickets.isPlaceholderData} />
+        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={tickets.isPlaceholderData} className="mt-auto" />
       )}
     </PageShell>
   );

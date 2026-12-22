@@ -108,6 +108,8 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
   }
 }
 
+const AI_SUMMARY_KIND = "Tóm tắt do AI tạo, chưa kiểm chứng";
+
 const NOTE_FIELDS: readonly { key: string; kind: string }[] = [
   { key: "note", kind: "Ghi chú nội bộ" },
   { key: "public_note", kind: "Ghi chú gửi người yêu cầu" },
@@ -135,7 +137,9 @@ export function describeEvent(event: Pick<TicketEvent, "event_type" | "actor_typ
   const payload = event.payload;
   const notes = NOTE_FIELDS.flatMap(({ key, kind }) => {
     const value = text(payload, key);
-    return value ? [{ kind, text: noteText(event.event_type, key, value) }] : [];
+    // A summary the assistant wrote is its reading of what someone said, and is labelled like the one above the history (FR-AGT-12).
+    const label = key === "summary" && event.actor_type === "agent" ? AI_SUMMARY_KIND : kind;
+    return value ? [{ kind: label, text: noteText(event.event_type, key, value) }] : [];
   });
   return {
     actor: actorOf(event),

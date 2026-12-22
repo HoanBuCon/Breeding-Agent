@@ -28,7 +28,7 @@ function CodeField({ label, value, placeholder, inputRef, onCommit }: CodeFieldP
     if (!invalid && text !== value) onCommit(text);
   };
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-wrap items-center gap-2">
       <label htmlFor={fieldId}>{label}</label>
       <Input
         ref={inputRef}
@@ -43,7 +43,7 @@ function CodeField({ label, value, placeholder, inputRef, onCommit }: CodeFieldP
         onKeyDown={(event) => event.key === "Enter" && commit()}
       />
       {invalid && (
-        <span id={hintId} className="max-w-40 text-xs text-destructive">
+        <span id={hintId} className="max-w-64 text-xs text-destructive">
           {CODE_HINT}
         </span>
       )}
@@ -59,11 +59,11 @@ interface TraceFilterBarProps {
 
 export function TraceFilterBar({ values, firstControl, onChange }: TraceFilterBarProps) {
   return (
-    <div className="mb-3 flex shrink-0 flex-wrap items-start gap-x-4 gap-y-2">
+    <>
       <CodeField inputRef={firstControl} label="Mã ticket" value={values.ticket} placeholder="INC-000123" onCommit={(v) => onChange("ticket", v)} />
       <CodeField label="Mã nhân viên" value={values.employee} placeholder="NV0001" onCommit={(v) => onChange("employee", v)} />
       <CodeField label="Mã hội thoại" value={values.conversation} placeholder="mã công khai" onCommit={(v) => onChange("conversation", v)} />
-      <label className="flex h-full min-h-9 items-center gap-2 self-end">
+      <label className="flex items-center gap-2">
         <input
           type="checkbox"
           className="size-4 accent-primary"
@@ -72,6 +72,6 @@ export function TraceFilterBar({ values, firstControl, onChange }: TraceFilterBa
         />
         Chỉ hội thoại có lời gọi bị chặn
       </label>
-    </div>
+    </>
   );
 }

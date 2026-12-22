@@ -11,15 +11,19 @@ const PARTLY_HIDDEN_NOTE = "Một phần bị ẩn vì thuộc tài liệu bạn
 /** Stored JSON and typed text are only ever shown as text, never as markup. */
 const asText = (value: unknown) => JSON.stringify(value, null, 2);
 
-function ItemFrame({ icon, title, at, children }: { icon: ReactNode; title: ReactNode; at: string; children?: ReactNode }) {
+/** One row of the timeline: time, kind, what happened, and its cost in a column of its own so numbers line up. */
+function ItemFrame({ icon, title, at, metrics, children }: { icon: ReactNode; title: ReactNode; at: string; metrics?: ReactNode; children?: ReactNode }) {
   return (
-    <li className="flex flex-col gap-1 rounded-md border border-border bg-card p-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        {icon}
-        {title}
-        <time dateTime={at} className="ml-auto text-xs text-muted-foreground tabular-nums">{formatDateTime(at)}</time>
+    <li className="border-b border-border last:border-b-0">
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2 md:flex-nowrap">
+        <time dateTime={at} className="w-32 shrink-0 text-xs text-muted-foreground tabular-nums">{formatDateTime(at)}</time>
+        <span className="flex h-5 shrink-0 items-center">{icon}</span>
+        <div className="flex min-w-0 basis-full flex-col gap-1 md:flex-1 md:basis-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">{title}</div>
+          {children}
+        </div>
+        {metrics && <div className="flex gap-3 text-xs text-muted-foreground tabular-nums md:w-48 md:shrink-0 md:flex-col md:items-end md:gap-0">{metrics}</div>}
       </div>
-      {children}
     </li>
   );
 }
@@ -82,17 +86,17 @@ function ToolEntry({ item }: { item: TraceToolItem }) {
           <DecisionBadges item={item} />
           {item.rule_ids.length > 0 && <span className="text-xs">Quy tắc: {item.rule_ids.join(", ")}</span>}
           {item.shadow_violations.length > 0 && <span className="text-xs">Vi phạm được cho qua: {item.shadow_violations.join(", ")}</span>}
-          {item.latency_ms !== null && <span className="text-xs text-muted-foreground tabular-nums">{formatCount(item.latency_ms)} ms</span>}
         </>
       }
       at={item.at}
+      metrics={item.latency_ms !== null && <span>{formatCount(item.latency_ms)} ms</span>}
     >
       {item.state === "not_run" && <p className="text-muted-foreground">Hết ngân sách của lượt, đang chờ xác minh hoặc lượt bị ngắt.</p>}
       {item.withheld && <Hidden note={item.result ? PARTLY_HIDDEN_NOTE : HIDDEN_NOTE} />}
       {hasArguments && <Collapsed label="Tham số" value={item.arguments} />}
       {item.result && <Collapsed label="Kết quả" value={item.result} />}
       {item.children.length > 0 && (
-        <ol aria-label={`Lời gọi con của ${item.tool_name}`} className="ml-4 flex flex-col gap-2 border-l-2 border-border pl-3">
+        <ol aria-label={`Lời gọi con của ${item.tool_name}`} className="border-l-2 border-border pl-3">
           {item.children.map((child, index) => (
             <ToolEntry key={index} item={child} />
           ))}
@@ -114,10 +118,15 @@ function LlmEntry({ item }: { item: TraceLlmItem }) {
         </>
       }
       at={item.at}
+      metrics={
+        <>
+          <p>{formatCount(item.latency_ms)} ms</p>
+          <p>{item.cost_usd === null ? "chưa có giá" : formatCost(item.cost_usd)}</p>
+        </>
+      }
     >
       <p className="text-xs text-muted-foreground tabular-nums">
-        {formatCount(item.prompt_tokens)} token vào ({formatCount(item.cache_hit_tokens)} từ cache), {formatCount(item.completion_tokens)} token ra,{" "}
-        {item.cost_usd === null ? "chưa có giá" : formatCost(item.cost_usd)}, {formatCount(item.latency_ms)} ms
+        {formatCount(item.prompt_tokens)} token vào ({formatCount(item.cache_hit_tokens)} từ cache), {formatCount(item.completion_tokens)} token ra
       </p>
     </ItemFrame>
   );

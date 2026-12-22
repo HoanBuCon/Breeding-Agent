@@ -18,7 +18,7 @@ export function NoticeCard({ notice }: { notice: Notice }) {
       </Link>
     );
     return (
-      <div className="border-l-2 border-border-strong py-0.5 pl-3 text-cell" role="status">
+      <div className="border-l-2 border-border-strong pl-3 text-cell" role="status">
         {notice.toStatus === null ? (
           <p className="font-medium">Cập nhật về {link}</p>
         ) : (
@@ -32,7 +32,7 @@ export function NoticeCard({ notice }: { notice: Notice }) {
   }
   const outcome = OUTCOME_LABEL[notice.outcome];
   return (
-    <div className="border-l-2 border-border-strong py-0.5 pl-3 text-cell" role="status">
+    <div className="border-l-2 border-border-strong pl-3 text-cell" role="status">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">Kết quả phê duyệt {notice.approvalNumber}</span>
         <Badge tone={outcome.tone}>{outcome.text}</Badge>

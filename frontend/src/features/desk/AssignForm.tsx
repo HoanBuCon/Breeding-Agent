@@ -73,7 +73,7 @@ export function AssignForm({ ticket, me, onDone }: AssignFormProps) {
       <InlineError error={assign.error} />
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
-          <FormField label="Giao cho" error={error}>
+          <FormField label="Giao cho" error={error} hideLabel>
             {(control) => (
               <Select
                 {...control}

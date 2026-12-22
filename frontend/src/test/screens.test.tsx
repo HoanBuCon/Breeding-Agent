@@ -27,7 +27,7 @@ describe("sidebar active mark", () => {
     if (collapsed) window.localStorage.setItem("sidebar-collapsed", "true");
     mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket() });
     renderApp("/desk/INC-000123");
-    const desk = await screen.findByRole("link", { name: "Cổng IT" });
+    const desk = await screen.findByRole("link", { name: "Hàng đợi" });
     const nav = screen.getByRole("navigation", { name: "Chính" });
     expect(desk).toHaveAttribute("aria-current", "page");
     expect(desk).toHaveClass("bg-selected");
@@ -64,7 +64,7 @@ describe("narrow screens", () => {
     await screen.findByRole("link", { name: "Phê duyệt" });
     const nav = screen.getByRole("navigation", { name: "Chính" });
     expect(nav.closest("aside")).toBeNull();
-    expect(within(nav).getAllByRole("link")).toHaveLength(3);
+    expect(within(nav).getAllByRole("link")).toHaveLength(4);
     expect(screen.queryByRole("button", { name: /thanh điều hướng/ })).toBeNull();
   });
 
@@ -326,7 +326,7 @@ describe("desk actions", () => {
     renderApp("/desk/INC-000123");
     await screen.findByRole("heading", { level: 1 });
     const primary = within(screen.getByRole("main")).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
-    expect(primary.map((b) => b.textContent)).toEqual(["Cập nhật trạng thái"]);
+    expect(primary.map((b) => b.getAttribute("aria-label"))).toEqual(["Cập nhật trạng thái"]);
     expect(primary[0]!.closest("aside")).not.toBeNull();
   });
 

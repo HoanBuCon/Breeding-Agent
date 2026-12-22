@@ -132,17 +132,17 @@ export function DeskTicketPage() {
       panelLabel="Thao tác và thuộc tính"
       panel={<DeskActions key={ticket.number} ticket={ticket} claim={claim} onDone={refresh} properties={<Properties ticket={ticket} />} />}
       activity={
-        <div className="flex flex-col gap-4 border-t border-border pt-4">
+        <div className="flex flex-col gap-3 border-t border-border pt-4">
           <FieldHeading>Lịch sử và ghi chú nội bộ</FieldHeading>
-          <NoteForm key={ticket.number} number={ticket.number} onDone={refresh} />
           <EventList events={ticket.events} />
+          <NoteForm key={ticket.number} number={ticket.number} onDone={refresh} />
         </div>
       }
     >
       <RequesterMessages messages={ticket.requester_messages} />
       <div>
         <FieldHeading>Mô tả</FieldHeading>
-        <p className="max-w-prose whitespace-pre-wrap">{ticket.description}</p>
+        <p className="max-w-3xl whitespace-pre-wrap">{ticket.description}</p>
       </div>
       <AiSummary text={ticket.agent_summary} label={ticket.agent_summary_label} unlessSameAs={ticket.description} />
     </RecordLayout>

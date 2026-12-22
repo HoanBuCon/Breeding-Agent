@@ -19,7 +19,7 @@ const MARKETING_PHRASES = [
   "Lorem",
 ];
 
-/** Rules follow docs/design/UI_DESIGN.md section 8, items 1 to 10. */
+/** Rules follow docs/design/UI_DESIGN.md section 8. */
 export const RULES = [
   {
     id: "1-gradient",
@@ -82,6 +82,20 @@ export const RULES = [
     id: "8-arbitrary-value",
     message: "arbitrary value outside the scale",
     pattern: /(?<=[a-z0-9])-\[(?:\d+(?:\.\d+)?(?:px|rem)|#)/,
+  },
+  {
+    // UI_DESIGN section 4: 2, 4, 8, 12, 16, 24 and 32 px only.
+    id: "8-spacing-scale",
+    message: "spacing outside the scale",
+    pattern: new RegExp(
+      `${START_OF_CLASS}-?(?:p[trblxy]?|m[trblxy]?|gap(?:-[xy])?|space-[xy])-(?:1\\.5|2\\.5|3\\.5|5|7|9|[1-9]\\d+)(?![\\w.-])`,
+    ),
+  },
+  {
+    id: "3-radius-scale",
+    message: "radius outside the scale",
+    exemptPaths: ["components/ui/dialog.tsx"],
+    pattern: /(?<=(?:className=|cn\(|:\s|\s)["'`][^"'`]*)(?<![\w-])rounded(?:-[trbl]{1,2})?(?:-lg)?(?![\w-])/,
   },
   {
     id: "9-text-opacity",

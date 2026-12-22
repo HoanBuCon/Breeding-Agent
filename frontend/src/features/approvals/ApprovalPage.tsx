@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { AiSummary, Fact, Facts, FieldHeading, PageShell, PANEL_SECTION, RecordHeader, RecordLayout, RequesterMessages } from "@/components/Shared";
+import { AiSummary, Fact, Facts, FieldHeading, HeaderFact, PageShell, PANEL_SECTION, RecordHeader, RecordLayout, RequesterMessages } from "@/components/Shared";
 import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,12 @@ export function ApprovalPage() {
     setConfirmingReject(true);
   };
 
+  const goToDecision = () => {
+    const heading = document.getElementById("decision-heading");
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView?.({ block: "start" });
+  };
+
   const refusal = decide.error instanceof ApiError && decide.error.code === REJECTION_REASON_ERROR ? decide.error : null;
   const reasonError = noteError ?? refusal?.message ?? null;
   const approval = detail.data;
@@ -78,7 +84,7 @@ export function ApprovalPage() {
     <>
       {pending && !decide.isSuccess && (
         <section aria-labelledby="decision-heading" className={PANEL_SECTION}>
-          <h2 id="decision-heading" className="text-sm font-semibold">Quyết định</h2>
+          <h2 id="decision-heading" tabIndex={-1} className="text-sm font-semibold outline-none">Quyết định</h2>
           <FormField label="Ghi chú quyết định (bắt buộc khi từ chối)" help={NOTE_HELP} error={reasonError}>
             {(control) => (
               <Textarea
@@ -129,33 +135,57 @@ export function ApprovalPage() {
 
   return (
     <RecordLayout
-      header={<RecordHeader subject={approval.ticket_subject} badges={<ApprovalStatusBadge status={approval.status} />} />}
+      header={
+        <RecordHeader
+          subject={approval.ticket_subject}
+          badges={<ApprovalStatusBadge status={approval.status} />}
+          facts={
+            <>
+              <HeaderFact label="Người yêu cầu">
+                {approval.requester_name} ({approval.requester_code})
+              </HeaderFact>
+              <HeaderFact label="Mức xác minh">{verificationLabel(approval.requester_verification)}</HeaderFact>
+            </>
+          }
+          action={
+            // On a phone the decision is below the request, so this leads straight to it.
+            pending && !decide.isSuccess && (
+              <Button variant="outline" size="sm" className="lg:hidden" onClick={goToDecision}>
+                Đến phần quyết định
+              </Button>
+            )
+          }
+        />
+      }
       panel={panel}
       panelLabel="Quyết định phê duyệt"
     >
-      <Facts>
-        <Fact label="Người yêu cầu">
-          {approval.requester_name} ({approval.requester_code})
-        </Fact>
-        <Fact label="Mức xác minh">{verificationLabel(approval.requester_verification)}</Fact>
-        {details.map(([key, value]) => (
-          <Fact key={key} label={approvalDetailLabel(key)}>
-            {errorFieldText(value)}
-          </Fact>
-        ))}
-      </Facts>
-      <RequesterMessages messages={approval.requester_messages} />
-      <div>
-        <FieldHeading>Lý do của người xin (trợ lý AI ghi lại)</FieldHeading>
-        <blockquote className="max-w-prose whitespace-pre-wrap break-words border-l-2 border-border-strong py-0.5 pl-3">
-          {approval.justification}
-        </blockquote>
+      {details.length > 0 && (
+        <Facts>
+          {details.map(([key, value]) => (
+            <Fact key={key} label={approvalDetailLabel(key)}>
+              {errorFieldText(value)}
+            </Fact>
+          ))}
+        </Facts>
+      )}
+      {/* What the person typed beside what the assistant wrote down, so the approver can compare them. */}
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+        <RequesterMessages messages={approval.requester_messages} />
+        <div>
+          <FieldHeading>Lý do của người xin (trợ lý AI ghi lại)</FieldHeading>
+          <blockquote className="whitespace-pre-wrap break-words border-l-2 border-border-strong pl-3">
+            {approval.justification}
+          </blockquote>
+        </div>
       </div>
-      <div>
-        <FieldHeading>Mô tả ticket</FieldHeading>
-        <p className="max-w-prose whitespace-pre-wrap">{approval.ticket_description}</p>
+      <div className="grid grid-cols-1 items-start gap-4 border-t border-border pt-4 xl:grid-cols-2">
+        <div>
+          <FieldHeading>Mô tả ticket</FieldHeading>
+          <p className="whitespace-pre-wrap">{approval.ticket_description}</p>
+        </div>
+        <AiSummary text={approval.ticket_summary} label={approval.ticket_summary_label} unlessSameAs={approval.ticket_description} />
       </div>
-      <AiSummary text={approval.ticket_summary} label={approval.ticket_summary_label} unlessSameAs={approval.ticket_description} />
       <ConfirmDialog
         open={confirmingReject}
         onOpenChange={setConfirmingReject}
@@ -166,7 +196,7 @@ export function ApprovalPage() {
         pending={decide.isPending}
         onConfirm={() => decide.mutate(false)}
       >
-        <blockquote className="whitespace-pre-wrap break-words rounded-md bg-muted p-3">{note.trim()}</blockquote>
+        <blockquote className="whitespace-pre-wrap break-words rounded-md bg-muted p-2">{note.trim()}</blockquote>
       </ConfirmDialog>
     </RecordLayout>
   );

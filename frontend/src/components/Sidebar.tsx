@@ -1,4 +1,4 @@
-import { CheckSquare, LayoutList, ListTree, MessageSquare, MoreHorizontal, ScrollText, ShieldAlert, Ticket, Users, type LucideIcon } from "lucide-react";
+import { CheckSquare, House, LayoutList, ListTree, MessageSquare, MoreHorizontal, ScrollText, ShieldAlert, Ticket, Users, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -12,7 +12,13 @@ interface NavItem {
   badge?: number;
   /** Paths under `to` that belong to other items, so two are not both marked as the current page. */
   exceptUnder?: string[];
+  group?: NavGroup;
+  /** Shown on the phone bar, where the full label would take two lines; the full one is still the name of the link. */
+  short?: string;
 }
+
+/** Named blocks of the menu; a name is shown only when the person has more than one of them. */
+type NavGroup = "Việc của tôi" | "Hỗ trợ IT" | "Quản trị";
 
 const AUDIT_PATH = "/desk/audit";
 const SECURITY_HOLDS_PATH = "/desk/security-holds";
@@ -22,7 +28,8 @@ type NavLayout = "expanded" | "collapsed" | "bottom";
 
 /** Chosen from the path, not from NavLink: a Tooltip around NavLink replaces its className function and the active mark is lost. */
 function isActivePath(current: string, target: string): boolean {
-  return current === target || current.startsWith(`${target}/`);
+  // The home page is a prefix of nothing: every path starts with "/".
+  return current === target || (target !== "/" && current.startsWith(`${target}/`));
 }
 
 const PENDING_APPROVALS_TEXT = "yêu cầu chờ duyệt";
@@ -31,7 +38,7 @@ function CountBadge({ count, layout }: { count: number; layout: NavLayout }) {
   return (
     <span
       className={cn(
-        "rounded-sm bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums",
+        "rounded-sm bg-primary px-1 text-xs font-medium text-primary-foreground tabular-nums",
         layout === "expanded" ? "ml-auto" : "absolute top-0.5 right-0.5",
       )}
     >
@@ -60,15 +67,19 @@ function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
   const link = (
     <Link
       to={item.to}
-      aria-label={layout === "collapsed" ? collapsedName(item) : undefined}
+      aria-label={layout === "collapsed" ? collapsedName(item) : layout === "bottom" && item.short ? item.label : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11",
+        layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11",
         active && ACTIVE_ENTRY,
       )}
     >
       <Icon className={cn("shrink-0", layout === "bottom" ? "size-5" : "size-4")} aria-hidden />
-      {layout !== "collapsed" && <span className={layout === "bottom" ? "line-clamp-2" : "truncate"}>{item.label}</span>}{" "}
+      {layout !== "collapsed" && (
+        <span className={layout === "bottom" ? "line-clamp-2" : "truncate"}>
+          {layout === "bottom" ? (item.short ?? item.label) : item.label}
+        </span>
+      )}{" "}
       {item.badge ? <CountBadge count={item.badge} layout={layout} /> : null}
     </Link>
   );
@@ -90,41 +101,66 @@ function useNavItems(): NavItem[] {
   const session = useMe();
   const me = session.data;
   if (session.isPending) return [];
-  const items: NavItem[] = [{ to: "/chat", label: "Chat", icon: MessageSquare }];
+  const mine: NavGroup = "Việc của tôi";
+  const admin: NavGroup = "Quản trị";
+  const items: NavItem[] = [
+    { to: "/", label: "Trang chủ", icon: House },
+    { to: "/chat", label: "Chat", icon: MessageSquare, group: mine },
+  ];
   if (me) {
     items.push(
-      { to: "/tickets", label: "Ticket của tôi", icon: Ticket },
-      { to: "/approvals", label: "Phê duyệt", icon: CheckSquare, badge: me.pending_approvals },
+      { to: "/tickets", label: "Ticket của tôi", short: "Ticket", icon: Ticket, group: mine },
+      { to: "/approvals", label: "Phê duyệt", icon: CheckSquare, badge: me.pending_approvals, group: mine },
     );
-    if (me.can_manage_people) items.push({ to: "/people", label: "Nhân sự", icon: Users });
-    if (me.is_it_staff) items.push({ to: "/desk", label: "Cổng IT", icon: LayoutList, exceptUnder: [AUDIT_PATH, SECURITY_HOLDS_PATH, TRACE_PATH] });
+    if (me.is_it_staff) items.push({ to: "/desk", label: "Hàng đợi", icon: LayoutList, exceptUnder: [AUDIT_PATH, SECURITY_HOLDS_PATH, TRACE_PATH], group: "Hỗ trợ IT" });
+    if (me.can_manage_people) items.push({ to: "/people", label: "Nhân sự", icon: Users, group: admin });
     if (me.role === IT_ADMIN_ROLE) {
       items.push(
-        { to: AUDIT_PATH, label: "Nhật ký kiểm toán", icon: ScrollText },
-        { to: SECURITY_HOLDS_PATH, label: "Tài khoản bị giữ", icon: ShieldAlert },
-        { to: TRACE_PATH, label: "Trace hội thoại", icon: ListTree },
+        { to: AUDIT_PATH, label: "Nhật ký kiểm toán", icon: ScrollText, group: admin },
+        { to: SECURITY_HOLDS_PATH, label: "Tài khoản bị giữ", icon: ShieldAlert, group: admin },
+        { to: TRACE_PATH, label: "Trace hội thoại", icon: ListTree, group: admin },
       );
     }
   }
   return items;
 }
 
+function groupsOf(items: NavItem[]): { group: NavGroup | undefined; items: NavItem[] }[] {
+  const groups: { group: NavGroup | undefined; items: NavItem[] }[] = [];
+  for (const item of items) {
+    const last = groups.at(-1);
+    if (last && last.group === item.group) last.items.push(item);
+    else groups.push({ group: item.group, items: [item] });
+  }
+  return groups;
+}
+
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
-  const items = useNavItems();
+  const groups = groupsOf(useNavItems());
   const layout: NavLayout = collapsed ? "collapsed" : "expanded";
+  const named = groups.filter((entry) => entry.group).length > 1;
   return (
     <aside
       className={cn(
         "sticky top-(--header-height) h-[calc(100dvh-var(--header-height))] shrink-0 overflow-y-auto border-r border-border bg-chrome p-2",
-        collapsed ? "w-13" : "w-48",
+        collapsed ? "w-12" : "w-48",
       )}
     >
-      <nav aria-label="Chính">
-        <ul className="flex flex-col gap-0.5">
-          {items.map((item) => (
-            <NavItemLink key={item.to} item={item} layout={layout} />
-          ))}
-        </ul>
+      <nav aria-label="Chính" className={cn("flex flex-col", named || collapsed ? "gap-2" : "gap-1")}>
+        {groups.map(({ group, items }) => (
+          <div key={group ?? ""} className={cn(collapsed && "border-b border-border pb-2 last:border-b-0")}>
+            {named && group && !collapsed && (
+              <p id={`nav-${group}`} className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+                {group}
+              </p>
+            )}
+            <ul aria-labelledby={named && group && !collapsed ? `nav-${group}` : undefined} className="flex flex-col gap-1">
+              {items.map((item) => (
+                <NavItemLink key={item.to} item={item} layout={layout} />
+              ))}
+            </ul>
+          </div>
+        ))}
       </nav>
     </aside>
   );
@@ -162,8 +198,14 @@ function MoreMenu({ items }: { items: NavItem[] }) {
   );
 }
 
+/** On a phone the queue is the daily work of IT staff, so their own tickets give up the place on the bar. */
+function bottomOrder(items: NavItem[]): NavItem[] {
+  if (!items.some((item) => item.to === "/desk")) return items;
+  return [...items.filter((item) => item.to !== "/tickets"), ...items.filter((item) => item.to === "/tickets")];
+}
+
 export function BottomNav() {
-  const items = useNavItems();
+  const items = bottomOrder(useNavItems());
   const rest = items.slice(BOTTOM_LIMIT);
   return (
     <nav aria-label="Chính" className="sticky bottom-0 z-20 h-(--bottom-nav-height) border-t border-border bg-card">

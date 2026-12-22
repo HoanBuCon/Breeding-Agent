@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 export function Loading({ label = "Đang tải..." }: { label?: string }) {
   return (
-    <div role="status" className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+    <div role="status" className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
       <Loader2 className="size-4 animate-spin" aria-hidden />
       {label}
     </div>
@@ -26,7 +26,7 @@ export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; column
   return (
     <div role="status" aria-label="Đang tải danh sách" className="border-y border-border">
       {Array.from({ length: rows }, (_, row) => (
-        <div key={row} className="flex items-center gap-4 border-b border-border px-4 py-3 last:border-b-0">
+        <div key={row} className="flex items-center gap-4 border-b border-border px-4 py-2 last:border-b-0">
           {Array.from({ length: columns }, (_, column) => (
             <SkeletonBar key={column} className={column === 1 ? "flex-1" : "w-24"} />
           ))}
@@ -60,7 +60,7 @@ function StateBlock({ icon, title, hint, action, role, tone = "neutral" }: State
   return (
     <div
       role={role}
-      className="flex flex-col items-center gap-2 px-4 py-12 text-center"
+      className="flex flex-col items-center gap-2 px-4 py-8 text-center"
     >
       <span className={tone === "danger" ? "text-destructive" : "text-muted-foreground"}>{icon}</span>
       <h2 className="text-base font-semibold">{title}</h2>

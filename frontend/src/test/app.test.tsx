@@ -41,7 +41,7 @@ describe("IT desk visibility", () => {
     mockBackend({ "GET /api/auth/me": () => employee, "GET /api/conversations": () => [] });
     renderApp("/desk");
     expect(await screen.findByText(/chỉ dành cho nhân viên IT/i)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Cổng IT" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Hàng đợi" })).toBeNull();
     expect(screen.getByRole("link", { name: "Ticket của tôi" })).toBeInTheDocument();
   });
 
@@ -52,7 +52,7 @@ describe("IT desk visibility", () => {
     });
     renderApp("/desk");
     expect(await screen.findByText(/Hàng đợi trống/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cổng IT" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Hàng đợi" })).toBeInTheDocument();
   });
 });
 
@@ -90,7 +90,7 @@ describe("session", () => {
     });
     renderApp("/login");
     await screen.findByRole("heading", { name: "Đăng nhập" });
-    await waitFor(() => expect(screen.queryByText(/Chế độ demo/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Đăng nhập nhanh bằng tài khoản mẫu/)).toBeNull());
   });
 
   it("offers quick login by persona when the demo endpoint answers", async () => {
@@ -101,7 +101,7 @@ describe("session", () => {
       ],
     });
     renderApp("/login");
-    expect(await screen.findByText(/Chế độ demo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Đăng nhập nhanh bằng tài khoản mẫu/)).toBeInTheDocument();
     expect(screen.getByText("Người bị khóa")).toBeInTheDocument();
   });
 });

@@ -2,10 +2,13 @@ import { Ban, ChevronDown, ChevronRight, CircleCheck, CircleX, type LucideIcon }
 import { Fragment, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { AuditEntry, AuditOutcome } from "@/api/types";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { StatusMark } from "@/components/TicketBadges";
+import type { BadgeTone } from "@/components/ui/badge";
 import { SortableTableHead, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { channelLabel, formatDateTime } from "@/lib/format";
 import type { SortOrder } from "@/lib/sort";
+import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { cn } from "@/lib/utils";
 import { actionLabel, actorTypeLabel, detailText, outcomeLabel, policyModeLabel, targetTypeLabel } from "./labels";
 
 const OUTCOME_APPEARANCE: Record<AuditOutcome, { tone: BadgeTone; icon: LucideIcon }> = {
@@ -14,16 +17,17 @@ const OUTCOME_APPEARANCE: Record<AuditOutcome, { tone: BadgeTone; icon: LucideIc
   error: { tone: "danger", icon: CircleX },
 };
 const COLUMN_COUNT = 9;
+/** A phone keeps when, who with what, and how it ended; the opened row holds the rest. */
+const NARROW_COLUMN_COUNT = 4;
 const DENSE_CELLS = "[&_td]:px-2 [&_th]:px-2";
-const PERSON_CELL = "max-w-32 2xl:max-w-48";
+const PERSON_CELL = "max-w-44 2xl:max-w-56";
+const PHONE_CELL = "max-w-24";
 const NO_VALUE = "Không có";
 
 export function OutcomeBadge({ outcome }: { outcome: AuditOutcome }) {
-  const { tone, icon: Icon } = OUTCOME_APPEARANCE[outcome];
+  const { tone, icon } = OUTCOME_APPEARANCE[outcome];
   return (
-    <Badge tone={tone} icon={<Icon className="size-3.5" aria-hidden />}>
-      {outcomeLabel(outcome)}
-    </Badge>
+    <StatusMark appearance={{ tone, icon }}>{outcomeLabel(outcome)}</StatusMark>
   );
 }
 
@@ -48,13 +52,16 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Plain text only: `details` is free-form, so nothing in it is ever rendered as markup. */
-function DetailsPanel({ entry, id }: { entry: AuditEntry; id: string }) {
+function DetailsPanel({ entry, id, columns }: { entry: AuditEntry; id: string; columns: number }) {
   const pairs = Object.entries(entry.details);
   return (
     <tr id={id}>
-      <td colSpan={COLUMN_COUNT} className="border-b border-border bg-muted px-4 py-3">
+      <td colSpan={columns} className="border-b border-border bg-muted px-4 py-2">
         <dl className="flex flex-col gap-1">
           <Detail label="Mã hành động">{entry.action}</Detail>
+          <Detail label="Kênh">{channelLabel(entry.channel)}</Detail>
+          <Detail label="Đối tượng">{targetText(entry)}</Detail>
+          {entry.rule_ids.length > 0 && <Detail label="Quy tắc">{entry.rule_ids.join(", ")}</Detail>}
           <Detail label="Chế độ chính sách">{policyModeLabel(entry.policy_mode)}</Detail>
           {entry.conversation_public_id && (
             <Detail label="Hội thoại">
@@ -75,36 +82,45 @@ function DetailsPanel({ entry, id }: { entry: AuditEntry; id: string }) {
 
 interface AuditRowProps {
   entry: AuditEntry;
+  narrow: boolean;
   open: boolean;
   onToggle: () => void;
 }
 
-function AuditRow({ entry, open, onToggle }: AuditRowProps) {
+function AuditRow({ entry, narrow, open, onToggle }: AuditRowProps) {
   const detailsId = `audit-details-${entry.id}`;
   const Chevron = open ? ChevronDown : ChevronRight;
+  const action = <TruncatedText text={actionLabel(entry.action)} className={narrow ? PHONE_CELL : "max-w-40 2xl:max-w-64"} />;
   return (
     <Fragment>
       <TableRow>
-        <TableCell className="whitespace-nowrap tabular-nums">
+        <TableCell className={cn("tabular-nums", !narrow && "whitespace-nowrap")}>
           <time dateTime={entry.ts}>{formatDateTime(entry.ts)}</time>
         </TableCell>
         <TableCell>
-          <TruncatedText text={actorText(entry)} className={PERSON_CELL} />
+          <TruncatedText text={actorText(entry)} className={narrow ? PHONE_CELL : PERSON_CELL} />
+          {narrow && action}
         </TableCell>
-        <TableCell className="whitespace-nowrap">{channelLabel(entry.channel)}</TableCell>
-        <TableCell>
-          <TruncatedText text={actionLabel(entry.action)} className="max-w-40 2xl:max-w-64" />
-        </TableCell>
-        <TableCell>
-          <TruncatedText text={targetText(entry)} className={PERSON_CELL} />
-        </TableCell>
+        {!narrow && (
+          <>
+            <TableCell className="whitespace-nowrap">{channelLabel(entry.channel)}</TableCell>
+            <TableCell>{action}</TableCell>
+            <TableCell>
+              <TruncatedText text={targetText(entry)} className={PERSON_CELL} />
+            </TableCell>
+          </>
+        )}
         <TableCell><OutcomeBadge outcome={entry.outcome} /></TableCell>
-        <TableCell className="whitespace-nowrap">{entry.rule_ids.join(", ")}</TableCell>
-        <TableCell className="whitespace-nowrap tabular-nums">
-          {entry.ticket_number && (
-            <Link to={`/desk/${entry.ticket_number}`} className="text-primary hover:underline">{entry.ticket_number}</Link>
-          )}
-        </TableCell>
+        {!narrow && (
+          <>
+            <TableCell className="whitespace-nowrap">{entry.rule_ids.join(", ")}</TableCell>
+            <TableCell className="whitespace-nowrap tabular-nums">
+              {entry.ticket_number && (
+                <Link to={`/desk/${entry.ticket_number}`} className="text-primary hover:underline">{entry.ticket_number}</Link>
+              )}
+            </TableCell>
+          </>
+        )}
         <TableCell>
           <button
             type="button"
@@ -112,13 +128,13 @@ function AuditRow({ entry, open, onToggle }: AuditRowProps) {
             aria-controls={open ? detailsId : undefined}
             aria-label={`Chi tiết bản ghi ${entry.id}`}
             onClick={onToggle}
-            className="inline-flex size-6 items-center justify-center rounded-sm hover:bg-accent pointer-coarse:size-10"
+            className="inline-flex size-7 items-center justify-center rounded-sm hover:bg-accent pointer-coarse:size-11"
           >
             <Chevron className="size-4" aria-hidden />
           </button>
         </TableCell>
       </TableRow>
-      {open && <DetailsPanel entry={entry} id={detailsId} />}
+      {open && <DetailsPanel entry={entry} id={detailsId} columns={narrow ? NARROW_COLUMN_COUNT : COLUMN_COUNT} />}
     </Fragment>
   );
 }
@@ -131,6 +147,7 @@ interface AuditTableProps {
 }
 
 export function AuditTable({ items, busy, order, onToggleOrder }: AuditTableProps) {
+  const narrow = useMediaQuery(NARROW_QUERY);
   const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
   const toggle = (id: number) =>
     setOpenIds((previous) => {
@@ -144,18 +161,18 @@ export function AuditTable({ items, busy, order, onToggleOrder }: AuditTableProp
         <tr>
           <SortableTableHead direction={order} onSort={onToggleOrder} numeric={false}>Thời điểm</SortableTableHead>
           <TableHead>Tác nhân</TableHead>
-          <TableHead>Kênh</TableHead>
-          <TableHead>Hành động</TableHead>
-          <TableHead>Đối tượng</TableHead>
+          {!narrow && <TableHead>Kênh</TableHead>}
+          {!narrow && <TableHead>Hành động</TableHead>}
+          {!narrow && <TableHead>Đối tượng</TableHead>}
           <TableHead>Kết quả</TableHead>
-          <TableHead>Quy tắc</TableHead>
-          <TableHead>Ticket</TableHead>
+          {!narrow && <TableHead>Quy tắc</TableHead>}
+          {!narrow && <TableHead>Ticket</TableHead>}
           <TableHead><span className="sr-only">Chi tiết</span></TableHead>
         </tr>
       </thead>
       <tbody>
         {items.map((entry) => (
-          <AuditRow key={entry.id} entry={entry} open={openIds.has(entry.id)} onToggle={() => toggle(entry.id)} />
+          <AuditRow key={entry.id} entry={entry} narrow={narrow} open={openIds.has(entry.id)} onToggle={() => toggle(entry.id)} />
         ))}
       </tbody>
     </Table>

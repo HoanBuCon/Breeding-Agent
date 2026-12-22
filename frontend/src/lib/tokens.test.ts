@@ -45,6 +45,8 @@ const pairs: Pair[] = [
   ["shell-foreground", "shell-hover", TEXT],
   ["shell-muted", "shell", TEXT],
   ["shell-muted", "shell-hover", TEXT],
+  ["brand-foreground", "brand", TEXT],
+  ["brand-muted", "brand", TEXT],
   ["primary-foreground", "primary", TEXT],
   ["primary-foreground", "primary-hover", TEXT],
   ["destructive-foreground", "destructive", TEXT],

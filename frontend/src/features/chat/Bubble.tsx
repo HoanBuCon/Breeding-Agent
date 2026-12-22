@@ -22,7 +22,7 @@ export const Bubble = memo(function Bubble({ role, content, citations = NO_CITAT
       <div data-message={role} className={cn("min-h-10", mine ? "max-w-lg rounded-md bg-muted px-3 py-2" : "w-full min-w-0")}>
         {role === "assistant" ? (
           <>
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-secondary-foreground">
+            <p className="flex items-center gap-1 text-xs font-semibold text-secondary-foreground">
               <Bot className="size-3.5" aria-hidden /> Trợ lý AI
             </p>
             <SafeMarkdown text={content} citations={citations} linkTickets={linkTickets} />

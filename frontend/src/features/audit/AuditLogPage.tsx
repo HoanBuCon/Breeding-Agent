@@ -1,16 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
-import { useRef, type ReactNode } from "react";
+import { useRef } from "react";
 import { api, auditExportUrl } from "@/api/endpoints";
 import type { AuditFilter } from "@/api/endpoints";
 import type { AuditPage } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
 import { Pager } from "@/components/Pager";
-import { PageShell } from "@/components/Shared";
+import { FilterPanel, PageHeader, PageShell } from "@/components/Shared";
 import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
-import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParamValues } from "@/lib/useSearchParam";
 import { AuditFilterBar } from "./AuditFilterBar";
 import { AuditTable } from "./AuditTable";
@@ -21,17 +20,6 @@ const BACK_TO_QUEUE = { to: "/desk", label: "Về hàng đợi" };
 const EXPORT_ROW_CAP = "10.000";
 const ASCENDING = "asc";
 
-/** Ten controls would fill a phone screen and push the table out of view, so there they sit behind one summary. */
-function FilterBlock({ narrow, filtered, children }: { narrow: boolean; filtered: boolean; children: ReactNode }) {
-  if (!narrow) return children;
-  return (
-    <details open={filtered} className="mb-3 shrink-0">
-      <summary className="mb-2 cursor-pointer font-medium">Bộ lọc</summary>
-      {children}
-    </details>
-  );
-}
-
 export function AuditLogPage() {
   const values: FilterValues = useSearchParamValues(FILTER_PARAMS);
   const { order: orderParam } = useSearchParamValues(["order"]);
@@ -41,7 +29,6 @@ export function AuditLogPage() {
   const changeFilter = useFilterUpdate();
   const clearFilters = useClearFilters(FILTER_PARAMS);
   const firstControl = useRef<HTMLInputElement>(null);
-  const narrow = useMediaQuery(NARROW_QUERY);
 
   const query = auditQuery(values);
   const filter: AuditFilter = { ...query, order, limit: pageSize, offset };
@@ -59,26 +46,32 @@ export function AuditLogPage() {
   const exportUrl = auditExportUrl({ ...query, order });
 
   return (
-    <PageShell title="Nhật ký kiểm toán" wide fill growOnNarrow>
-      <p className="mb-3 shrink-0 text-muted-foreground">
-        Mọi thay đổi dữ liệu và mọi lần bị từ chối, kể cả do trợ lý AI thực hiện. Nhật ký chỉ ghi thêm, không sửa hay xóa được.
-      </p>
-      {!hasNothingYet && (
-        <>
-          <FilterBlock narrow={narrow} filtered={filtered}>
+    <PageShell fill growOnNarrow>
+      <PageHeader
+        title="Nhật ký kiểm toán"
+        description="Mọi thay đổi dữ liệu và mọi lần bị từ chối, kể cả do trợ lý AI thực hiện. Nhật ký chỉ ghi thêm, không sửa hay xóa được."
+        actions={
+          !hasNothingYet && (
+            <>
+              <span id="audit-export-note" className="text-xs text-muted-foreground">Theo bộ lọc hiện tại, tối đa {EXPORT_ROW_CAP} dòng.</span>
+              <Button asChild variant="outline">
+                <a href={exportUrl} download aria-describedby="audit-export-note">
+                  <Download className="size-4" aria-hidden />
+                  Tải CSV
+                </a>
+              </Button>
+            </>
+          )
+        }
+      >
+        {!hasNothingYet && (
+          <FilterPanel active={chips.length}>
             <AuditFilterBar values={values} firstControl={firstControl} onChange={(name: FilterName, value) => changeFilter({ [name]: value })} />
-          </FilterBlock>
-          <div className="mb-3 flex shrink-0 flex-wrap items-center gap-3">
-            <FilterChips chips={chips} onRemove={(id) => changeFilter({ [id]: "" })} onClear={clearFilters} fallbackFocus={firstControl} hideClearAll={noMatch} />
-            <Button asChild variant="outline" size="sm" className="ml-auto">
-              <a href={exportUrl} download>
-                <Download className="size-4" aria-hidden />
-                Tải CSV
-              </a>
-            </Button>
-            <span className="text-xs text-muted-foreground">Theo bộ lọc hiện tại, tối đa {EXPORT_ROW_CAP} dòng.</span>
-          </div>
-        </>
+          </FilterPanel>
+        )}
+      </PageHeader>
+      {!hasNothingYet && (
+        <FilterChips chips={chips} onRemove={(id) => changeFilter({ [id]: "" })} onClear={clearFilters} fallbackFocus={firstControl} hideClearAll={noMatch} className="px-4 pb-2" />
       )}
       {log.isPending && <TableSkeleton columns={9} />}
       {log.isError && <ErrorState error={log.error} onRetry={() => void log.refetch()} backTo={BACK_TO_QUEUE} />}
@@ -93,7 +86,7 @@ export function AuditLogPage() {
         />
       )}
       {log.isSuccess && (
-        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={log.isPlaceholderData} />
+        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={log.isPlaceholderData} className="mt-auto" />
       )}
     </PageShell>
   );

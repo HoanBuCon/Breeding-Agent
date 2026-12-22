@@ -256,7 +256,7 @@ describe("states of the audit log", () => {
   it("lists the audit log in the navigation for the IT admin only", async () => {
     backend(() => auditPage([auditEntry()]), staff);
     const first = renderApp("/desk");
-    await screen.findByRole("link", { name: "Cổng IT" });
+    await screen.findByRole("link", { name: "Hàng đợi" });
     expect(screen.queryByRole("link", { name: "Nhật ký kiểm toán" })).toBeNull();
     first.unmount();
 
@@ -264,7 +264,7 @@ describe("states of the audit log", () => {
     renderApp("/desk/audit");
     const audit = await screen.findByRole("link", { name: "Nhật ký kiểm toán" });
     expect(audit).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Cổng IT" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Hàng đợi" })).not.toHaveAttribute("aria-current");
   });
 });
 
