@@ -35,7 +35,7 @@ from helpdesk.agent.nodes.handoff import (
     REASON_RECURSION,
     REASON_USER_REQUESTED,
     escalate_conversation,
-    handoff_text,
+    requested_handoff_text,
     summarize_for_handoff,
 )
 from helpdesk.agent.prompts import load_system_prompt
@@ -194,7 +194,7 @@ class AgentRuntime:
             ticket = self._handoff_ticket(
                 conversation_id, summarize_for_handoff(messages, REASON_USER_REQUESTED)
             )
-            text = handoff_text(ticket)
+            text = requested_handoff_text(ticket)
             with self._rc.session_factory() as session:
                 trace.add_message(
                     session,
