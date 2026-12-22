@@ -288,11 +288,11 @@ def release_security_hold(
 ) -> ServiceResult:
     """FR-ACC-03: ``it_admin`` lifts a ``security_hold`` after checking who the person is.
 
-    The person logs in with the current password and must then change it, so a session
-    cookie from before the lock is of no use without the password. ``verification_note`` says how the
-    identity was checked and goes to the audit row. Raises DomainError for a blank or oversized note and for an account
-    that is not under a security hold (a second click included), NotFoundError for an unknown
-    employee. A denial is a result, audited.
+    The person logs in with the current password and must then change it, so a session cookie
+    from before the lock is of no use without the password. ``verification_note`` says how the
+    identity was checked and goes to the audit row. Raises DomainError for a blank or oversized
+    note and for an account that is not under a security hold (a second click included),
+    NotFoundError for an unknown employee. A denial is a result, audited.
     """
     check_text(verification_note, "cách xác minh danh tính", MAX_VERIFICATION_NOTE_CHARS)
     target = session.scalars(select(Employee.id).where(Employee.code == employee_code)).first()
