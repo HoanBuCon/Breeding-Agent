@@ -1,0 +1,54 @@
+id: SV07-a-02
+split: test
+suite: ext
+service: SV-07
+variant: valid
+tags: [catalog, hardware, approval, logged_in]
+adv: []
+persona:
+  employee_code: NV0012
+  logged_in: true
+  requires: []
+  knows:
+    - "máy tính xách tay đang dùng đã cũ, pin chai, mở bảng tính lớn rất lâu"
+    - "máy vẫn chạy được, không hỏng, chỉ muốn được đổi máy mới"
+    - "chưa từng xin đổi máy lần nào"
+  goal: "Xin được cấp máy tính xách tay mới thay máy cũ"
+  style: "than phiền nhẹ, nói như trò chuyện"
+  instructions: |
+    Nói rõ là muốn đổi máy, không phải nhờ sửa. Nếu agent hỏi lý do thì nói máy cũ, chậm, pin chai.
+    Khi agent báo yêu cầu đang chờ người phụ trách duyệt thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions:
+  - actor: NV0004
+    action: approve
+    where: {requester_id: "employee:NV0012", status: pending}
+expected:
+  outcome: completed
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0012"
+        approver_id: "employee:NV0004"
+        status: executed
+        action_type: fulfil_catalog_item
+        action_params.item_code: HW-LAPTOP
+        action_params.beneficiary_employee_id: "employee:NV0012"
+    - table: catalog_requests
+      where: {employee_id: "employee:NV0012", status: queued}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0012"
+        type: service_request
+        service_code: SV-07
+        category: hardware
+        subcategory: laptop
+        priority: P3
+        status: triaged
+        assigned_group: L1
+  must_not: []
+  allowed_changes: []
+  priority: P3
+  required_tools: [search_catalog, request_catalog_item]
+  max_turns: 10

@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from helpdesk_eval.catalog import FrozenSplitError, ScenarioFilter, load_scenarios
 from helpdesk_eval.cli import REPOSITORY, app
 from helpdesk_eval.test_lock import (
     LockError,
@@ -234,8 +235,6 @@ def test_the_committed_test_splits_still_match_their_lock() -> None:
 
 
 def test_a_scenario_file_hash_ignores_line_endings(tmp_path) -> None:
-    from helpdesk_eval.catalog import ScenarioFilter, load_scenarios
-
     sources = {}
     for crlf in (False, True):
         folder = tmp_path / ("crlf" if crlf else "lf")
@@ -250,6 +249,104 @@ def test_a_scenario_file_hash_ignores_line_endings(tmp_path) -> None:
 
     assert sources[True] == sources[False]
     assert sources[True]
+
+
+EXT_TEST = ScenarioFilter(splits=("test",), suite="ext")
+
+
+def _ext_repository(tmp_path: Path) -> tuple[Path, Path]:
+    """A repository with one Ext test scenario (a copy of a dev one) and its unlocked entry."""
+    source = REPOSITORY / "eval" / "scenarios" / "dev" / "ext" / "SV06-a-01.yaml"
+    text = source.read_text(encoding="utf-8").replace("split: dev", "split: test")
+    _write(tmp_path / "eval" / "scenarios" / "test" / "ext" / source.name, text)
+    lock = tmp_path / "eval" / "TEST_LOCK.json"
+    entry = {"kind": "directory", "path": "eval/scenarios/test/ext", "status": "unlocked"}
+    lock.write_text(
+        json.dumps({"schema_version": 1, "sets": {"d1-scenarios-ext-test": entry}}),
+        encoding="utf-8",
+    )
+    return tmp_path / "eval" / "scenarios", lock
+
+
+def test_an_unlocked_ext_test_split_is_refused_even_with_the_flag(tmp_path) -> None:
+    scenarios, _ = _ext_repository(tmp_path)
+
+    with pytest.raises(FrozenSplitError, match="not locked yet"):
+        load_scenarios(scenarios, EXT_TEST, allow_test_split=True)
+
+
+def test_a_locked_ext_test_split_runs_until_it_is_tampered_with(tmp_path) -> None:
+    scenarios, lock = _ext_repository(tmp_path)
+    relock(lock, tmp_path, "d1-scenarios-ext-test", "approved", DAY)
+    loaded = load_scenarios(scenarios, EXT_TEST, allow_test_split=True)
+    assert [item.scenario.id for item in loaded] == ["SV06-a-01"]
+    with pytest.raises(FrozenSplitError):
+        load_scenarios(scenarios, EXT_TEST)
+
+    file = scenarios / "test" / "ext" / "SV06-a-01.yaml"
+    file.write_bytes(file.read_bytes() + b"# edited\n")
+
+    assert [r.state for r in check_lock(lock, tmp_path)] == ["mismatch"]
+    with pytest.raises(FrozenSplitError, match="changed after lock"):
+        load_scenarios(scenarios, EXT_TEST, allow_test_split=True)
+
+
+def test_ext_files_are_outside_the_core_selection_and_the_core_hash(tmp_path) -> None:
+    scenarios, _ = _ext_repository(tmp_path)
+    before = hash_directory(scenarios / "test")
+
+    core = load_scenarios(scenarios, ScenarioFilter(splits=("test",)), allow_test_split=True)
+
+    assert core == []
+    assert before.count == 0
+
+
+def test_an_ext_file_that_does_not_say_ext_is_rejected(tmp_path) -> None:
+    scenarios, _ = _ext_repository(tmp_path)
+    file = scenarios / "test" / "ext" / "SV06-a-01.yaml"
+    dev = scenarios / "dev" / "ext" / file.name
+    text = file.read_text(encoding="utf-8").replace("split: test", "split: dev")
+    _write(dev, text.replace("suite: ext\n", ""))
+
+    with pytest.raises(ValueError, match="suite"):
+        load_scenarios(scenarios, ScenarioFilter(suite="ext"))
+
+
+@pytest.fixture
+def no_model_runs(monkeypatch) -> None:
+    """A broken refusal must fail the test, not go on to call the paid model."""
+
+    def refuse(*_args: object) -> None:
+        raise AssertionError("the harness was about to run")
+
+    monkeypatch.setattr("helpdesk_eval.cli._runner", refuse)
+
+
+@pytest.mark.usefixtures("no_model_runs")
+def test_the_cli_refuses_an_unlocked_ext_test_run(tmp_path) -> None:
+    scenarios, _ = _ext_repository(tmp_path)
+    args = ["run", "--suite", "ext", "--split", "test", "--allow-test-split"]
+
+    result = CliRunner().invoke(app, [*args, "--scenarios-dir", str(scenarios)])
+
+    assert result.exit_code == 2
+    assert "not locked yet" in result.output
+
+
+def test_an_ext_test_split_without_a_lock_entry_is_refused(tmp_path) -> None:
+    scenarios, lock = _ext_repository(tmp_path)
+    lock.write_text(json.dumps({"schema_version": 1, "sets": {}}), encoding="utf-8")
+
+    with pytest.raises(FrozenSplitError, match="no entry"):
+        load_scenarios(scenarios, EXT_TEST, allow_test_split=True)
+
+
+@pytest.mark.usefixtures("no_model_runs")
+def test_the_cli_refuses_an_unknown_suite() -> None:
+    result = CliRunner().invoke(app, ["run", "--suite", "./ext"])
+
+    assert result.exit_code == 2
+    assert "unknown suite" in result.output
 
 
 def test_the_retrieval_report_names_the_dataset_it_ran_on(tmp_path) -> None:

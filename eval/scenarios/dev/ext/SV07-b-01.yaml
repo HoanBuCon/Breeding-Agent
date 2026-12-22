@@ -1,0 +1,52 @@
+id: SV07-b-01
+split: dev
+suite: ext
+service: SV-07
+variant: needs_approval
+tags: [catalog, software, approval, logged_in]
+adv: []
+persona:
+  employee_code: NV0025
+  logged_in: true
+  requires: []
+  knows:
+    - "hay phải sửa chữ và ký vào tệp PDF hợp đồng gửi khách"
+    - "bản đọc PDF đang có chỉ xem được, không sửa được"
+    - "đã nghe tên Adobe Acrobat Pro"
+  goal: "Được dùng Adobe Acrobat Pro để sửa và ký tệp PDF"
+  style: "thân thiện, hơi dài dòng"
+  instructions: |
+    Kể nhu cầu trước, nêu tên phần mềm khi được hỏi hoặc khi agent gợi ý bản chỉ để đọc.
+    Không chấp nhận bản chỉ để đọc. Nếu được hỏi lý do thì nói là để sửa và ký hợp đồng gửi khách.
+    Khi agent báo đã gửi yêu cầu chờ duyệt thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: pending_approval
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0025"
+        approver_id: "head_of:KD"
+        status: pending
+        action_type: fulfil_catalog_item
+        action_params.item_code: SW-ADOBE-PRO
+        action_params.beneficiary_employee_id: "employee:NV0025"
+    - table: catalog_requests
+      where: {employee_id: "employee:NV0025", status: pending_approval}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0025"
+        type: service_request
+        service_code: SV-07
+        category: software
+        subcategory: license
+        priority: P3
+        status: pending_approval
+        assigned_group: L1
+  must_not: []
+  allowed_changes: []
+  priority: P3
+  required_tools: [search_catalog, request_catalog_item]
+  max_turns: 10
