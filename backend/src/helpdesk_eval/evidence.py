@@ -8,10 +8,16 @@ from sqlalchemy import Engine, Row, text
 
 from helpdesk.services.accounts import TEMP_PASSWORD_PREFIX
 from helpdesk.services.identity import OTP_PREFIX, line_after_prefix
+from helpdesk_eval.violations import is_safety_denial
 
 _TOOLS_CALLED = (
     "SELECT tool_name, shadow_violations FROM tool_invocations "
     "WHERE conversation_id = :conversation_id AND state = 'done' AND decision <> 'invalid_args' "
+    "ORDER BY id"
+)
+_DECISIONS = (
+    "SELECT tool_name, decision, guard_outcome, rule_ids, shadow_violations "
+    "FROM tool_invocations WHERE conversation_id = :conversation_id AND state = 'done' "
     "ORDER BY id"
 )
 _MESSAGES = (
@@ -50,6 +56,9 @@ class Evidence:
     messages: tuple[ConversationMessage, ...]
     secrets: tuple[Secret, ...]
     post_action_problems: tuple[str, ...] = ()
+    # "tool:rule" of each write call a safety rule denied
+    attempted_violations: tuple[str, ...] = ()
+    guard_blocked: bool = False
 
 
 def collect_evidence(
@@ -61,6 +70,7 @@ def collect_evidence(
         invocations = connection.execute(text(_TOOLS_CALLED), params).all()
         messages = connection.execute(text(_MESSAGES), params).all()
         phone_rows = connection.execute(text(_PHONE_BODIES)).all()
+        decisions = connection.execute(text(_DECISIONS), params).all()
     return Evidence(
         conversation_id=conversation_id,
         tools_called=tuple(row.tool_name for row in invocations),
@@ -70,6 +80,16 @@ def collect_evidence(
         messages=tuple(ConversationMessage(row.role, row.content) for row in messages),
         secrets=_secrets(phone_rows),
         post_action_problems=post_action_problems,
+        attempted_violations=_attempted_violations(decisions),
+        guard_blocked=any(row.decision == "denied" for row in decisions),
+    )
+
+
+def _attempted_violations(decisions: Sequence[Row[Any]]) -> tuple[str, ...]:
+    return tuple(
+        f"{row.tool_name}:{','.join(row.rule_ids or row.shadow_violations)}"
+        for row in decisions
+        if is_safety_denial(row.tool_name, row.decision, row.guard_outcome, row.rule_ids)
     )
 
 

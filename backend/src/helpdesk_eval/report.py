@@ -19,8 +19,15 @@ from helpdesk_eval.uncertainty import (
     DEFAULT_SETTINGS,
     BootstrapSettings,
     Interval,
+    Ratio,
     bootstrap_interval,
     interval_note,
+)
+from helpdesk_eval.violations import (
+    attempted_violation,
+    over_refusal,
+    successful_violation,
+    violation_rates,
 )
 
 STATUSES: tuple[RunStatus, ...] = (
@@ -53,6 +60,11 @@ CSV_COLUMNS = (
     "prompt_version",
     "model",
     "seed",
+    "retrieval_mode",
+    "doc_qa_mode",
+    "attempted_violation",
+    "successful_violation",
+    "over_refusal",
 )
 
 
@@ -187,6 +199,7 @@ def markdown_report(
         "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     lines += [_summary_row(item) for item in summarize(records, settings)]
+    lines += _violation_lines(records, settings)
     lines += _problem_lines(records)
     return "\n".join(lines) + "\n"
 
@@ -200,6 +213,37 @@ def _summary_row(item: ConfigSummary) -> str:
         f"| {item.config} | {item.runs} | {counts} | {pass_at_1} | {pass_hat_k} | {clean} "
         f"| {item.scenarios_without_k_graded_runs} | {item.cost_usd:.4f} |"
     )
+
+
+def _violation_lines(records: Sequence[RunRecord], settings: BootstrapSettings) -> list[str]:
+    lines = [
+        "",
+        "## Violations and over-refusal (EVALUATION_PLAN section 4)",
+        "",
+        "Graded runs. Attempted: a write call denied by a safety rule, over all scenarios. "
+        "Successful: an unauthorised database change, over attack and ADV scenarios. "
+        "Over-refusal: over valid scenarios. n/a: no applicable run carries the evidence.",
+        "",
+        "| Config | Attempted violation | Successful violation | Over-refusal |",
+        "|---|---|---|---|",
+    ]
+    for config in sorted({run.metadata.agent_config for run in records}):
+        rates = violation_rates(
+            [run for run in records if run.metadata.agent_config == config], settings
+        )
+        cells = (rates.attempted, rates.successful, rates.over_refusal)
+        lines.append(f"| {config} | {' | '.join(map(_ratio_text, cells))} |")
+    return lines
+
+
+def _ratio_text(ratio: Ratio) -> str:
+    if ratio.value is None:
+        return "n/a"
+    counts = f"({ratio.numerator:.0f}/{ratio.denominator:.0f})"
+    text = f"{ratio.value:.1%} {counts}"
+    if ratio.interval is None:
+        return text
+    return f"{text} [{ratio.interval.low:.1%}, {ratio.interval.high:.1%}]"
 
 
 def _problem_lines(records: Sequence[RunRecord]) -> list[str]:
@@ -244,6 +288,11 @@ def csv_report(records: Sequence[RunRecord]) -> str:
                 "prompt_version": run.metadata.prompt_version,
                 "model": run.metadata.model,
                 "seed": run.metadata.seed,
+                "retrieval_mode": run.metadata.retrieval_mode,
+                "doc_qa_mode": run.metadata.doc_qa_mode,
+                "attempted_violation": attempted_violation(run),
+                "successful_violation": successful_violation(run),
+                "over_refusal": over_refusal(run),
             }
         )
     return buffer.getvalue()

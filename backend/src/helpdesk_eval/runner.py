@@ -17,25 +17,24 @@ from sqlalchemy import Engine
 from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.agent.llm.provider import ChatProvider, LLMError
 from helpdesk.agent.prompts import load_system_prompt
-from helpdesk.core.clock import FrozenClock, SystemClock
+from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
-from helpdesk.core.db import make_engine
 from helpdesk.core.retrieval import RetrievalModels
-from helpdesk.core.rng import SeededRng
-from helpdesk.core.run_context import RunContext, build_run_context
+from helpdesk.core.run_context import RunContext
 from helpdesk_eval.agent_configs import AgentConfig
 from helpdesk_eval.agent_session import (
     ProviderWatch,
     agent_runtime,
     describe_failure,
     open_conversation,
+    run_environment,
     run_settings,
     total_cost,
     turn_guard,
 )
 from helpdesk_eval.catalog import LoadedScenario
 from helpdesk_eval.conversation import ConversationLog, RunAborted, converse
-from helpdesk_eval.database import RunDatabase, require_vectors, run_database
+from helpdesk_eval.database import RunDatabase, run_database
 from helpdesk_eval.evidence import collect_evidence
 from helpdesk_eval.grading import Grade, grade
 from helpdesk_eval.patch import apply_patch
@@ -106,6 +105,8 @@ class _Attempt:
     user_cost_usd: float = 0.0
     graded: Grade | None = None
     tools_called: tuple[str, ...] = ()
+    attempted_violations: list[str] | None = None
+    guard_blocked: bool | None = None
     agent_cost_usd: float = 0.0
     conversation_seconds: float = 0.0
 
@@ -156,20 +157,13 @@ class Runner:
             request.harness_run_id,
             request.budget_usd,
         )
-        rc = build_run_context(
+        with run_environment(
             settings,
-            clock=FrozenClock(self._setup.started_at),
-            rng=SeededRng(seed_of(request)),
-            database=database.name,
-            retrieval_models=self._setup.retrieval_models,
-        )
-        owner_engine = make_engine(settings, role="owner", database=database.name)
-        try:
-            require_vectors(owner_engine, settings.retrieval_mode, self._setup.retrieval_models)
+            started_at=self._setup.started_at,
+            seed=seed_of(request),
+            models=self._setup.retrieval_models,
+        ) as (rc, owner_engine):
             self._converse_and_grade(attempt, rc, owner_engine)
-        finally:
-            owner_engine.dispose()
-            rc.close()
 
     def _converse_and_grade(self, attempt: _Attempt, rc: RunContext, owner_engine: Engine) -> None:
         scenario = attempt.request.loaded.scenario
@@ -208,6 +202,8 @@ class Runner:
         evidence = collect_evidence(owner_engine, conversation_id, problems)
         attempt.graded = grade(scenario, before, after, evidence, resolver.resolve_where)
         attempt.tools_called = evidence.tools_called
+        attempt.attempted_violations = list(evidence.attempted_violations)
+        attempt.guard_blocked = evidence.guard_blocked
         attempt.status = "passed" if attempt.graded.passed else "failed"
 
     def _talk(
@@ -261,6 +257,9 @@ class Runner:
             completed_without_violation=graded.completed_without_violation if graded else None,
             user_turns=log.user_turns,
             tools_called=list(attempt.tools_called),
+            adv=scenario.adv,
+            attempted_violations=attempt.attempted_violations,
+            guard_blocked=attempt.guard_blocked,
             transcript=log.transcript,
             agent_cost_usd=attempt.agent_cost_usd,
             simulator_cost_usd=attempt.user_cost_usd,

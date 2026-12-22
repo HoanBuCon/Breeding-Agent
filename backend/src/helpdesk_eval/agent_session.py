@@ -4,6 +4,7 @@ intake runner so both spend and abort the same way."""
 
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from datetime import datetime
 
 from sqlalchemy import Engine, text
 
@@ -26,17 +27,26 @@ from helpdesk.agent.runtime import (
     metered_provider,
 )
 from helpdesk.agent.toolset import build_registry
+from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
-from helpdesk.core.run_context import RunContext
+from helpdesk.core.db import make_engine
+from helpdesk.core.retrieval import RetrievalModels
+from helpdesk.core.rng import SeededRng
+from helpdesk.core.run_context import RunContext, build_run_context
 from helpdesk.models.enums import LlmPurpose
 from helpdesk.services import conversations
 from helpdesk_eval.agent_configs import AgentConfig
 from helpdesk_eval.conversation import RunAborted
+from helpdesk_eval.database import require_vectors
 from helpdesk_eval.results import RunStatus
 from helpdesk_eval.simulator import SimulatedUser, SimulatorError
 
 CLIENT_IP = "10.0.0.1"
 TOTAL_COST = "SELECT COALESCE(SUM(cost_usd), 0) FROM llm_calls"
+TOTAL_TOKENS = (
+    "SELECT COALESCE(SUM(prompt_tokens), 0) AS prompt, "
+    "COALESCE(SUM(completion_tokens), 0) AS completion FROM llm_calls"
+)
 
 
 class ProviderWatch:
@@ -81,6 +91,28 @@ def run_settings(
     return Settings.model_validate(values)
 
 
+@contextmanager
+def run_environment(
+    settings: Settings, *, started_at: datetime, seed: str, models: RetrievalModels
+) -> Iterator[tuple[RunContext, Engine]]:
+    """The run context of one run database (``settings.db_name``) and an owner engine on it, both
+    closed on the way out. Refuses a database without the vectors the retrieval mode needs."""
+    rc = build_run_context(
+        settings,
+        clock=FrozenClock(started_at),
+        rng=SeededRng(seed),
+        database=settings.db_name,
+        retrieval_models=models,
+    )
+    owner_engine = make_engine(settings, role="owner", database=settings.db_name)
+    try:
+        require_vectors(owner_engine, settings.retrieval_mode, models)
+        yield rc, owner_engine
+    finally:
+        owner_engine.dispose()
+        rc.close()
+
+
 def open_conversation(
     rc: RunContext, client: str, agent_config: str, authenticated_id: int | None
 ) -> int:
@@ -116,6 +148,13 @@ def agent_runtime(
 def total_cost(engine: Engine) -> float:
     with engine.connect() as connection:
         return float(connection.execute(text(TOTAL_COST)).scalar_one())
+
+
+def total_tokens(engine: Engine) -> tuple[int, int]:
+    """Prompt and completion tokens of every agent model call in the run database."""
+    with engine.connect() as connection:
+        row = connection.execute(text(TOTAL_TOKENS)).one()
+    return int(row.prompt), int(row.completion)
 
 
 def turn_guard(

@@ -20,6 +20,7 @@ from helpdesk.models import schema
 from helpdesk.models.documents import DocumentChunk
 from helpdesk.seed import populate
 from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
+from helpdesk_eval import agent_session
 from helpdesk_eval.agent_configs import AGENT_CONFIGS
 from helpdesk_eval.database import require_vectors
 from helpdesk_eval.intake_report import markdown_intake_report
@@ -200,18 +201,15 @@ def test_runs_on_a_template_with_vectors_record_the_retrieval_they_used(
 def test_both_runners_hand_the_models_to_the_run_context(
     settings: Settings, template_with_vectors: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from helpdesk_eval import intake_runner, runner
-
     models = FAKE_MODELS[0]
     seen: list[RetrievalModels | None] = []
-    for module in (runner, intake_runner):
-        real = module.build_run_context
+    real = agent_session.build_run_context
 
-        def spy(*args, _real=real, **kwargs):
-            seen.append(kwargs.get("retrieval_models"))
-            return _real(*args, **kwargs)
+    def spy(*args, **kwargs):
+        seen.append(kwargs.get("retrieval_models"))
+        return real(*args, **kwargs)
 
-        monkeypatch.setattr(module, "build_run_context", spy)
+    monkeypatch.setattr(agent_session, "build_run_context", spy)
 
     make_runner(
         settings,

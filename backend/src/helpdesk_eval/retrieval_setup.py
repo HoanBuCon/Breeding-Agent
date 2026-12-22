@@ -26,6 +26,7 @@ class RetrievalUsed(TypedDict):
     retrieval_mode: str
     embedder: str | None
     reranker: str | None
+    doc_qa_mode: str
 
 
 def retrieval_fields(settings: Settings, models: RetrievalModels) -> RetrievalUsed:
@@ -35,6 +36,7 @@ def retrieval_fields(settings: Settings, models: RetrievalModels) -> RetrievalUs
         retrieval_mode=mode,
         embedder=models.embedder.name if models.embedder and mode != "bm25" else None,
         reranker=models.reranker.name if models.reranker and mode == "hybrid_rerank" else None,
+        doc_qa_mode=settings.doc_qa_mode,
     )
 
 

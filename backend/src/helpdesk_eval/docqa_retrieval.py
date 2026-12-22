@@ -27,7 +27,7 @@ import statistics
 import time
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
@@ -111,7 +111,18 @@ class RetrievalReport(_Frozen):
     outcomes: tuple[QuestionOutcome, ...] = ()
 
 
-def hit_matches(hit: SearchHit, gold: GoldPassage) -> bool:
+class RetrievedPassage(Protocol):
+    @property
+    def document_code(self) -> str: ...
+
+    @property
+    def heading(self) -> str: ...
+
+    @property
+    def text(self) -> str: ...
+
+
+def hit_matches(hit: RetrievedPassage, gold: GoldPassage) -> bool:
     if hit.document_code != gold.document:
         return False
     return collapse_whitespace(gold.span) in collapse_whitespace(hit.text) or (

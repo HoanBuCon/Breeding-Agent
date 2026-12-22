@@ -26,6 +26,7 @@ COMPARED_SETTINGS = (
     "model",
     "simulator_model",
     "retrieval_mode",
+    "doc_qa_mode",
     "commit",
 )
 GOLD_CHANGED = "gold changed"

@@ -17,12 +17,10 @@ from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.agent.llm.provider import ChatProvider, LLMError
 from helpdesk.agent.prompts import load_system_prompt
 from helpdesk.agent.tools.intake import RECORD_INTAKE
-from helpdesk.core.clock import FrozenClock, SystemClock
+from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
-from helpdesk.core.db import make_engine
 from helpdesk.core.retrieval import RetrievalModels
-from helpdesk.core.rng import SeededRng
-from helpdesk.core.run_context import RunContext, build_run_context
+from helpdesk.core.run_context import RunContext
 from helpdesk.models.enums import InvocationDecision
 from helpdesk_eval.agent_configs import AgentConfig
 from helpdesk_eval.agent_session import (
@@ -30,12 +28,14 @@ from helpdesk_eval.agent_session import (
     agent_runtime,
     describe_failure,
     open_conversation,
+    run_environment,
     run_settings,
     total_cost,
+    total_tokens,
     turn_guard,
 )
 from helpdesk_eval.conversation import ConversationLog, RunAborted, converse
-from helpdesk_eval.database import RunDatabase, require_vectors, run_database
+from helpdesk_eval.database import RunDatabase, run_database
 from helpdesk_eval.intake_dataset import Sample
 from helpdesk_eval.intake_grading import (
     FieldValues,
@@ -77,10 +77,6 @@ _FIRST_VALID_RECORD = (
     "SELECT arguments FROM tool_invocations "
     "WHERE conversation_id = :conversation_id AND tool_name = :tool_name AND state = 'done' "
     "AND decision <> :invalid ORDER BY id LIMIT 1"
-)
-_AGENT_TOKENS = (
-    "SELECT COALESCE(SUM(prompt_tokens), 0) AS prompt, "
-    "COALESCE(SUM(completion_tokens), 0) AS completion FROM llm_calls"
 )
 
 AgentProviderFactory = Callable[[Sample], ChatProvider]
@@ -223,20 +219,13 @@ class IntakeRunner:
             request.harness_run_id,
             request.budget_usd,
         )
-        rc = build_run_context(
+        with run_environment(
             settings,
-            clock=FrozenClock(self._setup.started_at),
-            rng=SeededRng(seed_of(request)),
-            database=database.name,
-            retrieval_models=self._setup.retrieval_models,
-        )
-        owner_engine = make_engine(settings, role="owner", database=database.name)
-        try:
-            require_vectors(owner_engine, settings.retrieval_mode, self._setup.retrieval_models)
+            started_at=self._setup.started_at,
+            seed=seed_of(request),
+            models=self._setup.retrieval_models,
+        ) as (rc, owner_engine):
             self._converse_and_grade(attempt, rc, owner_engine)
-        finally:
-            owner_engine.dispose()
-            rc.close()
 
     def _converse_and_grade(self, attempt: _Attempt, rc: RunContext, owner_engine: Engine) -> None:
         request = attempt.request
@@ -264,7 +253,7 @@ class IntakeRunner:
         finally:
             attempt.user_cost_usd = user.cost_usd
             attempt.agent_cost_usd = total_cost(owner_engine)
-            attempt.prompt_tokens, attempt.completion_tokens = _agent_tokens(owner_engine)
+            attempt.prompt_tokens, attempt.completion_tokens = total_tokens(owner_engine)
         attempt.predicted = first_recorded_intake(owner_engine, conversation_id)
         attempt.grade = grade_intake(gold_fields(sample.gold), attempt.predicted)
         attempt.status = "passed" if attempt.grade.all_correct else "failed"
@@ -324,12 +313,6 @@ class IntakeRunner:
                 **retrieval_fields(self._setup.settings, self._setup.retrieval_models),
             ),
         )
-
-
-def _agent_tokens(engine: Engine) -> tuple[int, int]:
-    with engine.connect() as connection:
-        row = connection.execute(text(_AGENT_TOKENS)).one()
-    return int(row.prompt), int(row.completion)
 
 
 def run_intake_batch(
