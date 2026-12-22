@@ -543,7 +543,7 @@ flowchart TD
   gateway -->|"hết ngân sách ghi / bước / token"| handoff
   gateway -->|"khác"| agent
   await_otp -->|"resume: verified / failed (kèm message)"| agent
-  await_otp -->|"expired / cancelled (kèm message)"| agent
+  await_otp -->|"expired / message_instead (kèm message)"| agent
   finalize -->|"trích dẫn sai, chưa sửa"| agent
   finalize -->|"xong"| END(["END: gửi câu trả lời nguyên khối, API nhả khóa trong finally"])
 ```

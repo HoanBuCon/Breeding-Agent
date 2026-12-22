@@ -11,6 +11,7 @@ methods may be called from several threads.
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage
@@ -24,6 +25,7 @@ from helpdesk.agent.graph import GraphApp, build_graph
 from helpdesk.agent.llm.metering import LLMBudgetError, MeteredProvider
 from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.agent.llm.provider import ChatProvider, LLMError
+from helpdesk.agent.nodes.await_otp import EXPIRED, MESSAGE_INSTEAD, verification_event
 from helpdesk.agent.nodes.common import AgentDeps, close_open_tool_calls, database_text
 from helpdesk.agent.nodes.handoff import (
     HANDOFF_WITH_TICKET,
@@ -65,8 +67,9 @@ _PORTAL = "portal"
 
 @dataclass(frozen=True, slots=True)
 class TurnResult:
-    """``reply`` is None while the turn waits for the OTP; ``ui_action`` then asks the client
-    for the code box. ``events`` are the progress events of the turn, in order."""
+    """``reply`` is None while the turn waits for the OTP. ``ui_action`` asks the client for the
+    code box; it comes with a reply when the code sent earlier can still be used. ``events``
+    are the progress events of the turn, in order."""
 
     reply: str | None
     ui_action: str | None = None
@@ -119,8 +122,8 @@ class AgentRuntime:
         on_event: EventCallback | None = None,
         admit: Callable[[], None] | None = None,
     ) -> TurnResult:
-        """One user message. When the thread waits for an OTP, the message cancels that wait
-        and is answered in the same turn.
+        """One user message. When the thread waits for an OTP, the message ends that wait
+        and is answered in the same turn; the code stays usable until it expires.
 
         ``admit`` runs once the conversation lock is held, before anything is stored; it raises
         to refuse the turn. It is where a limit that counts turns can be checked without a race."""
@@ -133,7 +136,7 @@ class AgentRuntime:
             thread_id = self._thread_id(conversation_id)
             shown = self._store_user_message(conversation_id, text)
             if self._waiting_for_otp(thread_id):
-                status = "expired" if self._otp_expired(conversation_id) else "cancelled_by_user"
+                status = MESSAGE_INSTEAD if self._code_is_live(conversation_id) else EXPIRED
                 graph_input: Any = Command(resume={"status": status, "message": shown})
             else:
                 self._close_interrupted_turn(conversation_id, self._config(thread_id))
@@ -147,22 +150,35 @@ class AgentRuntime:
         self, conversation_id: int, code: str, on_event: EventCallback | None = None
     ) -> TurnResult:
         """The code from the OTP box. It is checked here, outside the graph and the model; only
-        a final outcome resumes the thread, a wrong code leaves the box open."""
+        a final outcome reaches the agent, a wrong code leaves the box open.
+
+        The outcome resumes the thread, or starts a turn when the user wrote messages in the
+        meantime. Every final outcome closes the challenge, so a code starts one turn at most."""
         events = _Events(on_event or self._on_event)
         with self._lock(conversation_id):
             thread_id = self._thread_id(conversation_id)
-            if not self._waiting_for_otp(thread_id):
+            waiting = self._waiting_for_otp(thread_id)
+            if not waiting and self._pending_code_expiry(conversation_id) is None:
                 return TurnResult(NO_PENDING_VERIFICATION_REPLY)
             outcome = self._verify(conversation_id, code)
             if outcome.status == "wrong_code":
                 reply = WRONG_CODE_REPLY.format(attempts_left=outcome.attempts_left)
                 return TurnResult(reply, OTP_INPUT)
-            resume = Command(resume={"status": outcome.status})
-            return self._run(conversation_id, thread_id, resume, events)
+            if waiting:
+                graph_input: Any = Command(resume={"status": outcome.status})
+            else:
+                self._close_interrupted_turn(conversation_id, self._config(thread_id))
+                graph_input = {
+                    "messages": [verification_event(outcome.status)],
+                    "conversation_id": conversation_id,
+                }
+            return self._run(conversation_id, thread_id, graph_input, events)
 
     def pending_ui_action(self, conversation_id: int) -> str | None:
-        """``otp_input`` while the thread waits for a code, so a reloaded page can show the box."""
-        return OTP_INPUT if self._waiting_for_otp(self._thread_id(conversation_id)) else None
+        """``otp_input`` while a code can be entered, so a reloaded page can show the box."""
+        if self._waiting_for_otp(self._thread_id(conversation_id)):
+            return OTP_INPUT
+        return self._code_box(conversation_id)
 
     def request_human(self, conversation_id: int) -> HumanHandoff:
         """The "talk to a technician" button (FR-CHAT-03): flag or open the handoff ticket as the
@@ -269,9 +285,9 @@ class AgentRuntime:
         if closing:
             self._graph.update_state(config, {"messages": closing, "reply": ""}, as_node="finalize")
 
-    def _otp_expired(self, conversation_id: int) -> bool:
+    def _pending_code_expiry(self, conversation_id: int) -> datetime | None:
         with self._rc.session_factory() as session:
-            expires_at = session.scalar(
+            return session.scalar(
                 select(OtpChallenge.expires_at)
                 .where(
                     OtpChallenge.conversation_id == conversation_id,
@@ -280,7 +296,13 @@ class AgentRuntime:
                 .order_by(OtpChallenge.id.desc())
                 .limit(1)
             )
-        return expires_at is not None and expires_at <= self._rc.clock.now()
+
+    def _code_is_live(self, conversation_id: int) -> bool:
+        expires_at = self._pending_code_expiry(conversation_id)
+        return expires_at is not None and self._rc.clock.now() < expires_at
+
+    def _code_box(self, conversation_id: int) -> str | None:
+        return OTP_INPUT if self._code_is_live(conversation_id) else None
 
     def _verify(self, conversation_id: int, code: str) -> identity.VerifyResult:
         rc = self._rc
@@ -329,13 +351,15 @@ class AgentRuntime:
             return self._recover(conversation_id, config, REASON_LLM_ERROR, events, error)
         except GraphRecursionError as error:
             return self._recover(conversation_id, config, REASON_RECURSION, events, error)
-        return self._result(config, events)
+        return self._result(conversation_id, config, events)
 
-    def _result(self, config: Any, events: _Events) -> TurnResult:
+    def _result(self, conversation_id: int, config: Any, events: _Events) -> TurnResult:
         state = self._graph.get_state(config)
         if state.interrupts:
             return TurnResult(None, OTP_INPUT, tuple(events.collected))
-        return TurnResult(state.values.get("reply"), None, tuple(events.collected))
+        return TurnResult(
+            state.values.get("reply"), self._code_box(conversation_id), tuple(events.collected)
+        )
 
     def _recover(
         self, conversation_id: int, config: Any, reason: str, events: _Events, error: Exception
@@ -374,7 +398,7 @@ class AgentRuntime:
             {"messages": [*closing, AIMessage(text)], "reply": text, "pending_ui": None},
             as_node="finalize",
         )
-        return TurnResult(text, None, tuple(events.collected))
+        return TurnResult(text, self._code_box(conversation_id), tuple(events.collected))
 
 
 def metered_provider(

@@ -158,8 +158,8 @@ class SubmitOtpRequest(Body):
 
 
 class TurnOut(BaseModel):
-    """Answer of one turn. ``reply`` is null while the turn waits for a code: ``ui_action`` is
-    then ``otp_input`` and the client shows the code box."""
+    """Answer of one turn. ``reply`` is null while the turn waits for a code. The client shows
+    the code box whenever ``ui_action`` is ``otp_input``, also next to a reply."""
 
     reply: str | None
     ui_action: UiActionName | None
@@ -452,7 +452,7 @@ class ReplyEvent(BaseModel):
     type: Literal["reply"]
     reply: str | None = Field(description="Null while the turn waits for a code")
     ui_action: UiActionName | None = Field(
-        default=None, description="Absent for the answer to a hand-off to a technician"
+        default=None, description="`otp_input` while a code can be entered"
     )
 
 
