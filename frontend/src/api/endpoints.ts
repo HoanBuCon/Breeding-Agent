@@ -1,7 +1,9 @@
-import { request } from "./client";
+import { buildUrl, request } from "./client";
 import type {
   ApprovalDetail,
   ApprovalList,
+  AuditOutcome,
+  AuditPage,
   ApprovalStatus,
   AssignedGroup,
   Conversation,
@@ -88,6 +90,8 @@ export const api = {
   deskAddNote: (number: string, text: string) =>
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/notes`, { body: { text } }),
 
+  auditList: (filter: AuditFilter) => request<AuditPage>("GET", "/desk/audit", { query: filter }),
+
   phone: (token: string, afterId?: number) =>
     request<Phone>("GET", `/phone/${enc(token)}`, { query: { after_id: afterId } }),
 };
@@ -117,3 +121,24 @@ export type DeskFilter = {
   limit?: number;
   offset?: number;
 };
+
+export type AuditFilter = {
+  from?: string;
+  to?: string;
+  actor_type?: "agent" | "employee" | "system";
+  actor?: string;
+  channel?: "agent" | "portal" | "system";
+  action?: string;
+  outcome?: AuditOutcome;
+  rule_id?: string;
+  ticket?: string;
+  conversation?: string;
+  order?: SortOrderName;
+  limit?: number;
+  offset?: number;
+};
+
+/** Where the browser downloads the CSV of a filtered log; the server ignores paging and applies its own row cap. */
+export function auditExportUrl(filter: Omit<AuditFilter, "limit" | "offset">): string {
+  return buildUrl("/desk/audit/export.csv", filter);
+}

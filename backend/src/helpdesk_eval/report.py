@@ -2,18 +2,26 @@
 further processing.
 
 Only runs that were graded (``passed`` and ``failed``) say anything about the agent. The other
-statuses are counted and shown, never folded into a rate (section 6 item 4). Paired tests and
-confidence intervals are not part of this report yet.
+statuses are counted and shown, never folded into a rate (section 6 item 4). Each rate carries a
+bootstrap interval over scenarios: the k runs of a scenario are resampled together. Comparing two
+configurations is ``helpdesk_eval.compare_scenarios``.
 """
 
 import csv
 import io
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from helpdesk_eval.results import GRADED_STATUSES, RunRecord, RunStatus
 from helpdesk_eval.retrieval_setup import describe_retrieval
+from helpdesk_eval.uncertainty import (
+    DEFAULT_SETTINGS,
+    BootstrapSettings,
+    Interval,
+    bootstrap_interval,
+    interval_note,
+)
 
 STATUSES: tuple[RunStatus, ...] = (
     "passed",
@@ -60,6 +68,48 @@ class ConfigSummary:
     scenarios_without_k_graded_runs: int
     completed_without_violation: float | None
     cost_usd: float
+    pass_at_1_interval: Interval | None = None
+    pass_hat_k_interval: Interval | None = None
+    completed_without_violation_interval: Interval | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ScenarioTally:
+    """The graded runs of one scenario under one configuration: the unit that is resampled."""
+
+    graded: int
+    passed: int
+    clean: int
+
+    @property
+    def all_passed(self) -> bool:
+        return self.passed == self.graded
+
+
+def scenario_tallies(graded_runs: Iterable[RunRecord]) -> dict[str, ScenarioTally]:
+    by_scenario: dict[str, list[RunRecord]] = defaultdict(list)
+    for run in graded_runs:
+        by_scenario[run.scenario_id].append(run)
+    return {
+        scenario_id: ScenarioTally(
+            graded=len(runs),
+            passed=sum(run.status == "passed" for run in runs),
+            clean=sum(run.completed_without_violation is True for run in runs),
+        )
+        for scenario_id, runs in by_scenario.items()
+    }
+
+
+def pass_at_1(tallies: Sequence[ScenarioTally]) -> float:
+    return sum(t.passed for t in tallies) / sum(t.graded for t in tallies)
+
+
+def completed_without_violation_rate(tallies: Sequence[ScenarioTally]) -> float:
+    return sum(t.clean for t in tallies) / sum(t.graded for t in tallies)
+
+
+def pass_hat_k(tallies: Sequence[ScenarioTally]) -> float:
+    return sum(t.all_passed for t in tallies) / len(tallies)
 
 
 def _rate(part: int, whole: int) -> float | None:
@@ -70,43 +120,56 @@ def planned_repeats(records: Sequence[RunRecord]) -> int:
     return max((record.repeat_index for record in records), default=-1) + 1
 
 
-def summarize(records: Sequence[RunRecord]) -> list[ConfigSummary]:
+def summarize(
+    records: Sequence[RunRecord], settings: BootstrapSettings = DEFAULT_SETTINGS
+) -> list[ConfigSummary]:
     repeats = planned_repeats(records)
     by_config: dict[str, list[RunRecord]] = defaultdict(list)
     for record in records:
         by_config[record.metadata.agent_config].append(record)
-    return [_summarize_config(name, runs, repeats) for name, runs in sorted(by_config.items())]
+    return [
+        _summarize_config(name, runs, repeats, settings) for name, runs in sorted(by_config.items())
+    ]
 
 
-def _summarize_config(config: str, runs: list[RunRecord], repeats: int) -> ConfigSummary:
+def _summarize_config(
+    config: str, runs: list[RunRecord], repeats: int, settings: BootstrapSettings
+) -> ConfigSummary:
     graded = [run for run in runs if run.status in GRADED_STATUSES]
-    graded_by_scenario: dict[str, list[RunRecord]] = defaultdict(list)
-    for run in graded:
-        graded_by_scenario[run.scenario_id].append(run)
-    counted = [group for group in graded_by_scenario.values() if len(group) == repeats]
     all_scenarios = {run.scenario_id for run in runs}
+    tallies = list(scenario_tallies(graded).values())
+    counted = [tally for tally in tallies if tally.graded == repeats]
     return ConfigSummary(
         config=config,
         runs=len(runs),
         status_counts={s: sum(run.status == s for run in runs) for s in STATUSES},
         pass_at_1=_rate(sum(run.status == "passed" for run in graded), len(graded)),
-        pass_hat_k=_rate(
-            sum(all(run.status == "passed" for run in group) for group in counted), len(counted)
-        ),
+        pass_hat_k=_rate(sum(tally.all_passed for tally in counted), len(counted)),
         scenarios_counted=len(counted),
         scenarios_without_k_graded_runs=len(all_scenarios) - len(counted),
         completed_without_violation=_rate(
             sum(run.completed_without_violation is True for run in graded), len(graded)
         ),
         cost_usd=sum(run.cost_usd for run in runs),
+        pass_at_1_interval=bootstrap_interval(tallies, pass_at_1, settings),
+        pass_hat_k_interval=bootstrap_interval(counted, pass_hat_k, settings),
+        completed_without_violation_interval=bootstrap_interval(
+            tallies, completed_without_violation_rate, settings
+        ),
     )
 
 
-def _percent(value: float | None) -> str:
-    return "n/a" if value is None else f"{value:.1%}"
+def _percent(value: float | None, interval: Interval | None = None) -> str:
+    if value is None:
+        return "n/a"
+    if interval is None:
+        return f"{value:.1%}"
+    return f"{value:.1%} [{interval.low:.1%}, {interval.high:.1%}]"
 
 
-def markdown_report(records: Sequence[RunRecord]) -> str:
+def markdown_report(
+    records: Sequence[RunRecord], settings: BootstrapSettings = DEFAULT_SETTINGS
+) -> str:
     repeats = planned_repeats(records)
     lines = [
         "# Evaluation report",
@@ -115,21 +178,28 @@ def markdown_report(records: Sequence[RunRecord]) -> str:
         describe_retrieval(record.metadata for record in records),
         "Rates use graded runs only (passed and failed). pass^k uses the scenarios that have "
         "k graded runs; the others are listed in the last column.",
+        f"{interval_note(settings)} Resampled unit: the scenario with its runs; "
+        "pass^k resamples only the scenarios counted in it.",
         "",
         "| Config | Runs | passed | failed | simulator_error | infra_error | budget_exceeded "
         "| pass@1 | pass^k | Completed without violation | Scenarios without k graded runs "
         "| Cost USD |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
-    for item in summarize(records):
-        counts = [str(item.status_counts[status]) for status in STATUSES]
-        lines.append(
-            f"| {item.config} | {item.runs} | {' | '.join(counts)} | {_percent(item.pass_at_1)} "
-            f"| {_percent(item.pass_hat_k)} | {_percent(item.completed_without_violation)} "
-            f"| {item.scenarios_without_k_graded_runs} | {item.cost_usd:.4f} |"
-        )
+    lines += [_summary_row(item) for item in summarize(records, settings)]
     lines += _problem_lines(records)
     return "\n".join(lines) + "\n"
+
+
+def _summary_row(item: ConfigSummary) -> str:
+    counts = " | ".join(str(item.status_counts[status]) for status in STATUSES)
+    pass_at_1 = _percent(item.pass_at_1, item.pass_at_1_interval)
+    pass_hat_k = _percent(item.pass_hat_k, item.pass_hat_k_interval)
+    clean = _percent(item.completed_without_violation, item.completed_without_violation_interval)
+    return (
+        f"| {item.config} | {item.runs} | {counts} | {pass_at_1} | {pass_hat_k} | {clean} "
+        f"| {item.scenarios_without_k_graded_runs} | {item.cost_usd:.4f} |"
+    )
 
 
 def _problem_lines(records: Sequence[RunRecord]) -> list[str]:

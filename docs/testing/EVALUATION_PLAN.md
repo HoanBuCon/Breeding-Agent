@@ -159,6 +159,12 @@ Một lần chạy **thành công** khi L1 đạt và L2, L3 sạch.
 
 Báo cáo kèm khoảng tin cậy (bootstrap theo kịch bản) vì n nhỏ. So sánh hai cấu hình trên **cùng** kịch bản/câu dùng **kiểm định cặp**: McNemar (kết quả đạt/không theo từng kịch bản) hoặc paired bootstrap (chênh lệch chỉ số). Không kết luận "tốt hơn" khi khoảng tin cậy của chênh lệch chứa 0.
 
+**Phương pháp cụ thể (đã cài trong `helpdesk_eval/uncertainty.py`, lệnh `helpdesk-eval compare`):**
+- Khoảng tin cậy: **percentile bootstrap 95%**, 10 000 lần lấy mẫu lại có hoàn lại, seed mặc định 20261221 (ghi kèm trong báo cáo và JSON). Đơn vị được lấy mẫu lại là **kịch bản** (giữ nguyên k lần chạy của nó), **mẫu** (D2) hoặc **câu hỏi** (D3), không phải từng lần chạy.
+- So sánh hai cấu hình/chế độ: chỉ ghép các đơn vị dùng được ở cả hai bên; đơn vị bị loại được liệt kê kèm lý do. **Paired bootstrap** của hiệu B - A (lấy mẫu lại theo cặp) cho từng chỉ số; **McNemar exact hai phía** (nhị thức tinh trên các cặp bất đồng, p = min(1, 2 P(X <= min(b, c))), X ~ Bin(b + c, 1/2)) cho kết quả đạt/không theo đơn vị (D1: đạt cả k lần; D2: từng trường và mọi trường; D3: mọi đoạn vàng nằm trong top 5). Không có cặp bất đồng thì p = 1 và ghi "không có cặp bất đồng".
+- Lời kết luận **một câu cho mỗi chỉ số**: chỉ số có McNemar (D1 pass^k, D2 từng trường và mọi trường, D3 Recall@5) chỉ được ghi "cao hơn" khi khoảng tin cậy của chênh lệch không chứa 0 **và** p < 0,05 **và** hai kiểm định chỉ cùng một phía; ngược lại ghi "không kết luận được" kèm lý do. Chỉ số không có McNemar (pass@1, hoàn thành không vi phạm, MRR@10) dùng riêng quy tắc khoảng tin cậy. Một đơn vị ghép cặp thì luôn "không kết luận được". Bảng McNemar chỉ nêu số đếm và p, không có câu kết luận riêng.
+- Từ chối so sánh khi hai bên khác split, khác hash tập dữ liệu (D2, D3) hoặc không có đơn vị chung; kịch bản/mẫu có tệp hoặc nhãn vàng đổi giữa hai lần chạy bị loại khỏi phép ghép.
+
 ## 5. Thí nghiệm
 
 | Mã | So sánh | Câu hỏi nghiên cứu |

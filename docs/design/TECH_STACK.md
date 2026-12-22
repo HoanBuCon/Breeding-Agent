@@ -1,6 +1,6 @@
 # TECH_STACK — Công nghệ sử dụng
 
-> Phiên bản 1.1 · 2026-12-19 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` và `frontend/package-lock.json`. Lý do chọn và phương án đã loại nằm trong ADR.
+> Phiên bản 1.1 · 2026-12-19 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` và `frontend/package-lock.json`. `backend/requirements.txt` (và `requirements-rag.txt` có nhóm `rag`) là bản xuất từ `uv.lock`, đã khóa phiên bản và có hash, chỉ gồm phụ thuộc chạy (không có công cụ dev), cho ai cài bằng pip (`pip install --require-hashes -r backend/requirements.txt`); sinh lại bằng `make requirements`, CI kiểm không lệch. Lý do chọn và phương án đã loại nằm trong ADR.
 >
 > Trạng thái: **Đang dùng** = đã cài và có code/test chạy qua · **Dự kiến** = đã chốt trong thiết kế, chưa cài · **Tùy chọn** = P2 hoặc chờ quyết định.
 
@@ -33,6 +33,7 @@
 | FastAPI | 0.168.1 | REST, SSE theo hội thoại, sinh OpenAPI cho kiểu TypeScript | Đang dùng | 002 |
 | Starlette | 1.10.0 | Nền của FastAPI: cookie, CORS, `StreamingResponse` | Đang dùng (kèm FastAPI) | 002 |
 | uvicorn | 0.57.0 | Chạy ứng dụng ASGI: `uvicorn helpdesk.api.app:app` | Đang dùng | 002 |
+| python-docx, pypdf | 1.2.0 (MIT) / 6.21.4 (BSD-3) | Đọc Word (.docx) và PDF dạng văn bản khi nạp tài liệu (FR-DOC-02); python-docx kéo thêm lxml | Đang dùng | — |
 | itsdangerous | 2.2.0 | Ký cookie phiên và cookie hội thoại | Đang dùng | — |
 | httpx | 0.29 (nhóm dev) | Máy khách của `TestClient` trong test API | Đang dùng (dev) | — |
 

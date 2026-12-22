@@ -29,6 +29,12 @@ export function useSearchParam(name: string): [string, (value: string) => void] 
   return [params.get(name) ?? "", set];
 }
 
+/** Several query-string values at once, each empty when absent. */
+export function useSearchParamValues<Name extends string>(names: readonly Name[]): Record<Name, string> {
+  const [params] = useSearchParams();
+  return Object.fromEntries(names.map((name) => [name, params.get(name) ?? ""])) as Record<Name, string>;
+}
+
 const PAGE_PARAM = "page";
 /** The server refuses a larger `offset` (HO-013). */
 export const MAX_PAGE_OFFSET = 1_000_000;

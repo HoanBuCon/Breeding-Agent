@@ -87,3 +87,24 @@ export const approvalDetail = {
 };
 
 export const conversationItem = { public_id: "c1", status: "active", started_at: WHEN, preview: "Quy định mật khẩu?" };
+
+export const auditEntry = (overrides: Record<string, unknown> = {}) => ({
+  id: 41,
+  ts: "2026-12-16T08:00:00Z",
+  actor_type: "employee",
+  actor_code: "NV0100",
+  actor_name: "Nhân viên IT",
+  channel: "portal",
+  action: "ticket.assign",
+  target_type: "ticket",
+  target_ref: "INC-000123",
+  outcome: "success",
+  rule_ids: [],
+  policy_mode: "enforce",
+  ticket_number: "INC-000123",
+  conversation_public_id: null,
+  details: { assignee_code: "NV0101" },
+  ...overrides,
+});
+
+export const auditPage = (items: readonly unknown[], total = items.length) => ({ items, total });
