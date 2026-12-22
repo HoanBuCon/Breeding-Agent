@@ -10,7 +10,7 @@ from helpdesk.agent.tools.intake import RECORD_INTAKE
 def test_the_prompt_loads_with_its_version() -> None:
     prompt = load_system_prompt()
 
-    assert prompt.version == "v2"
+    assert prompt.version == "v3"
     assert prompt.text.startswith("Bạn là trợ lý IT helpdesk")
 
 

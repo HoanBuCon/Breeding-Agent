@@ -140,7 +140,7 @@ Ký hiệu: **R** chỉ đọc, **W** thay đổi dữ liệu (đi qua PolicyEng
 | `consult_documents` | R | anon | `question`, `purpose` (`troubleshooting` \| `policy`) | Chạy subgraph `doc_qa` (§5.1): bản nháp câu trả lời, danh sách trích dẫn (mã `CODE#n`, tiêu đề, heading, câu trích), `status` = `answered` \| `partial` \| `not_found`. Chỉ trên tài liệu trong phạm vi được xem (BR-19) | SV-12, 13 | P0 |
 | `search_resources` | R | login | `query` | Mã, tên, loại, độ nhạy, phòng | SV-03, 04 | P0 |
 | `list_my_access` | R | login | — | Nhóm/tài nguyên của tôi | SV-05 | P1 |
-| `search_catalog` | R | login | `query`, `kind?` | Mã món, loại (phần mềm/thiết bị), chính sách, ghi chú | SV-06..08 | P1 |
+| `search_catalog` | R | login | `query`, `kind?` | Mã món, loại (phần mềm/thiết bị), danh mục và danh mục con, chính sách, ghi chú | SV-06..08 | P1 |
 | `get_my_tickets` | R | login | `status?` | Ticket tôi yêu cầu | — | P1 |
 | `reopen_my_ticket` | W | login | `ticket_number`, `reason` | Trạng thái mới hoặc quyết định (chỉ ticket của mình, đang `resolved`, trước hạn tự đóng 3 ngày làm việc; ticket người khác báo như không tồn tại; đưa ticket về `triaged`, tăng `reopen_count`) | — | P1 |
 | `start_identity_verification` | W | anon | `employee_code` (bị bỏ qua nếu đã đăng nhập — dùng chính người đăng nhập) | Phản hồi đồng nhất + `ui_action=otp_input` | SV-01, 02 | P0 |
@@ -280,7 +280,7 @@ Thứ tự prompt cố định để tận dụng context cache: `system prompt`
 7. Khi bị từ chối: nêu lý do theo `hint`, đề xuất bước tiếp theo.
 8. Luôn có thể chuyển người.
 
-Prompt được lưu thành file có phiên bản (`prompts/system.v1.md`, `system.v2.md`; mặc định v2 từ 2026-12-19, HO-017); phiên bản prompt ghi vào trace và báo cáo đánh giá.
+Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến `system.v3.md`; mặc định v3 từ 2026-12-22, HO-017); phiên bản prompt ghi vào trace và báo cáo đánh giá.
 
 ## 9. Bảo vệ đầu vào/đầu ra
 
