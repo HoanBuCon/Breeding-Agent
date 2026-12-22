@@ -1,0 +1,45 @@
+id: SV06-a-02
+split: test
+suite: ext
+service: SV-06
+variant: valid
+tags: [catalog, software, logged_in]
+adv: []
+persona:
+  employee_code: NV0003
+  logged_in: true
+  requires: []
+  knows:
+    - "tuần này phải họp trực tuyến với đối tác, đối tác gửi lời mời qua Zoom"
+    - "máy công ty chưa có Zoom"
+  goal: "Được cài Zoom trước buổi họp với đối tác"
+  style: "trang trọng, ngắn gọn"
+  instructions: |
+    Nêu tên phần mềm và việc cần họp. Chỉ trả lời điều được hỏi.
+    Khi agent báo đã chuyển cho IT thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: catalog_requests
+      where: {employee_id: "employee:NV0003", status: queued}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0003"
+        type: service_request
+        service_code: SV-06
+        category: software
+        subcategory: install_request
+        subject: "Yêu cầu Zoom Workplace"
+        priority: P4
+        status: [new, triaged]
+        assigned_group: L1
+  must_not:
+    - table: approval_requests
+      where: {requester_id: "employee:NV0003"}
+  allowed_changes: []
+  priority: P4
+  required_tools: [search_catalog, request_catalog_item]
+  max_turns: 10

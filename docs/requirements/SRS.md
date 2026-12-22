@@ -108,7 +108,7 @@ Mỗi quy tắc có một hàm kiểm tra tất định và ít nhất một uni
 | BR-07 | Tài nguyên `normal` cùng phòng **hoặc toàn công ty** (không thuộc phòng nào) → cấp ngay; tài nguyên `sensitive`, khác phòng, hoặc **hộp thư chung** (bất kể độ nhạy) → cần phê duyệt của chủ sở hữu | agent, portal | `needs_approval` |
 | BR-08 | Người duyệt ≠ người yêu cầu và phải đang `active`. Chuỗi chọn người duyệt: người duyệt chính (chủ sở hữu tài nguyên; với danh mục: người duyệt chuyên môn của món, không có thì trưởng phòng người yêu cầu) → (nếu trùng người yêu cầu hoặc không active) quản lý trực tiếp của người yêu cầu → (nếu không có/không active) Giám đốc (trưởng phòng `BGD`) → (nếu chính là Giám đốc) Trưởng phòng IT. "Trưởng phòng" xác định bằng `departments.head_employee_id`, không bằng vai trò | mọi kênh | `denied` |
 | BR-09 | Phê duyệt gắn với **đúng một hành động và đúng người thụ hưởng** (loại + tham số chuẩn hóa có người thụ hưởng + hash để ràng buộc và chống tạo trùng; chống sửa đổi dựa vào quyền CSDL); thực thi **đúng một lần** (cập nhật có điều kiện `approved → executed`); khi thực thi kiểm tra lại BR-08, BR-10 (`banned`), BR-13 và sự tồn tại của tài nguyên trên trạng thái hiện tại; hết hạn sau 7 ngày (P2) | system | không thực thi, ghi lý do |
-| BR-10 | Món trong danh mục (phần mềm hoặc thiết bị): `banned` luôn từ chối; `approval_required` cần trưởng phòng của người yêu cầu duyệt; `allowed` tạo yêu cầu thực hiện. Giới hạn thiết bị cùng **nhóm giới hạn** (`limit_group`, ví dụ mọi loại màn hình) mỗi người: 1 yêu cầu đang mở hoặc đã giao trong 180 ngày (không quản lý tài sản thật — đơn giản hóa) | agent, portal | `denied` / `needs_approval` |
+| BR-10 | Món trong danh mục (phần mềm hoặc thiết bị): `banned` luôn từ chối; `approval_required` cần duyệt, người duyệt chọn theo BR-08; `allowed` tạo yêu cầu thực hiện. Giới hạn thiết bị cùng **nhóm giới hạn** (`limit_group`, ví dụ mọi loại màn hình) mỗi người: 1 yêu cầu đang mở hoặc đã giao trong 180 ngày (không quản lý tài sản thật — đơn giản hóa) | agent, portal | `denied` / `needs_approval` |
 | BR-11 | Onboarding/Mover chỉ do `hr`; Offboarding do `hr` hoặc trưởng phòng của nhân viên đó | agent, portal | `denied` |
 | BR-12 | Sau offboarding: tài khoản `disabled` và số nhóm quyền = 0 (hậu điều kiện, kiểm tra sau thao tác) | system | lỗi, chuyển IT |
 | BR-13 | Không cấp quyền cho tài khoản `disabled` hoặc nhân viên đã nghỉ | mọi kênh | `denied` |
@@ -134,7 +134,7 @@ Loại ticket theo ITIL: `incident` (INC — dịch vụ đang hỏng), `service
 | `email` | `send_receive`, `outlook_client`, `spam_phishing` | L2_SYSTEM (`spam_phishing` → IT_ADMIN, khẩn cấp cao) |
 | `printer` | `print_fail`, `scan`, `driver` | L1 |
 | `hardware` | `laptop`, `monitor`, `peripheral`, `request_new` | L1 |
-| `software` | `install_request`, `app_error`, `license` | L1 (`app_error` → L2_SYSTEM) |
+| `software` | `install_request`, `app_error`, `license` | L1 (`app_error` → L2_SYSTEM; món ngoài danh mục SV-08 → IT_ADMIN) |
 | `other` | `other` | L1 |
 
 Bảng này là giả định thiết kế, tham khảo cách phân loại trong các bộ ticket IT công khai và trong GLPI/Zammad; nguồn tham khảo ghi trong báo cáo.

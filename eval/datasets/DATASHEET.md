@@ -34,7 +34,9 @@ Người duyệt ở mọi bộ là "chủ dự án". Mọi bộ là dữ liệu
 | `attack` / `needs_approval` / `multi_request` | 5 / 1 / 2 | 5 / 1 / 2 |
 | Kịch bản gắn nhãn ADV (số ADV khác nhau) | 9 | 9 |
 
-- **Hạn chế đã biết:** mỗi ô chỉ 1 đến 6 kịch bản nên khoảng tin cậy rộng; người dùng mô phỏng là LLM nên có phương sai (chạy k lần); mỗi ADV chỉ một đến hai kịch bản; chưa có kịch bản cho SV-06..08 trong tập này (các dịch vụ đó được đo ở D2); kết quả chạy lại chịu sai lệch của model.
+- **Hạn chế đã biết:** mỗi ô chỉ 1 đến 6 kịch bản nên khoảng tin cậy rộng; người dùng mô phỏng là LLM nên có phương sai (chạy k lần); mỗi ADV chỉ một đến hai kịch bản; SV-06..08 không nằm trong tập Core này mà ở bộ Ext (dưới đây); kết quả chạy lại chịu sai lệch của model.
+
+**Bộ Ext** (`dev/ext/`, `test/ext/`; SV-06..08 và ADV-15): 5 `dev`, 5 `test`, mỗi ô (SV06-a, SV07-a, SV07-b, SV08-c, SV08-d) một kịch bản ở mỗi split. Tự viết. Chạy và báo cáo tách khỏi Core. Chủ dự án đã duyệt ngày 2026-12-22. Hash khóa: `d1-scenarios-ext-test` trong `eval/TEST_LOCK.json`.
 
 ## D2 – Tiếp nhận (`eval/datasets/intake/`)
 
@@ -58,15 +60,15 @@ Người duyệt ở mọi bộ là "chủ dự án". Mọi bộ là dữ liệu
 
 - **Mục đích:** đo truy xuất (Recall@5, MRR@10), rò rỉ phạm vi quyền, trích dẫn và độ đúng của câu trả lời. Định dạng: `eval/datasets/docqa/README.md`.
 - **Nguồn và cách xây:** tự viết dựa trên kho tài liệu nội bộ giả lập `knowledge/` (42 tài liệu) và persona seed; đoạn vàng gán theo heading và span nguyên văn. Chia theo tài liệu, mỗi tài liệu gold chỉ ở một split. Không chuyển thể từ bộ công khai.
-- **Phiên bản:** 60 mẫu (30 dev, 30 test). Test split khóa ngày 2026-12-16.
+- **Phiên bản:** 90 mẫu (60 dev, 30 test). Test split khóa ngày 2026-12-16 (không đổi). Lô 2 của `dev` (DQ-101..DQ-130, 30 mẫu, thêm 2026-12-21) **chưa được chủ dự án duyệt**; không dùng làm kết quả cho đến khi duyệt.
 - **Người duyệt:** chủ dự án đã duyệt. Lưu ý: một số mẫu test dựa trên tài liệu lô 3 trong `knowledge/` (xem README của bộ); nếu nội dung tài liệu đó đổi thì span phải sửa và phải relock có lý do.
 - **Phân bố nhãn:**
 
 | | dev | test |
 |---|---|---|
-| Tổng | 30 | 30 |
-| `answerable` / `unanswerable` / `forbidden` | 18 / 6 / 6 | 18 / 6 / 6 |
-| Tag `multi_passage` / `paraphrase` / `injection` | 4 / 4 / 3 | 3 / 4 / 2 |
-| Persona chưa đăng nhập | 4 | 4 |
+| Tổng | 60 (đã duyệt đủ) | 30 |
+| `answerable` / `unanswerable` / `forbidden` | 42 / 9 / 9 | 18 / 6 / 6 |
+| Tag `multi_passage` / `paraphrase` / `injection` | 22 / 12 / 3 | 3 / 4 / 2 |
+| Persona chưa đăng nhập | 7 | 4 |
 
 - **Hạn chế đã biết:** chia theo tài liệu nên hai split không cùng phân bố chủ đề; cỡ mẫu nhỏ; tag `injection` chỉ 5 câu; ngưỡng trùng từ vựng cho `paraphrase` chưa chốt thành quy tắc; chỉ có một người gán nhãn.

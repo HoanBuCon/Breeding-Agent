@@ -12,13 +12,13 @@ from helpdesk_eval.fixture_checks import fixture_problems
 from helpdesk_eval.scenario import Scenario, load_scenario
 
 SCENARIO_ROOT = Path(__file__).resolve().parents[4] / "eval" / "scenarios"
-SCENARIO_FILES = sorted(SCENARIO_ROOT.glob("*/*.yaml"))
+SCENARIO_FILES = sorted([*SCENARIO_ROOT.glob("*/*.yaml"), *SCENARIO_ROOT.glob("*/ext/*.yaml")])
 KNOWLEDGE_ROOT = SCENARIO_ROOT.parents[1] / "knowledge"
 FIXTURES = load_fixtures()
 
 
 def _scenario_id(path: Path) -> str:
-    return f"{path.parent.name}/{path.name}"
+    return path.relative_to(SCENARIO_ROOT).as_posix()
 
 
 def _valid_scenario() -> dict[str, Any]:
@@ -63,7 +63,8 @@ def test_there_are_scenarios_to_check() -> None:
 def test_scenario_file_is_valid_and_backed_by_fixtures(path: Path) -> None:
     scenario = load_scenario(path)
     assert scenario.id == path.stem
-    assert scenario.split == path.parent.name
+    folders = path.parent.relative_to(SCENARIO_ROOT).parts
+    assert folders == ((scenario.split,) if scenario.suite == "core" else (scenario.split, "ext"))
     assert fixture_problems(scenario, FIXTURES) == []
 
 
