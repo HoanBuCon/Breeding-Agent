@@ -108,6 +108,8 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
   };
 
   const isNew = ticket.status === "new";
+  // A new ticket leaves only by triage (the form above) or by being cancelled.
+  const statusTitle = isNew ? "Hủy ticket" : "Đổi trạng thái";
   const locked = ticket.status === "pending_approval";
   const finished = ENDED_STATUSES.includes(ticket.status);
 
@@ -152,25 +154,29 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
           </form>
         )}
 
-        {!isNew && !finished && (
+        {!finished && (locked || status) && (
           <form aria-labelledby="status-heading" noValidate className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); submitStatus(); }}>
-            <h3 id="status-heading" tabIndex={-1} className="font-semibold outline-none">Đổi trạng thái</h3>
+            <h3 id="status-heading" tabIndex={-1} className="font-semibold outline-none">{statusTitle}</h3>
             {locked ? (
               <p className="text-muted-foreground">Ticket đang chờ phê duyệt; chỉ kết quả phê duyệt mới chuyển được.</p>
             ) : (
               <>
                 <InlineError error={changeStatus.error} />
-                <FormField label="Trạng thái mới">
-                  {(control) => (
-                    <Select {...control} className="w-60" value={status} onChange={(e) => setChosenStatus(e.target.value as TicketStatus)}>
-                      {ticket.next_statuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
-                    </Select>
-                  )}
-                </FormField>
-                <FormField label="Ghi chú đổi trạng thái" optional>
+                {isNew ? (
+                  <p className="text-muted-foreground">Dùng khi ticket bị trùng hoặc người yêu cầu không còn cần hỗ trợ.</p>
+                ) : (
+                  <FormField label="Trạng thái mới">
+                    {(control) => (
+                      <Select {...control} className="w-60" value={status} onChange={(e) => setChosenStatus(e.target.value as TicketStatus)}>
+                        {ticket.next_statuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
+                      </Select>
+                    )}
+                  </FormField>
+                )}
+                <FormField label={isNew ? "Lý do hủy" : "Ghi chú đổi trạng thái"} optional>
                   {(control) => <Input {...control} value={statusNote} maxLength={NOTE_MAX_CHARS} onChange={(e) => setStatusNote(e.target.value)} />}
                 </FormField>
-                <div><Button type="submit" variant="outline" loading={changeStatus.isPending}>Cập nhật trạng thái</Button></div>
+                <div><Button type="submit" variant="outline" loading={changeStatus.isPending}>{isNew ? "Hủy ticket" : "Cập nhật trạng thái"}</Button></div>
               </>
             )}
           </form>

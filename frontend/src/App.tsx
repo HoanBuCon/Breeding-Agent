@@ -1,18 +1,23 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Layout } from "@/components/Layout";
+import { PageLoading } from "@/components/States";
 import { BannerLayout } from "@/components/SystemBanner";
 import { ToastProvider } from "@/components/ui/toast";
 import { ApprovalPage } from "@/features/approvals/ApprovalPage";
 import { ApprovalsPage } from "@/features/approvals/ApprovalsPage";
-import { AuditLogPage } from "@/features/audit/AuditLogPage";
 import { ChangePasswordPage } from "@/features/auth/ChangePasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireIt, RequireItAdmin, RequireUser } from "@/features/auth/session";
 import { ChatPage } from "@/features/chat/ChatPage";
-import { DeskQueuePage, DeskTicketPage } from "@/features/desk/DeskPages";
-import { PhonePage } from "@/features/phone/PhonePage";
 import { MyTicketPage, MyTicketsPage } from "@/features/tickets/TicketsPages";
+
+// The IT portal and the phone simulator are loaded on first visit: most users never open them.
+const DeskQueuePage = lazy(() => import("@/features/desk/DeskPages").then((pages) => ({ default: pages.DeskQueuePage })));
+const DeskTicketPage = lazy(() => import("@/features/desk/DeskPages").then((pages) => ({ default: pages.DeskTicketPage })));
+const AuditLogPage = lazy(() => import("@/features/audit/AuditLogPage").then((page) => ({ default: page.AuditLogPage })));
+const PhonePage = lazy(() => import("@/features/phone/PhonePage").then((page) => ({ default: page.PhonePage })));
 
 export function App() {
   const { pathname } = useLocation();
@@ -20,7 +25,7 @@ export function App() {
     <ToastProvider>
       <ErrorBoundary key={pathname}>
         <Routes>
-          <Route path="/phone/:token" element={<PhonePage />} />
+          <Route path="/phone/:token" element={<Suspense fallback={<PageLoading />}><PhonePage /></Suspense>} />
           <Route element={<Layout />}>
             <Route element={<BannerLayout />}>
               <Route path="/login" element={<LoginPage />} />

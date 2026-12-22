@@ -1,0 +1,66 @@
+# Hướng dẫn sử dụng
+
+Ứng dụng là hệ thống helpdesk IT mô phỏng. Mọi nhân viên, tài khoản và dữ liệu đều là giả. Cài đặt: [INSTALL.md](INSTALL.md). Kịch bản trình diễn: [DEMO.md](DEMO.md).
+
+## 1. Vai trò
+
+| Vai trò | Làm được gì |
+|---|---|
+| Chưa đăng nhập | Trò chuyện: hỏi tài liệu công khai, đặt lại mật khẩu hoặc mở khóa bằng mã OTP |
+| Nhân viên (`employee`, `hr`, `executive`) | Trò chuyện, xem và mở lại ticket của mình, đổi mật khẩu, trang **Phê duyệt** (yêu cầu được giao cho mình) |
+| Người duyệt (ví dụ trưởng phòng `dept_head`) | Quyết định yêu cầu ở trang **Phê duyệt** |
+| Kỹ thuật viên (`it_agent`) | Thêm **Cổng IT** |
+| Quản trị IT (`it_admin`) | Thêm **Nhật ký kiểm toán**; đổi được người xử lý ticket của đồng nghiệp |
+
+Ai duyệt yêu cầu nào do quy tắc BR-08 quyết định, không chỉ do vai trò.
+
+## 2. Đăng nhập và tài khoản demo
+
+Khi `DEMO_MODE=true`, trang đăng nhập liệt kê các nhân vật mẫu kèm mô tả, nút **Dùng tài khoản này** (đăng nhập ngay) và liên kết **Điện thoại mô phỏng**. Xem tên đăng nhập và mật khẩu chung của dữ liệu mẫu:
+
+```
+make demo-accounts
+```
+
+Một số nhân vật hay dùng:
+
+| Mã | Tên đăng nhập | Vai trò | Dùng cho |
+|---|---|---|---|
+| NV0029 | chaulb | employee | Đặt lại mật khẩu bằng OTP |
+| NV0012 | hanhdt | employee | Báo sự cố |
+| NV0031 | phuocnh | employee | Xin quyền cần phê duyệt |
+| NV0010 | nganltk | dept_head | Duyệt yêu cầu của phòng Kế toán |
+| NV0005 | haint | it_agent | Cổng IT |
+| NV0004 | tuandv | it_admin | Cổng IT và nhật ký |
+
+## 3. Trò chuyện
+
+Vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **Hội thoại mới**, mô tả vấn đề bằng tiếng Việt. Nút **Gặp kỹ thuật viên** tạo ticket chuyển người, không cần trợ lý trả lời. Người chưa đăng nhập bị giới hạn số lượt, số hội thoại và số ticket theo giờ.
+
+## 4. Mã OTP và điện thoại mô phỏng
+
+Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Mở trang **Điện thoại mô phỏng** của đúng nhân vật (ở trang đăng nhập, nên mở ở tab khác), đọc mã rồi nhập vào ô đó và bấm **Xác minh**. Không gõ mã hay mật khẩu vào khung chat. Mật khẩu tạm cũng được gửi tới điện thoại này; đăng nhập bằng mật khẩu tạm thì phải đổi ngay (tối thiểu 12 ký tự).
+
+## 5. Ticket của tôi
+
+Xem trạng thái, hạn và lịch sử. Lý do từ chối phê duyệt hiện ở trang ticket. Ticket đã giải quyết được mở lại trong 3 ngày làm việc, sau đó tự đóng.
+
+## 6. Phê duyệt
+
+Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt yêu cầu** hoặc **Từ chối yêu cầu** (từ chối phải nêu lý do).
+
+## 7. Cổng IT
+
+- **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề.
+- **Ticket mới:** xác nhận hoặc sửa ưu tiên ở mục **Phân loại và xác nhận ưu tiên**. Ticket trùng hoặc không còn cần thì dùng **Hủy ticket** (lý do tùy chọn, có hộp xác nhận, không mở lại được).
+- **Xử lý:** **Nhận ticket**, hoặc giao cho người khác; **Bắt đầu xử lý**; đổi trạng thái. Đóng và hủy phải xác nhận.
+- **Ghi chú nội bộ:** người yêu cầu không thấy.
+- Ticket đang chờ phê duyệt chỉ đổi qua kết quả phê duyệt.
+
+## 8. Nhật ký kiểm toán
+
+Chỉ `it_admin`. Lọc theo thời gian, tác nhân, kênh, hành động, kết quả, mã quy tắc, ticket, hội thoại; **Tải CSV** xuất theo bộ lọc hiện tại, có giới hạn số dòng. Nhật ký chỉ ghi thêm.
+
+## 9. Giao diện
+
+Nút ở góc trên đổi Sáng, Tối hoặc Theo hệ thống. Trên màn hình hẹp, thanh điều hướng nằm ở cuối trang.

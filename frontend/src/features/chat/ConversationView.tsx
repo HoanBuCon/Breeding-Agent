@@ -183,7 +183,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
   };
 
   // The newest seq, not the count: older messages added above must neither follow nor flag new content.
-  const contentSize = newestSeq(shown) + notices.length + (handoff ? 1 : 0);
+  const contentSize = newestSeq(shown) + notices.length + (handoff?.ticket_number ? 1 : 0);
   const previousSize = useRef(contentSize);
   const { sending, detached, optimisticText } = turn;
   const hasFailure = turn.failure !== null;
@@ -283,15 +283,16 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
           {notices.map((notice) => (
             <NoticeCard key={notice.key} notice={notice} />
           ))}
-          {handoff && (
+          {/* The answer itself is stored by the server and shown with the history; this only adds the way to the ticket. */}
+          {handoff?.ticket_number && (
             <div role="status" className="rounded-md border border-border bg-card p-3">
-              <p className="whitespace-pre-wrap">{handoff.reply}</p>
-              {handoff.ticket_number && loggedIn && (
+              {loggedIn ? (
                 <Link to={`/tickets/${handoff.ticket_number}`} className="text-primary underline">
                   Xem ticket {handoff.ticket_number}
                 </Link>
+              ) : (
+                <p>Mã ticket: {handoff.ticket_number}</p>
               )}
-              {handoff.ticket_number && !loggedIn && <p>Mã ticket: {handoff.ticket_number}</p>}
             </div>
           )}
         </div>

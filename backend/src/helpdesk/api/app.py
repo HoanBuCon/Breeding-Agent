@@ -7,6 +7,7 @@ checkpointer). Tests pass an ``AppCore`` of their own and nothing is built.
 import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,6 +23,7 @@ from helpdesk.api.openapi import install_stream_schema
 from helpdesk.api.routers import approvals, audit, auth, conversations, desk, events, phone, tickets
 from helpdesk.api.schemas import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
+from helpdesk.api.web import FRONTEND_DIST, serve_frontend
 from helpdesk.policy.engine import PolicyEngine
 
 logger = logging.getLogger(__name__)
@@ -62,7 +64,7 @@ def _production_core_lifespan(api: ApiSettings):
     return lifespan
 
 
-def create_app(core: AppCore | None = None) -> FastAPI:
+def create_app(core: AppCore | None = None, *, web_dist: Path = FRONTEND_DIST) -> FastAPI:
     api = core.api if core is not None else ApiSettings()
     app = FastAPI(
         title="IT Helpdesk API",
@@ -96,6 +98,7 @@ def create_app(core: AppCore | None = None) -> FastAPI:
 
     app.include_router(root)
     install_stream_schema(app)
+    serve_frontend(app, web_dist)
     return app
 
 

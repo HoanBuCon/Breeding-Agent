@@ -298,10 +298,10 @@ describe("ticket detail pages", () => {
 
 describe("desk actions", () => {
   it("gives every field a visible label", async () => {
-    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new" }) });
+    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new", next_statuses: ["cancelled"] }) });
     renderApp("/desk/INC-000123");
     await screen.findByRole("heading", { level: 1 });
-    for (const label of ["Ưu tiên", "Ghi chú phân loại (tùy chọn)", "Nội dung ghi chú"]) {
+    for (const label of ["Ưu tiên", "Ghi chú phân loại (tùy chọn)", "Lý do hủy (tùy chọn)", "Nội dung ghi chú"]) {
       const field = screen.getByLabelText(label);
       const visible = document.querySelector(`label[for="${field.id}"]`);
       expect(visible, label).not.toBeNull();
@@ -311,6 +311,7 @@ describe("desk actions", () => {
       "Mô tả",
       "Người xử lý",
       "Phân loại và xác nhận ưu tiên",
+      "Hủy ticket",
       "Ghi chú nội bộ",
     ]);
   });

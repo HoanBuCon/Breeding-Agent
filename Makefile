@@ -8,7 +8,10 @@
 PY := uv run --no-project --python 3.12 python
 BACKEND := uv run --directory backend
 
-.PHONY: help quickstart setup env env-check db-up db-stop db-reset db-docs models demo-accounts api web \
+# Cổng của API: make demo PORT=8010
+PORT ?= 8000
+
+.PHONY: help quickstart setup env env-check db-up db-stop db-reset db-docs models demo-accounts api web build demo \
 	check check-backend check-web test test-web format openapi requirements
 
 help: ## Hiện danh sách lệnh này
@@ -52,11 +55,17 @@ demo-accounts: ## In tài khoản demo và mật khẩu chung (cần DEMO_MODE=t
 	$(BACKEND) helpdesk-admin demo-accounts
 
 ##@ Chạy ứng dụng (mỗi lệnh một cửa sổ, Ctrl+C để dừng)
-api: ## API tại http://127.0.0.1:8000
-	$(BACKEND) uvicorn helpdesk.api.app:app --host 127.0.0.1 --port 8000
+api: ## API tại http://127.0.0.1:8000 (PORT=... để đổi cổng)
+	$(BACKEND) uvicorn helpdesk.api.app:app --host 127.0.0.1 --port $(PORT)
 
 web: ## Giao diện tại http://localhost:5173 (proxy /api sang 127.0.0.1:8000)
 	npm run dev --prefix frontend
+
+build: ## Build giao diện vào frontend/dist (API sẽ phục vụ bản này tại /)
+	npm run build --prefix frontend
+
+demo: build ## Build rồi chạy một tiến trình, giao diện và API tại http://127.0.0.1:8000
+	$(BACKEND) uvicorn helpdesk.api.app:app --host 127.0.0.1 --port $(PORT)
 
 ##@ Kiểm tra (không gọi LLM)
 check: check-backend check-web ## Toàn bộ các bước của CI (cần PostgreSQL đang chạy)

@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deskSummary, deskTicket } from "./fixtures";
-import { apiError, mockBackend, renderApp, staff, type Handler } from "./harness";
+import { apiError, employee, mockBackend, renderApp, staff, type Handler } from "./harness";
 
 beforeEach(() => window.localStorage.clear());
 
@@ -346,5 +346,44 @@ describe("giving a ticket to someone", () => {
     const primary = buttons.filter((button) => button.classList.contains("bg-primary"));
     expect(primary).toHaveLength(1);
     expect(primary[0]?.closest("header")).not.toBeNull();
+  });
+});
+
+describe("cancelling a new ticket", () => {
+  const fresh = (overrides: Record<string, unknown> = {}) =>
+    deskTicket({ status: "new", priority_confirmed: false, next_statuses: ["cancelled"], ...overrides });
+
+  it("asks first, then sends the cancellation with the reason", async () => {
+    const backend = deskBackend(fresh());
+    const user = userEvent.setup();
+    renderApp("/desk/INC-000123");
+    const form = await screen.findByRole("form", { name: "Hủy ticket" });
+    expect(within(form).queryByRole("combobox")).toBeNull();
+    await user.click(within(form).getByLabelText(/Lý do hủy/));
+    await user.paste("Trùng ticket INC-000100");
+    await user.click(within(form).getByRole("button", { name: "Hủy ticket" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Hủy ticket INC-000123?" });
+    expect(posts(backend)).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Hủy ticket" }));
+    await waitFor(() => expect(posts(backend)).toHaveLength(1));
+    expect(posts(backend)[0]?.body).toEqual({ status: "cancelled", note: "Trùng ticket INC-000100" });
+  });
+
+  it.each([
+    ["the server offers no move", fresh({ next_statuses: [] })],
+    ["the ticket has ended", deskTicket({ status: "cancelled", next_statuses: [] })],
+  ])("is not offered when %s", async (_case, ticket) => {
+    deskBackend(ticket);
+    renderApp("/desk/INC-000123");
+    await screen.findByRole("heading", { name: "Thao tác" });
+    expect(screen.queryByRole("button", { name: "Hủy ticket" })).toBeNull();
+  });
+
+  it("is not reachable by an employee outside IT", async () => {
+    deskBackend(fresh(), {}, employee);
+    renderApp("/desk/INC-000123");
+    await screen.findByText("Khu vực này chỉ dành cho nhân viên IT.");
+    expect(screen.queryByRole("button", { name: "Hủy ticket" })).toBeNull();
   });
 });
