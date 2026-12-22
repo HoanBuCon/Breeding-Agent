@@ -41,12 +41,12 @@
 
 | Công nghệ | Phiên bản | Dùng để | Trạng thái | ADR |
 |---|---|---|---|---|
-| LangGraph | 1.3.3 | Graph hội thoại, interrupt cho OTP, retry, `Send` | Đang dùng (spike), graph thật ở T2 | 016, 017 |
+| LangGraph | 1.3.3 | Graph hội thoại, interrupt cho OTP, retry, `Send` | Đang dùng | 016, 017 |
 | langgraph-checkpoint-postgres | 3.3.0 | Lưu trạng thái hội thoại vào schema `lg` | Đang dùng | 015, 016 |
 | langchain-core | 1.9.4 | Chỉ kiểu message; có mặt vì LangGraph bắt buộc | Đang dùng | 016 |
 | openai (SDK) | 3.68.0 | Gọi API tương thích OpenAI | Đang dùng | 004 |
 | DeepSeek | `deepseek-flash`, đổi qua `LLM_MODEL` | LLM cho agent và user simulator | Đang dùng (đã gọi thật 2026-12-13) | 004 |
-| Model judge khác họ | chưa chọn | Chấm câu trả lời trong đánh giá | Dự kiến (T4) | 009, 014 |
+| Model judge khác họ | chưa chọn | Chấm câu trả lời trong đánh giá | Dự kiến: đã có khung chấm (HO-025), chưa chọn model | 009, 014 |
 
 **Cấm thêm**: `langchain`, `langchain-openai`, `langchain-community`, `langchain-deepseek` (import-linter chặn trong CI). Không dùng LangSmith.
 

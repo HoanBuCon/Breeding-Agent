@@ -30,7 +30,7 @@
 | 20 | Subgraph `doc_qa` (Agentic RAG) | State graph | §7.2 |
 | 21 | Xác minh OTP bằng interrupt/resume | Sequence | §7.3 |
 | 22 | Kết quả phê duyệt về hội thoại (outbox) | Sequence | §7.4 |
-| 23 | Sơ đồ graph sinh tự động từ code | Mermaid xuất từ LangGraph | `graph.generated.md` (P1, khi có code) |
+| 23 | Sơ đồ graph sinh tự động từ code | Mermaid xuất từ LangGraph | `graph.generated.md` (P1, **chưa làm**) |
 
 ## 1. Use case tổng quát
 
@@ -98,6 +98,8 @@ flowchart TD
   R --> X
   X --> E3(["Chờ tin nhắn tiếp theo"])
 ```
+
+Chưa làm: nhánh "`create_ticket` INC ở `resolved` để lưu vết" (FR-TKT-06). Tool `create_ticket` chỉ tạo ticket `new`; ticket `resolved` để lưu vết hiện chỉ có ở đặt lại/mở khóa tài khoản và cấp quyền ngay.
 
 ### 2.2. Cấp quyền tài nguyên, có hoặc không cần duyệt (SV-03/04)
 
@@ -178,6 +180,8 @@ flowchart LR
   n4 -- "Chưa ổn" --> s0
 ```
 
+Chưa làm: bước g6 (ticket INC `resolved` khi người dùng tự khắc phục, FR-TKT-06). n3 diễn ra ngoài hệ thống: KTV tự chuyển trạng thái, chưa có chỗ cho người dùng trả lời trên ticket.
+
 ### 2.4. Yêu cầu theo danh mục: phần mềm hoặc thiết bị (SV-06..08)
 
 ```mermaid
@@ -219,7 +223,7 @@ flowchart LR
 
 ### 2.5. Hỏi tài liệu nội bộ, truy xuất agentic (UC-10)
 
-Agent chính gọi `consult_documents` → subgraph `doc_qa` (cấu trúc graph: §7.2). Activity ở mức nghiệp vụ:
+Agent chính gọi `consult_documents` → subgraph `doc_qa` (cấu trúc graph: §7.2). Activity ở mức nghiệp vụ, chế độ `agentic`; mặc định `DOC_QA_MODE=single` bỏ tách ý, chấm, viết lại và lấy trọn mục:
 
 ```mermaid
 flowchart TD
@@ -285,7 +289,7 @@ stateDiagram-v2
   in_progress --> pending_user : chờ người dùng, SLA tạm dừng
   in_progress --> cancelled : IT hủy, hoặc ticket trùng
   pending_user --> cancelled : IT hủy, hoặc ticket trùng
-  pending_user --> in_progress : người dùng phản hồi, SLA chạy lại
+  pending_user --> in_progress : KTV chuyển lại khi người dùng đã phản hồi, SLA chạy lại
   pending_user --> resolved : quá 5 ngày làm việc (lịch SLA) không phản hồi, tác vụ system
   pending_approval --> resolved : duyệt, hệ thống tự thực thi
   pending_approval --> triaged : duyệt, cần IT thực hiện
@@ -299,7 +303,7 @@ stateDiagram-v2
   cancelled --> [*]
 ```
 
-Chuyển cấp (L1 → L2 / IT_ADMIN, hoặc người dùng đòi gặp người) **không phải trạng thái**: đặt cờ `escalated = true`, đổi `assigned_group`, ghi `ticket_events`; trạng thái giữ nguyên. `sla_breached` là cờ, không phải trạng thái. Trạng thái ticket gắn với yêu cầu danh mục/phê duyệt được đồng bộ theo quy tắc ở ERD.
+Chuyển cấp (L1 → L2 / IT_ADMIN, hoặc người dùng đòi gặp người) **không phải trạng thái**: đặt cờ `escalated = true`, đổi `assigned_group`, ghi `ticket_events`; trạng thái giữ nguyên. Agent chuyển người (`escalate_to_human`) chỉ đặt cờ và ghi sự kiện; đổi `assigned_group` do IT làm trên cổng IT. `sla_breached` là cờ, không phải trạng thái. Trạng thái ticket gắn với yêu cầu danh mục/phê duyệt được đồng bộ theo quy tắc ở ERD.
 
 ### 3.2. Phê duyệt (`approval_requests.status`)
 
@@ -308,7 +312,7 @@ stateDiagram-v2
   [*] --> pending : tạo, gắn action_hash
   pending --> approved : người duyệt đồng ý (BR-08)
   pending --> rejected : người duyệt từ chối
-  pending --> expired : quá 7 ngày (P2)
+  pending --> expired : quá 7 ngày, đóng khi người dùng xin lại (quét định kỳ: P2, chưa làm)
   approved --> executed : UPDATE có điều kiện, đúng 1 lần, kiểm lại BR-08/10/13
   approved --> execution_failed : kiểm lại thất bại
   executed --> [*]
@@ -344,7 +348,7 @@ stateDiagram-v2
   [*] --> not_provisioned : hồ sơ pre_hire
   not_provisioned --> active : onboarding (P2)
   active --> locked : 5 lần đăng nhập sai, lý do failed_logins
-  active --> locked : quản trị đặt security_hold
+  active --> locked : security_hold (mới có trong dữ liệu mẫu, chưa có thao tác đặt)
   locked --> active : agent mở khóa/đặt lại sau OTP, chỉ khi failed_logins
   locked --> active : tự mở khi qua locked_until (15 phút, chỉ failed_logins)
   locked --> active : it_admin mở khóa trên cổng IT
@@ -426,47 +430,48 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   subgraph API["api/"]
-    r1["routers: auth, chat, events SSE, identity, tickets, approvals, directory, audit, admin"]
-    sec["lọc bí mật + khóa advisory hội thoại (trước graph)"]
+    r1["routers: auth, conversations, events SSE, tickets, approvals, desk, audit, phone"]
   end
   subgraph AGT["agent/"]
-    loop["graph/ LangGraph: builder, nodes, routing, doc_qa"]
+    rt["runtime.py: khóa hội thoại, lọc bí mật, invoke/resume"]
+    loop["LangGraph: graph.py, nodes/, doc_qa/"]
     gw["gateway.py ToolGateway"]
     tools["tools/ registry + handler"]
-    llm["llm/ provider: openai_compat, fake"]
-    grd["guards.py spotlight, lọc bí mật"]
-    cit["citations.py BR-20"]
+    llm["llm/ provider: openai_compat, fake, metering"]
+    grd["spotlight.py"]
+    cit["nodes/citations.py BR-20"]
   end
   subgraph POL["policy/"]
     eng["engine.py PolicyEngine, modes"]
     rules["rules/ BR-xx"]
   end
   subgraph SVC["services/"]
-    s1["identity, accounts, access, approvals, catalog, tickets, jml, notify, audit"]
-    s2["trace, events (outbox), quota (hạn mức, ngân sách LLM)"]
+    s1["identity, auth, accounts, access, approvals, catalog, tickets, audit"]
+    s2["trace, events (outbox), conversations (hạn mức ẩn danh), secret_filter"]
     subgraph KN["knowledge/"]
       ing["ingest.py"]
       acl["acl.py allowed_document_ids"]
-      ret["retrieval/ bm25, dense, fusion, rerank"]
+      ret["search.py, bm25.py, fusion.py, onnx_models.py"]
     end
   end
   subgraph CORE["core/ + models/"]
-    db["db session, models, repositories"]
+    db["db session, models"]
     ck["Clock, Rng, Settings"]
   end
   EXT1["DeepSeek API"]
   CKP["Checkpointer PostgreSQL (langgraph-checkpoint-postgres)"]
   EXT2["Model local: multilingual-e5, cross-encoder"]
-  EXT3["Jina API (tùy chọn)"]
   EVAL["eval/ helpdesk_eval"]
 
-  r1 --> sec --> loop
+  r1 --> rt --> loop
   r1 --> s2
   r1 --> s1
+  rt --> s2
   loop --> llm --> EXT1
   loop --> CKP --> db
   loop --> gw --> tools --> s1
-  tools --> ret
+  tools --> loop
+  loop --> ret
   loop --> grd
   loop --> cit
   gw --> s2
@@ -475,13 +480,12 @@ flowchart TB
   s1 --> eng --> rules
   ret --> acl
   ret --> EXT2
-  ret -.-> EXT3
   s1 --> db
   ing --> db
   acl --> db
   rules --> db
   s1 --> ck
-  EVAL --> loop
+  EVAL --> rt
   EVAL --> s1
 ```
 
@@ -494,7 +498,7 @@ flowchart LR
   subgraph PC["Laptop Windows 11 (không GPU)"]
     BR["Trình duyệt: cổng nhân viên, cổng IT, điện thoại mô phỏng"]
     subgraph PY["Tiến trình Python 3.12 (uvicorn)"]
-      APP["FastAPI + SPA đã build (web/dist)"]
+      APP["FastAPI + SPA đã build (frontend/dist)"]
       MOD["Model e5 + reranker nạp trong RAM (nhóm rag, tùy chọn)"]
     end
     subgraph DK["Docker Desktop (WSL2)"]
@@ -506,13 +510,13 @@ flowchart LR
     ENV[".env: khóa API, model, chế độ"]
   end
   DS["DeepSeek API (Internet)"]
-  JN["Jina Reranker API (tùy chọn, tắt mặc định)"]
+  JN["Jina Reranker API (P2, chưa làm)"]
 
   BR -- "HTTP / SSE localhost" --> APP
   APP --> DBF
   APP --> MOD
   MOD --> HF
-  KD -- "helpdesk-kb ingest" --> DBF
+  KD -- "helpdesk-admin ingest-docs" --> DBF
   APP -- "HTTPS" --> DS
   APP -. "HTTPS" .-> JN
   EV --> DS
@@ -522,20 +526,21 @@ flowchart LR
 
 ## 7. Graph LangGraph
 
-Sơ đồ thiết kế dưới đây viết tay theo AGENT_AND_POLICY §5.1 và §6. Khi có code, sơ đồ xuất tự động từ graph đã biên dịch (`agent/graph/export.py` → `graph.generated.md`) là bản chuẩn; lệch với bản viết tay thì sửa bản viết tay.
+Sơ đồ thiết kế dưới đây viết tay theo AGENT_AND_POLICY §5.1 và §6. Việc xuất sơ đồ tự động từ graph đã biên dịch (`graph.generated.md`) **chưa làm**; hiện bản chuẩn là code (`agent/graph.py`, `agent/doc_qa/subgraph.py`).
 
 ### 7.1. Graph chính `helpdesk_agent`
 
 ```mermaid
 flowchart TD
   API(["API: pg_advisory_lock hội thoại, lọc bí mật, ngân sách ẩn danh"]) --> START(["START"])
-  START --> prepare["prepare: dựng ActionContext từ server, kiểm lại lọc bí mật, chèn sự kiện outbox, đặt lại ngân sách lượt"]
+  START --> prepare["prepare: kiểm lại lọc bí mật, chèn sự kiện outbox, đặt lại ngân sách lượt"]
   prepare --> agent["agent: gọi LLM qua ChatProvider (retry policy)"]
-  agent -->|"có tool call, còn ngân sách"| gateway["gateway: required_identity, idempotency hai lớp, PolicyEngine trong service, consult_documents chạy doc_qa; trả ToolMessage cho MỌI tool call (skipped khi quá 4 call hoặc chờ xác minh)"]
+  agent -->|"có tool call, còn ngân sách"| gateway["gateway: required_identity, idempotency hai lớp, PolicyEngine trong service, consult_documents chạy doc_qa; trả ToolMessage cho MỌI tool call (skipped khi quá 4 call, hết ngân sách ghi/tra cứu hoặc chờ xác minh)"]
   agent -->|"không có tool call"| finalize["finalize: BR-20, lọc bí mật đầu ra, ghi messages"]
   agent -->|"vượt ngân sách lượt / token"| handoff["handoff: escalate_to_human"]
   handoff --> finalize
   gateway -->|"đã gửi OTP"| await_otp["await_otp: interrupt, chờ server resume"]
+  gateway -->|"hết ngân sách ghi / bước / token"| handoff
   gateway -->|"khác"| agent
   await_otp -->|"resume: verified / failed (kèm message)"| agent
   await_otp -->|"expired / cancelled (kèm message)"| agent

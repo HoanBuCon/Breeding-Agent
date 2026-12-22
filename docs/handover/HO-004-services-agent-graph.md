@@ -33,7 +33,7 @@ Ngày: 2026-12-14. Nhánh: `feat/m2-services-agent-graph`. Trạng thái: chạy
 ## Chưa làm, chưa kiểm chứng
 - Chưa chạy thật với LLM: luồng xin quyền và phê duyệt, danh bạ. Tool đã nối vào `agent/toolset.py`.
 - Review mới đọc: danh tính, gateway, graph, runtime, doc_qa, phê duyệt, xin quyền, danh bạ. Chưa đọc kỹ: `services/accounts.py`, `secret_filter.py`, `knowledge/`, `ticket_taxonomy.py`, `sla.py` và phần lớn test.
-- Giới hạn lượt của người ẩn danh (20 lượt/hội thoại, 5 hội thoại/nguồn/giờ) và giới hạn theo IP: chưa có, làm ở tầng API.
+- Giới hạn lượt của người ẩn danh (20 lượt/hội thoại, 5 hội thoại/nguồn/giờ) và giới hạn theo IP: chưa có, làm ở tầng API. (Ghi thêm: đã làm ở HO-007.)
 - Chưa có cơ chế thông báo người duyệt và trưởng phòng của người yêu cầu; người duyệt nghỉ việc sau khi yêu cầu đã tạo thì yêu cầu kẹt `pending` tới khi quá hạn.
 - BR-19 "ghi số đoạn bị lọc vào trace": vai trò CSDL của ứng dụng không thấy các đoạn đó nên không đếm được; cần sửa SRS.
 - `llm_calls` của `doc_qa` chưa gắn hội thoại (chi phí vẫn tính vào trần ngày).

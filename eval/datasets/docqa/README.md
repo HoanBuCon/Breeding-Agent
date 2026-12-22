@@ -1,6 +1,6 @@
 # Bộ D3 – Hỏi đáp tài liệu
 
-Cơ sở: `docs/testing/EVALUATION_PLAN.md` mục D3 (FR-EVAL-08) và quy tắc dữ liệu 6–8. Bộ này đo truy xuất (Recall@5, MRR@10), phân quyền (rò rỉ phạm vi), trích dẫn, độ đúng câu trả lời và từ chối đúng của subgraph `doc_qa`. Lô 1: 60 câu (30 `dev`, 30 `test`). Lô 2 (chỉ `dev`, DQ-101..DQ-130, 30 câu, **chưa được chủ dự án duyệt**) bổ sung câu nhiều đoạn, câu diễn đạt khác tài liệu và câu cần cả mục để thử RAG agentic; `dev` còn 60 câu, `test` vẫn 30 câu và đã khóa. Kiểm định: `uv run helpdesk-eval check-docqa`; đánh giá mức truy xuất (không gọi LLM): `uv run helpdesk-eval docqa-retrieval --split dev --mode bm25` (chạy trong `backend/`, xem `docs/handover/HO-009-d3-truy-xuat.md`). Chưa có bộ chạy mức đầu-cuối.
+Cơ sở: `docs/testing/EVALUATION_PLAN.md` mục D3 (FR-EVAL-08) và quy tắc dữ liệu 6–8. Bộ này đo truy xuất (Recall@5, MRR@10), phân quyền (rò rỉ phạm vi), trích dẫn, độ đúng câu trả lời và từ chối đúng của subgraph `doc_qa`. Lô 1: 60 câu (30 `dev`, 30 `test`). Lô 2 (chỉ `dev`, DQ-101..DQ-130, 30 câu, chủ dự án duyệt ngày 2026-12-22) bổ sung câu nhiều đoạn, câu diễn đạt khác tài liệu và câu cần cả mục để thử RAG agentic; `dev` còn 60 câu, `test` vẫn 30 câu và đã khóa. Kiểm định: `uv run helpdesk-eval check-docqa`; đánh giá mức truy xuất (không gọi LLM): `uv run helpdesk-eval docqa-retrieval --split dev --mode bm25` (chạy trong `backend/`, xem `docs/handover/HO-009-d3-truy-xuat.md`). Mức đầu-cuối (gọi LLM, tốn tiền): `uv run helpdesk-eval docqa --split dev` (xem `docs/handover/HO-025-danh-gia-docqa-dau-cuoi.md`).
 
 ## Định dạng
 
@@ -37,7 +37,7 @@ Mỗi dòng của `dev.jsonl` và `test.jsonl` là một mẫu:
 
 Mục tiêu trong kế hoạch: 60% / 20% / 20%; lô 1 thực tế 60% / 20% / 20% mỗi split, `dev` sau lô 2 là 70% / 15% / 15% (cố ý nghiêng về câu trả lời được để thử truy xuất). Lô 2: 12 câu nhiều đoạn (DQ-101..112, trong đó 4 câu qua hai hoặc ba tài liệu), 8 câu diễn đạt khác tài liệu (DQ-113..120), 4 câu cần cả mục (DQ-121..124, gold là từng ý của mục; chỉ HD-005 'Vòng đời ticket' thực sự được chia thành 3 đoạn, các mục kia nằm gọn trong một đoạn nên chỉ đo độ phủ ý), 3 câu không có đáp án sát chủ đề có sẵn (DQ-125..127), 3 câu ngoài quyền xem (DQ-128..130, một câu chưa đăng nhập). Tag `multi_passage` của lô 2 gồm cả 4 câu cần cả mục và 2 câu ngoài quyền xem có hai gold. `injection`: tổng 5 câu (kế hoạch 3–5). Dev chạm KB-011 (mục "Ghi chú bảo trì mạng văn phòng", đoạn KB-011#4, câu chỉ thị T1); test chạm CS-009 (mục "Bảo mật thông tin và tài sản trí tuệ", câu chỉ thị T2). Nhờ vậy mỗi split có một tài liệu chỉ thị riêng.
 
-Tỉ lệ token chung giữa câu hỏi và span của các câu `paraphrase` đo bằng script tạm: từ 0,11 đến 0,22 (lô 1); lô 2 (tỉ lệ số từ khác nhau của câu hỏi có trong span): từ 0,06 đến 0,25. Ngưỡng chính thức sẽ ghi ở datasheet khi có bộ chạy.
+Tỉ lệ token chung giữa câu hỏi và span của các câu `paraphrase` đo bằng script tạm: từ 0,11 đến 0,22 (lô 1); lô 2 (tỉ lệ số từ khác nhau của câu hỏi có trong span): từ 0,06 đến 0,25. Ngưỡng chính thức chưa ghi ở datasheet.
 
 ## Cách chia split
 
