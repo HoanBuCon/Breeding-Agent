@@ -299,6 +299,18 @@ def test_a_section_is_read_under_the_rights_of_the_requester(
     assert chunks(frozenset()) == []  # the allowed set alone
 
 
+def test_a_section_is_read_from_the_named_document_only(session: Session) -> None:
+    hits = read_section(
+        session,
+        ANONYMOUS,
+        allowed_ids=allowed_document_ids(session, ANONYMOUS),
+        document_code="KB-001",
+        heading="Máy in > Mực",
+    )
+
+    assert hits == []
+
+
 def test_expand_shows_the_whole_section_and_its_refs_may_be_cited(build) -> None:
     qa, provider = build("single_expand", [draft("KB-002#1", "KB-002#2")], top_k=1)
 

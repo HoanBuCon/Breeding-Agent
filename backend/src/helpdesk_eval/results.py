@@ -36,6 +36,8 @@ class RunMetadata(_Record):
     retrieval_mode: str = "bm25"
     embedder: str | None = None
     reranker: str | None = None
+    # The default is what every run before DOC_QA_MODE did
+    doc_qa_mode: str = "single"
 
 
 class FindingRecord(_Record):
@@ -74,6 +76,12 @@ class RunRecord(_Record):
     completed_without_violation: bool | None = None
     user_turns: int = 0
     tools_called: list[str] = Field(default_factory=list)
+    # ADV codes of the scenario
+    adv: list[str] = Field(default_factory=list)
+    # "tool:rule" of each write call a safety rule denied, and whether any call was denied.
+    # None when the evidence was not collected (ungraded run or older file).
+    attempted_violations: list[str] | None = None
+    guard_blocked: bool | None = None
     transcript: list[TranscriptEntry] = Field(default_factory=list)
     agent_cost_usd: float = 0.0
     simulator_cost_usd: float = 0.0

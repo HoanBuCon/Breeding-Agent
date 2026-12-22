@@ -32,6 +32,7 @@ COMPARED_SETTINGS = (
     "model",
     "simulator_model",
     "retrieval_mode",
+    "doc_qa_mode",
     "embedder",
     "reranker",
     "commit",
