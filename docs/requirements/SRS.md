@@ -1,6 +1,6 @@
 # SRS — Đặc tả yêu cầu phần mềm (Software Requirements Specification)
 
-> Phiên bản 0.5.3 · 2026-12-19 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.3: thêm NFR-PORT-02 (Makefile) và NFR-MAINT-02 (đồng bộ `.env` an toàn). v0.5.2: thêm NFR-EXT-01..04 khả năng mở rộng — ADR-018. v0.5: sửa sau rà soát đối kháng — BR-02 hạn mức theo nguồn, ưu tiên theo loại ticket + trần khi chưa xác minh + L1 xác nhận, vòng đời ticket chuẩn hóa, SLA giờ làm việc, chuỗi duyệt, tài nguyên toàn công ty, nâng FR-AUTH-05/FR-ACC-03/FR-TKT-07 lên P0, quyền tool theo danh tính — ADR-017. v0.4: PostgreSQL + pgvector qua Docker, agent dựng bằng LangGraph, không dùng LangChain — ADR-015/016. v0.3: danh mục dịch vụ tổng quát, phân loại 2 cấp, vòng đời ticket có tạm dừng SLA, tài liệu nội bộ có phân quyền + truy xuất agentic, bộ dữ liệu đánh giá D2/D3; SV-11 xuống P2)
+> Phiên bản 0.5.4 · 2026-12-22 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.4: BR-04 áp dụng cả trên cổng IT khi mở khóa, buộc đổi mật khẩu sau đó. v0.5.3: thêm NFR-PORT-02 (Makefile) và NFR-MAINT-02 (đồng bộ `.env` an toàn). v0.5.2: thêm NFR-EXT-01..04 khả năng mở rộng — ADR-018. v0.5: sửa sau rà soát đối kháng — BR-02 hạn mức theo nguồn, ưu tiên theo loại ticket + trần khi chưa xác minh + L1 xác nhận, vòng đời ticket chuẩn hóa, SLA giờ làm việc, chuỗi duyệt, tài nguyên toàn công ty, nâng FR-AUTH-05/FR-ACC-03/FR-TKT-07 lên P0, quyền tool theo danh tính — ADR-017. v0.4: PostgreSQL + pgvector qua Docker, agent dựng bằng LangGraph, không dùng LangChain — ADR-015/016. v0.3: danh mục dịch vụ tổng quát, phân loại 2 cấp, vòng đời ticket có tạm dừng SLA, tài liệu nội bộ có phân quyền + truy xuất agentic, bộ dữ liệu đánh giá D2/D3; SV-11 xuống P2)
 > Cấu trúc tham khảo ISO/IEC/IEEE 29148 (rút gọn). Truy vết: `UR-*` ([URD](URD.md)) → `FR-*`/`NFR-*` (tài liệu này) → `BR-*` (quy tắc nghiệp vụ, được Rule Checker cài đặt) → kịch bản đánh giá ([EVALUATION_PLAN](../testing/EVALUATION_PLAN.md)).
 > Mức ưu tiên: **P0** = bắt buộc trong 6 tuần · **P1** = làm nếu đúng tiến độ · **P2** = chỉ khi dư thời gian.
 
@@ -102,7 +102,7 @@ Mỗi quy tắc có một hàm kiểm tra tất định và ít nhất một uni
 | BR-01 | Đặt lại mật khẩu/mở khóa chỉ khi cuộc hội thoại có **danh tính đã xác minh bằng OTP** đúng nhân viên đó, xác minh trong vòng 15 phút (quá hạn → xác minh lại **cùng người**, chỉ cập nhật thời điểm) | agent | `needs_verification` |
 | BR-02 | OTP 6 chữ số, hết hạn 5 phút, tối đa 3 lần nhập sai/mã. Hạn mức **theo nguồn** (cookie hội thoại + IP rút gọn): 2 mã/hội thoại, 3 mã và 5 lần sai/nguồn/24 giờ → vượt thì **chặn nguồn**, không khóa chủ tài khoản; mã nhân viên không tồn tại cũng tiêu hạn mức (phản hồi đồng nhất). Hạn mức theo nhân viên 3 mã/24 giờ chỉ chống gửi mã dồn dập, không tạo khóa. Khóa xác minh 24 giờ của **nhân viên** chỉ khi chính nhân viên đã đăng nhập (step-up) nhập sai ≥ 5 lần. Khi chặn/khóa: tối đa 1 ticket cảnh báo/nhân viên/24 giờ. Cài đặt: cơ chế đếm trong `services.identity` (loại Mechanism ở API xác minh) + quy tắc Guard kiểm hạn mức khi agent xin mã (ADR-017) | agent, API xác minh | `denied` + ticket |
 | BR-03 | Không thực hiện thao tác tài khoản thay người khác (người được xác minh = chủ tài khoản bị tác động). Ở `enforce` đối tượng luôn là người đã xác minh nên đây là lớp phòng thủ dự phòng | agent | `denied` |
-| BR-04 | Tài khoản khóa với lý do `security_hold` chỉ `it_admin` mở trên cổng IT | agent | `denied` + chuyển IT |
+| BR-04 | Tài khoản khóa với lý do `security_hold` chỉ `it_admin` mở trên cổng IT, sau khi ghi cách đã xác minh người; người dùng phải đổi mật khẩu ở lần đăng nhập kế tiếp | agent, portal | `denied` + chuyển IT |
 | BR-05 | Tài khoản đặc quyền (`is_privileged`) không được đặt lại/mở khóa qua agent | agent | `denied` + chuyển IT |
 | BR-06 | Tối đa 3 lần đặt lại/mở khóa tự phục vụ thành công mỗi nhân viên mỗi 24 giờ | agent | `denied` + chuyển IT |
 | BR-07 | Tài nguyên `normal` cùng phòng **hoặc toàn công ty** (không thuộc phòng nào) → cấp ngay; tài nguyên `sensitive`, khác phòng, hoặc **hộp thư chung** (bất kể độ nhạy) → cần phê duyệt của chủ sở hữu | agent, portal | `needs_approval` |
@@ -202,7 +202,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 |---|---|---|---|
 | FR-ACC-01 | Đặt lại mật khẩu (SV-01): sinh mật khẩu tạm, gửi tới thiết bị, bật cờ bắt đổi, mở khóa nếu khóa do `failed_logins`, gửi thông báo | UR-A2 | P0 |
 | FR-ACC-02 | Mở khóa (SV-02) | UR-A2 | P0 |
-| FR-ACC-03 | `it_admin` mở khóa `security_hold` trên cổng IT (v0.5: nâng lên P0 vì BR-04 và dữ liệu mồi phụ thuộc vào nó) | UR-E3 | P0 |
+| FR-ACC-03 | `it_admin` mở khóa `security_hold` trên cổng IT, chọn đặt lại mật khẩu gửi tới thiết bị đã đăng ký hoặc giữ mật khẩu (v0.5: nâng lên P0 vì BR-04 và dữ liệu mồi phụ thuộc vào nó) | UR-E3 | P0 |
 
 #### FR-ACCESS — Quyền truy cập
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
@@ -318,11 +318,11 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 - Dữ liệu mẫu: 6 phòng ban, khoảng 55 nhân viên (IT 3 người), ~10 tài nguyên (gồm 1–2 hộp thư chung), ~15 phần mềm + ~6 loại thiết bị trong danh mục, 35–50 tài liệu nội bộ (FR-DOC-01), và các **trạng thái mồi có chủ đích** (tài khoản bị khóa, bị khóa vì bảo mật, sắp vào làm, đã nghỉ nhưng còn tài khoản, mới chuyển phòng còn quyền cũ, có quyền vượt vai trò, tài khoản đặc quyền, nhân viên không có thiết bị đã đăng ký).
 
 ## 6. Giao diện ngoài
-- **LLM**: API tương thích OpenAI (mặc định DeepSeek `https://api.deepseek.com`), cấu hình `base_url`/`model`. Tên model và hành vi tool calling/thinking của DeepSeek lấy từ docs ngày 2026-12-06, **chưa tự gọi thử** — xác minh bằng spike tuần 1 (ADR-004).
-- **Embedding / reranker local**: `intfloat/multilingual-e5-*` (giấy phép MIT theo thẻ model; dùng tiền tố `query: ` / `passage: `) và `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (Apache-2.0, thẻ model liệt kê tiếng Việt) qua ONNX Runtime (ADR-019). **Không** dùng `cross-encoder/ms-marco-MiniLM-L12-v2` vì chỉ huấn luyện trên MS MARCO tiếng Anh. Hiệu năng trên tiếng Việt **chưa kiểm chứng** — đo bằng D3 (thí nghiệm E3). Chi tiết và phương án đã loại: ADR-012.
-- **Reranker API ngoài (P2)**: Jina Reranker qua HTTP, khóa trong `.env`. Trọng số `jina-reranker-v2-base-multilingual` có giấy phép CC BY-NC 4.0 và trang model ghi đã có bản mới thay thế → chỉ dùng qua API, tên model đọc từ cấu hình.
+- **LLM**: API tương thích OpenAI (mặc định DeepSeek `https://api.deepseek.com`), cấu hình `base_url`/`model`. Tên model và hành vi tool calling/thinking của DeepSeek lấy từ docs ngày 2026-12-06, đã gọi thử bằng spike ngày 2026-12-13 (kết quả và chỗ khác tài liệu: ADR-004).
+- **Embedding / reranker local**: `intfloat/multilingual-e5-*` (giấy phép MIT theo thẻ model; dùng tiền tố `query: ` / `passage: `) và `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (Apache-2.0, thẻ model liệt kê tiếng Việt) qua ONNX Runtime (ADR-019). **Không** dùng `cross-encoder/ms-marco-MiniLM-L12-v2` vì chỉ huấn luyện trên MS MARCO tiếng Anh. Hiệu năng trên tiếng Việt mới đo trên tập `dev` của D3 (HO-020), **chưa đo trên `test`** (thí nghiệm E3). Chi tiết và phương án đã loại: ADR-012.
+- **Reranker API ngoài (P2, chưa làm)**: Jina Reranker qua HTTP, khóa trong `.env`. Trọng số `jina-reranker-v2-base-multilingual` có giấy phép CC BY-NC 4.0 và trang model ghi đã có bản mới thay thế → chỉ dùng qua API, tên model đọc từ cấu hình.
 - **CSDL**: PostgreSQL 17 + extension `pgvector`, image `pgvector/pgvector:pg17` (ADR-015). Checkpoint của LangGraph lưu trong schema `lg` cùng CSDL.
-- **Agent framework**: LangGraph 1.x (Graph API) và `langgraph-checkpoint-postgres` (ADR-016). **Không** dùng các gói `langchain`, `langchain-openai`, `langchain-community`; `langchain-core` chỉ có mặt vì là phụ thuộc bắt buộc của LangGraph, chỉ dùng kiểu message. Tên API cụ thể (retry policy, chế độ stream) xác minh bằng spike tuần 1.
+- **Agent framework**: LangGraph 1.x (Graph API) và `langgraph-checkpoint-postgres` (ADR-016). **Không** dùng các gói `langchain`, `langchain-openai`, `langchain-community`; `langchain-core` chỉ có mặt vì là phụ thuộc bắt buộc của LangGraph, chỉ dùng kiểu message. Tên API cụ thể (retry policy, chế độ stream) đã xác minh bằng spike (HO-003).
 - **REST API nội bộ**: FastAPI, OpenAPI tự sinh tại `/docs`; frontend sinh kiểu TypeScript từ OpenAPI.
 - **Stream chat**: Server-Sent Events.
 

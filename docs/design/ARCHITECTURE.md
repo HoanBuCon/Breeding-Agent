@@ -63,13 +63,13 @@ flowchart LR
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  policy       │ policy/ (Rule Checker: rules BR-xx, decision, modes)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
- application  │ services/ theo module nghiệp vụ: directory, identity, access, approvals,
-              │ catalog, jml, tickets, knowledge (nạp + phân quyền + truy xuất), notify, audit
+ application  │ services/ theo module nghiệp vụ: directory, identity, auth, accounts, access,
+              │ approvals, catalog, tickets, knowledge (nạp + phân quyền + truy xuất), audit
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
- domain/infra │ models (SQLAlchemy), repositories, db session, clock, rng, config, errors
+ domain/infra │ models (SQLAlchemy), db session, clock, rng, config, errors
 ```
 
-Quy tắc (kiểm tra bằng test import hoặc `import-linter` nếu kịp):
+Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
 1. Tầng trên chỉ gọi tầng dưới. `services` **không** import `agent` hay `api`.
 2. **Chỉ `services` được ghi CSDL.** Router API và tool của agent không tự viết SQL ghi. Trace (`messages`, `tool_invocations`, `llm_calls`) cũng ghi qua `services/trace`; checkpointer LangGraph là ngoại lệ duy nhất (thư viện tự ghi schema `lg`).
 3. Mọi service thay đổi dữ liệu nhận một `ActionContext` (ai, kênh nào, hội thoại nào, đã xác minh chưa) và gọi `policy.check()` trước khi ghi, rồi `audit.record()` trong **cùng transaction**.
@@ -89,25 +89,26 @@ helpdesk-agent/
 │  ├─ pyproject.toml              # uv, ruff, pyright, pytest; nhóm tùy chọn `rag`
 │  ├─ src/helpdesk_eval/          # harness đánh giá: nạp kịch bản, runner, người dùng giả lập, bộ chấm, báo cáo
 │  ├─ src/helpdesk/
-│  │  ├─ core/                    # config, db, clock, rng, errors, ids, logging
+│  │  ├─ core/                    # config, db, clock, rng, errors, logging, security, run_context
 │  │  ├─ models/                  # SQLAlchemy models (theo ERD)
-│  │  ├─ services/                # directory, identity, access, approvals, catalog,
-│  │  │                           # jml, tickets, notify, audit, trace (messages, tool_invocations,
-│  │  │                           # llm_calls), events (outbox conversation_events), quota (hạn mức theo nguồn/nhân viên),
-│  │  │                           # knowledge/ (ingest.py, acl.py, normalize.py,
-│  │  │                           #   retrieval/ bm25.py, dense.py, fusion.py, rerank.py)
-│  │  ├─ policy/                  # engine.py, context.py, decision.py, rules/br_01_*.py ...
-│  │  ├─ agent/                   # llm/ (provider, deepseek, convert), graph/ (state, nodes,
-│  │  │                           # routing, doc_qa/, builder, export), tools/, gateway.py,
-│  │  │                           # prompts/, guards.py, citations.py, trace.py
+│  │  ├─ services/                # identity, auth, accounts, directory, access, approvals
+│  │  │                           # (+ approval_actions/), catalog, tickets, ticket_lifecycle,
+│  │  │                           # ticket_portal, audit, audit_viewer, trace (messages,
+│  │  │                           # tool_invocations, llm_calls), events (outbox), conversations,
+│  │  │                           # secret_filter; knowledge/ (ingest, acl, chunking, normalize,
+│  │  │                           #   bm25, fusion, onnx_models, search, citations)
+│  │  │                           # Chưa có: jml (P2), kênh thông báo ngoài
+│  │  ├─ policy/                  # engine.py, context.py, decision.py, state.py, rules/br_*.py
+│  │  ├─ agent/                   # graph.py, state.py, nodes/, doc_qa/, llm/, prompts/, tools/,
+│  │  │                           # toolset.py, gateway.py, spotlight.py, runtime.py, checkpoint.py
 │  │  ├─ api/                     # app.py (create_app, app), deps.py, security.py (cookie, CSRF), errors.py,
-│  │  │                           # hub.py (tiến trình lượt chạy → SSE), schemas.py, config.py;
+│  │  │                           # hub.py (tiến trình lượt chạy → SSE), web.py, schemas.py, config.py;
 │  │  │                           # routers/: auth, conversations (gửi tin, OTP, gặp kỹ thuật viên), events (SSE),
-│  │  │                           # tickets (của tôi), approvals, desk (cổng IT), phone (demo).
-│  │  │                           # Chưa có: audit, directory, admin (P1/P2)
+│  │  │                           # tickets (của tôi), approvals, desk (cổng IT), audit, phone (demo).
+│  │  │                           # Chưa có: directory, admin (P1/P2)
 │  │  ├─ seed/                    # spec, people (Faker vi_VN, seed cố định), populate, fixtures/*.yaml
 │  │  └─ cli.py                   # lệnh helpdesk-admin
-│  └─ tests/                      # unit (policy, services), integration (api), agent (provider giả)
+│  └─ tests/                      # unit, integration (agent dùng provider giả)
 ├─ eval/
 │  ├─ scenarios/{dev,test}/*.yaml # D1 — kịch bản đầu-cuối
 │  ├─ datasets/
@@ -120,7 +121,7 @@ helpdesk-agent/
 │                                 # procedures/*; _catalog.yaml (metadata + phạm vi cho docx/pdf)
 ├─ docs/                          # tài liệu này
 ├─ docker-compose.yml             # PostgreSQL 17 + pgvector (dev, demo); CI dùng cùng image
-└─ scripts/                       # tiện ích: reset db, tạo database mẫu, build web, chạy demo, xuất sơ đồ graph
+└─ scripts/                       # đếm dòng code, xuất OpenAPI và requirements, đồng bộ .env, trợ giúp Make
 ```
 
 ## 5. Luồng chính
@@ -213,18 +214,18 @@ sequenceDiagram
 | Model local | `onnxruntime` + `tokenizers` (ADR-019) trong nhóm phụ thuộc tùy chọn `rag` (`uv sync --extra rag`); cache model qua `HF_HOME` (đặt ở ổ D); tên model trong cấu hình; nạp một lần khi khởi động; test dùng `FakeEmbedder`/`FakeReranker`, CI không cần nhóm này |
 | Phân quyền tài liệu | `acl.allowed_document_ids(ctx)` là **điểm duy nhất** ở tầng ứng dụng quyết định tập tài liệu được xem; mọi tầng truy xuất nhận tập này làm tham số bắt buộc. Lớp thứ hai (P1): **RLS** của PostgreSQL trên `documents`/`document_chunks`, ứng dụng dùng role không sở hữu bảng, mỗi transaction `SET LOCAL app.*` từ `ActionContext`. Vì tập đoạn ứng viên của **cả BM25** cũng lấy bằng SQL dưới RLS, lớp thứ hai bao cả ba tầng truy xuất (ADR-017). Trace không lưu nguyên văn đoạn; cổng IT hiển thị lại qua quyền người xem |
 | Agent framework | LangGraph (graph, checkpointer PostgreSQL, interrupt, subgraph, retry). Không dùng gói LangChain; `langchain-core` chỉ có mặt vì là phụ thuộc bắt buộc của LangGraph (ADR-016) |
-| Dịch vụ ngoài cho tài liệu | Mặc định không có. Reranker API ngoài (P2) bật bằng cấu hình, chỉ nhận đoạn đã lọc, có timeout và hạ về reranker local/none khi lỗi |
+| Dịch vụ ngoài cho tài liệu | Mặc định không có. Reranker API ngoài (P2, **chưa làm**): khi làm thì bật bằng cấu hình, chỉ nhận đoạn đã lọc, có timeout và hạ về reranker local/none khi lỗi |
 
 ## 7. Triển khai
 
 | Chế độ | Cách chạy |
 |---|---|
-| CSDL | `docker compose up -d db` (PostgreSQL 17 + pgvector); `uv run helpdesk-admin reset-db` tạo schema, role, RLS, seed, nạp tài liệu, database mẫu cho eval |
+| CSDL | `docker compose up -d db` (PostgreSQL 17 + pgvector); `uv run helpdesk-admin reset-db` tạo schema, role, RLS, seed, nạp tài liệu; database mẫu cho eval tạo riêng bằng `helpdesk-admin create-template` |
 | Phát triển | `uv run uvicorn helpdesk.api.app:app --reload` + `npm run dev` (Vite proxy tới API) |
-| Demo/nộp bài | `make demo` (`npm run build` rồi uvicorn): khi có `frontend/dist`, FastAPI phục vụ nó tại `/` (`api/web.py`), đường dẫn của router phía client trả `index.html`, `/api` và `/assets` thiếu vẫn là 404 JSON; `index.html` không cache, `assets/` cache một năm; kèm CSP chỉ cho nguồn cùng gốc (NFR-SEC-07; `style-src` cần `'unsafe-inline'` cho thư viện dialog). Kiểm có `dist` lúc khởi động. Cần Docker Desktop (cho PostgreSQL), Python, Node để build, và `.env` có `LLM_API_KEY` khác rỗng |
+| Demo/nộp bài | `make demo` (`npm run build` rồi uvicorn): khi có `frontend/dist`, FastAPI phục vụ nó tại `/` (`api/web.py`), đường dẫn của router phía client trả `index.html`, `/api` và `/assets` thiếu vẫn là 404 JSON; `index.html` không cache, `assets/` cache một năm; kèm CSP chỉ cho nguồn cùng gốc (NFR-SEC-07; `style-src` cần `'unsafe-inline'` cho thư viện dialog). Kiểm có `dist` lúc khởi động. Cần Docker Desktop (cho PostgreSQL), Python, Node để build, và `.env`; `LLM_API_KEY` rỗng thì vẫn khởi động, mỗi lượt chat đi theo đường lỗi LLM (chuyển kỹ thuật viên) |
 | Tùy chọn | Thêm service ứng dụng vào `docker-compose.yml` để chạy cả hệ thống bằng một lệnh (P2) |
-| Nạp tài liệu | `uv run helpdesk-kb ingest knowledge/` (chạy trong bước seed; chỉ tính lại embedding cho tài liệu đổi `content_hash`) |
-| Đánh giá | `uv run helpdesk-eval run --split dev --agent-config A1 --trials 3`; truy xuất: `uv run helpdesk-eval retrieval --split dev --mode hybrid_rerank` |
+| Nạp tài liệu | `uv run helpdesk-admin ingest-docs` (cũng chạy trong bước seed; chỉ tính lại embedding cho tài liệu đổi `content_hash`) |
+| Đánh giá | `uv run helpdesk-eval run --split dev --agent-config A1 --trials 3`; truy xuất: `uv run helpdesk-eval docqa-retrieval --split dev --mode hybrid_rerank` |
 
 ## 8. Đánh đổi chính và điều sẽ xem lại khi hệ thống lớn lên
 
@@ -246,7 +247,7 @@ Nguyên tắc: thêm nghiệp vụ là thêm một lát cắt dọc và đăng k
 
 ### 9.1. Điểm mở rộng
 
-Trạng thái tính đến 2026-12-15: **Có** = đã có trong code; **Dự kiến** = mới ở thiết kế.
+Trạng thái tính đến 2026-12-22: **Có** = đã có trong code; **Dự kiến** = mới ở thiết kế.
 
 | Muốn thêm | Làm ở đâu | Phần lõi giữ nguyên | Trạng thái |
 |---|---|---|---|
@@ -258,10 +259,10 @@ Trạng thái tính đến 2026-12-15: **Có** = đã có trong code; **Dự ki�
 | Tài liệu, quy định nội bộ | File Markdown trong `knowledge/`, khai báo phạm vi xem ở phần đầu file | Nạp, phân quyền, truy xuất | Có |
 | Loại yêu cầu cần phê duyệt | `ApprovalActionType`, một module trong `services/approval_actions/`, một dòng ở `TARGET_LOOKUPS` (BR-09) | Máy trạng thái phê duyệt (`services/approvals.py`) | Có |
 | Nhà cung cấp LLM | Cấu hình `base_url`/`model`, hoặc một lớp theo `ChatProvider` | Graph, tool | Có |
-| Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Mới có `bm25` |
-| Kênh giao tiếp (Teams, Slack, email) | Lớp giao tiếp mới ở tầng `interfaces`, gọi `agent/runtime.py` | Agent, services | Có kênh dòng lệnh; API dự kiến |
+| Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Có: `bm25`, `hybrid`, `hybrid_rerank` (mặc định `bm25`) |
+| Kênh giao tiếp (Teams, Slack, email) | Lớp giao tiếp mới ở tầng `interfaces`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
 | Hệ thống doanh nghiệp (AD, ServiceNow) | Interface ở tầng service, bản cài đặt thay phần mô phỏng | Rule Checker, agent | Ngoài phạm vi đồ án |
-| Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho kịch bản D1; D2, D3 dự kiến |
+| Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho D1, D2, D3 |
 
 ### 9.2. Các bước thêm một nghiệp vụ
 

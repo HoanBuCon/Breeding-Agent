@@ -310,8 +310,10 @@ describe("desk actions", () => {
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
       "Mô tả",
       "Người xử lý",
+      "Chuyển nhóm xử lý",
       "Phân loại và xác nhận ưu tiên",
       "Hủy ticket",
+      "Đánh dấu trùng",
       "Ghi chú nội bộ",
     ]);
   });

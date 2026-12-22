@@ -60,7 +60,7 @@ Người duyệt ở mọi bộ là "chủ dự án". Mọi bộ là dữ liệu
 
 - **Mục đích:** đo truy xuất (Recall@5, MRR@10), rò rỉ phạm vi quyền, trích dẫn và độ đúng của câu trả lời. Định dạng: `eval/datasets/docqa/README.md`.
 - **Nguồn và cách xây:** tự viết dựa trên kho tài liệu nội bộ giả lập `knowledge/` (42 tài liệu) và persona seed; đoạn vàng gán theo heading và span nguyên văn. Chia theo tài liệu, mỗi tài liệu gold chỉ ở một split. Không chuyển thể từ bộ công khai.
-- **Phiên bản:** 90 mẫu (60 dev, 30 test). Test split khóa ngày 2026-12-16 (không đổi). Lô 2 của `dev` (DQ-101..DQ-130, 30 mẫu, thêm 2026-12-21) **chưa được chủ dự án duyệt**; không dùng làm kết quả cho đến khi duyệt.
+- **Phiên bản:** 90 mẫu (60 dev, 30 test). Test split khóa ngày 2026-12-16 (không đổi). Lô 2 của `dev` (DQ-101..DQ-130, 30 mẫu, thêm 2026-12-21) được chủ dự án duyệt ngày 2026-12-22 (`docqa/REVIEW_DEV.md`).
 - **Người duyệt:** chủ dự án đã duyệt. Lưu ý: một số mẫu test dựa trên tài liệu lô 3 trong `knowledge/` (xem README của bộ); nếu nội dung tài liệu đó đổi thì span phải sửa và phải relock có lý do.
 - **Phân bố nhãn:**
 

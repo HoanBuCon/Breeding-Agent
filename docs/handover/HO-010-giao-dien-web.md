@@ -120,7 +120,7 @@ npm run typecheck && npm run lint && npm test && npm run build
   7. Số yêu cầu chờ duyệt phải làm mới theo chu kỳ 30 giây từ `/auth/me`; không có kênh đẩy ngoài SSE theo hội thoại.
   8. `GET /messages` trả cả tin assistant có nội dung rỗng (lượt chỉ gọi tool); giao diện phải tự lọc. Đề xuất backend không trả hoặc đánh dấu.
   9. Trích dẫn chỉ là mẫu chữ `[MÃ#n]` trong câu trả lời; không có danh sách trích dẫn có cấu trúc (tên tài liệu, tiêu đề mục) nên nhãn chỉ hiện mã và số mục.
-  10. Không có endpoint bỏ hay hủy yêu cầu duyệt, hủy ticket của người yêu cầu (đã ghi ở HO-007 mục 5).
+  10. Không có endpoint bỏ hay hủy yêu cầu duyệt, hủy ticket của người yêu cầu (đã ghi ở HO-007 mục 5). **Đã làm ở HO-027** (qua hủy ticket).
 - Chưa làm ở giao diện: trang audit, danh bạ, quản trị, mở lại ticket của người yêu cầu, hiển thị trích dẫn tài liệu (FR-CHAT-05 mới có thẻ phê duyệt và trạng thái ticket), trang giới thiệu lúc hết hạn phiên 8 giờ (hiện chỉ chuyển về đăng nhập khi gọi API gặp 401).
 - Chưa có test cho các màn hình ghi của cổng IT và trang đổi mật khẩu (chỉ phần chặn quyền và chuyển hướng).
 - `openapi.json` và `schema.d.ts` được commit; quên chạy `npm run api:sync` sau khi API đổi sẽ làm kiểu lệch thật. Từ 2026-12-18, job `frontend` trong `.github/workflows/ci.yml` sinh lại hai file và báo lỗi nếu khác bản đã commit.

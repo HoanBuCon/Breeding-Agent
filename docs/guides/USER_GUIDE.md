@@ -7,10 +7,10 @@
 | Vai trò | Làm được gì |
 |---|---|
 | Chưa đăng nhập | Trò chuyện: hỏi tài liệu công khai, đặt lại mật khẩu hoặc mở khóa bằng mã OTP |
-| Nhân viên (`employee`, `hr`, `executive`) | Trò chuyện, xem và mở lại ticket của mình, đổi mật khẩu, trang **Phê duyệt** (yêu cầu được giao cho mình) |
+| Nhân viên (`employee`, `hr`, `executive`) | Trò chuyện, xem, hủy và mở lại ticket của mình, đổi mật khẩu, trang **Phê duyệt** (yêu cầu được giao cho mình) |
 | Người duyệt (ví dụ trưởng phòng `dept_head`) | Quyết định yêu cầu ở trang **Phê duyệt** |
 | Kỹ thuật viên (`it_agent`) | Thêm **Cổng IT** |
-| Quản trị IT (`it_admin`) | Thêm **Nhật ký kiểm toán**; đổi được người xử lý ticket của đồng nghiệp |
+| Quản trị IT (`it_admin`) | Thêm **Nhật ký kiểm toán** và **Tài khoản bị giữ**; đổi được người xử lý ticket của đồng nghiệp |
 
 Ai duyệt yêu cầu nào do quy tắc BR-08 quyết định, không chỉ do vai trò.
 
@@ -45,6 +45,8 @@ Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Mở t
 
 Xem trạng thái, hạn và lịch sử. Lý do từ chối phê duyệt hiện ở trang ticket. Ticket đã giải quyết được mở lại trong 3 ngày làm việc, sau đó tự đóng.
 
+**Hủy ticket:** khi ticket còn ở trạng thái Mới, Đã phân loại hoặc Chờ phê duyệt, mở ticket, bấm **Hủy ticket** và xác nhận. Yêu cầu phê duyệt đang chờ và yêu cầu phần mềm, thiết bị đi kèm cũng bị hủy. Không hoàn tác được. Khi IT đã nhận xử lý thì không còn nút này; hãy nhắn trong khung chat.
+
 ## 6. Phê duyệt
 
 Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt yêu cầu** hoặc **Từ chối yêu cầu** (từ chối phải nêu lý do).
@@ -52,7 +54,9 @@ Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt y�
 ## 7. Cổng IT
 
 - **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề.
-- **Ticket mới:** xác nhận hoặc sửa ưu tiên ở mục **Phân loại và xác nhận ưu tiên**. Ticket trùng hoặc không còn cần thì dùng **Hủy ticket** (lý do tùy chọn, có hộp xác nhận, không mở lại được).
+- **Ticket mới:** xác nhận hoặc sửa ưu tiên ở mục **Phân loại và xác nhận ưu tiên**. Không còn cần thì dùng **Hủy ticket** (lý do tùy chọn, có hộp xác nhận, không mở lại được).
+- **Ticket trùng:** ở mục **Đánh dấu trùng**, nhập số ticket gốc (ticket còn mở và bản thân không phải ticket trùng) rồi xác nhận. Ticket này chuyển sang Đã hủy, yêu cầu phần mềm, thiết bị đi kèm cũng bị hủy; không mở lại được. Trang ticket gốc liệt kê các ticket trùng. Người yêu cầu được biết ticket trùng, và chỉ thấy số ticket gốc khi ticket đó cũng của họ.
+- **Chuyển nhóm xử lý:** chọn nhóm mới (L1, L2, Quản trị IT) và ghi lý do. Sau khi chuyển, ticket chưa có người nhận. Ticket đồng nghiệp đang giữ thì chỉ quản trị IT chuyển được.
 - **Xử lý:** **Nhận ticket**, hoặc giao cho người khác; **Bắt đầu xử lý**; đổi trạng thái. Đóng và hủy phải xác nhận.
 - **Ghi chú nội bộ:** người yêu cầu không thấy.
 - Ticket đang chờ phê duyệt chỉ đổi qua kết quả phê duyệt.
@@ -61,6 +65,10 @@ Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt y�
 
 Chỉ `it_admin`. Lọc theo thời gian, tác nhân, kênh, hành động, kết quả, mã quy tắc, ticket, hội thoại; **Tải CSV** xuất theo bộ lọc hiện tại, có giới hạn số dòng. Nhật ký chỉ ghi thêm.
 
-## 9. Giao diện
+## 9. Tài khoản bị giữ vì lý do bảo mật
+
+Chỉ `it_admin`. Trang **Tài khoản bị giữ** liệt kê các tài khoản bị khóa vì lý do bảo mật (`security_hold`); trợ lý AI không mở được các tài khoản này. Xác minh đúng người trước (gặp trực tiếp, gọi số đã đăng ký...), bấm **Mở khóa**, ghi **Cách đã xác minh danh tính** (bắt buộc) rồi xác nhận. Ô **Đặt lại mật khẩu** bật sẵn: mật khẩu cũ hết hiệu lực, mật khẩu tạm gửi tới thiết bị đã đăng ký. Bỏ chọn thì người dùng đăng nhập bằng mật khẩu hiện tại (ai biết mật khẩu này cũng đăng nhập được trước họ). Người chưa đăng ký thiết bị chỉ mở khóa được, không đặt lại được. Cả hai cách đều buộc đổi mật khẩu ở lần đăng nhập kế tiếp và đóng các phiên đăng nhập cũ. Nội dung đã ghi nằm trong nhật ký kiểm toán, không ghi mật khẩu hay mã OTP vào đó.
+
+## 10. Giao diện
 
 Nút ở góc trên đổi Sáng, Tối hoặc Theo hệ thống. Trên màn hình hẹp, thanh điều hướng nằm ở cuối trang.

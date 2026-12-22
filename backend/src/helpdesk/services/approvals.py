@@ -293,6 +293,23 @@ def _lock_approval(session: Session, approval_id: int) -> ApprovalRequest | None
     ).first()
 
 
+def lock_request_of_ticket(session: Session, ticket_id: int) -> None:
+    """Lock the request behind a ticket, if it has one. Whoever moves such a ticket takes this
+    lock before the ticket row, the order ``decide`` uses, so the two cannot deadlock."""
+    session.execute(
+        select(ApprovalRequest.id).where(ApprovalRequest.ticket_id == ticket_id).with_for_update()
+    )
+
+
+def pending_request_id(session: Session, ticket_id: int) -> int | None:
+    return session.scalars(
+        select(ApprovalRequest.id).where(
+            ApprovalRequest.ticket_id == ticket_id,
+            ApprovalRequest.status == ApprovalStatus.PENDING.value,
+        )
+    ).first()
+
+
 def _record_denial(
     session: Session,
     clock: Clock,

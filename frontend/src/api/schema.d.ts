@@ -316,6 +316,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tickets/{number}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel My Ticket
+         * @description Only for the requester, only while nobody in IT works on it; a pending approval and a
+         *     waiting catalogue request end with the ticket. Someone else's ticket is reported as not
+         *     found.
+         */
+        post: operations["tickets_cancel_mine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/approvals": {
         parameters: {
             query?: never;
@@ -477,6 +499,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/{number}/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Group
+         * @description Hand a ticket to another group; it has no assignee afterwards.
+         */
+        post: operations["desk_change_group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{number}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Duplicate
+         * @description Close a ticket as a duplicate of another open one (FR-TKT-09).
+         */
+        post: operations["desk_link_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/tickets/{number}/triage": {
         parameters: {
             query?: never;
@@ -532,6 +594,47 @@ export interface paths {
          *     written down (URD 3.6).
          */
         post: operations["desk_add_note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/security-holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Security Holds
+         * @description Accounts locked for security reasons, for ``it_admin`` (FR-ACC-03).
+         */
+        get: operations["desk_security_holds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/security-holds/{employee_code}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Security Hold
+         * @description Release a ``security_hold`` (FR-ACC-03). Open to any IT role at this door so that the
+         *     attempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied.
+         */
+        post: operations["desk_release_security_hold"];
         delete?: never;
         options?: never;
         head?: never;
@@ -621,6 +724,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AccountStatus
+         * @enum {string}
+         */
+        AccountStatus: "not_provisioned" | "active" | "locked" | "disabled";
         /** AddNoteRequest */
         AddNoteRequest: {
             /** Text */
@@ -827,6 +935,12 @@ export interface components {
              */
             total: number;
         };
+        /** ChangeGroupRequest */
+        ChangeGroupRequest: {
+            group: components["schemas"]["AssignedGroup"];
+            /** Reason */
+            reason: string;
+        };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Current Password */
@@ -1024,6 +1138,16 @@ export interface components {
              * @description What ``POST /desk/tickets/{number}/status`` accepts from the current status
              */
             next_statuses: components["schemas"]["TicketStatus"][];
+            /**
+             * Parent Number
+             * @description The ticket this one was closed as a duplicate of
+             */
+            parent_number: string | null;
+            /**
+             * Duplicate Numbers
+             * @description Tickets closed as duplicates of this one
+             */
+            duplicate_numbers: string[];
             /** Events */
             events: components["schemas"]["TicketEventOut"][];
         };
@@ -1129,6 +1253,11 @@ export interface components {
          * @enum {string}
          */
         Impact: "org" | "single_blocked" | "single_degraded";
+        /** LinkDuplicateRequest */
+        LinkDuplicateRequest: {
+            /** Parent Number */
+            parent_number: string;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Username */
@@ -1208,6 +1337,16 @@ export interface components {
              * @description Until when the requester can reopen it (FR-TKT-08); null unless resolved
              */
             reopen_until: string | null;
+            /**
+             * Can Cancel
+             * @description Whether ``POST /tickets/{number}/cancel`` is accepted now (FR-TKT-02)
+             */
+            can_cancel: boolean;
+            /**
+             * Duplicate Of
+             * @description The ticket this one duplicates; null unless that ticket is also the caller's
+             */
+            duplicate_of: string | null;
             /** Description */
             description: string;
             requester_verification: components["schemas"]["RequesterVerification"];
@@ -1253,6 +1392,25 @@ export interface components {
          * @enum {string}
          */
         Priority: "P1" | "P2" | "P3" | "P4";
+        /** ReleaseHoldRequest */
+        ReleaseHoldRequest: {
+            /**
+             * Verification Note
+             * @description How the identity of the person was checked; kept in the audit log
+             */
+            verification_note: string;
+            /**
+             * Reset Password
+             * @description Also replace the password with a temporary one sent to the registered device
+             */
+            reset_password: boolean;
+        };
+        /** ReleasedHoldOut */
+        ReleasedHoldOut: {
+            /** Employee Code */
+            employee_code: string;
+            account_status: components["schemas"]["AccountStatus"];
+        };
         /** ReopenRequest */
         ReopenRequest: {
             /** Reason */
@@ -1273,6 +1431,36 @@ export interface components {
          * @enum {string}
          */
         RequesterVerification: "none" | "claimed" | "otp" | "session";
+        /** SecurityHoldOut */
+        SecurityHoldOut: {
+            /** Employee Code */
+            employee_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Department Name */
+            department_name: string;
+            /** Title */
+            title: string;
+            /** Username */
+            username: string;
+            /** Is Privileged */
+            is_privileged: boolean;
+            /**
+             * Has Device
+             * @description A registered device can receive a temporary password
+             */
+            has_device: boolean;
+        };
+        /** SecurityHoldPage */
+        SecurityHoldPage: {
+            /** Items */
+            items: components["schemas"]["SecurityHoldOut"][];
+            /**
+             * Total
+             * @description Held accounts that match ``q``, before ``limit``/``offset``
+             */
+            total: number;
+        };
         /** SendMessageRequest */
         SendMessageRequest: {
             /** Text */
@@ -2892,6 +3080,82 @@ export interface operations {
             };
         };
     };
+    tickets_cancel_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketActionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     approvals_list: {
         parameters: {
             query?: {
@@ -3520,6 +3784,166 @@ export interface operations {
             };
         };
     };
+    desk_change_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketActionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    desk_link_duplicate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkDuplicateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketActionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     desk_triage: {
         parameters: {
             query?: never;
@@ -3702,6 +4126,165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketActionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    desk_security_holds: {
+        parameters: {
+            query?: {
+                /** @description Part of the employee code or the name */
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityHoldPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    desk_release_security_hold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employee_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseHoldRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleasedHoldOut"];
                 };
             };
             /** @description Unauthorized */

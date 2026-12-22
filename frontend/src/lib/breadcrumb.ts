@@ -3,7 +3,8 @@ export interface Crumb {
   to?: string;
 }
 
-const AUDIT_SEGMENT = "audit";
+/** Pages under the IT portal that are not a ticket number. */
+const DESK_PAGES: Record<string, string> = { audit: "Nhật ký kiểm toán", "security-holds": "Tài khoản bị giữ" };
 
 const SECTIONS: Record<string, { label: string; to: string; root?: string }> = {
   desk: { label: "Hàng đợi", to: "/desk", root: "Cổng IT" },
@@ -38,7 +39,8 @@ export function listReturnFrom(state: unknown, listPath: string): string | undef
 /** The trail for a path; chat and account pages have none because they are single screens. `state` is the router state of the page, for the way back to the list. */
 export function breadcrumbFor(pathname: string, state?: unknown): Crumb[] {
   const [section, id] = pathname.split("/").filter(Boolean);
-  if (section === "desk" && id === AUDIT_SEGMENT) return [{ label: "Cổng IT" }, { label: "Nhật ký kiểm toán" }];
+  const deskPage = section === "desk" && id ? DESK_PAGES[id] : undefined;
+  if (deskPage) return [{ label: "Cổng IT" }, { label: deskPage }];
   const known = section ? SECTIONS[section] : undefined;
   if (!known) return [];
   const root: Crumb[] = known.root ? [{ label: known.root }] : [];
