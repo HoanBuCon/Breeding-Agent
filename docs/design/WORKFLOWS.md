@@ -279,7 +279,7 @@ stateDiagram-v2
   [*] --> resolved : agent tự xử lý xong, lưu vết
   [*] --> pending_approval : tạo kèm yêu cầu duyệt
   new --> triaged : L1 xác nhận ưu tiên, xếp hàng đợi theo danh mục con
-  new --> cancelled : người yêu cầu hủy
+  new --> cancelled : người yêu cầu hủy, hoặc IT hủy ticket trùng
   triaged --> in_progress : KTV nhận
   triaged --> cancelled : người yêu cầu hủy
   in_progress --> pending_user : chờ người dùng, SLA tạm dừng

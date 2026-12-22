@@ -390,3 +390,29 @@ describe("system banners", () => {
     expect(screen.queryByText(/Chế độ demo: dữ liệu/)).toBeNull();
   });
 });
+
+describe("talking to a technician", () => {
+  it("shows the stored answer once per press, with one link to the ticket", async () => {
+    const answer = "Đã chuyển cho kỹ thuật viên, ticket INQ-000001.";
+    const stored: ReturnType<typeof assistantMessage>[] = [];
+    chatBackend({
+      "GET /api/conversations/c1/messages": () => messagePage(stored),
+      "POST /api/conversations/c1/handoff": () => {
+        stored.push(assistantMessage(stored.length + 1, answer));
+        return { reply: answer, ticket_number: "INQ-000001" };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp("/chat/c1");
+    const press = async () => user.click(await screen.findByRole("button", { name: "Gặp kỹ thuật viên" }));
+
+    await press();
+    expect(await screen.findByRole("link", { name: "Xem ticket INQ-000001" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText(answer)).toHaveLength(1));
+
+    // Two stored messages with the same text are two messages: both stay visible.
+    await press();
+    await waitFor(() => expect(screen.getAllByText(answer)).toHaveLength(2));
+    expect(screen.getAllByRole("link", { name: "Xem ticket INQ-000001" })).toHaveLength(1);
+  });
+});

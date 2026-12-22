@@ -14,6 +14,10 @@ export function Loading({ label = "Đang tải..." }: { label?: string }) {
   );
 }
 
+export function PageLoading() {
+  return <Loading label="Đang tải trang..." />;
+}
+
 function SkeletonBar({ className }: { className?: string }) {
   return <div className={cn("h-4 animate-pulse rounded-sm bg-muted", className)} />;
 }

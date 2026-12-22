@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { PageLoading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 
 interface BannerApi {
@@ -76,7 +77,9 @@ export function BannerLayout() {
           Chế độ demo: dữ liệu và tài khoản đều là giả để thử nghiệm.
         </div>
       )}
-      <Outlet />
+      <Suspense fallback={<PageLoading />}>
+        <Outlet />
+      </Suspense>
     </BannerContext.Provider>
   );
 }

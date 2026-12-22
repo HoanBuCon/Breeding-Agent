@@ -15,8 +15,8 @@ GROUP_LINE = re.compile(r"^##@\s*(.+)$")
 NEXT_STEPS = (
     "Đã cài phụ thuộc, đồng bộ .env và bật PostgreSQL. Bước tiếp theo:",
     "  make db-reset   tạo database và nạp dữ liệu mẫu (sẽ hỏi xác nhận)",
-    "  make api        chạy API tại http://127.0.0.1:8000 (cửa sổ này)",
-    "  make web        chạy giao diện tại http://localhost:5173 (cửa sổ khác)",
+    "  make demo       build giao diện rồi chạy tất cả tại http://127.0.0.1:8000",
+    "  (khi sửa code: make api và make web ở hai cửa sổ, giao diện tại http://localhost:5173)",
 )
 
 

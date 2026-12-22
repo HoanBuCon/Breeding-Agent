@@ -17,6 +17,11 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.17 — 2026-12-22
+Đóng gói và hướng dẫn (HO-026).
+- `docs/guides/`: INSTALL, USER_GUIDE, DEMO. ARCHITECTURE mục triển khai: `make demo` chạy một tiến trình, CSP, cache.
+- WORKFLOWS: IT hủy được ticket mới bị trùng (FR-TKT-02).
+
 ### v0.5.16 — 2026-12-22
 RAG agentic (HO-024) và đánh giá D3 đầu-cuối (HO-025).
 - AGENT_AND_POLICY §5.1, WORKFLOWS §7.2: ba chế độ `DOC_QA_MODE` (`single`, `single_expand`, `agentic`), ngưỡng chứng cứ, trần lấy trọn mục; bỏ nhánh "hết ngân sách token" không có trong code.
