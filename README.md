@@ -20,4 +20,4 @@ Khi sửa code: `make api` và `make web` ở hai cửa sổ, giao diện tại 
 
 - `make` không tham số liệt kê mọi lệnh; `make -n <lệnh>` in ra lệnh gốc tương ứng nên không có Make vẫn chạy được (xem [HO-016](docs/handover/HO-016-makefile-dong-bo-env.md)).
 - `make env` chỉ thêm biến còn thiếu vào `.env`, không đổi giá trị đã có, và luôn hỏi trước.
-- API chỉ khởi động khi `LLM_API_KEY` trong `.env` khác rỗng; trò chuyện với agent cần khóa thật.
+- Không có `LLM_API_KEY` thì ứng dụng vẫn chạy, nhưng trợ lý không trả lời: mỗi lượt chat được chuyển cho kỹ thuật viên.

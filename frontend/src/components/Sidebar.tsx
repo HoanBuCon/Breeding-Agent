@@ -1,4 +1,4 @@
-import { CheckSquare, LayoutList, MessageSquare, ScrollText, Ticket, type LucideIcon } from "lucide-react";
+import { CheckSquare, LayoutList, MessageSquare, ScrollText, ShieldAlert, Ticket, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Tooltip } from "@/components/ui/tooltip";
 import { IT_ADMIN_ROLE, useMe } from "@/features/auth/session";
@@ -9,11 +9,12 @@ interface NavItem {
   label: string;
   icon: LucideIcon;
   badge?: number;
-  /** A path under `to` that belongs to another item, so the two are not both marked as the current page. */
-  exceptUnder?: string;
+  /** Paths under `to` that belong to other items, so two are not both marked as the current page. */
+  exceptUnder?: string[];
 }
 
 const AUDIT_PATH = "/desk/audit";
+const SECURITY_HOLDS_PATH = "/desk/security-holds";
 
 type NavLayout = "expanded" | "collapsed" | "bottom";
 
@@ -45,7 +46,7 @@ function collapsedName(item: NavItem): string {
 
 function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
   const { pathname } = useLocation();
-  const active = isActivePath(pathname, item.to) && !(item.exceptUnder && isActivePath(pathname, item.exceptUnder));
+  const active = isActivePath(pathname, item.to) && !item.exceptUnder?.some((path) => isActivePath(pathname, path));
   const Icon = item.icon;
   const link = (
     <Link
@@ -54,17 +55,17 @@ function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
       aria-current={active ? "page" : undefined}
       className={cn(
         "relative flex items-center rounded-md text-secondary-foreground hover:bg-accent",
-        layout === "bottom" ? "h-full flex-1 flex-col justify-center gap-1 text-xs" : "h-10 gap-3 px-3 text-sm",
+        layout === "bottom" ? "h-full min-w-0 flex-1 flex-col justify-center gap-0.5 text-center text-xs leading-tight" : "h-10 gap-3 px-3 text-sm",
         active && "bg-selected font-medium text-foreground",
       )}
     >
       <Icon className="size-5 shrink-0" aria-hidden />
-      {layout !== "collapsed" && <span className="truncate">{item.label}</span>}{" "}
+      {layout !== "collapsed" && <span className={layout === "bottom" ? "line-clamp-2" : "truncate"}>{item.label}</span>}{" "}
       {item.badge ? <CountBadge count={item.badge} layout={layout} /> : null}
     </Link>
   );
   return (
-    <li className={layout === "bottom" ? "flex flex-1" : undefined}>
+    <li className={layout === "bottom" ? "flex min-w-0 flex-1" : undefined}>
       {layout === "collapsed" ? (
         <Tooltip content={item.label} side="right">
           {link}
@@ -87,8 +88,13 @@ function useNavItems(): NavItem[] {
       { to: "/tickets", label: "Ticket của tôi", icon: Ticket },
       { to: "/approvals", label: "Phê duyệt", icon: CheckSquare, badge: me.pending_approvals },
     );
-    if (me.is_it_staff) items.push({ to: "/desk", label: "Cổng IT", icon: LayoutList, exceptUnder: AUDIT_PATH });
-    if (me.role === IT_ADMIN_ROLE) items.push({ to: AUDIT_PATH, label: "Nhật ký kiểm toán", icon: ScrollText });
+    if (me.is_it_staff) items.push({ to: "/desk", label: "Cổng IT", icon: LayoutList, exceptUnder: [AUDIT_PATH, SECURITY_HOLDS_PATH] });
+    if (me.role === IT_ADMIN_ROLE) {
+      items.push(
+        { to: AUDIT_PATH, label: "Nhật ký kiểm toán", icon: ScrollText },
+        { to: SECURITY_HOLDS_PATH, label: "Tài khoản bị giữ", icon: ShieldAlert },
+      );
+    }
   }
   return items;
 }

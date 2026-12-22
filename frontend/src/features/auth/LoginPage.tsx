@@ -10,7 +10,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { roleLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { ME_KEY, useMe } from "./session";
+import { CHANGE_PASSWORD_PATH, ME_KEY, useMe } from "./session";
 import { useValidatedForm } from "./useValidatedForm";
 
 /** The first sentence says who the account is; the rest explains the test scenario. */
@@ -25,7 +25,8 @@ export function LoginPage() {
   const location = useLocation();
   const target = (location.state as { from?: string } | null)?.from ?? "/chat";
   if (me.isPending) return <Loading />;
-  if (me.data) return <Navigate to={target} replace />;
+  // Also the redirect that runs right after logging in, so it has to honour a forced change.
+  if (me.data) return <Navigate to={me.data.must_change_password ? CHANGE_PASSWORD_PATH : target} replace />;
   return <LoginForm target={target} />;
 }
 
@@ -37,7 +38,7 @@ function LoginForm({ target }: { target: string }) {
 
   const onLoggedIn = (user: User) => {
     queryClient.setQueryData(ME_KEY, user);
-    navigate(user.must_change_password ? "/change-password" : target, { replace: true });
+    navigate(user.must_change_password ? CHANGE_PASSWORD_PATH : target, { replace: true });
   };
 
   const login = useMutation({

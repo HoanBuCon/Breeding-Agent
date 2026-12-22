@@ -96,13 +96,13 @@ export function RequireIt({ children }: { children: ReactNode }) {
 
 export const IT_ADMIN_ROLE = "it_admin";
 
-/** The audit log is for the IT admin alone (SRS 2.2); the server enforces it too. */
-export function RequireItAdmin({ children }: { children: ReactNode }) {
+/** Pages of the IT admin alone (SRS 2.2); the server enforces it too. `hint` says what is behind the door. */
+export function RequireItAdmin({ hint, children }: { hint: string; children: ReactNode }) {
   return (
     <RoleGate
       allowed={(user) => user?.role === IT_ADMIN_ROLE}
       title="Khu vực này chỉ dành cho quản trị IT."
-      hint="Nhật ký kiểm toán chỉ quản trị IT xem được. Nếu cần tra cứu, hãy nhờ quản trị IT."
+      hint={hint}
     >
       {children}
     </RoleGate>

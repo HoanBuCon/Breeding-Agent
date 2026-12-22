@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import type { DeskTicket } from "@/api/types";
 import { AiSummary, EventList, FieldHeading, HeaderFact, PageShell, TicketHeader } from "@/components/Shared";
@@ -144,11 +144,29 @@ export function DeskTicketPage() {
                   <dd className="tabular-nums">{formatDateTime(ticket.sla_resolve_due)}</dd>
                   <dt className="text-muted-foreground">Kênh</dt>
                   <dd>{channelLabel(ticket.channel)}</dd>
+                  {ticket.parent_number && (
+                    <>
+                      <dt className="text-muted-foreground">Trùng với</dt>
+                      <dd>
+                        <Link to={`${QUEUE_PATH}/${ticket.parent_number}`} className="text-primary underline">{ticket.parent_number}</Link>
+                      </dd>
+                    </>
+                  )}
+                  {ticket.duplicate_numbers.length > 0 && (
+                    <>
+                      <dt className="text-muted-foreground">Ticket trùng</dt>
+                      <dd className="flex flex-wrap gap-x-3">
+                        {ticket.duplicate_numbers.map((duplicate) => (
+                          <Link key={duplicate} to={`${QUEUE_PATH}/${duplicate}`} className="text-primary underline">{duplicate}</Link>
+                        ))}
+                      </dd>
+                    </>
+                  )}
                 </dl>
                 <AiSummary text={ticket.agent_summary} label={ticket.agent_summary_label} unlessSameAs={ticket.description} />
               </CardContent>
             </Card>
-            <DeskActions ticket={ticket} claim={claim} onDone={refresh} />
+            <DeskActions key={ticket.number} ticket={ticket} claim={claim} onDone={refresh} />
             <Card>
               <CardHeader><CardTitle>Lịch sử và ghi chú nội bộ</CardTitle></CardHeader>
               <CardContent><EventList events={ticket.events} /></CardContent>

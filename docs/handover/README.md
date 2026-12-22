@@ -35,3 +35,5 @@ Quy ước:
 | [HO-024](HO-024-doc-qa-agentic.md) | `doc_qa` agentic: tách ý, chấm chứng cứ, viết lại truy vấn, lấy trọn mục; ba chế độ cho E5 | 2026-12-22 | T5 | Xong một phần (mới kiểm với LLM giả) |
 | [HO-025](HO-025-danh-gia-docqa-dau-cuoi.md) | Đánh giá D3 đầu-cuối (E5), khung LLM-judge, kiểm tay, chỉ số vi phạm D1 | 2026-12-22 | T5 | Xong một phần (đã đo `dev`, chưa chọn model judge) |
 | [HO-026](HO-026-dong-goi-va-huong-dan.md) | Chạy một tiến trình (`make demo`), CSP, tách bundle, hủy ticket mới, sửa bong bóng trùng, hướng dẫn cài đặt, sử dụng và demo | 2026-12-22 | M6 | Xong một phần (chưa chạy với LLM thật) |
+| [HO-027](HO-027-mo-khoa-bao-mat-huy-ticket.md) | Quản trị IT mở khóa tài khoản `security_hold`, người yêu cầu hủy ticket, yêu cầu danh mục đi theo ticket; ticket trùng, chuyển nhóm | 2026-12-22 | M6 | Xong |
+| [HO-028](HO-028-luu-vet-su-co-tu-khac-phuc.md) | Agent lưu vết sự cố người dùng tự khắc phục (FR-TKT-06), prompt v4 | 2026-12-22 | M6 | Xong một phần (chưa chạy với LLM thật) |

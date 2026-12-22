@@ -34,12 +34,14 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
-from helpdesk.services import audit, sla, ticket_lifecycle, tickets
+from helpdesk.services import audit, catalog_state, sla, ticket_lifecycle, tickets
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 
 MAX_NOTE_CHARS = tickets.MAX_TEXT_CHARS
+# Read by the requester, so it never names the other ticket.
+DUPLICATE_NOTE = "Ticket được đóng vì trùng với một yêu cầu khác đã được ghi nhận."
 
 _CLOSED_FOR_DESK = (TicketStatus.CLOSED, TicketStatus.REJECTED, TicketStatus.CANCELLED)
 # Events a requester may read; notes and handoff summaries are for IT.
@@ -206,9 +208,13 @@ def my_ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[
         or ticket.requester_id != ctx.actor_employee_id
     ):
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
+    parent = _parent_of(session, ticket)
+    own_parent = parent is not None and parent.requester_id == ticket.requester_id
     return {
         **_summary(ticket),
+        "duplicate_of": parent.number if parent is not None and own_parent else None,
         "reopen_until": ticket_lifecycle.reopen_until(ticket),
+        "can_cancel": ticket_lifecycle.can_cancel(ticket),
         "description": ticket.description,
         "requester_verification": ticket.requester_verification,
         "agent_summary": ticket.agent_summary,
@@ -316,6 +322,7 @@ def ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str
     ticket = _ticket_by_number(session, number)
     if ticket is None:
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
+    parent = _parent_of(session, ticket)
     return {
         **_with_people(session, ticket),
         "description": ticket.description,
@@ -329,6 +336,8 @@ def ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str
         "sla_paused_since": ticket.sla_paused_since,
         "reopen_count": ticket.reopen_count,
         "next_statuses": next_statuses(TicketStatus(ticket.status)),
+        "parent_number": parent.number if parent else None,
+        "duplicate_numbers": _duplicates_of(session, ticket),
         "events": _events_of(session, ticket),
     }
 
@@ -509,6 +518,44 @@ def assign_ticket(
     )
 
 
+def change_group(
+    session: Session,
+    ctx: ActionContext,
+    number: str,
+    group: AssignedGroup,
+    reason: str,
+    *,
+    policy: PolicyEngine,
+    clock: Clock,
+) -> ServiceResult:
+    """Hand an open ticket to another group (FR-TKT-02, WORKFLOWS 3.1). Who belongs to a group
+    is not modelled, so the ticket is left without an assignee. Who may move a held ticket is as
+    for ``assign_ticket``. Leaving L1 marks the ticket escalated."""
+    tickets.check_text(reason, "lý do", tickets.MAX_REASON_CHARS)
+    opened = _open_for_desk(
+        session, ctx, number, ActionType.CHANGE_TICKET_GROUP, policy=policy, clock=clock
+    )
+    if isinstance(opened, ServiceResult):
+        return opened
+    ticket, action, decision = opened
+    if TicketStatus(ticket.status) in TERMINAL_TICKET_STATUSES:
+        raise DomainError("ticket_not_open", "Ticket đã kết thúc nên không chuyển nhóm được.")
+    actor = _require_staff(ctx)
+    if ticket.assignee_id not in (None, actor) and ctx.role != EmployeeRole.IT_ADMIN.value:
+        raise DomainError("already_assigned", "Ticket đã có người nhận xử lý.")
+    previous = ticket.assigned_group
+    if previous == group.value:
+        raise DomainError("same_group", "Ticket đang thuộc nhóm này.")
+    now = clock.now()
+    ticket.assigned_group = group.value
+    ticket.assignee_id = None
+    ticket.escalated = ticket.escalated or group != AssignedGroup.L1
+    ticket.updated_at = now
+    change = {"from_group": previous, "to_group": group.value, "reason": reason.strip()}
+    tickets.add_event(session, ctx, ticket, TicketEventType.ASSIGNED, now, change)
+    return _succeed(session, ctx, clock, ticket, action, decision, change)
+
+
 def triage_ticket(
     session: Session,
     ctx: ActionContext,
@@ -600,9 +647,94 @@ def change_ticket_status(
             "use_triage", "Chuyển ticket mới sang đã phân loại bằng thao tác phân loại."
         )
     tickets.change_status(session, ctx, ticket, to, clock=clock, note=_clean(note))
+    catalog_state.follow_ticket(session, ticket, clock)
     return _succeed(
         session, ctx, clock, ticket, action, decision, {"from": current.value, "to": to.value}
     )
+
+
+def link_duplicate(
+    session: Session,
+    ctx: ActionContext,
+    number: str,
+    parent_number: str,
+    *,
+    policy: PolicyEngine,
+    clock: Clock,
+) -> ServiceResult:
+    """FR-TKT-09: close ``number`` as a duplicate of an open ticket. Duplicates do not chain: the
+    parent is not a duplicate itself and a ticket that has duplicates cannot become one."""
+    wanted = parent_number.strip().upper()
+    # One statement locks both rows in id order, so two links never wait for each other in a cycle.
+    locked = session.scalars(
+        select(Ticket)
+        .where(Ticket.number.in_((number, wanted)))
+        .order_by(Ticket.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    found = {row.number: row for row in locked}
+    ticket = found.get(number)
+    action = Action(
+        type=ActionType.LINK_DUPLICATE_TICKET, ticket_id=ticket.id if ticket is not None else None
+    )
+    decision = policy.check(action, ctx, SqlStateView(session))
+    if decision.outcome != "allow":
+        return _deny(session, ctx, clock, action, decision, ticket)
+    if ticket is None:
+        raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
+    parent = found.get(wanted)
+    if parent is None:
+        raise NotFoundError("parent_ticket_not_found", f"Không tìm thấy ticket {wanted}.")
+    if parent.id == ticket.id:
+        raise DomainError("invalid_parent_ticket", "Ticket không thể trùng với chính nó.")
+    if ticket.status == TicketStatus.PENDING_APPROVAL.value:
+        raise DomainError(
+            "ticket_awaiting_approval", "Ticket đang chờ phê duyệt, chỉ người duyệt mới xử lý được."
+        )
+    if parent.parent_ticket_id is not None:
+        raise DomainError(
+            "parent_is_duplicate",
+            f"{wanted} đã là ticket trùng. Hãy liên kết tới ticket gốc của nó.",
+        )
+    if TicketStatus(parent.status) in TERMINAL_TICKET_STATUSES:
+        raise DomainError(
+            "parent_ticket_not_open", f"{wanted} không còn mở nên không liên kết được."
+        )
+    if _duplicates_of(session, ticket):
+        raise DomainError(
+            "ticket_has_duplicates", "Ticket này đang có ticket trùng nên không thể đánh dấu trùng."
+        )
+
+    now = clock.now()
+    ticket.parent_ticket_id = parent.id
+    parent.updated_at = now
+    session.flush()  # change_status reloads the row and would drop these unsaved changes
+    tickets.change_status(
+        session, ctx, ticket, TicketStatus.CANCELLED, clock=clock, public_note=DUPLICATE_NOTE
+    )
+    # LINKED stays out of the requester's events: each side names a ticket that may be another's.
+    for row, payload in (
+        (ticket, {"parent_number": parent.number}),
+        (parent, {"duplicate_number": ticket.number}),
+    ):
+        tickets.add_event(session, ctx, row, TicketEventType.LINKED, now, payload)
+    catalog_state.follow_ticket(session, ticket, clock)
+    return _succeed(session, ctx, clock, ticket, action, decision, {"parent_number": parent.number})
+
+
+def _duplicates_of(session: Session, ticket: Ticket) -> list[str]:
+    return list(
+        session.scalars(
+            select(Ticket.number).where(Ticket.parent_ticket_id == ticket.id).order_by(Ticket.id)
+        )
+    )
+
+
+def _parent_of(session: Session, ticket: Ticket) -> Ticket | None:
+    if ticket.parent_ticket_id is None:
+        return None
+    return session.get_one(Ticket, ticket.parent_ticket_id)
 
 
 def add_ticket_note(

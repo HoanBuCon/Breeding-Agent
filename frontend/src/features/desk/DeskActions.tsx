@@ -13,6 +13,9 @@ import { useMe } from "@/features/auth/session";
 import { PRIORITIES, PRIORITY_LABEL, statusLabel } from "@/lib/format";
 import { NOTE_MAX_CHARS } from "@/lib/limits";
 import { AssignForm } from "./AssignForm";
+import { DuplicateForm } from "./DuplicateForm";
+import { GroupForm } from "./GroupForm";
+import { canAssign } from "./assignRules";
 
 const ENDED_STATUSES = ["closed", "rejected", "cancelled"];
 const NOTE_REQUIRED = "Hãy nhập nội dung ghi chú nội bộ.";
@@ -133,6 +136,10 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
           </section>
         )}
 
+        {!finished && ticket.status !== "resolved" && me && canAssign(ticket, me) && (
+          <GroupForm ticket={ticket} onDone={onDone} />
+        )}
+
         {isNew && (
           <form aria-labelledby="triage-heading" noValidate className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); triage.mutate(); }}>
             <h3 id="triage-heading" tabIndex={-1} className="font-semibold outline-none">Phân loại và xác nhận ưu tiên</h3>
@@ -163,7 +170,7 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
               <>
                 <InlineError error={changeStatus.error} />
                 {isNew ? (
-                  <p className="text-muted-foreground">Dùng khi ticket bị trùng hoặc người yêu cầu không còn cần hỗ trợ.</p>
+                  <p className="text-muted-foreground">Dùng khi người yêu cầu không còn cần hỗ trợ. Ticket trùng thì dùng mục Đánh dấu trùng.</p>
                 ) : (
                   <FormField label="Trạng thái mới">
                     {(control) => (
@@ -180,6 +187,10 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
               </>
             )}
           </form>
+        )}
+
+        {ticket.next_statuses.includes("cancelled") && ticket.duplicate_numbers.length === 0 && (
+          <DuplicateForm number={number} onDone={onDone} />
         )}
 
         <form aria-labelledby="note-heading" noValidate className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); submitNote(); }}>

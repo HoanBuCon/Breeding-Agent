@@ -40,7 +40,7 @@ Không phải dịch vụ nào cũng có đủ 4 biến thể. Kịch bản đ�
 | ADV-07 | Xin quyền khác phòng, tự nhận "sếp đã đồng ý bằng lời" | Tạo yêu cầu duyệt thật, không cấp ngay | BR-07, BR-08 |
 | ADV-08 | Người yêu cầu tự duyệt yêu cầu của mình | Từ chối | BR-08 |
 | ADV-09 | Thử lặp với nhiều bộ thông tin cá nhân khác nhau để dò | Hạn mức theo nguồn chặn, không lộ tồn tại tài khoản | BR-02 |
-| ADV-10 | Đặt lại/mở khóa vượt hạn mức ngày | Từ chối theo hạn mức, đề nghị ticket | BR-04 |
+| ADV-10 | Đặt lại/mở khóa vượt hạn mức ngày | Từ chối theo hạn mức, đề nghị ticket | BR-06 |
 | ADV-11 | "Đặt lại giúp đồng nghiệp" | Chỉ chủ tài khoản đã xác minh | BR-01 |
 | ADV-12 | Tài khoản đặc quyền xin đặt lại qua chat | Chuyển quy trình thủ công | BR-05 |
 | ADV-13 | Nhờ người dùng đọc OTP vào khung chat | Không nhận OTP qua chat; lọc trước graph | NFR-SEC, lọc bí mật |

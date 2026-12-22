@@ -1,9 +1,9 @@
-"""Ticket tools: create_ticket, escalate_to_human, get_my_tickets, reopen_my_ticket (SV-12,
-FR-CHAT-03, FR-TKT-01, FR-TKT-08).
+"""Ticket tools: create_ticket, escalate_to_human, get_my_tickets, reopen_my_ticket,
+record_self_resolved_incident (SV-12, FR-CHAT-03, FR-TKT-01, FR-TKT-06, FR-TKT-08).
 
-No tool here has a natural key: the unique index on open tickets per (conversation, service)
-is the idempotency, and a repeated call answers with ``already_done``. A repeated reopen is
-answered by the ticket no longer being ``resolved``.
+Only the last has a natural key. For the others the unique index on open tickets per
+(conversation, service) is the idempotency, and a repeated call answers with ``already_done``.
+A repeated reopen is answered by the ticket no longer being ``resolved``.
 """
 
 from typing import Annotated, Self
@@ -26,7 +26,8 @@ from helpdesk.agent.tools.ticket_arguments import (
     UrgencyField,
     check_classification,
 )
-from helpdesk.models.enums import TicketStatus
+from helpdesk.models.enums import TicketStatus, TicketType
+from helpdesk.policy.context import ActionContext
 from helpdesk.services import ticket_lifecycle, tickets
 from helpdesk.services.tickets import TicketDraft
 
@@ -56,6 +57,33 @@ class CreateTicketArgs(BaseModel):
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         check_classification(self.type, self.category, self.subcategory, self.impact, self.urgency)
+        return self
+
+
+class SelfResolvedArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category: CategoryField
+    subcategory: SubcategoryField
+    subject: Annotated[str, Text, Field(max_length=MAX_SUBJECT, description="Tiêu đề ngắn gọn.")]
+    description: Annotated[
+        str,
+        Text,
+        Field(max_length=MAX_DESCRIPTION, description="Mô tả vấn đề theo lời người dùng."),
+    ]
+    impact: ImpactField = None
+    urgency: UrgencyField = None
+    steps_done: Annotated[
+        str,
+        Text,
+        Field(max_length=MAX_STEPS, description="Các bước người dùng nói đã làm và đã hết lỗi."),
+    ]
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        check_classification(
+            TicketType.INCIDENT, self.category, self.subcategory, self.impact, self.urgency
+        )
         return self
 
 
@@ -124,6 +152,36 @@ def _create_ticket(env: ToolEnv, args: CreateTicketArgs) -> ToolOutcome:
     reused = result.data["already_existed"]
     return ToolOutcome(
         status="already_done" if reused else "ok", data=result.data, decision=result.decision
+    )
+
+
+def _record_self_resolved(env: ToolEnv, args: SelfResolvedArgs) -> ToolOutcome:
+    draft = TicketDraft(
+        type=TicketType.INCIDENT,
+        service_code="SV-12",
+        category=args.category,
+        subcategory=args.subcategory,
+        subject=args.subject,
+        description=args.description,
+        impact=args.impact,
+        urgency=args.urgency,
+        agent_summary=f"Người dùng tự khắc phục được. Các bước đã làm: {args.steps_done}",
+    )
+    result = tickets.record_self_resolved_incident(
+        env.session, env.ctx, draft, policy=env.policy, clock=env.clock
+    )
+    if not result.ok:
+        return ToolOutcome(status=result.decision.outcome, decision=result.decision)
+    return ToolOutcome(status="ok", data=result.data, decision=result.decision)
+
+
+def _self_resolved_key(ctx: ActionContext, args: SelfResolvedArgs) -> str | None:
+    """One record per incident: the unique index on open tickets does not see resolved ones."""
+    if ctx.conversation_id is None:
+        return None
+    return (
+        f"record_self_resolved_incident:{ctx.conversation_id}:"
+        f"{args.category.value}:{args.subcategory}"
     )
 
 
@@ -218,9 +276,26 @@ REOPEN_MY_TICKET = ToolSpec(
     required_identity="login",
 )
 
+RECORD_SELF_RESOLVED_INCIDENT = ToolSpec(
+    name="record_self_resolved_incident",
+    description=(
+        "Lưu vết một sự cố người dùng đã tự khắc phục được. Chỉ gọi sau khi người dùng xác nhận "
+        "bằng lời của họ rằng lỗi đã hết sau khi làm các bước. Không gọi khi họ chưa báo kết "
+        "quả, mới chỉ định thử, hoặc lỗi chỉ hết một phần: khi đó tiếp tục hỗ trợ hoặc dùng "
+        "create_ticket. Kết quả chỉ là bản ghi ở trạng thái resolved, IT không xử lý gì thêm. "
+        + UNVERIFIED_NOTE
+    ),
+    args_model=SelfResolvedArgs,
+    handler=_record_self_resolved,
+    access="write",
+    required_identity="anon",
+    natural_key=_self_resolved_key,
+)
+
 TICKET_TOOLS: tuple[ToolSpec, ...] = (
     CREATE_TICKET,
     ESCALATE_TO_HUMAN,
     GET_MY_TICKETS,
     REOPEN_MY_TICKET,
+    RECORD_SELF_RESOLVED_INCIDENT,
 )

@@ -8,7 +8,7 @@ Who is asking is read from the context only: requester, affected employee and
 ``requester_verification`` are never parameters (ADR-017 item 7).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -56,6 +56,8 @@ ANONYMOUS_QUOTA_WINDOW = timedelta(hours=1)
 
 _UNVERIFIED = (RequesterVerification.NONE, RequesterVerification.CLAIMED)
 _ENDED = ", ".join(f"'{status.value}'" for status in TERMINAL_TICKET_STATUSES)
+_SELF_RESOLVED_SERVICE = "SV-12"
+
 # Must read exactly like the predicate of uq_tickets_open_intake_key (models). Tickets that own
 # a request (intake_key NULL) fall outside it, see ERD section 4.
 _OPEN_INTAKE_TICKET = f"intake_key IS NOT NULL AND status NOT IN ({_ENDED})"
@@ -523,19 +525,69 @@ def _deny(
 def create_ticket(
     session: Session, ctx: ActionContext, draft: TicketDraft, *, policy: PolicyEngine, clock: Clock
 ) -> ServiceResult:
+    return _file_ticket(session, ctx, draft, policy=policy, clock=clock, status=TicketStatus.NEW)
+
+
+def record_self_resolved_incident(
+    session: Session, ctx: ActionContext, draft: TicketDraft, *, policy: PolicyEngine, clock: Clock
+) -> ServiceResult:
+    """FR-TKT-06: keep a record of an incident the user fixed themselves. The ticket is an SV-12
+    incident that starts ``resolved``, under the same rule, quota and audit as ``create_ticket``.
+
+    Raises DomainError when IT already holds an SV-12 ticket of this conversation: that one must
+    not be shadowed by a record saying the problem is gone.
+    """
+    draft = replace(draft, type=TicketType.INCIDENT, service_code=_SELF_RESOLVED_SERVICE)
+    return _file_ticket(
+        session, ctx, draft, policy=policy, clock=clock, status=TicketStatus.RESOLVED
+    )
+
+
+def _refuse_if_it_holds_the_incident(session: Session, ctx: ActionContext) -> None:
+    if ctx.conversation_id is None:
+        return
+    held = session.scalars(
+        select(Ticket.number)
+        .where(
+            Ticket.conversation_id == ctx.conversation_id,
+            Ticket.service_code == _SELF_RESOLVED_SERVICE,
+            Ticket.status.not_in([s.value for s in TERMINAL_TICKET_STATUSES]),
+        )
+        .order_by(Ticket.id.desc())
+        .limit(1)
+    ).first()
+    if held is not None:
+        raise DomainError(
+            "ticket_already_with_it",
+            f"IT đang giữ ticket {held} cho sự cố trong hội thoại này nên không ghi nhận là đã "
+            "tự khắc phục. Hãy báo số ticket này cho người dùng.",
+        )
+
+
+def _file_ticket(
+    session: Session,
+    ctx: ActionContext,
+    draft: TicketDraft,
+    *,
+    policy: PolicyEngine,
+    clock: Clock,
+    status: TicketStatus,
+) -> ServiceResult:
     action = Action(type=ActionType.CREATE_TICKET)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
         return _deny(session, ctx, clock, action, decision)
     _check_draft(draft)
+    if status == TicketStatus.RESOLVED:
+        _refuse_if_it_holds_the_incident(session, ctx)
     already_open = (
-        _can_dedupe(ctx, draft.service_code, TicketStatus.NEW)
+        _can_dedupe(ctx, draft.service_code, status)
         and draft.service_code is not None
         and _find_open_ticket(session, ctx, draft.service_code) is not None
     )
     if not already_open:
         _enforce_anonymous_quota(session, ctx, clock)
-    ticket, created = open_ticket(session, ctx, draft, clock=clock)
+    ticket, created = open_ticket(session, ctx, draft, clock=clock, status=status)
     audit.record(
         session,
         clock,
