@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
@@ -257,7 +257,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
           role="log"
           tabIndex={-1}
           aria-label="Nội dung hội thoại"
-          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 outline-none"
+          className="chat-column flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4 outline-none"
           aria-live="polite"
         >
           {loadError !== null && <ErrorState error={loadError} onRetry={retryLoad} />}
@@ -293,7 +293,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
           ))}
           {/* The answer itself is stored by the server and shown with the history; this only adds the way to the ticket. */}
           {handoff?.ticket_number && (
-            <div role="status" className="rounded-md border border-border bg-card p-3">
+            <div role="status" className="border-l-2 border-border-strong py-0.5 pl-3">
               {loggedIn ? (
                 <Link to={`/tickets/${handoff.ticket_number}`} className="text-primary underline">
                   Xem ticket {handoff.ticket_number}
@@ -311,7 +311,7 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
         )}
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-border p-3">
+      <div className="chat-column flex flex-col gap-2 pt-1 pb-3">
         {awaitingOtp && !closed && (
           <OtpBox
             pending={submitOtp.isPending}
@@ -334,14 +334,14 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
         {closed ? (
           <p className="text-muted-foreground">Hội thoại này đã kết thúc.</p>
         ) : (
-          <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2">
-            <div className="flex min-w-0 flex-1 basis-full flex-col gap-1 md:basis-0">
+          <form onSubmit={submit} noValidate className="flex flex-col gap-1">
+            <div className="flex flex-col rounded-md border border-input bg-card">
               <Textarea
                 ref={composerRef}
                 aria-label="Tin nhắn"
                 aria-invalid={emptyError}
                 aria-describedby={emptyError ? `${COMPOSER_ERROR_ID} ${COMPOSER_NOTICE_ID}` : COMPOSER_NOTICE_ID}
-                className="min-h-10 resize-none"
+                className="min-h-10 resize-none border-0 bg-transparent -outline-offset-2"
                 rows={2}
                 value={draft}
                 maxLength={4000}
@@ -357,20 +357,22 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
                   }
                 }}
               />
-              {emptyError && (
-                <p id={COMPOSER_ERROR_ID} role="alert" className="text-destructive">
-                  {EMPTY_MESSAGE_ERROR}
-                </p>
-              )}
+              <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5">
+                <Button size="sm" variant="ghost" loading={requestHuman.isPending} disabled={busy} onClick={() => requestHuman.mutate()}>
+                  <UserRound className="size-4" aria-hidden /> Gặp kỹ thuật viên
+                </Button>
+                <Button size="sm" type="submit" aria-label="Gửi tin nhắn" loading={sending} disabled={busy}>
+                  Gửi
+                </Button>
+              </div>
             </div>
-            <Button type="submit" loading={sending} disabled={busy}>
-              Gửi tin nhắn
-            </Button>
-            <Button variant="outline" loading={requestHuman.isPending} disabled={busy} onClick={() => requestHuman.mutate()}>
-              Gặp kỹ thuật viên
-            </Button>
+            {emptyError && (
+              <p id={COMPOSER_ERROR_ID} role="alert" className="text-destructive">
+                {EMPTY_MESSAGE_ERROR}
+              </p>
+            )}
             {/* Always there, so nothing moves while the person types. */}
-            <p id={COMPOSER_NOTICE_ID} className="basis-full text-xs text-muted-foreground">
+            <p id={COMPOSER_NOTICE_ID} className="text-xs text-muted-foreground">
               {COMPOSER_NOTICE}
             </p>
           </form>

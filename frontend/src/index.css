@@ -2,89 +2,96 @@
 @import "@fontsource-variable/inter";
 
 :root {
-  --radius: 6px;
-  --header-height: 3rem;
+  --radius: 4px;
+  --header-height: 2.75rem;
   --bottom-nav-height: 3.5rem;
-  --breadcrumb-height: 2.5rem;
   /* Set by SystemBanner while a banner is shown. */
   --banner-height: 0px;
-  --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--breadcrumb-height));
-  --control-height: 2.5rem;
-  --row-height: 3rem;
+  --page-height: calc(100dvh - var(--header-height) - var(--banner-height));
+  --control-height: 2.25rem;
+  --row-height: 2.75rem;
   --cell-font-size: 0.875rem;
   --cell-line-height: 1.25rem;
 
-  --background: #f6f7f9;
-  --foreground: #18202c;
+  --background: #ffffff;
+  --foreground: #1c1c1c;
   --card: #ffffff;
-  --card-foreground: #18202c;
+  --chrome: #f5f5f5;
   --surface-raised: #ffffff;
   --popover: #ffffff;
-  --popover-foreground: #18202c;
-  --muted: #edeff3;
-  --muted-foreground: #586577;
-  --secondary: #edeff3;
-  --secondary-foreground: #455163;
-  --accent: #edeff3;
-  --accent-foreground: #18202c;
-  --border: #d3d9e1;
-  --border-strong: #7d8898;
-  --input: #7d8898;
-  --ring: #1f4fd8;
-  --primary: #1f4fd8;
-  --primary-hover: #1a42b5;
+  --popover-foreground: #1c1c1c;
+  --muted: #ededed;
+  --muted-foreground: #5f5f5f;
+  --secondary: #ededed;
+  --secondary-foreground: #454545;
+  --accent: #ededed;
+  --accent-foreground: #1c1c1c;
+  --border: #dcdcdc;
+  --border-strong: #848484;
+  --input: #848484;
+  --ring: #0b6e69;
+  --primary: #0b6e69;
+  --primary-hover: #085752;
   --primary-foreground: #ffffff;
-  --selected: #e8f0fd;
-  --success: #17703f;
-  --success-subtle: #e6f4ec;
+  --selected: #e0eeed;
+  --success: #1e6b37;
+  --success-subtle: #e8f3ea;
   --warning: #7a4f00;
-  --warning-subtle: #fff3d1;
-  --destructive: #bd2130;
-  --destructive-hover: #a31b29;
+  --warning-subtle: #fbf0d5;
+  --destructive: #b3261e;
+  --destructive-hover: #8f1d17;
   --destructive-foreground: #ffffff;
-  --destructive-subtle: #fdeaec;
-  --info: #1c57b8;
-  --info-subtle: #e8f0fd;
-  --overlay: rgb(24 32 44 / 0.5);
+  --destructive-subtle: #fbeae8;
+  --info: #1d5c73;
+  --info-subtle: #e7f1f4;
+  --shell: #242424;
+  --shell-foreground: #f2f2f2;
+  --shell-muted: #b8b8b8;
+  --shell-hover: #3a3a3a;
+  --overlay: rgb(20 20 20 / 0.5);
 }
 
 .dark {
-  --background: #0e131a;
-  --foreground: #e7ebf1;
-  --card: #151b24;
-  --card-foreground: #e7ebf1;
-  --surface-raised: #1c2430;
-  --popover: #232d3b;
-  --popover-foreground: #e7ebf1;
-  --muted: #232d3b;
-  --muted-foreground: #93a0b1;
-  --secondary: #232d3b;
-  --secondary-foreground: #aeb8c6;
-  --accent: #232d3b;
-  --accent-foreground: #e7ebf1;
-  --border: #2b3544;
-  --border-strong: #7a8699;
-  --input: #7a8699;
-  --ring: #8ab5ff;
-  --primary: #6ba1ff;
-  --primary-hover: #8ab5ff;
-  --primary-foreground: #0b1220;
-  --selected: #14284a;
-  --success: #5fcb8e;
-  --success-subtle: #12301f;
-  --warning: #e8b84a;
-  --warning-subtle: #33270a;
-  --destructive: #ff8a8f;
-  --destructive-hover: #ffa3a7;
-  --destructive-foreground: #1a0b0d;
-  --destructive-subtle: #3a1519;
-  --info: #7fb0ff;
-  --info-subtle: #14284a;
+  --background: #181818;
+  --foreground: #e8e8e8;
+  --card: #181818;
+  --chrome: #202020;
+  --surface-raised: #262626;
+  --popover: #262626;
+  --popover-foreground: #e8e8e8;
+  --muted: #2a2a2a;
+  --muted-foreground: #a3a3a3;
+  --secondary: #2a2a2a;
+  --secondary-foreground: #c4c4c4;
+  --accent: #2a2a2a;
+  --accent-foreground: #e8e8e8;
+  --border: #333333;
+  --border-strong: #7c7c7c;
+  --input: #7c7c7c;
+  --ring: #62c4bb;
+  --primary: #62c4bb;
+  --primary-hover: #85d3cb;
+  --primary-foreground: #07201e;
+  --selected: #1b302e;
+  --success: #72c98e;
+  --success-subtle: #16301f;
+  --warning: #e0ae4c;
+  --warning-subtle: #342810;
+  --destructive: #ff938a;
+  --destructive-hover: #ffaaa3;
+  --destructive-foreground: #220a08;
+  --destructive-subtle: #3d1b18;
+  --info: #80bdd6;
+  --info-subtle: #172f39;
+  --shell: #101010;
+  --shell-foreground: #ededed;
+  --shell-muted: #ababab;
+  --shell-hover: #2b2b2b;
   --overlay: rgb(0 0 0 / 0.65);
 }
 
 [data-bottom-nav] {
-  --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--breadcrumb-height) - var(--bottom-nav-height));
+  --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--bottom-nav-height));
 }
 
 [data-density="compact"] {
@@ -94,13 +101,22 @@
   --cell-line-height: 1.125rem;
 }
 
+/* Reading column of the chat: centred, never wider than a comfortable line, with a side gap on narrow screens. */
+@utility chat-column {
+  padding-inline: max(1rem, calc((100% - 46rem) / 2));
+}
+
 @theme inline {
   --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
+  --color-chrome: var(--chrome);
+  --color-shell: var(--shell);
+  --color-shell-foreground: var(--shell-foreground);
+  --color-shell-muted: var(--shell-muted);
+  --color-shell-hover: var(--shell-hover);
   --color-surface-raised: var(--surface-raised);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
@@ -130,7 +146,7 @@
   --color-info-subtle: var(--info-subtle);
   --color-overlay: var(--overlay);
 
-  --radius-sm: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 1px);
   --radius-md: var(--radius);
   --radius-lg: var(--radius);
 
@@ -153,6 +169,11 @@ body {
   font-family: var(--font-sans);
   font-size: 0.875rem;
   line-height: 1.25rem;
+}
+
+/* The shell bar is dark in both themes, so the focus ring on it needs the light shade. */
+header[data-shell] :focus-visible {
+  outline-color: var(--shell-foreground);
 }
 
 :focus-visible {

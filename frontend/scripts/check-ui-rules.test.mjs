@@ -63,6 +63,11 @@ const cases = [
     valid: ['<p className="bg-card" />', 'const mode = "dark";', 'root.classList.toggle("dark", on)', 'const THEME = { light: 1, dark: 2 };'],
   },
   {
+    rule: "10-caps",
+    violating: ['<h2 className="uppercase" />', '<p className="md:tracking-wide" />', '<p className="tracking-widest" />'],
+    valid: ['const text = value.toUpperCase();', '<p className="tracking-tight" />'],
+  },
+  {
     rule: "5-motion",
     violating: ['<div className="transition-all" />', '<div className="animate-bounce" />', '<div className="hover:scale-105" />', 'import { motion } from "framer-motion";', 'import "framer-motion/dom";'],
     valid: ['<div className="transition-opacity duration-150" />', '<Loader2 className="animate-spin" />'],

@@ -12,7 +12,7 @@ interface State {
   needsReload: boolean;
 }
 
-/** Last line of defence: a render error shows a block with a retry instead of a blank page (UI_DESIGN 7.6). */
+/** Last line of defence: a render error shows a block with a retry instead of a blank page (UI_DESIGN 7). */
 export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   state: State = { failed: false, needsReload: false };
 

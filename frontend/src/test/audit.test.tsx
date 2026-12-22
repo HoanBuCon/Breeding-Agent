@@ -266,13 +266,6 @@ describe("states of the audit log", () => {
     expect(audit).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Cổng IT" })).not.toHaveAttribute("aria-current");
   });
-
-  it("has a breadcrumb for the page", async () => {
-    backend(() => auditPage([auditEntry()]));
-    renderApp("/desk/audit");
-    const trail = await screen.findByRole("navigation", { name: "Đường dẫn" });
-    expect(trail).toHaveTextContent("Cổng IT/Nhật ký kiểm toán");
-  });
 });
 
 describe("accessibility of the audit log", () => {

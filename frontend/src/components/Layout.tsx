@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, LogOut, KeyRound, ShieldCheck, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { HeaderSearch } from "@/components/HeaderSearch";
+import { DemoTag } from "@/components/SystemBanner";
 import { BottomNav, Sidebar } from "@/components/Sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { ME_KEY, useMe } from "@/features/auth/session";
-import { breadcrumbFor } from "@/lib/breadcrumb";
 import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 
@@ -33,34 +33,6 @@ function readCollapsed(): boolean {
   }
 }
 
-function Breadcrumb({ pathname, state }: { pathname: string; state: unknown }) {
-  const crumbs = breadcrumbFor(pathname, state);
-  if (crumbs.length === 0) return null;
-  return (
-    <nav aria-label="Đường dẫn" className="flex h-(--breadcrumb-height) items-center border-b border-border bg-card px-4 text-sm">
-      <ol className="flex flex-wrap items-center gap-2 text-muted-foreground">
-        {crumbs.map((crumb, index) => {
-          const last = index === crumbs.length - 1;
-          return (
-            <Fragment key={crumb.label}>
-              {index > 0 && <li aria-hidden>/</li>}
-              <li className={last ? "font-medium text-foreground tabular-nums" : undefined} aria-current={last ? "page" : undefined}>
-                {crumb.to ? (
-                  <Link to={crumb.to} className="text-primary hover:underline">
-                    {crumb.label}
-                  </Link>
-                ) : (
-                  crumb.label
-                )}
-              </li>
-            </Fragment>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-}
-
 function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean }) {
   const session = useMe();
   const me = session.data;
@@ -70,7 +42,7 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
   if (!me) {
     if (pathname === LOGIN_PATH) return null;
     return (
-      <Button asChild variant="outline" size="sm">
+      <Button asChild variant="shell" size="sm">
         <Link to="/login">Đăng nhập</Link>
       </Button>
     );
@@ -78,8 +50,8 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={`Tài khoản ${me.full_name}`}>
-          <span className="max-w-24 truncate sm:max-w-40">{me.full_name}</span>
+        <Button variant="shell" size="sm" aria-label={`Tài khoản ${me.full_name}`}>
+          <span className="max-w-20 truncate sm:max-w-40">{me.full_name}</span>
           <ChevronDown className="size-4" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -105,7 +77,7 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
 export function Layout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { pathname, state } = useLocation();
+  const { pathname } = useLocation();
   const me = useMe();
   const narrow = useMediaQuery(NARROW_QUERY);
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -143,18 +115,19 @@ export function Layout() {
         >
           Bỏ qua điều hướng
         </a>
-        <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-border bg-card px-3">
+        <header data-shell className="sticky top-0 z-20 flex h-(--header-height) items-center gap-2 bg-shell px-2 text-shell-foreground">
           {showSidebar && (
             <Tooltip content={toggleLabel}>
-              <Button variant="ghost" size="icon" aria-label={toggleLabel} aria-expanded={!collapsed} onClick={toggleSidebar}>
+              <Button variant="shell" size="icon" aria-label={toggleLabel} aria-expanded={!collapsed} onClick={toggleSidebar}>
                 <ToggleIcon className="size-5" aria-hidden />
               </Button>
             </Tooltip>
           )}
           {/* IT has the search box in the header, which needs this room on a phone. */}
-          <span className={cn("font-semibold", me.data?.is_it_staff && "max-sm:sr-only")}>IT Helpdesk</span>
+          <span className={cn("pr-3 font-semibold", me.data?.is_it_staff && "max-sm:sr-only")}>IT Helpdesk</span>
           {me.data?.is_it_staff ? <HeaderSearch /> : null}
           <div className="ml-auto flex items-center gap-1">
+            <DemoTag />
             <ThemeToggle />
             <AccountMenu onLogout={() => logout.mutate()} loggingOut={logout.isPending} />
           </div>
@@ -162,7 +135,6 @@ export function Layout() {
         <div className="flex flex-1">
           {showSidebar && <Sidebar collapsed={collapsed} />}
           <div className="min-w-0 flex-1" data-density={density} data-bottom-nav={showBottomNav ? "" : undefined}>
-            <Breadcrumb pathname={pathname} state={state} />
             <main id="main-content" tabIndex={-1} className="outline-none">
               <Outlet />
             </main>

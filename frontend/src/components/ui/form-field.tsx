@@ -11,7 +11,7 @@ interface FormFieldProps {
   error?: string | null;
   /** Read after the label and before the error, so a screen reader hears the rule and then what broke it. */
   help?: string;
-  /** Most fields are required, so only the exception is marked (UI_DESIGN 7.3). */
+  /** Most fields are required, so only the exception is marked (UI_DESIGN 5.4). */
   optional?: boolean;
   children: (control: ControlProps) => ReactNode;
 }

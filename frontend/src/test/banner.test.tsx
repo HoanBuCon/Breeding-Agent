@@ -1,7 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { apiError, mockBackend, renderApp } from "./harness";
+import { messagePage, ticketPage } from "./fixtures";
+import { apiError, employee, mockBackend, renderApp } from "./harness";
 
 const bannerHeight = () => document.documentElement.style.getPropertyValue("--banner-height");
 
@@ -11,34 +12,36 @@ describe("room for the system banner", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  const backend = (demo_mode: boolean) =>
+  const chat = () =>
     mockBackend({
-      "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"),
+      "GET /api/auth/me": () => employee,
       "GET /api/conversations": () => [],
-      "GET /api/health": () => ({ status: "ok", demo_mode }),
+      "GET /api/conversations/c1": () => ({ public_id: "c1", status: "active", identity_level: "session", started_at: "2026-12-16T08:00:00Z", awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null }),
+      "GET /api/conversations/c1/messages": () => messagePage([]),
+      "GET /api/conversations/c1/events": () => apiError(404, "not_found", "x"),
+      "GET /api/tickets": () => ticketPage([]),
     });
 
   it("publishes the height of a shown banner and takes it back with the banner", async () => {
-    backend(true);
-    const view = renderApp("/login");
-    await screen.findByText(/Chế độ demo: dữ liệu/);
+    chat();
+    const view = renderApp("/chat/c1");
+    await screen.findByText(/Mất kết nối cập nhật trực tiếp/);
     expect(bannerHeight()).toBe("37px");
     view.unmount();
     expect(bannerHeight()).toBe("");
   });
 
-  it("keeps it across a page change", async () => {
-    backend(true);
-    renderApp("/login");
-    await screen.findByText(/Chế độ demo: dữ liệu/);
-    await userEvent.setup().click(screen.getByRole("link", { name: "Chat với IT" }));
-    await waitFor(() => expect(screen.queryByLabelText("Mật khẩu")).toBeNull());
-    expect(await screen.findByText(/Chế độ demo: dữ liệu/)).toBeInTheDocument();
-    expect(bannerHeight()).toBe("37px");
+  it("takes the room back when the chat is left", async () => {
+    chat();
+    renderApp("/chat/c1");
+    await screen.findByText(/Mất kết nối cập nhật trực tiếp/);
+    await userEvent.setup().click(screen.getByRole("link", { name: "Ticket của tôi" }));
+    await waitFor(() => expect(screen.queryByText(/Mất kết nối cập nhật trực tiếp/)).toBeNull());
+    expect(bannerHeight()).toBe("");
   });
 
   it("reserves nothing without a banner", async () => {
-    backend(false);
+    mockBackend({ "GET /api/auth/me": () => apiError(401, "not_authenticated", "x") });
     renderApp("/login");
     await screen.findByLabelText("Mật khẩu");
     expect(bannerHeight()).toBe("");

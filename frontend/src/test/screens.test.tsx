@@ -234,11 +234,11 @@ describe("chat list and empty state", () => {
     mockBackend({ "GET /api/auth/me": () => employee, "GET /api/conversations": () => [] });
     renderApp("/chat");
     const sidebarStart = await screen.findByRole("button", { name: /Hội thoại mới/ });
-    expect(sidebarStart).toHaveClass("bg-primary");
-    expect(screen.getByRole("button", { name: "Bắt đầu hội thoại" })).toHaveClass("border-border-strong");
+    expect(sidebarStart).not.toHaveClass("bg-primary");
+    expect(screen.getByRole("button", { name: "Bắt đầu hội thoại" })).toHaveClass("bg-primary");
   });
 
-  it("keeps a primary start button for a visitor, who has no other one", async () => {
+  it("keeps a primary start button for a visitor", async () => {
     mockBackend({ "GET /api/auth/me": () => apiError(401, "not_authenticated", "x") });
     renderApp("/chat");
     expect(await screen.findByRole("button", { name: "Bắt đầu hội thoại" })).toHaveClass("bg-primary");
@@ -307,25 +307,35 @@ describe("desk actions", () => {
       expect(visible, label).not.toBeNull();
       expect(field).not.toHaveAttribute("aria-label");
     }
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Lời người yêu cầu trong hội thoại (nguyên văn)",
-      "Mô tả",
-      "Người xử lý",
-      "Chuyển nhóm xử lý",
-      "Phân loại và xác nhận ưu tiên",
-      "Hủy ticket",
-      "Đánh dấu trùng",
-      "Ghi chú nội bộ",
-    ]);
+    const headings = (level: number) => screen.getAllByRole("heading", { level }).map((h) => h.textContent);
+    expect(headings(2)).toEqual(["Lời người yêu cầu trong hội thoại (nguyên văn)", "Mô tả", "Thao tác", "Lịch sử và ghi chú nội bộ"]);
+    expect(headings(3)).toEqual(["Phân loại và xác nhận ưu tiên", "Hủy ticket", "Người xử lý", "Chuyển nhóm xử lý", "Đánh dấu trùng"]);
   });
 
-  it("has one primary button on the whole page, the next step in the header, and none in the actions card", async () => {
+  it("has one primary button on the whole page, the next step in the header, and none in the side panel", async () => {
     mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new" }) });
     renderApp("/desk/INC-000123");
     await screen.findByRole("heading", { level: 1 });
     const primary = within(screen.getByRole("main")).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
     expect(primary.map((b) => b.textContent)).toEqual(["Phân loại ticket"]);
     expect(primary[0]!.closest("header")).not.toBeNull();
+  });
+
+  it("makes the status form the primary step of a ticket already being worked on", async () => {
+    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket() });
+    renderApp("/desk/INC-000123");
+    await screen.findByRole("heading", { level: 1 });
+    const primary = within(screen.getByRole("main")).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
+    expect(primary.map((b) => b.textContent)).toEqual(["Cập nhật trạng thái"]);
+    expect(primary[0]!.closest("aside")).not.toBeNull();
+  });
+
+  it("puts the actions before the history, so a narrow screen does not bury them", async () => {
+    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket() });
+    renderApp("/desk/INC-000123");
+    const panel = await screen.findByRole("complementary", { name: "Thao tác và thuộc tính" });
+    const history = screen.getByRole("list", { name: "Dòng thời gian" });
+    expect(panel.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -366,7 +376,8 @@ describe("approval decision", () => {
     const approve = screen.getByRole("button", { name: "Phê duyệt yêu cầu" });
     expect(reject.compareDocumentPosition(approve) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(approve).toHaveClass("bg-primary");
-    expect(reject).toHaveClass("bg-destructive");
+    expect(reject).toHaveClass("text-destructive");
+    expect(reject).not.toHaveClass("bg-destructive");
     await user.click(approve);
     await waitFor(() => expect(backend.calls.filter((call) => call.method === "POST")).toHaveLength(1));
     expect(backend.calls.find((call) => call.method === "POST")?.body).toEqual({ approve: true });

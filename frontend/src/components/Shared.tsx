@@ -1,9 +1,9 @@
-import { ArrowLeft, Bot } from "lucide-react";
-import { useRef, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Bot } from "lucide-react";
+import { Fragment, useRef, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
 import type { TicketEvent } from "@/api/types";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { breadcrumbFor } from "@/lib/breadcrumb";
 import { formatDateTime } from "@/lib/format";
 import { useStickyScrollPadding } from "@/lib/stickyOffset";
 import { describeEvent } from "@/lib/timeline";
@@ -16,37 +16,23 @@ interface PageShellProps {
   fill?: boolean;
   /** With `fill`, on a narrow screen the page is as tall as its content and scrolls, instead of squeezing a long block into the screen height. */
   growOnNarrow?: boolean;
+  /** No padding: the page lays out its own bars and lets its table run edge to edge. */
+  flush?: boolean;
   children: ReactNode;
 }
 
 /** A page without a title renders its own h1, as a detail page does in its summary header. */
-export function PageShell({ title, wide, fill, growOnNarrow, children }: PageShellProps) {
+export function PageShell({ title, wide, fill, growOnNarrow, flush, children }: PageShellProps) {
   return (
-    <div className={cn("mx-auto p-4", !wide && "max-w-7xl", fill && "flex h-(--page-height) flex-col", fill && growOnNarrow && "max-md:h-auto max-md:min-h-(--page-height)")}>
-      {title && <h1 className="mb-4 shrink-0 text-2xl font-semibold">{title}</h1>}
+    <div className={cn("mx-auto", !flush && "p-4", !wide && "max-w-7xl", fill && "flex h-(--page-height) flex-col", fill && growOnNarrow && "max-md:h-auto max-md:min-h-(--page-height)")}>
+      {title && <h1 className="mb-3 shrink-0 text-lg font-semibold">{title}</h1>}
       {children}
     </div>
   );
 }
 
-interface DetailHeaderProps {
-  number: string;
-  subject: string;
-  badges: ReactNode;
-}
-
-export function DetailHeader({ number, subject, badges }: DetailHeaderProps) {
-  return (
-    <header className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span className="text-xl font-semibold text-muted-foreground tabular-nums">{number}</span>
-      <h1 className="min-w-0 text-xl font-semibold">{subject}</h1>
-      <div className="flex flex-wrap items-center gap-2">{badges}</div>
-    </header>
-  );
-}
-
 export function FieldHeading({ children }: { children: ReactNode }) {
-  return <h3 className="mb-1 font-semibold">{children}</h3>;
+  return <h2 className="mb-1 text-cell font-semibold text-secondary-foreground">{children}</h2>;
 }
 
 const AI_SUMMARY_LABEL = "Tóm tắt do AI tạo, chưa kiểm chứng";
@@ -61,7 +47,7 @@ export function RequesterMessages({ messages }: { messages: readonly string[] })
       <FieldHeading>Lời người yêu cầu trong hội thoại (nguyên văn)</FieldHeading>
       <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto" tabIndex={0} aria-label="Tin nhắn của người yêu cầu">
         {messages.map((message, index) => (
-          <li key={index} className="whitespace-pre-wrap break-words rounded-md border border-border bg-muted p-3">
+          <li key={index} className="border-l-2 border-border-strong py-0.5 pl-3 whitespace-pre-wrap break-words">
             {message}
           </li>
         ))}
@@ -82,7 +68,7 @@ export function AiSummary({ text, label, unlessSameAs }: AiSummaryProps) {
   if (!text) return null;
   if (unlessSameAs && normalize(unlessSameAs) === normalize(text)) return null;
   return (
-    <section className="rounded-md border border-border bg-muted p-3" aria-label="Tóm tắt do AI">
+    <section className="rounded-md bg-muted px-3 py-2" aria-label="Tóm tắt do AI">
       <p className="mb-1 flex items-center gap-2 text-sm font-semibold text-secondary-foreground">
         <Bot className="size-4" aria-hidden />
         {label || AI_SUMMARY_LABEL}
@@ -109,7 +95,7 @@ export function EventList({ events }: { events: readonly TicketEvent[] }) {
               {entry.internal && <Badge>Nội bộ</Badge>}
             </div>
             {entry.notes.map((note) => (
-              <p key={note.kind} className="rounded-md bg-muted px-3 py-2 whitespace-pre-wrap break-words sm:ml-39">
+              <p key={note.kind} className="max-w-prose border-l-2 border-border pl-3 text-secondary-foreground whitespace-pre-wrap break-words sm:ml-39">
                 <span className="font-medium">{note.kind}: </span>
                 {note.text}
               </p>
@@ -121,13 +107,11 @@ export function EventList({ events }: { events: readonly TicketEvent[] }) {
   );
 }
 
-interface TicketHeaderProps {
-  number: string;
+interface RecordHeaderProps {
   subject: string;
-  back: { to: string; label: string };
   badges: ReactNode;
   /** `HeaderFact` items. */
-  facts: ReactNode;
+  facts?: ReactNode;
   /** The one primary action of the page, if there is a next step. */
   action?: ReactNode;
 }
@@ -140,33 +124,102 @@ export function HeaderFact({ label, children }: { label: string; children: React
   );
 }
 
+/** The way back to the list (with its filters) and the number of the record, in one line. */
+function Breadcrumb() {
+  const { pathname, state } = useLocation();
+  return (
+    <nav aria-label="Đường dẫn">
+      <ol className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        {breadcrumbFor(pathname, state).map((crumb, index, all) => {
+          const current = index === all.length - 1;
+          return (
+            <Fragment key={crumb.label}>
+              {index > 0 && <li aria-hidden>/</li>}
+              <li aria-current={current ? "page" : undefined} className={current ? "font-medium text-foreground tabular-nums" : undefined}>
+                {crumb.to ? (
+                  <Link to={crumb.to} className="inline-flex min-h-6 items-center text-primary hover:underline">
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  crumb.label
+                )}
+              </li>
+            </Fragment>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
 /**
- * The summary of a ticket at the top of its page (UI_DESIGN 6): it stays under the app header while the
- * page scrolls, except on a narrow screen where it would take too much of the view. The subject is cut
- * at two lines on screen; it is all there for a screen reader.
+ * The summary of a record at the top of its page (UI_DESIGN 5.2): it stays under the app header while
+ * the page scrolls, except on a narrow screen where it would take too much of the view. The subject is
+ * cut at two lines on screen; it is all there for a screen reader.
  */
-export function TicketHeader({ number, subject, back, badges, facts, action }: TicketHeaderProps) {
+export function RecordHeader({ subject, badges, facts, action }: RecordHeaderProps) {
   const header = useRef<HTMLElement>(null);
   useStickyScrollPadding(header);
   return (
-    <header ref={header} className="z-10 -mx-4 mb-4 flex flex-col gap-2 border-b border-border bg-card px-4 py-3 md:sticky md:top-(--header-height)">
-      <Button asChild variant="ghost" size="sm" className="self-start">
-        <Link to={back.to}>
-          <ArrowLeft className="size-4" aria-hidden />
-          {back.label}
-        </Link>
-      </Button>
-      <div className="flex flex-wrap items-baseline gap-x-3">
-        <span className="text-xl font-semibold text-muted-foreground tabular-nums">{number}</span>
-        <h1 className="line-clamp-2 min-w-0 text-xl font-semibold" title={subject}>
+    <header ref={header} className="z-10 flex flex-col gap-1 border-b border-border bg-background px-4 py-2 md:sticky md:top-(--header-height) lg:px-6">
+      <Breadcrumb />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="line-clamp-2 min-w-0 flex-1 basis-80 text-lg font-semibold" title={subject}>
           {subject}
         </h1>
+        {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex flex-wrap items-center gap-2">{badges}</div>
-        <dl className="flex flex-wrap gap-x-4 gap-y-1">{facts}</dl>
-        {action && <div className="ml-auto flex flex-wrap items-center gap-2">{action}</div>}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-cell">
+        {badges}
+        {facts && <dl className="flex flex-wrap gap-x-5 gap-y-1">{facts}</dl>}
       </div>
     </header>
+  );
+}
+
+interface RecordLayoutProps {
+  header: ReactNode;
+  panel: ReactNode;
+  panelLabel: string;
+  /** Long history: on a narrow screen it follows the panel, so the actions are not under all of it. */
+  activity?: ReactNode;
+  children: ReactNode;
+}
+
+const MAIN_COLUMN = "flex min-w-0 flex-col gap-5 px-4 py-4 lg:col-start-1 lg:px-6";
+
+/**
+ * A record page: the header, then the work content next to a panel that runs to the bottom of the
+ * window. The panel holds the actions and properties, so they are on screen without scrolling.
+ */
+export function RecordLayout({ header, panel, panelLabel, activity, children }: RecordLayoutProps) {
+  return (
+    <div className="flex min-h-(--page-height) flex-col">
+      {header}
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]">
+        <div className={MAIN_COLUMN}>{children}</div>
+        <aside aria-label={panelLabel} className="border-t border-border bg-chrome lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:border-l">
+          {panel}
+        </aside>
+        {activity && <div className={MAIN_COLUMN}>{activity}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** One block of the side panel; the blocks are told apart by a rule, not by boxes. */
+export const PANEL_SECTION = "flex flex-col gap-2 border-b border-border px-4 py-3 last:border-b-0";
+
+/** The properties of a record: names in one narrow column, values in the other. */
+export function Facts({ children }: { children: ReactNode }) {
+  return <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-cell">{children}</dl>;
+}
+
+export function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="break-words">{children}</dd>
+    </>
   );
 }

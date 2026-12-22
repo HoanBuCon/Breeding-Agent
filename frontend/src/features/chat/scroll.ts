@@ -1,4 +1,4 @@
-/** UI_DESIGN 7.7: the log follows new content only while the reader is close to its end. */
+/** UI_DESIGN 5.3: the log follows new content only while the reader is close to its end. */
 export const NEAR_BOTTOM_PX = 80;
 
 export interface ScrollMetrics {

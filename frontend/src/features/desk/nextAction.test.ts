@@ -17,12 +17,8 @@ describe("nextDeskAction", () => {
     expect(nextDeskAction({ status: "triaged", assignee_code: held })).toEqual({ kind: "start", label: "Bắt đầu xử lý" });
   });
 
-  it.each(["in_progress", "pending_user", "resolved"])("goes on to the status of a %s ticket that is held", (status) => {
-    expect(nextDeskAction({ status, assignee_code: held } as Parameters<typeof nextDeskAction>[0])).toEqual({
-      kind: "focus",
-      label: "Cập nhật trạng thái",
-      target: "status-heading",
-    });
+  it.each(["in_progress", "pending_user", "resolved"])("leaves the next step of a held %s ticket to the status form", (status) => {
+    expect(nextDeskAction({ status, assignee_code: held } as Parameters<typeof nextDeskAction>[0])).toBeNull();
   });
 
   it.each(["closed", "rejected", "cancelled", "pending_approval"])("has none for a %s ticket", (status) => {

@@ -71,26 +71,30 @@ export function AssignForm({ ticket, me, onDone }: AssignFormProps) {
   return (
     <form aria-label="Giao ticket cho nhân viên IT" noValidate className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <InlineError error={assign.error} />
-      <FormField label="Giao cho" error={error}>
-        {(control) => (
-          <Select
-            {...control}
-            ref={field}
-            className="w-80"
-            value={chosen}
-            onChange={(e) => {
-              setChosen(e.target.value);
-              setError(null);
-            }}
-          >
-            <option value="">Chọn nhân viên IT</option>
-            {staff.data.map((member) => (
-              <option key={member.code} value={member.code}>{staffOptionLabel(member, ticket.assignee_code, me.employee_code)}</option>
-            ))}
-          </Select>
-        )}
-      </FormField>
-      <div><Button type="submit" variant="outline" loading={assign.isPending}>Giao ticket</Button></div>
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <FormField label="Giao cho" error={error}>
+            {(control) => (
+              <Select
+                {...control}
+                ref={field}
+                className="w-full"
+                value={chosen}
+                onChange={(e) => {
+                  setChosen(e.target.value);
+                  setError(null);
+                }}
+              >
+                <option value="">Chọn nhân viên IT</option>
+                {staff.data.map((member) => (
+                  <option key={member.code} value={member.code}>{staffOptionLabel(member, ticket.assignee_code, me.employee_code)}</option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+        </div>
+        <Button type="submit" variant="outline" loading={assign.isPending}>Giao ticket</Button>
+      </div>
     </form>
   );
 }

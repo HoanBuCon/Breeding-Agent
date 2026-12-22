@@ -24,7 +24,7 @@ function SkeletonBar({ className }: { className?: string }) {
 
 export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; columns?: number }) {
   return (
-    <div role="status" aria-label="Đang tải danh sách" className="rounded-md border border-border bg-card">
+    <div role="status" aria-label="Đang tải danh sách" className="border-y border-border">
       {Array.from({ length: rows }, (_, row) => (
         <div key={row} className="flex items-center gap-4 border-b border-border px-4 py-3 last:border-b-0">
           {Array.from({ length: columns }, (_, column) => (
@@ -38,7 +38,7 @@ export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; column
 
 export function DetailSkeleton() {
   return (
-    <div role="status" aria-label="Đang tải chi tiết" className="flex flex-col gap-4 rounded-md border border-border bg-card p-4">
+    <div role="status" aria-label="Đang tải chi tiết" className="flex flex-col gap-4 p-4">
       <SkeletonBar className="h-6 w-2/3" />
       <SkeletonBar className="w-full" />
       <SkeletonBar className="w-5/6" />
@@ -60,10 +60,7 @@ function StateBlock({ icon, title, hint, action, role, tone = "neutral" }: State
   return (
     <div
       role={role}
-      className={cn(
-        "flex flex-col items-center gap-2 rounded-md border bg-card p-8 text-center",
-        tone === "danger" ? "border-destructive" : "border-border",
-      )}
+      className="flex flex-col items-center gap-2 px-4 py-12 text-center"
     >
       <span className={tone === "danger" ? "text-destructive" : "text-muted-foreground"}>{icon}</span>
       <h2 className="text-base font-semibold">{title}</h2>

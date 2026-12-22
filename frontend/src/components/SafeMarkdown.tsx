@@ -30,7 +30,7 @@ function CitationLabel({
           key={item.ref}
           title={sourceTitle(item, known.get(item.ref))}
           data-citation={item.ref}
-          className="mx-0.5 inline-block rounded-sm border border-border bg-muted px-1 py-px align-baseline text-xs text-muted-foreground"
+          className="mx-0.5 inline-block rounded-sm bg-muted px-1 align-baseline text-xs text-muted-foreground"
         >
           {item.documentCode} · mục {item.passage}
         </span>

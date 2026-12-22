@@ -19,7 +19,7 @@ const MARKETING_PHRASES = [
   "Lorem",
 ];
 
-/** Rules follow docs/design/UI_DESIGN.md section 10, items 1 to 9. */
+/** Rules follow docs/design/UI_DESIGN.md section 8, items 1 to 10. */
 export const RULES = [
   {
     id: "1-gradient",
@@ -57,6 +57,11 @@ export const RULES = [
     id: "4-manual-dark",
     message: "dark: variant in a component",
     pattern: new RegExp(`${START_OF_CLASS}dark:(?=[\\w\\[!-])`),
+  },
+  {
+    id: "10-caps",
+    message: "tracked or all-caps label",
+    pattern: new RegExp(`${START_OF_CLASS}(?:uppercase|tracking-(?:wide|wider|widest))${AFTER_CLASS}`),
   },
   {
     id: "5-motion",
@@ -124,7 +129,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const violations = checkDirectory(root);
   for (const v of violations) console.error(`src/${v.path}:${v.line}  [${v.rule}] ${v.message}: ${v.found}`);
   if (violations.length > 0) {
-    console.error(`${violations.length} UI rule violation(s). See docs/design/UI_DESIGN.md section 10.`);
+    console.error(`${violations.length} UI rule violation(s). See docs/design/UI_DESIGN.md section 8.`);
     process.exit(1);
   }
 }

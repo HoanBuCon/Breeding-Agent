@@ -31,13 +31,12 @@ const BADGE_ICON_CLASS = "size-3.5";
 interface Appearance {
   tone: BadgeTone;
   icon: LucideIcon;
-  strong?: boolean;
 }
 
 export const STATUS_APPEARANCE: Record<TicketStatus, Appearance> = {
   new: { tone: "info", icon: CircleDot },
   triaged: { tone: "info", icon: ListChecks },
-  in_progress: { tone: "info", icon: Loader, strong: true },
+  in_progress: { tone: "info", icon: Loader },
   pending_approval: { tone: "warning", icon: ShieldQuestion },
   pending_user: { tone: "warning", icon: Clock },
   resolved: { tone: "success", icon: CircleCheck },
@@ -62,26 +61,42 @@ export const APPROVAL_STATUS_APPEARANCE: Record<ApprovalStatus, Appearance> = {
   execution_failed: { tone: "danger", icon: FileX },
 };
 
-export function StatusBadge({ status }: { status: string }) {
-  const appearance = STATUS_APPEARANCE[status as TicketStatus];
-  if (!appearance) return <Badge>{statusLabel(status)}</Badge>;
+const ICON_TONE: Record<BadgeTone, string> = {
+  neutral: "text-muted-foreground",
+  info: "text-info",
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-destructive",
+};
+
+/** A status in a table stays quiet: the shape and colour of the icon next to plain words, no fill. */
+function StatusMark({ appearance, children }: { appearance: Appearance; children: string }) {
   const Icon = appearance.icon;
   return (
-    <Badge tone={appearance.tone} emphasis={appearance.strong ? "strong" : "normal"} icon={<Icon className={BADGE_ICON_CLASS} aria-hidden />}>
-      {statusLabel(status)}
-    </Badge>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <Icon className={cn(BADGE_ICON_CLASS, ICON_TONE[appearance.tone])} aria-hidden />
+      {children}
+    </span>
   );
 }
 
+export function StatusBadge({ status }: { status: string }) {
+  const appearance = STATUS_APPEARANCE[status as TicketStatus];
+  if (!appearance) return <Badge>{statusLabel(status)}</Badge>;
+  return <StatusMark appearance={appearance}>{statusLabel(status)}</StatusMark>;
+}
+
+/** Only P1 is loud; the other levels differ by the shape of the icon and the code. */
 export function PriorityBadge({ priority }: { priority: string }) {
   const appearance = PRIORITY_APPEARANCE[priority as Priority];
   if (!appearance) return <Badge>{priority}</Badge>;
   const Icon = appearance.icon;
   return (
-    <Badge tone={appearance.tone} icon={<Icon className={BADGE_ICON_CLASS} aria-hidden />}>
+    <span className={cn("inline-flex items-center gap-1 whitespace-nowrap tabular-nums", priority === "P1" && "font-semibold text-destructive")}>
+      <Icon className={cn(BADGE_ICON_CLASS, ICON_TONE[appearance.tone])} aria-hidden />
       {priority}
       <span className="sr-only">{PRIORITY_LABEL[priority as Priority]}</span>
-    </Badge>
+    </span>
   );
 }
 
@@ -96,12 +111,7 @@ export function SlaBreachedBadge() {
 export function ApprovalStatusBadge({ status }: { status: string }) {
   const appearance = APPROVAL_STATUS_APPEARANCE[status as ApprovalStatus];
   if (!appearance) return <Badge>{approvalStatusLabel(status)}</Badge>;
-  const Icon = appearance.icon;
-  return (
-    <Badge tone={appearance.tone} icon={<Icon className={BADGE_ICON_CLASS} aria-hidden />}>
-      {approvalStatusLabel(status)}
-    </Badge>
-  );
+  return <StatusMark appearance={appearance}>{approvalStatusLabel(status)}</StatusMark>;
 }
 
 const SLA_TONE_CLASS: Record<SlaTone, string> = {

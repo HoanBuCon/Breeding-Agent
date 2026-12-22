@@ -22,7 +22,7 @@ describe("application frame", () => {
     const view = renderApp("/tickets");
     const toggle = await screen.findByRole("button", { name: "Thu gọn thanh điều hướng" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getAllByText("Ticket của tôi").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Ticket của tôi")).length).toBeGreaterThan(0);
 
     await user.click(toggle);
     expect(screen.getByRole("button", { name: "Mở rộng thanh điều hướng" })).toHaveAttribute("aria-expanded", "false");

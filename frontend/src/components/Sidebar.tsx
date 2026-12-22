@@ -63,11 +63,11 @@ function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
       aria-label={layout === "collapsed" ? collapsedName(item) : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-10 items-center gap-3 rounded-md px-3 text-sm text-secondary-foreground hover:bg-accent",
+        layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11",
         active && ACTIVE_ENTRY,
       )}
     >
-      <Icon className="size-5 shrink-0" aria-hidden />
+      <Icon className={cn("shrink-0", layout === "bottom" ? "size-5" : "size-4")} aria-hidden />
       {layout !== "collapsed" && <span className={layout === "bottom" ? "line-clamp-2" : "truncate"}>{item.label}</span>}{" "}
       {item.badge ? <CountBadge count={item.badge} layout={layout} /> : null}
     </Link>
@@ -115,12 +115,12 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
       className={cn(
-        "sticky top-12 h-[calc(100dvh-var(--header-height))] shrink-0 overflow-y-auto border-r border-border bg-card p-2",
-        collapsed ? "w-14" : "w-56",
+        "sticky top-(--header-height) h-[calc(100dvh-var(--header-height))] shrink-0 overflow-y-auto border-r border-border bg-chrome p-2",
+        collapsed ? "w-13" : "w-48",
       )}
     >
       <nav aria-label="Chính">
-        <ul className="flex flex-col gap-1">
+        <ul className="flex flex-col gap-0.5">
           {items.map((item) => (
             <NavItemLink key={item.to} item={item} layout={layout} />
           ))}

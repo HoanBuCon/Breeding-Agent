@@ -17,8 +17,8 @@ const modes = { light: tokensOf(":root"), dark: tokensOf(".dark") } as const;
 const TEXT = 4.5;
 const UI = 3;
 
-const SURFACES = ["background", "card", "muted", "accent", "popover", "surface-raised", "selected"];
-const TEXT_SURFACES = ["background", "card", "muted", "accent", "selected"];
+const SURFACES = ["background", "card", "chrome", "muted", "accent", "popover", "surface-raised", "selected"];
+const TEXT_SURFACES = ["background", "card", "chrome", "muted", "accent", "selected"];
 const STATUS_ROLES = ["success", "warning", "destructive", "info"];
 
 type Pair = [foreground: string, background: string, minimum: number];
@@ -40,6 +40,11 @@ const pairs: Pair[] = [
   ["foreground", "selected", TEXT],
   ["primary", "background", TEXT],
   ["primary", "card", TEXT],
+  ["primary", "chrome", TEXT],
+  ["shell-foreground", "shell", TEXT],
+  ["shell-foreground", "shell-hover", TEXT],
+  ["shell-muted", "shell", TEXT],
+  ["shell-muted", "shell-hover", TEXT],
   ["primary-foreground", "primary", TEXT],
   ["primary-foreground", "primary-hover", TEXT],
   ["destructive-foreground", "destructive", TEXT],
@@ -66,8 +71,16 @@ describe.each(Object.keys(modes) as (keyof typeof modes)[])("%s theme contrast",
     expect(THEME_COLOR[mode].toLowerCase()).toBe(tokens.background);
   });
 
+  it("uses neutral greys for surfaces, lines and text", () => {
+    const greys = ["background", "foreground", "card", "chrome", "muted", "muted-foreground", "secondary-foreground", "popover", "border", "border-strong", "shell", "shell-muted"];
+    for (const name of greys) {
+      const hex = tokens[name]!;
+      expect(new Set([hex.slice(1, 3), hex.slice(3, 5), hex.slice(5, 7)]).size, `token ${name} ${hex}`).toBe(1);
+    }
+  });
+
   it("never uses pure black as a surface", () => {
-    for (const name of ["background", "card", "muted", "popover", "surface-raised"]) {
+    for (const name of ["background", "card", "chrome", "muted", "popover", "surface-raised", "shell"]) {
       expect(tokens[name]).not.toBe("#000000");
     }
   });
@@ -79,11 +92,9 @@ describe("theme token sets", () => {
   });
 });
 
-describe("height of a list page", () => {
-  it("leaves room for the header, the banner and the breadcrumb, and for the bottom bar where there is one", () => {
-    expect(css).toMatch(/:root\s*\{[^}]*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--banner-height\) - var\(--breadcrumb-height\)\);/);
-    expect(css).toMatch(
-      /\[data-bottom-nav\]\s*\{\s*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--banner-height\) - var\(--breadcrumb-height\) - var\(--bottom-nav-height\)\);/,
-    );
+describe("height of a full page", () => {
+  it("leaves room for the header and the banner, and for the bottom bar where there is one", () => {
+    expect(css).toMatch(/:root\s*\{[^}]*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--banner-height\)\);/);
+    expect(css).toMatch(/\[data-bottom-nav\]\s*\{\s*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--banner-height\) - var\(--bottom-nav-height\)\);/);
   });
 });

@@ -20,7 +20,7 @@ export interface SlaInput {
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
-/** UI_DESIGN 3.4: under a quarter of the time left is a warning. */
+/** UI_DESIGN 6: under a quarter of the time left is a warning. */
 const WARNING_FRACTION = 0.25;
 
 const STOPPED_STATUSES: readonly TicketStatus[] = ["resolved", "closed", "rejected", "cancelled"];

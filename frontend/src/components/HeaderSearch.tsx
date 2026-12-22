@@ -8,7 +8,7 @@ import { useFilterUpdate } from "@/lib/useSearchParam";
 const QUEUE_PATH = "/desk";
 
 /**
- * The one search box for tickets, on the header of the IT portal (UI_DESIGN 6). On the queue it changes
+ * The one search box for tickets, on the header of the IT portal (UI_DESIGN 4). On the queue it changes
  * `q` and keeps the other filters; anywhere else it opens the queue with that search. It shows the
  * search in force while the queue is open, so the queue page needs no box of its own.
  */
@@ -39,7 +39,7 @@ export function HeaderSearch() {
       <button
         type="submit"
         aria-label="Tìm"
-        className="absolute top-1/2 left-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+        className="absolute top-1/2 left-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-shell-muted hover:text-shell-foreground"
       >
         <Search className="size-4" aria-hidden />
       </button>
@@ -47,8 +47,8 @@ export function HeaderSearch() {
         name="q"
         type="search"
         aria-label="Tìm theo mã hoặc tiêu đề"
-        placeholder="Tìm theo mã hoặc tiêu đề"
-        className="pl-9"
+        placeholder="Tìm mã, tiêu đề"
+        className="h-8 border-transparent bg-shell-hover pl-9 text-shell-foreground placeholder:text-shell-muted"
         maxLength={MAX_SEARCH_CHARS}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}

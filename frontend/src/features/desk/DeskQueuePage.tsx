@@ -27,8 +27,8 @@ const MINE_ON = "1";
 const REFRESH_MS = 20_000;
 const NO_REQUESTER = "Chưa xác định";
 const NO_ASSIGNEE = "Chưa nhận";
-// Dense cells and capped people columns keep all nine columns inside a 1366 px screen (UI_DESIGN 7.2).
-const DENSE_CELLS = "[&_td]:px-2 [&_th]:px-2";
+// Dense cells and capped people columns keep all nine columns inside a 1366 px screen (UI_DESIGN 5.1).
+const DENSE_CELLS = "[&_td]:px-2 [&_th]:px-2 [&_td:first-child]:pl-4 [&_th:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4";
 const PERSON_CELL = "max-w-26 2xl:max-w-44";
 
 const rowTooltip = (ticket: DeskTicketSummary) =>
@@ -59,10 +59,10 @@ interface FilterBarProps extends Omit<Filters, "q"> {
 
 function FilterBar({ status, priority, group, mine, firstControl, onChange }: FilterBarProps) {
   return (
-    <div className="mb-3 flex shrink-0 flex-wrap items-center gap-4">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-cell">
       <label className="flex items-center gap-2">
         Trạng thái
-        <Select ref={firstControl} className="w-44" value={status} onChange={(e) => onChange("status", e.target.value)}>
+        <Select ref={firstControl} className="w-40" value={status} onChange={(e) => onChange("status", e.target.value)}>
           <option value="">Tất cả</option>
           {STATUSES.map((value) => (
             <option key={value} value={value}>{statusLabel(value)}</option>
@@ -71,7 +71,7 @@ function FilterBar({ status, priority, group, mine, firstControl, onChange }: Fi
       </label>
       <label className="flex items-center gap-2">
         Ưu tiên
-        <Select className="w-28" value={priority} onChange={(e) => onChange("priority", e.target.value)}>
+        <Select className="w-24" value={priority} onChange={(e) => onChange("priority", e.target.value)}>
           <option value="">Tất cả</option>
           {PRIORITIES.map((value) => (
             <option key={value}>{value}</option>
@@ -80,7 +80,7 @@ function FilterBar({ status, priority, group, mine, firstControl, onChange }: Fi
       </label>
       <label className="flex items-center gap-2">
         Nhóm
-        <Select className="w-36" value={group} onChange={(e) => onChange("group", e.target.value)}>
+        <Select className="w-28" value={group} onChange={(e) => onChange("group", e.target.value)}>
           <option value="">Tất cả</option>
           {GROUPS.map((value) => (
             <option key={value} value={value}>{GROUP_LABEL[value]}</option>
@@ -142,9 +142,10 @@ export function DeskQueuePage() {
   const noMatch = queue.isSuccess && total === 0 && filtered;
 
   return (
-    <PageShell title="Hàng đợi IT" wide fill>
-      {!hasNothingYet && (
-        <>
+    <PageShell wide fill flush>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
+        <h1 className="text-base font-semibold">Hàng đợi IT</h1>
+        {!hasNothingYet && (
           <FilterBar
             status={status}
             priority={priority}
@@ -153,14 +154,17 @@ export function DeskQueuePage() {
             firstControl={firstControl}
             onChange={(name, value) => changeFilter({ [name]: value })}
           />
+        )}
+      </div>
+      {!hasNothingYet && (
           <FilterChips
             chips={chips}
             onRemove={(id) => changeFilter({ [id]: "" })}
             onClear={clearFilters}
             fallbackFocus={firstControl}
             hideClearAll={noMatch}
+            className="mb-0 px-4 pb-2"
           />
-        </>
       )}
       {queue.isPending && <TableSkeleton columns={SORT_KEYS.length + 3} />}
       {queue.isError && <ErrorState error={queue.error} onRetry={() => void queue.refetch()} backTo={BACK_TO_QUEUE} />}
@@ -168,7 +172,7 @@ export function DeskQueuePage() {
       {hasNothingYet && <EmptyState title="Hàng đợi trống." hint="Chưa có ticket nào cần xử lý." />}
       {items.length > 0 && <QueueTable items={items} busy={queue.isPlaceholderData} sort={sort} onSort={toggle} now={now} />}
       {queue.isSuccess && (
-        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={queue.isPlaceholderData} />
+        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={queue.isPlaceholderData} className="mt-auto px-4" />
       )}
     </PageShell>
   );

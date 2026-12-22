@@ -43,8 +43,8 @@ export function ChatPage() {
   });
   const conversations = visibleConversations(list.data ?? [], publicId);
 
-  const newConversationButton = (className?: string) => (
-    <Button className={className} onClick={() => open.mutate()} loading={open.isPending}>
+  const newConversationButton = (
+    <Button variant="outline" size="sm" onClick={() => open.mutate()} loading={open.isPending}>
       <MessageSquarePlus className="size-4" aria-hidden /> {NEW_CONVERSATION_LABEL}
     </Button>
   );
@@ -54,12 +54,12 @@ export function ChatPage() {
   if (mustChangePassword) return <Navigate to={CHANGE_PASSWORD_PATH} replace />;
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-var(--header-height)-var(--banner-height))] max-w-6xl flex-col gap-4 p-4 max-md:h-[calc(100dvh-var(--header-height)-var(--banner-height)-var(--bottom-nav-height))] md:flex-row">
+    <div className="flex h-(--page-height) flex-col md:flex-row">
       <h1 className="sr-only">Trò chuyện với trợ lý IT</h1>
       {loggedIn && narrow && (
-        <div className="flex items-end gap-2">
-          <label className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="font-medium">Hội thoại</span>
+        <div className="flex items-center gap-2 border-b border-border bg-chrome px-3 py-2">
+          <label className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="sr-only">Hội thoại</span>
             <Select value={publicId ?? ""} onChange={(e) => e.target.value && navigate(`/chat/${e.target.value}`)}>
               <option value="">Chọn hội thoại cũ</option>
               {conversations.map((item) => (
@@ -69,12 +69,15 @@ export function ChatPage() {
               ))}
             </Select>
           </label>
-          {newConversationButton()}
+          {newConversationButton}
         </div>
       )}
       {loggedIn && !narrow && (
-        <aside className="flex w-64 shrink-0 flex-col rounded-md border border-border bg-card">
-          <div className="border-b border-border p-3">{newConversationButton("w-full")}</div>
+        <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-chrome">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+            <h2 className="text-sm font-semibold">Hội thoại</h2>
+            {newConversationButton}
+          </div>
           <nav aria-label="Hội thoại của tôi" className="min-h-0 flex-1 overflow-y-auto">
             {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
             {list.data && conversations.length === 0 && (
@@ -86,7 +89,7 @@ export function ChatPage() {
                   <Link
                     to={`/chat/${item.public_id}`}
                     className={cn(
-                      "block border-b border-border px-3 py-2 hover:bg-accent",
+                      "block border-b border-border px-3 py-1.5 text-cell hover:bg-accent",
                       item.public_id === publicId && "bg-selected",
                     )}
                   >
@@ -101,7 +104,7 @@ export function ChatPage() {
           </nav>
         </aside>
       )}
-      <section className="min-h-0 flex-1 rounded-md border border-border bg-card" aria-label="Hội thoại">
+      <section className="min-h-0 min-w-0 flex-1" aria-label="Hội thoại">
         {publicId ? (
           <ConversationView key={publicId} publicId={publicId} loggedIn={loggedIn} />
         ) : (
@@ -113,7 +116,7 @@ export function ChatPage() {
                   : "Chọn một hội thoại ở bên trái hoặc bắt đầu hội thoại mới."
                 : "Bạn đang chat chưa đăng nhập. Trợ lý chỉ hỗ trợ các việc không cần xác minh danh tính, hoặc xác minh bằng mã OTP."}
             </p>
-            <Button variant={loggedIn ? "outline" : "primary"} onClick={() => open.mutate()} loading={open.isPending}>
+            <Button onClick={() => open.mutate()} loading={open.isPending}>
               Bắt đầu hội thoại
             </Button>
             <InlineError error={open.error} />

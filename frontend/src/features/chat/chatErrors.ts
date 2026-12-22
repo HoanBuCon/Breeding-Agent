@@ -19,7 +19,7 @@ const TURN_LIMIT_MESSAGE =
 const CLOSED_MESSAGE = "Hội thoại này đã kết thúc. Hãy mở hội thoại mới để tiếp tục.";
 const RATE_LIMIT_FALLBACK = "Bạn đã vượt hạn mức gửi tin nhắn. Hãy thử lại sau.";
 
-/** One message and one next step per kind of failure of a chat turn (UI_DESIGN 7.7). */
+/** One message and one next step per kind of failure of a chat turn (UI_DESIGN 5.3). */
 export function chatErrorView(error: unknown): ChatErrorView {
   if (!(error instanceof ApiError)) return { message: NETWORK_MESSAGE, action: "retry" };
   if (error.code === TURN_LIMIT_CODE) return { message: TURN_LIMIT_MESSAGE, action: "login_or_new" };

@@ -369,17 +369,17 @@ describe("system banners", () => {
     await waitFor(() => expect(messageLoads(backend)).toBeGreaterThan(before));
   });
 
-  it("shows demo mode when the API says so, and the lost connection alone when both apply", async () => {
+  it("keeps the demo mark in the shell bar while the lost connection has the banner", async () => {
     chatBackend({
       "GET /api/health": () => ({ status: "ok", demo_mode: true }),
       "GET /api/conversations/c1/events": () => apiError(404, "not_found", "x"),
     });
     renderApp("/chat/c1");
     await screen.findByText(/Mất kết nối cập nhật trực tiếp/);
-    expect(screen.queryByText(/Chế độ demo: dữ liệu/)).toBeNull();
+    expect(within(screen.getByRole("banner")).getByText(/Chế độ demo: dữ liệu/)).toBeInTheDocument();
   });
 
-  it("shows demo mode alone in a healthy chat, and none when the API says it is off", async () => {
+  it("marks demo mode in a healthy chat, and not when the API says it is off", async () => {
     chatBackend({ "GET /api/health": () => ({ status: "ok", demo_mode: true }) });
     const view = renderApp("/chat/c1");
     expect(await screen.findByText(/Chế độ demo: dữ liệu/)).toBeInTheDocument();
@@ -408,7 +408,8 @@ describe("talking to a technician", () => {
 
     // The ticket number in the answer is a link, so its text is spread over several elements.
     const answers = () =>
-      [...document.querySelectorAll('[data-message="assistant"]')].filter((bubble) => bubble.textContent === answer);
+      // Each bubble starts with the name of the speaker.
+      [...document.querySelectorAll('[data-message="assistant"]')].filter((bubble) => bubble.textContent?.trim() === `Trợ lý AI${answer}`);
     await press();
     expect(await screen.findByRole("link", { name: "Xem ticket INQ-000001" })).toBeInTheDocument();
     await waitFor(() => expect(answers()).toHaveLength(1));

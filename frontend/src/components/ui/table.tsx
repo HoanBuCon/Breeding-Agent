@@ -18,7 +18,7 @@ export function Table({ className, label, busy, ...props }: HTMLAttributes<HTMLT
       aria-label={label}
       aria-busy={busy || undefined}
       tabIndex={0}
-      className="relative min-h-40 overflow-auto rounded-md border border-border bg-card"
+      className="relative min-h-40 overflow-auto border-y border-border bg-card"
     >
       <table className={cn("w-full border-collapse text-left", className)} {...props} />
     </div>
@@ -30,7 +30,7 @@ export function TableHead({ className, numeric, ...props }: ThHTMLAttributes<HTM
     <th
       scope="col"
       className={cn(
-        "sticky top-0 z-10 h-9 border-b border-border bg-muted px-3 text-xs font-medium text-muted-foreground",
+        "sticky top-0 z-10 h-8 border-b border-border bg-chrome px-3 text-xs font-medium whitespace-nowrap text-muted-foreground",
         numeric ? "text-right" : "text-left",
         className,
       )}
