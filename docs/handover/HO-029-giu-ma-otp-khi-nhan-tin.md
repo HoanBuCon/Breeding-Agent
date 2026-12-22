@@ -25,7 +25,8 @@ Giao diện không phải sửa: ô nhập hiện theo `ui_action` và `awaiting
 - Bộ test backend: 1793 passed, 1 skipped (unit); 566 + 947 passed (tích hợp, hai nhóm). Sau đó sửa thêm sự kiện của nút gặp kỹ thuật viên và chạy lại ba file test API liên quan: 147 passed; cả bộ trên bản cuối do CI chạy.
 - Thử làm sai 6 điều kiện, mỗi lần đều có test đỏ; test của nút gặp kỹ thuật viên đỏ trước khi sửa.
 - LLM thật, 2026-12-22: SV01-a-01 với người mô phỏng được dặn nhắn hai tin trước khi nhập mã, 3/3 lượt đạt, mỗi lượt chỉ gửi một mã. 8 kịch bản `dev` của SV-01 và SV-02, mỗi kịch bản một lượt: 8/8 đạt.
-- Chưa kiểm: thao tác tay trên trình duyệt. Tập test không chạy lại, nên chưa có số đo cho thấy điểm tập test tăng.
+- Trình duyệt, LLM thật: nhắn tin, bấm gặp kỹ thuật viên và tải lại trang khi đang chờ mã, ô nhập vẫn mở; nhập mã đầu tiên thì mật khẩu được đặt lại.
+- Tập test không chạy lại, nên chưa có số đo cho thấy điểm tập test tăng.
 
 ## 5. Hạn chế
 - Ô nhập không tự biến mất đúng lúc mã hết hạn; nhập mã khi đó thì agent báo mã đã hết hạn.
