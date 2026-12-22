@@ -1,6 +1,6 @@
 # Cài đặt và chạy Agent 67
 
-Tài liệu cho người chưa từng xem dự án. Đã chạy trên Windows 11. Phần Linux **chưa kiểm thử**.
+Tài liệu cho người chưa từng xem dự án. Đã chạy từ bản clone sạch trên Windows 11 (2026-12-22). Trên Linux mới chạy trong container Debian bookworm (Make 4.3, Node 24.24, uv 0.13.13) nối tới PostgreSQL bên ngoài: cài phụ thuộc, `.env`, `make db-reset`, `make demo` chạy được; **chưa kiểm** phần Docker (`make db-up`) và giao diện trên trình duyệt.
 
 ## 1. Cần có
 
@@ -19,18 +19,22 @@ Cổng dùng: 8000 (ứng dụng), 15432 (PostgreSQL), 5173 (chỉ khi phát tri
 Chạy ở thư mục gốc của repo, sau khi Docker Desktop đã khởi động:
 
 ```
-make quickstart   # cài phụ thuộc, tạo hoặc bổ sung .env (hỏi trước), bật PostgreSQL
+make setup        # cài phụ thuộc
+make env          # tạo hoặc bổ sung .env (hỏi trước, gõ y)
 ```
 
-Mở `.env` và đặt các giá trị ở mục 4, ít nhất là `LLM_API_KEY`. Sau đó:
+Mở `.env` và đặt các giá trị ở mục 4. Làm **trước** bước sau, vì mật khẩu database được ghi vào dữ liệu PostgreSQL ở lần tạo container đầu tiên. Sau đó:
 
 ```
+make db-up        # bật PostgreSQL
 make db-reset     # tạo database DB_NAME và dữ liệu mẫu (hỏi xác nhận, gõ y)
 make demo         # build giao diện rồi chạy một tiến trình tại http://127.0.0.1:8000
 ```
 
 Mở `http://127.0.0.1:8000`. Dừng bằng Ctrl+C.
 
+- `make quickstart` gộp `setup`, `env`, `db-up`, nên container được tạo ngay với mật khẩu mẫu. Chỉ dùng khi chấp nhận mật khẩu mẫu hoặc đã có `.env`.
+- Không có terminal tương tác (script, CI) thì `make env` không ghi gì và báo lỗi; dùng `make env ARGS=--yes`.
 - `make db-reset` **xóa toàn bộ dữ liệu** của database ghi ở `DB_NAME` rồi nạp lại dữ liệu mẫu.
 - Cổng 8000 bận: `make demo PORT=8010`.
 
@@ -42,11 +46,14 @@ Trong PowerShell, ở thư mục gốc:
 uv sync --project backend --locked
 npm ci --prefix frontend
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Sửa .env theo mục 4 rồi mới chạy tiếp
 docker compose up -d --wait db
 uv run --directory backend helpdesk-admin reset-db
 npm run build --prefix frontend
 uv run --directory backend uvicorn helpdesk.api.app:app --host 127.0.0.1 --port 8000
 ```
+
+Trong shell Linux, thay dòng tạo `.env` bằng `cp -n .env.example .env`.
 
 ## 4. Cấu hình `.env`
 
@@ -54,15 +61,16 @@ uv run --directory backend uvicorn helpdesk.api.app:app --host 127.0.0.1 --port 
 
 | Biến | Cần làm gì |
 |---|---|
-| `LLM_API_KEY` | **Bắt buộc phải khác rỗng**, nếu rỗng thì API không khởi động. Điền khóa thật của nhà cung cấp theo `LLM_BASE_URL` để trò chuyện được |
+| `LLM_API_KEY` | Khóa thật của nhà cung cấp theo `LLM_BASE_URL`, cần để trợ lý trả lời. Để rỗng thì ứng dụng vẫn chạy (xem dưới bảng) |
 | `LLM_BASE_URL`, `LLM_MODEL` | Mặc định DeepSeek; đổi được sang API tương thích OpenAI |
 | `LLM_DAILY_BUDGET_USD` | Trần chi phí mỗi ngày |
 | `DB_ADMIN_PASSWORD`, `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD` | Đổi khỏi giá trị mẫu **trước khi** tạo container lần đầu |
 | `APP_SECRET_KEY` | Đổi thành chuỗi ngẫu nhiên: `uv run --no-project python -c "import secrets; print(secrets.token_hex(32))"` |
 | `DB_PORT`, `DB_NAME` | Đổi khi cổng 15432 bận hoặc muốn database riêng |
+| `COMPOSE_PROJECT_NAME` | Mặc định `helpdesk-agent`. Máy đã có một bản clone khác đang dùng container này thì đặt tên khác (kèm `DB_PORT` khác) để có container và dữ liệu riêng |
 | `DEMO_MODE` | `true` để có nút đăng nhập nhanh và trang điện thoại mô phỏng. Không bật khi có người dùng thật |
 
-Muốn xem thử mà chưa có khóa: đặt `LLM_API_KEY` thành một chuỗi bất kỳ. Cổng nhân viên, cổng IT, nhật ký và điện thoại mô phỏng vẫn dùng được; trò chuyện không được trợ lý trả lời. Khi LLM không gọi được, hệ thống báo sự cố và tạo ticket chuyển kỹ thuật viên.
+Muốn xem thử mà chưa có khóa: để `LLM_API_KEY` rỗng. Lúc khởi động log có một dòng cảnh báo `LLM_API_KEY is empty`. Cổng nhân viên, cổng IT, nhật ký và điện thoại mô phỏng vẫn dùng được; trò chuyện không được trợ lý trả lời: hệ thống xin lỗi và tạo ticket chuyển kỹ thuật viên, giống khi không gọi được LLM, và không gọi mạng. Các lệnh đánh giá (`helpdesk-eval`) cần gọi LLM thì vẫn dừng ngay với lỗi `LLM API key is empty`.
 
 ## 5. Phát triển giao diện
 
@@ -84,9 +92,9 @@ make models     # cài nhóm rag và tải model (hỏi trước)
 
 | Hiện tượng | Nguyên nhân và cách xử lý |
 |---|---|
-| API dừng ngay khi khởi động, cuối log có `LLM API key is empty: set LLM_API_KEY in .env` | `LLM_API_KEY` đang rỗng. Xem mục 4 |
+| Trợ lý chỉ xin lỗi và chuyển kỹ thuật viên | `LLM_API_KEY` rỗng (log khởi động có cảnh báo) hoặc không gọi được LLM. Sửa `.env` rồi khởi động lại |
 | Cuối log của Make có `make: *** [Makefile...: api] Error` | Make chỉ báo lệnh con thất bại; đọc các dòng lỗi phía trên |
-| Lệnh Docker từ một bản clone khác dùng lại container cũ | Tên dự án Compose cố định là `helpdesk-agent`, nên mọi bản clone trên cùng máy dùng chung container và dữ liệu. Dùng `DB_NAME` khác nhau để không ghi đè nhau |
+| Lệnh Docker từ một bản clone khác tác động lên container cũ, hoặc đăng nhập database thất bại | Mọi bản clone dùng tên dự án Compose `helpdesk-agent` nên chung container và dữ liệu; mật khẩu trong dữ liệu là của lần tạo đầu (suy ra từ cách Compose hoạt động, chưa tái hiện). Đặt `COMPOSE_PROJECT_NAME` và `DB_PORT` riêng, hoặc dùng chung mật khẩu và chỉ khác `DB_NAME` |
 | Trang đã mở báo lỗi khi vào Cổng IT sau khi build lại | Tên file của bản build đã đổi. Tải lại trang (F5). Suy ra từ cách hoạt động, chưa tái hiện |
 
-Các sự cố khác chưa được ghi nhận khi kiểm. Trên Linux: chưa kiểm thử; lệnh ở mục 3 cần đổi dòng tạo `.env` thành `cp -n .env.example .env`.
+Các sự cố khác chưa được ghi nhận khi kiểm.

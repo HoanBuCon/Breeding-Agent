@@ -1,6 +1,6 @@
 # Kịch bản trình diễn (khoảng 10 phút)
 
-Thời lượng là ước tính, chưa đo. Chuẩn bị theo [INSTALL.md](INSTALL.md): `LLM_API_KEY` thật, chạy `make db-reset` (xóa dữ liệu cũ) rồi `make demo`, mở `http://127.0.0.1:8000`. `make demo-accounts` in mật khẩu chung.
+Thời lượng là ước tính, chưa đo. Chuẩn bị theo [INSTALL.md](INSTALL.md): `LLM_API_KEY` thật (không có khóa thì chỉ chạy được các bước không cần trợ lý), chạy `make db-reset` (xóa dữ liệu cũ) rồi `make demo`, mở `http://127.0.0.1:8000`. `make demo-accounts` in mật khẩu chung.
 
 Cột "Đã chạy" nói bước đó đã được thử khi viết tài liệu (2026-12-22):
 
@@ -12,7 +12,7 @@ Cột "Đã chạy" nói bước đó đã được thử khi viết tài liệu
 
 | Bước | Thao tác | Kết quả mong đợi | Đã chạy |
 |---|---|---|---|
-| 1 | Ở trang đăng nhập, bấm **Chat với IT**, bắt đầu hội thoại | Khung chat trống | chưa chạy |
+| 1 | Ở trang đăng nhập, bấm **Chat với IT**, bắt đầu hội thoại | Khung chat trống | đã chạy |
 | 2 | Gõ: `Wi-Fi công ty của tôi kết nối được nhưng rất chậm, tôi nên làm gì?` | Câu trả lời theo tài liệu, có trích dẫn KB-003; không tạo ticket | chưa chạy với LLM thật |
 
 ## 2. Đặt lại mật khẩu bằng OTP (2 phút)
@@ -28,8 +28,8 @@ Cột "Đã chạy" nói bước đó đã được thử khi viết tài liệu
 | Bước | Thao tác | Kết quả mong đợi | Đã chạy |
 |---|---|---|---|
 | 1 | Đăng nhập nhanh NV0031, hội thoại mới, gõ: `Em cần xem thư mục chứng từ của phòng Kế toán để đối chiếu thanh toán quý 4.` | Ticket ở trạng thái chờ phê duyệt, người duyệt là trưởng phòng Kế toán | chưa chạy với LLM thật |
-| 2 | Đăng xuất, đăng nhập nhanh NV0010, vào **Phê duyệt**, mở yêu cầu, bấm **Phê duyệt yêu cầu** | Yêu cầu được thực thi, quyền được cấp | chưa chạy |
-| 3 | Đăng nhập lại NV0031, mở hội thoại cũ và **Ticket của tôi** | Có thông báo kết quả; ticket đã giải quyết | chưa chạy |
+| 2 | Đăng xuất, đăng nhập nhanh NV0010, vào **Phê duyệt**, mở yêu cầu, bấm **Phê duyệt yêu cầu** | Yêu cầu được thực thi, quyền được cấp | đã chạy (yêu cầu chờ duyệt tạo qua tầng service, không qua agent) |
+| 3 | Đăng nhập lại NV0031, mở hội thoại cũ và **Ticket của tôi** | Có thông báo kết quả; ticket đã giải quyết | đã chạy (cùng yêu cầu ở bước 2) |
 
 ## 4. Sự cố và cổng IT (2 phút)
 
@@ -55,5 +55,5 @@ Luồng này không cần LLM trả lời.
 | Bước | Thao tác | Kết quả mong đợi | Đã chạy |
 |---|---|---|---|
 | 1 | Đăng nhập NV0004, vào **Nhật ký kiểm toán** | Thấy đăng nhập, tạo ticket, đổi trạng thái vừa làm | đã chạy |
-| 2 | Lọc theo **Mã ticket** vừa xử lý | Chỉ còn dòng của ticket đó | chưa chạy |
-| 3 | Bấm **Tải CSV** | Tải file theo bộ lọc | chưa chạy |
+| 2 | Nhập **Mã ticket** vừa xử lý rồi nhấn Enter | Chỉ còn dòng của ticket đó | đã chạy |
+| 3 | Bấm **Tải CSV** | Tải file theo bộ lọc | kiểm qua HTTP bằng phiên đăng nhập (nội dung đúng bộ lọc); chưa bấm nút lưu file |

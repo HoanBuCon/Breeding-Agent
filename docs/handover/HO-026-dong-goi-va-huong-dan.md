@@ -15,6 +15,8 @@ Cài, chạy và trình diễn được từ bản clone sạch: một lệnh, m
 | Hủy ticket mới | `features/desk/DeskActions.tsx` | Máy chủ đã cho phép từ trước; chỉ thiếu nút |
 | Sửa hai bong bóng sau **Gặp kỹ thuật viên** | `features/chat/ConversationView.tsx`, `test/chat-turn.test.tsx` | Máy chủ đã lưu câu trả lời vào lịch sử, thẻ cục bộ lại hiện nó lần nữa; thẻ nay chỉ còn liên kết hoặc mã ticket. Đã thử lại trên trình duyệt: một bong bóng. Thử đưa câu trả lời trở lại thẻ thì test đỏ |
 | Hướng dẫn | `docs/guides/INSTALL.md`, `USER_GUIDE.md`, `DEMO.md`, `README.md` | |
+| Chạy không có khóa LLM (nhánh `feat/install-hardening`) | `agent/bootstrap.py`, `tests/integration/graph/test_no_api_key.py` | Khóa rỗng: provider thay thế ném `LLMError` không thử lại, nên `AgentRuntime._recover` xin lỗi và tạo ticket; một cảnh báo lúc khởi động; không tạo client, không gọi mạng. `OpenAICompatProvider` không đổi, nên lệnh đánh giá vẫn dừng sớm |
+| Cài từ bản clone sạch (cùng nhánh) | `INSTALL.md`, `.env.example` | Đặt `.env` trước khi tạo container (`quickstart` tạo ngay với mật khẩu mẫu); `COMPOSE_PROJECT_NAME` cho bản clone thứ hai |
 
 ## 3. Quyết định và chỗ lệch tài liệu
 - Đường dẫn `frontend/dist` là hằng số, không thêm biến môi trường.
@@ -31,11 +33,17 @@ Cài, chạy và trình diễn được từ bản clone sạch: một lệnh, m
 - LLM không được gọi: khóa giả và `LLM_BASE_URL` trỏ cổng không có dịch vụ.
 - Thử làm sai code, lần nào test cũng đỏ: `/api` lọt vào web; asset thiếu trả index; POST lọt vào web; một kiểu cache; bỏ hash script; hash theo CRLF; cho ảnh ngoài; bỏ `nosniff`; bỏ `Referrer-Policy`; phục vụ khi không có index; đọc file không kiểm đường dẫn; ẩn nút hủy ở ticket mới; hiện mục khi không có bước chuyển; hủy không xác nhận; bỏ lý do; hiện ô chọn ở ticket mới; bỏ chặn vai trò ở trang chi tiết; bỏ trạng thái đang tải (hai chỗ).
 
+Bổ sung 2026-12-22 (nhánh `feat/install-hardening`):
+- Bản clone sạch trên Windows 11, container PostgreSQL riêng, khóa rỗng: `make`, `quickstart` (không tương tác thì dừng ở `env`, đúng thiết kế), `env ARGS=--yes`, `db-up`, `db-reset`, `demo`.
+- Linux (container Debian bookworm, PostgreSQL ở container khác): `make help`, `setup` (qua `quickstart`), `env`, `env-check`, `db-reset`, `demo`, `demo-accounts`; `curl` mở hội thoại ẩn danh và gửi một tin, nhận lời xin lỗi kèm mã ticket.
+- Trình duyệt trong ứng dụng: DEMO mục 1 bước 1, mục 3 bước 2 và 3, mục 6 bước 2; CSV kiểm bằng `fetch` trong phiên đăng nhập. Yêu cầu chờ duyệt tạo bằng `services.access.request_access`.
+- Thử làm sai, lần nào test cũng đỏ: lỗi cho phép thử lại; không bỏ khoảng trắng của khóa; bỏ cảnh báo; ném lỗi khác `LLMError`; provider thật chấp nhận khóa rỗng.
+
 ## 5. Chưa làm, hạn chế
-- API không khởi động khi `LLM_API_KEY` rỗng (`agent/llm/openai_compat.py`), kể cả khi chỉ muốn xem cổng.
 - Liên kết tới ticket dưới câu trả lời chuyển kỹ thuật viên chỉ có ngay sau khi bấm; tải lại trang thì còn câu trả lời (có mã ticket), không còn liên kết (có từ trước).
 - Tải trang lười thất bại (bản build vừa đổi) thì nút **Thử lại** không tải lại được; phải F5.
-- Chưa thử: Linux, `make models`, `make db-stop` (container dùng chung), phê duyệt và tải CSV trên giao diện, kịch bản demo với LLM thật.
+- Chưa thử: `make db-up` và giao diện trên Linux, `make models`, `make db-stop` (container dùng chung), bấm nút **Tải CSV** để lưu file, kịch bản demo với LLM thật.
+- Lệnh đánh giá khi khóa rỗng dừng bằng traceback (dòng cuối nêu rõ lỗi).
 
 ## 6. Điểm cần chú ý
 - Thêm trang ít dùng thì khai báo `lazy` trong `App.tsx`; `Suspense` đã có ở `BannerLayout`.
@@ -43,4 +51,4 @@ Cài, chạy và trình diễn được từ bản clone sạch: một lệnh, m
 
 ## 7. Bước tiếp theo
 - Chạy DEMO.md với LLM thật và đánh dấu lại từng bước.
-- Cân nhắc cho API khởi động khi không có khóa LLM.
+- Kiểm `make db-up` trên một máy Linux có Docker.
