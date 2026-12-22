@@ -63,8 +63,8 @@ def list_pending(
 
 @router.get("/{number}", operation_id="approvals_get", response_model=ApprovalDetailOut)
 def get_approval(number: str, request: Request, core: Core, user: LoggedIn):
-    """The justification is the requester's own words; ``ticket_summary`` is written by the agent
-    and comes with a label saying it is unchecked (FR-AGT-12)."""
+    """``requester_messages`` are the requester's own words; the justification and
+    ``ticket_summary`` are written by the agent and unchecked (FR-AGT-12)."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         return _with_details(ApprovalDetailOut, approvals.approval_detail(session, ctx, number))

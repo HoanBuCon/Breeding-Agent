@@ -1933,7 +1933,7 @@
           "approvals"
         ],
         "summary": "Get Approval",
-        "description": "The justification is the requester's own words; ``ticket_summary`` is written by the agent\nand comes with a label saying it is unchecked (FR-AGT-12).",
+        "description": "``requester_messages`` are the requester's own words; the justification and\n``ticket_summary`` are written by the agent and unchecked (FR-AGT-12).",
         "operationId": "approvals_get",
         "parameters": [
           {
@@ -4299,7 +4299,7 @@
           "justification": {
             "type": "string",
             "title": "Justification",
-            "description": "The requester's own words, unchanged"
+            "description": "The reason as the agent wrote it down, unchecked"
           },
           "created_at": {
             "type": "string",
@@ -4374,6 +4374,14 @@
             ],
             "title": "Ticket Summary"
           },
+          "requester_messages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Requester Messages",
+            "description": "What the requester typed before the request, unchanged except for removed secrets; empty when there was no conversation"
+          },
           "ticket_summary_label": {
             "type": "string",
             "title": "Ticket Summary Label",
@@ -4397,7 +4405,8 @@
           "decision_note",
           "decided_at",
           "ticket_description",
-          "ticket_summary"
+          "ticket_summary",
+          "requester_messages"
         ],
         "title": "ApprovalDetailOut"
       },
@@ -4466,7 +4475,7 @@
           "justification": {
             "type": "string",
             "title": "Justification",
-            "description": "The requester's own words, unchanged"
+            "description": "The reason as the agent wrote it down, unchecked"
           },
           "created_at": {
             "type": "string",
@@ -5150,6 +5159,14 @@
             "title": "Agent Summary Label",
             "default": "AI tóm tắt, chưa kiểm chứng"
           },
+          "requester_messages": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Requester Messages",
+            "description": "What the requester typed before the ticket, unchanged except for removed secrets; empty when there was no conversation"
+          },
           "requester_verification": {
             "$ref": "#/components/schemas/RequesterVerification"
           },
@@ -5258,6 +5275,7 @@
           "assignee_name",
           "description",
           "agent_summary",
+          "requester_messages",
           "requester_verification",
           "impact",
           "urgency",

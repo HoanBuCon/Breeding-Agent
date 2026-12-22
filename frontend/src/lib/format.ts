@@ -87,7 +87,7 @@ const SUBCATEGORY_LABEL: LabelTable = {
 export const CHANNEL_LABEL: LabelTable = { agent: "Trợ lý AI", portal: "Cổng thông tin", system: "Hệ thống" };
 
 const IMPACT_LABEL: LabelTable = {
-  org: "Cả tổ chức",
+  org: "Cả phòng, nhiều người",
   single_blocked: "Một người, bị chặn việc",
   single_degraded: "Một người, làm việc chậm",
 };

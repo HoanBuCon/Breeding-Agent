@@ -25,6 +25,7 @@ export const deskTicket = (overrides: Record<string, unknown> = {}) => ({
   ...deskSummary(),
   description: "Đã thử khởi động lại máy nhưng vẫn báo lỗi xác thực.",
   agent_summary: "Người dùng báo mất kết nối VPN từ sáng nay",
+  requester_messages: ["VPN của em không vào được từ sáng"],
   agent_summary_label: "AI tóm tắt — chưa kiểm chứng",
   requester_verification: "session",
   impact: "medium",
@@ -87,6 +88,7 @@ export const approvalDetail = {
   decided_at: null,
   ticket_description: "Cần đối soát cuối tháng",
   ticket_summary: "Người dùng tự khai là nhân viên kế toán",
+  requester_messages: ["Em cần xem thư mục Kế toán để đối soát"],
   ticket_summary_label: "AI tóm tắt — chưa kiểm chứng",
 };
 

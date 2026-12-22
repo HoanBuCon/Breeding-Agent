@@ -14,9 +14,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.24** (2026-12-22).
+Trạng thái chung: **v0.5.25** (2026-12-22).
 
 ## Nhật ký thay đổi
+
+### v0.5.25 — 2026-12-22
+- HO-030: người duyệt và IT đọc được lời gốc của người yêu cầu; FR-APR-02 phần "nguyên văn" đã đạt. Sửa AGENT_AND_POLICY §9.
 
 ### v0.5.24 — 2026-12-22
 - [guides/DEMO.md](guides/DEMO.md): đã chạy trọn kịch bản với LLM thật, sửa các bước khác thực tế.

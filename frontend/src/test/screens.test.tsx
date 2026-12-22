@@ -308,6 +308,7 @@ describe("desk actions", () => {
       expect(field).not.toHaveAttribute("aria-label");
     }
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Lời người yêu cầu trong hội thoại (nguyên văn)",
       "Mô tả",
       "Người xử lý",
       "Chuyển nhóm xử lý",
