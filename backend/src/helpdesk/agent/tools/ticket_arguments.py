@@ -25,8 +25,9 @@ TICKET_TYPE_HELP = (
 )
 IMPACT_HELP = (
     "Mức ảnh hưởng, chỉ khi type là incident: org = cả phòng hoặc nhiều người bị ảnh hưởng; "
-    "single_blocked = một người, không làm việc được; single_degraded = một người, vẫn làm "
-    "việc được. Chọn theo đúng lời người dùng, không phóng đại."
+    "single_blocked = một người, không làm được việc đang cần và chưa có cách thay thế (kể cả khi "
+    "còn việc khác để làm); single_degraded = một người, vẫn làm được việc đó dù chậm, bất tiện "
+    "hoặc phải làm cách khác. Chọn theo đúng lời người dùng, không phóng đại."
 )
 URGENCY_HELP = (
     "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu: high = "

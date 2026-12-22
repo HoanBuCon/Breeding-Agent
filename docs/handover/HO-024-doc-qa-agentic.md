@@ -42,7 +42,9 @@ Phân bố điểm cao nhất mỗi câu trên D3 `dev` (30 câu, đo ở mức 
 
 Điểm reranker được đo bằng cách chấm lại 20 ứng viên BM25, không chạy tầng embedding (máy thiếu bộ nhớ).
 
-**Chưa kiểm chứng:** LLM thật (chất lượng tách ý, viết lại, câu trả lời); chế độ `hybrid` và `hybrid_rerank` đầy đủ; ngưỡng trên truy vấn ngắn do `decompose` và `rewrite` sinh ra (mới đo trên câu hỏi nguyên văn); thời gian và chi phí thêm của chế độ `agentic`.
+Đã đo với LLM thật và `hybrid_rerank` trên 60 câu `dev` (HO-025 mục 4): trung bình 1,72 lượt tìm và 0,27 vòng viết lại mỗi câu; chưa thấy tốt hơn `single`.
+
+**Chưa kiểm chứng:** chất lượng tách ý và viết lại (chưa đọc tay); ngưỡng trên truy vấn ngắn do `decompose` và `rewrite` sinh ra (mới đo trên câu hỏi nguyên văn).
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - Với kho tài liệu hiện tại, `expand` gần như không đổi gì: khi nạp, 319 trên 322 cặp (tài liệu, heading) chỉ có một đoạn. E5 khó thấy khác biệt giữa `single` và `single_expand`.
@@ -55,4 +57,4 @@ Phân bố điểm cao nhất mỗi câu trên D3 `dev` (30 câu, đo ở mức 
 - Đổi prompt tách ý hoặc viết lại thì tạo phiên bản file mới.
 
 ## 7. Bước tiếp theo đề xuất
-- Chạy E5 trên D3 `dev` với LLM thật; xem tỷ lệ ý bị chấm thiếu và chỉnh ngưỡng trên `dev`.
+- Xem tỷ lệ ý bị chấm thiếu và chỉnh ngưỡng trên `dev`.

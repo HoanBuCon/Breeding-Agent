@@ -61,6 +61,8 @@ def _item_data(item: CatalogItem) -> dict[str, Any]:
         "code": item.code,
         "name": item.name,
         "kind": item.kind,
+        "category": item.kind,
+        "subcategory": item.subcategory,
         "vendor": item.vendor,
         "policy": item.policy,
         "policy_note": item.policy_note,

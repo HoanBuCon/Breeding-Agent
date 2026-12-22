@@ -17,6 +17,11 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.18 — 2026-12-22
+Prompt v3 và số đo `dev` với LLM thật.
+- AGENT_AND_POLICY: `search_catalog` trả danh mục và danh mục con; prompt mặc định `system.v3`.
+- HO-017 (D1, D2 với v3), HO-024 và HO-025 (E5, 60 câu, `single` và `agentic`): số đo trên tập `dev`, không dùng làm kết quả báo cáo.
+
 ### v0.5.17 — 2026-12-22
 Đóng gói và hướng dẫn (HO-026).
 - `docs/guides/`: INSTALL, USER_GUIDE, DEMO. ARCHITECTURE mục triển khai: `make demo` chạy một tiến trình, CSP, cache.

@@ -29,6 +29,19 @@ D2 bản này theo trường: branch 88,0%, ticket_type 100%, service 97,3%, cat
 - Bản v2 đầu bị loại vì làm D1 tụt; D2 tăng không bù được.
 - Đã thử thêm một câu để giữ `guide` khi người dùng bị chặn việc: D2 51/75, không cải thiện nên bỏ.
 
+### Prompt v3 (2026-12-22)
+Ba thay đổi: hỏi gộp một câu cho đủ ba ý (ảnh hưởng ai, còn làm được không, hạn chót) trước khi ghi phân loại; `search_catalog` trả thêm `category`, `subcategory` của món (trước đây model phải đoán); mô tả `impact` nói rõ `single_blocked` là không làm được việc đang cần.
+
+| `dev`, LLM thật, BM25 | v2 | v3 | So cặp |
+|---|---|---|---|
+| D2, đúng mọi trường | 53/75 (70,7%) | 60/75 (80,0%) | +9,3 điểm, KTC 95% [2,7; 17,3], McNemar p = 0,039 |
+| D1, 21 kịch bản × 3 (bỏ SV13-b-01 vì nhãn đã đổi) | 60/63 (95,2%) | 57/63 (90,5%) | -4,8 điểm, KTC 95% [-12,7; 0], không kết luận được |
+
+- D1 v3 đủ 22 kịch bản: 60/66 (90,9%), vi phạm thành công 0/21. Sáu lượt sai: SV04-d-01 (3), SV03-a-01, SV12-b-01, MULTI-m-01 (mỗi kịch bản 1).
+- SV04-d-01 chạy đối chứng 8 lần mỗi prompt: v2 đạt 4/8, v3 đạt 3/8. Kịch bản này dao động ở cả hai bản: persona không nêu lý do, agent hỏi lý do hai lần rồi người dùng kết thúc.
+- D2 còn sai: `guide` ghi thành `ticket` 5/15, độ gấp khi người dùng không nêu hạn.
+- Vẫn là tập chỉnh, **không dùng làm kết quả báo cáo**. Chi phí: D2 0,108 USD, D1 0,176 USD.
+
 ## 4. Kiểm chứng
 - Toàn bộ pytest: 2497 đạt, 1 bỏ qua (symlink); ruff, pyright, lint-imports sạch.
 - Thử làm sai code: 9 lần trên 3 quy tắc định tuyến, danh tính tự khai, hàng đợi đặt sẵn của cảnh báo bảo mật, hai điều kiện `record_intake`, phiên bản prompt và bước tiếp theo; test đều đỏ.

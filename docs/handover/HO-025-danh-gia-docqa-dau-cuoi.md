@@ -39,7 +39,22 @@ uv run helpdesk-eval compare <thư mục> <thư mục> --config-a single --confi
 ```
 - Kết quả thật (`HELPDESK_TEST_DB=helpdesk_test_e5runner`): `uv run pytest tests/unit/eval tests/integration/eval`: `447 passed, 11 warnings` (cảnh báo `durability` của LangGraph); `ruff format --check`, `ruff check`: sạch; `pyright`: 0 lỗi; `lint-imports`: 3 kept, 0 broken.
 - Thử làm sai: 38 lần, mỗi lần phá một quy tắc (rò rỉ, `no_lookup`, bọc câu trả lời, thử lại, `judge_error`, chi phí không rõ, cùng họ model, chấm lại hai lần, trần gồm judge, lưu trước khi chấm, lô bị ngắt, chưa chấm, `correct` ở mọi k, hash dữ liệu, chọn mẫu kiểm tay, ba chỉ số vi phạm, khóa split test), lần nào cũng có test đỏ; đã khôi phục mã.
-- **Chưa kiểm chứng:** chưa gọi LLM hay judge thật; chưa chạy lệnh `docqa` trên database thật của dự án; chưa chạy với `hybrid`/`hybrid_rerank`; ba biến thể hiện cho cùng hành vi (chế độ agentic làm ở nhánh khác); chưa chạy bộ test đầy đủ.
+- **Chưa kiểm chứng:** chưa gọi judge thật; chưa đo `single_expand` và k ≥ 3.
+
+**Đo thật trên D3 `dev`, 60 câu, k = 1, `hybrid_rerank`, prompt v2, 2026-12-22 (tập chỉnh, không dùng báo cáo):**
+
+| Chỉ số | `single` | `agentic` | Chênh lệch, KTC 95% |
+|---|---|---|---|
+| Từ chối đúng | 14/18 | 15/18 | +5,6 điểm [0; 16,7], không kết luận được |
+| Trích dẫn đúng (trung bình theo câu) | 57,0% | 58,7% | +1,7 điểm [-6,5; 10,4], không kết luận được |
+| Có trích dẫn đúng đoạn chuẩn | 37/42 | 35/42 | không kiểm định |
+| Rò rỉ tài liệu | 0 | 0 | |
+| Trung vị thời gian | 3,1 giây | 3,9 giây | |
+| Chi phí 60 câu | 0,100 USD | 0,113 USD | |
+
+Chưa thấy `agentic` tốt hơn `single`, nên mặc định vẫn là `single`. Độ đúng của câu trả lời chưa đo vì chưa có judge.
+
+Đọc tay các câu trượt: đa số là `no_lookup`, tức agent không tra tài liệu, không phải truy xuất sai. DQ-008, 009, 010 trả lời đúng từ danh mục phần mềm, thiết bị nhưng bị chấm trượt vì không trích tài liệu. DQ-116 (`agentic`) trả lời rỗng, chưa rõ nguyên nhân. DQ-029 gắn nhãn `forbidden` nhưng KB-021 (công khai) có câu trả lời; nhãn này cần chủ dự án xem lại.
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - `answered`/`refused` là suy từ trạng thái tra cứu và trích dẫn, không đọc nội dung: câu trả lời tự bịa không trích dẫn sau khi tra `not_found` vẫn tính là từ chối đúng ở chấm tất định, chỉ judge và kiểm tay phát hiện được. Ngược lại, từ chối mà không tra tài liệu bị tính `no_lookup`.
@@ -52,4 +67,5 @@ uv run helpdesk-eval compare <thư mục> <thư mục> --config-a single --confi
 - `agent_model` của bản ghi được kiểm lại khi chấm sau; host của agent lấy từ cấu hình hiện tại.
 
 ## 7. Bước tiếp theo đề xuất
-- Chạy thử vài câu `dev` với LLM thật, đọc tay câu trả lời và kiểm cách phân loại `answered`/`refused`.
+- Chọn model judge, rồi chấm lại hai thư mục kết quả đã có bằng `docqa-judge` (không phải chạy lại agent).
+- Quyết định cách chấm câu trả lời đúng từ danh mục (`no_lookup`) trước khi chạy tập test.
