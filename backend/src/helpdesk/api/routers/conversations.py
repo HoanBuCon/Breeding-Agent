@@ -256,7 +256,7 @@ def _publish_turn(core: AppCore, public_id: str, result: TurnResult) -> TurnOut:
 def send_message(body: SendMessageRequest, conversation: Owned, core: Core) -> TurnOut:
     """One user message; the answer comes back as one block. Progress goes to the event stream.
 
-    While the thread waits for a code, a new message cancels that wait (the runtime does it)."""
+    While the thread waits for a code, a new message is answered and the code stays usable."""
     _require_active(conversation.status)
 
     def admit() -> None:
@@ -277,7 +277,7 @@ def send_message(body: SendMessageRequest, conversation: Owned, core: Core) -> T
 @router.post("/{public_id}/otp", operation_id="conversations_submit_otp", response_model=TurnOut)
 def submit_otp(body: SubmitOtpRequest, conversation: Owned, core: Core) -> TurnOut:
     """The code from the OTP box (FR-CHAT-02). A wrong code keeps the box open; a final outcome
-    resumes the thread, and the answer of that resumed turn is this response."""
+    goes to the agent, and its answer is this response."""
     _require_active(conversation.status)
     result = core.runtime.submit_otp(
         conversation.id,
@@ -294,5 +294,12 @@ def hand_off_to_human(conversation: Owned, core: Core) -> HandoffOut:
     """The "talk to a technician" button (FR-CHAT-03): a ticket with a summary of the chat."""
     _require_active(conversation.status)
     handoff = core.runtime.request_human(conversation.id)
-    core.hub.publish(conversation.public_id, {"type": REPLY_EVENT, "reply": handoff.text})
+    core.hub.publish(
+        conversation.public_id,
+        {
+            "type": REPLY_EVENT,
+            "reply": handoff.text,
+            "ui_action": core.runtime.pending_ui_action(conversation.id),
+        },
+    )
     return HandoffOut(reply=handoff.text, ticket_number=handoff.ticket_number)

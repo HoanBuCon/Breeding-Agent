@@ -909,7 +909,7 @@
           "conversations"
         ],
         "summary": "Send Message",
-        "description": "One user message; the answer comes back as one block. Progress goes to the event stream.\n\nWhile the thread waits for a code, a new message cancels that wait (the runtime does it).",
+        "description": "One user message; the answer comes back as one block. Progress goes to the event stream.\n\nWhile the thread waits for a code, a new message is answered and the code stays usable.",
         "operationId": "conversations_send",
         "parameters": [
           {
@@ -1012,7 +1012,7 @@
           "conversations"
         ],
         "summary": "Submit Otp",
-        "description": "The code from the OTP box (FR-CHAT-02). A wrong code keeps the box open; a final outcome\nresumes the thread, and the answer of that resumed turn is this response.",
+        "description": "The code from the OTP box (FR-CHAT-02). A wrong code keeps the box open; a final outcome\ngoes to the agent, and its answer is this response.",
         "operationId": "conversations_submit_otp",
         "parameters": [
           {
@@ -6360,7 +6360,7 @@
           "ui_action"
         ],
         "title": "TurnOut",
-        "description": "Answer of one turn. ``reply`` is null while the turn waits for a code: ``ui_action`` is\nthen ``otp_input`` and the client shows the code box."
+        "description": "Answer of one turn. ``reply`` is null while the turn waits for a code. The client shows\nthe code box whenever ``ui_action`` is ``otp_input``, also next to a reply."
       },
       "Urgency": {
         "type": "string",
@@ -6612,7 +6612,7 @@
               }
             ],
             "default": null,
-            "description": "Absent for the answer to a hand-off to a technician",
+            "description": "`otp_input` while a code can be entered",
             "title": "Ui Action"
           }
         },

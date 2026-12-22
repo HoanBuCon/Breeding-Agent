@@ -198,6 +198,10 @@ def test_source_with_five_failures_is_blocked_even_for_the_right_code(
 
     assert (result.status, result.attempts_left) == ("blocked", 0)
     assert conversation_of(session, conv.id).verified_employee_id is None
+    # The box closes: otherwise every further attempt would start another agent turn.
+    assert verify(session, frozen_clock, conv.id, "000000").status == "blocked"
+    pending = select(OtpChallenge).where(OtpChallenge.status == "pending")
+    assert session.scalars(pending).all() == []
 
 
 def test_failures_of_another_source_do_not_block(owner_session, session, frozen_clock, seeded_rng):

@@ -181,12 +181,12 @@ def test_a_message_typed_instead_of_the_code_is_answered_in_the_same_turn(rc, co
         graph,
         rc,
         conversation,
-        {"status": "cancelled_by_user", "message": "mấy giờ rồi?"},
+        {"status": "message_instead", "message": "mấy giờ rồi?"},
     )
 
     assert out["reply"] == "Giờ là 8 giờ."
     last_two = fake.calls[1].messages[-2:]
-    assert "bước xác minh đã bị hủy" in last_two[0].content
+    assert "ô nhập mã vẫn mở" in last_two[0].content
     assert (last_two[1].role, last_two[1].content) == ("user", "mấy giờ rồi?")
 
 

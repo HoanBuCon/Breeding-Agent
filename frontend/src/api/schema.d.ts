@@ -182,7 +182,7 @@ export interface paths {
          * Send Message
          * @description One user message; the answer comes back as one block. Progress goes to the event stream.
          *
-         *     While the thread waits for a code, a new message cancels that wait (the runtime does it).
+         *     While the thread waits for a code, a new message is answered and the code stays usable.
          */
         post: operations["conversations_send"];
         delete?: never;
@@ -203,7 +203,7 @@ export interface paths {
         /**
          * Submit Otp
          * @description The code from the OTP box (FR-CHAT-02). A wrong code keeps the box open; a final outcome
-         *     resumes the thread, and the answer of that resumed turn is this response.
+         *     goes to the agent, and its answer is this response.
          */
         post: operations["conversations_submit_otp"];
         delete?: never;
@@ -1586,8 +1586,8 @@ export interface components {
         };
         /**
          * TurnOut
-         * @description Answer of one turn. ``reply`` is null while the turn waits for a code: ``ui_action`` is
-         *     then ``otp_input`` and the client shows the code box.
+         * @description Answer of one turn. ``reply`` is null while the turn waits for a code. The client shows
+         *     the code box whenever ``ui_action`` is ``otp_input``, also next to a reply.
          */
         TurnOut: {
             /** Reply */
@@ -1723,7 +1723,7 @@ export interface components {
             reply: string | null;
             /**
              * Ui Action
-             * @description Absent for the answer to a hand-off to a technician
+             * @description `otp_input` while a code can be entered
              * @default null
              */
             ui_action: "otp_input" | null;

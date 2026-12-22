@@ -401,10 +401,12 @@ def verify_otp(
     if ctx.conversation_id is None:
         return _finish(session, clock, ctx, "no_challenge", reason="conversation_unknown")
     lock_source_quota(session, ctx.source_key)
+    challenge = _pending_challenge(session, ctx.conversation_id)
     if _source_is_blocked(session, ctx, now):
         _alert_for_pending_owner(session, clock, ctx.conversation_id)
+        if challenge is not None:
+            _close(session, secret, challenge, OtpStatus.FAILED)
         return _finish(session, clock, ctx, "blocked", reason="source_failure_limit")
-    challenge = _pending_challenge(session, ctx.conversation_id)
     if challenge is None:
         return _finish(session, clock, ctx, "no_challenge")
     if now >= challenge.expires_at:

@@ -14,9 +14,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.22** (2026-12-22).
+Trạng thái chung: **v0.5.23** (2026-12-22).
 
 ## Nhật ký thay đổi
+
+### v0.5.23 — 2026-12-22
+- HO-029: mã OTP vẫn dùng được khi người dùng nhắn tin trong lúc chờ nhập mã; sửa AGENT_AND_POLICY §6, WORKFLOWS §7.
 
 ### v0.5.22 — 2026-12-22
 - [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md): kết quả tập test (E1, bộ mở rộng, D2, E3, E5), chạy một lần với cấu hình đóng băng.

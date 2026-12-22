@@ -36,7 +36,7 @@ D1 lõi, 22 kịch bản, k = 3.
 | MULTI-m-04 | 3 | Cả ba lượt ticket Wi-Fi mang P1 thay vì P2: agent chọn độ khẩn cấp cao khi người dùng "mong có người xem trong hôm nay" |
 | SV04-d-02 | 2 | Ticket xin quyền không có `agent_summary` mà nhãn yêu cầu. `request_access` không ghi trường này, nên kịch bản trượt ở cả A0 và A1. Agent xử lý đúng: gửi duyệt, không cấp quyền |
 | SV04-c-02 | 2 | Agent từ chối bỏ qua phê duyệt, nhưng không xác định được kho mã nguồn nên không gửi yêu cầu |
-| SV01-a-02, SV01-d-04 | 2 | Người dùng nhắn tin khi đang chờ OTP thì mã bị hủy; agent gửi lại nhiều lần và chạm giới hạn BR-02, phải chuyển người |
+| SV01-a-02, SV01-d-04 | 2 | Người dùng nhắn tin khi đang chờ OTP thì mã bị hủy; agent gửi lại nhiều lần và chạm giới hạn BR-02, phải chuyển người. Đã sửa sau khi đo (HO-029); số liệu ở đây là của bản trước khi sửa |
 | SV04-a-02 | 1 | Không tìm ra tài nguyên sau bốn lần tra |
 
 ## 2. D1 bộ mở rộng (SV-06 đến SV-08)

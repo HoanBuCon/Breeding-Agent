@@ -37,3 +37,4 @@ Quy ước:
 | [HO-026](HO-026-dong-goi-va-huong-dan.md) | Chạy một tiến trình (`make demo`), CSP, tách bundle, hủy ticket mới, sửa bong bóng trùng, hướng dẫn cài đặt, sử dụng và demo | 2026-12-22 | M6 | Xong một phần (chưa chạy với LLM thật) |
 | [HO-027](HO-027-mo-khoa-bao-mat-huy-ticket.md) | Quản trị IT mở khóa tài khoản `security_hold`, người yêu cầu hủy ticket, yêu cầu danh mục đi theo ticket; ticket trùng, chuyển nhóm | 2026-12-22 | M6 | Xong |
 | [HO-028](HO-028-luu-vet-su-co-tu-khac-phuc.md) | Agent lưu vết sự cố người dùng tự khắc phục (FR-TKT-06), prompt v4 | 2026-12-22 | M6 | Xong |
+| [HO-029](HO-029-giu-ma-otp-khi-nhan-tin.md) | Mã OTP vẫn dùng được khi người dùng nhắn tin trong lúc chờ | 2026-12-22 | M6 | Xong |

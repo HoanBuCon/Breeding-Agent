@@ -241,7 +241,7 @@ def test_the_otp_flow_through_the_api_unlocks_the_account(rc, world, owner_sessi
     assert code not in " ".join(m.content for call in harness.fake.calls for m in call.messages)
 
 
-def test_an_otp_typed_into_the_chat_is_hidden_and_cancels_the_wait(rc, world, owner_session):
+def test_an_otp_typed_into_the_chat_is_hidden_and_the_box_stays_open(rc, world, owner_session):
     device = unlock_world(owner_session, world)
     harness = build_harness(rc, [CLAIM, text_reply("Hãy nhập mã vào ô xác minh.")])
     browser = harness.browser()
@@ -251,8 +251,8 @@ def test_an_otp_typed_into_the_chat_is_hidden_and_cancels_the_wait(rc, world, ow
 
     answer = browser.post(f"/conversations/{public_id}/messages", {"text": f"mã của tôi là {code}"})
 
-    assert answer.json()["reply"] == "Hãy nhập mã vào ô xác minh."
-    assert browser.get(f"/conversations/{public_id}").json()["awaiting_otp"] is False
+    assert answer.json() == {"reply": "Hãy nhập mã vào ô xác minh.", "ui_action": "otp_input"}
+    assert browser.get(f"/conversations/{public_id}").json()["awaiting_otp"] is True
     assert code not in stored_text(owner_session)
     assert code not in " ".join(m.content for call in harness.fake.calls for m in call.messages)
     owner_session.expire_all()
@@ -338,16 +338,19 @@ def test_an_anonymous_user_can_ask_for_a_technician_too(api, world, owner_sessio
 
 
 def test_asking_for_a_technician_while_a_code_is_awaited_keeps_the_code_box(
-    rc, world, owner_session
+    rc, world, owner_session, monkeypatch
 ):
     unlock_world(owner_session, world)
     harness = build_harness(rc, [CLAIM])
     browser = harness.browser()
     public_id = open_anonymous(browser)
     browser.post(f"/conversations/{public_id}/messages", {"text": "Tài khoản NV0001 bị khóa"})
+    published = []
+    monkeypatch.setattr(harness.core.hub, "publish", lambda _id, event: published.append(event))
 
     handoff = browser.post(f"/conversations/{public_id}/handoff")
 
+    assert published[-1]["ui_action"] == "otp_input"
     assert handoff.status_code == 200
     assert browser.get(f"/conversations/{public_id}").json()["awaiting_otp"] is True
 
