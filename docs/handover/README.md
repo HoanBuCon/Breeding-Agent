@@ -33,3 +33,4 @@ Quy ước:
 | [HO-022](HO-022-trang-audit-log.md) | Trang nhật ký kiểm toán cho quản trị IT: lọc, phân trang, xuất CSV | 2026-12-21 | T5 | Xong |
 | [HO-023](HO-023-thong-ke-danh-gia.md) | Khoảng tin cậy bootstrap, paired bootstrap, McNemar chính xác; lệnh `helpdesk-eval compare` | 2026-12-21 | T5 | Xong (chưa gồm LLM-as-judge) |
 | [HO-024](HO-024-doc-qa-agentic.md) | `doc_qa` agentic: tách ý, chấm chứng cứ, viết lại truy vấn, lấy trọn mục; ba chế độ cho E5 | 2026-12-22 | T5 | Xong một phần (mới kiểm với LLM giả) |
+| [HO-025](HO-025-danh-gia-docqa-dau-cuoi.md) | Đánh giá D3 đầu-cuối (E5), khung LLM-judge, kiểm tay, chỉ số vi phạm D1 | 2026-12-22 | T5 | Xong một phần (chưa gọi LLM thật, chưa chọn model judge) |
