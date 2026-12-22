@@ -168,6 +168,11 @@ class BoundProvider:
         self._conversation_id = conversation_id
         self._graph_node = graph_node
 
+    def for_conversation(self, conversation_id: int | None) -> "BoundProvider":
+        """The same tags on behalf of one conversation. A new object, so that turns running at
+        the same time never share the tag."""
+        return BoundProvider(self._owner, self._purpose, conversation_id, self._graph_node)
+
     def complete(
         self,
         messages: Sequence[ChatMessage],

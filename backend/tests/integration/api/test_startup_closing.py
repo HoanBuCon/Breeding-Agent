@@ -66,7 +66,26 @@ def test_the_admin_command_closes_due_tickets_of_the_given_database(
     assert first.exit_code == 0, first.output
     assert f"closed 1 ticket(s): {number}" in first.output
     assert "closed 0 ticket(s)" in second.output
+    assert "expired 0 approval(s): -" in first.output
     assert status_of(owner_session, number) == "closed"
+
+
+@pytest.mark.parametrize(
+    ("problem", "shown"),
+    [("unrouted", "no eligible approver: APR-1"), ("skipped", "skipped (see the log): APR-1")],
+)
+def test_the_admin_command_fails_when_an_approval_needs_attention(
+    test_database: str, monkeypatch: pytest.MonkeyPatch, problem: str, shown: str
+):
+    keys = ("closed", "resolved", "expired", "reassigned", "unrouted", "skipped")
+    report = {key: ["APR-1"] if key == problem else [] for key in keys}
+    monkeypatch.setattr("helpdesk.cli.run_ticket_lifecycle", lambda *_: report)
+    monkeypatch.setenv("DB_NAME", test_database)
+
+    result = CliRunner().invoke(cli_app, ["close-resolved-tickets", "--database", test_database])
+
+    assert result.exit_code == 1
+    assert shown in result.output
 
 
 def test_the_admin_command_refuses_a_database_that_is_not_managed():
@@ -86,7 +105,11 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
     def fake_runtime(rc):
         yield SimpleNamespace(lock_timeout=None)
 
-    fake_rc = SimpleNamespace(clock=real.rc.clock, close=lambda: closed_with.append(True))
+    checked: list[object] = []
+    fake_rc = SimpleNamespace(
+        clock=real.rc.clock, settings=object(), close=lambda: closed_with.append(True)
+    )
+    monkeypatch.setattr(api_app, "check_configured_model", checked.append)
     monkeypatch.setattr(api_app, "build_configured_run_context", lambda: fake_rc)
     monkeypatch.setattr(api_app, "open_configured_runtime", fake_runtime)
     monkeypatch.setattr(
@@ -103,3 +126,4 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
     assert len(calls) == 1
     assert calls[0][0] is fake_rc and calls[0][1] is core.policy
     assert closed_with == [True]
+    assert checked == [fake_rc.settings]

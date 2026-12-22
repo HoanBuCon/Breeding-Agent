@@ -1,4 +1,5 @@
 import type { StreamEvent } from "@/api/sse";
+import { EXECUTION_FAILED_REASON } from "@/lib/format";
 
 export const OTP_INPUT = "otp_input";
 
@@ -13,7 +14,14 @@ export type Notice =
       detail: string | null;
       rejectionReason: string | null;
     }
-  | { key: string; kind: "ticket_status"; ticketNumber: string; toStatus: string };
+  | {
+      key: string;
+      kind: "ticket_status";
+      ticketNumber: string;
+      /** null when the status did not move: then the note is the news, not the status. */
+      toStatus: string | null;
+      note: string | null;
+    };
 
 function text(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
@@ -32,14 +40,16 @@ export function noticeFromEvent(event: StreamEvent): Notice | null {
       ticketNumber: text(data.ticket_number),
       outcome,
       subject: text(data.item_name) ?? text(data.resource_name),
-      detail: text(data.note) ?? text(data.reason),
+      detail: text(data.note) ?? (text(data.reason) && EXECUTION_FAILED_REASON),
       rejectionReason: outcome === "rejected" ? text(data.rejection_reason) : null,
     };
   }
   if (event.name === "ticket_status_changed") {
     const ticketNumber = text(data.ticket_number);
     const toStatus = text(data.to_status);
-    return ticketNumber && toStatus ? { key, kind: "ticket_status", ticketNumber, toStatus } : null;
+    if (!ticketNumber || !toStatus) return null;
+    const moved = data.from_status !== toStatus;
+    return { key, kind: "ticket_status", ticketNumber, toStatus: moved ? toStatus : null, note: text(data.note) };
   }
   return null;
 }

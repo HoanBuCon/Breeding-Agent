@@ -12,6 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { useMe } from "@/features/auth/session";
 import { PRIORITIES, PRIORITY_LABEL, statusLabel } from "@/lib/format";
 import { NOTE_MAX_CHARS } from "@/lib/limits";
+import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 import { AssignForm } from "./AssignForm";
 import { DuplicateForm } from "./DuplicateForm";
 import { GroupForm } from "./GroupForm";
@@ -115,6 +116,10 @@ export function DeskActions({ ticket, claim, onDone }: DeskActionsProps) {
   const statusTitle = isNew ? "Hủy ticket" : "Đổi trạng thái";
   const locked = ticket.status === "pending_approval";
   const finished = ENDED_STATUSES.includes(ticket.status);
+  // Only what a form on screen still holds; the assign, group and duplicate forms report their own.
+  const triageUnsent = isNew && (triageNote.trim() !== "" || priority !== ticket.priority);
+  const statusNoteUnsent = !finished && !locked && status !== undefined && statusNote.trim() !== "";
+  useUnsavedWarning(triageUnsent || statusNoteUnsent || noteText.trim() !== "");
 
   return (
     <Card>

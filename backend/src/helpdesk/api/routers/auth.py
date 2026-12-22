@@ -24,10 +24,11 @@ from helpdesk.api.schemas import (
 )
 from helpdesk.api.security import SESSION_COOKIE, SessionClaims
 from helpdesk.core.errors import DomainError
+from helpdesk.core.security import demo_phone_token
 from helpdesk.models.enums import EmployeeRole
 from helpdesk.policy.context import ActionContext
 from helpdesk.seed.demo import demo_accounts
-from helpdesk.services import approvals, auth, conversations
+from helpdesk.services import approvals, auth, conversations, employee_lifecycle, phone
 from helpdesk.services.auth import LoginResult
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -92,6 +93,7 @@ def user_out(session: Session, ctx: ActionContext, user: CurrentUser) -> UserOut
         is_it_staff=user.is_it_staff,
         must_change_password=user.must_change_password,
         pending_approvals=approvals.count_pending_for(session, ctx),
+        can_manage_people=employee_lifecycle.can_manage_people(session, ctx),
     )
 
 
@@ -128,17 +130,22 @@ def login(body: LoginRequest, request: Request, response: Response, core: Core):
     "/demo-accounts", operation_id="auth_demo_accounts", response_model=list[DemoAccountOut]
 )
 def list_demo_accounts(core: Core):
-    """The persona accounts with their phone-page tokens. Only in demo mode."""
+    """The persona accounts with their phone-page tokens. Only in demo mode. A token is listed
+    while a device answers to it: onboarding registers one, offboarding deactivates it."""
     _require_demo(core)
+    accounts = demo_accounts(core.secret)
+    tokens = {a.code: demo_phone_token(core.secret, a.code) for a in accounts}
+    with core.rc.session_factory() as session:
+        reachable = phone.reachable_tokens(session, list(tokens.values()))
     return [
         DemoAccountOut(
             employee_code=account.code,
             username=account.username,
             role=EmployeeRole(account.role),
             purpose=account.purpose,
-            phone_token=account.phone_token,
+            phone_token=tokens[account.code] if tokens[account.code] in reachable else None,
         )
-        for account in demo_accounts(core.secret)
+        for account in accounts
     ]
 
 

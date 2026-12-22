@@ -43,6 +43,7 @@ from helpdesk.agent.doc_qa.evidence import (
     without_evidence,
 )
 from helpdesk.agent.doc_qa.planning import Idea
+from helpdesk.agent.llm.metering import BoundProvider
 from helpdesk.agent.llm.provider import ChatMessage, ChatOptions, ChatProvider
 from helpdesk.agent.prompts import load_prompt_file
 from helpdesk.agent.spotlight import strip_markers, wrap_untrusted
@@ -83,6 +84,13 @@ class DocQaProviders:
     decompose: ChatProvider
     rewrite: ChatProvider
     generate: ChatProvider
+
+
+def _tagged_for(provider: ChatProvider, ctx: ActionContext) -> ChatProvider:
+    """A metered provider records its calls under the conversation the lookup is for."""
+    if isinstance(provider, BoundProvider):
+        return provider.for_conversation(ctx.conversation_id)
+    return provider
 
 
 class _RetrieveInput(TypedDict):
@@ -187,7 +195,8 @@ class DocQa:
         return "decompose" if state["mode"] == "agentic" else self._first_searches(state)
 
     def _decompose(self, state: _State) -> dict[str, object]:
-        ideas, tokens = planning.decompose(self._providers.decompose, state["question"])
+        provider = _tagged_for(self._providers.decompose, state["ctx"])
+        ideas, tokens = planning.decompose(provider, state["question"])
         return {"ideas": ideas or state["ideas"], "prompt_tokens": tokens}
 
     @staticmethod
@@ -235,7 +244,8 @@ class DocQa:
             idea: (state["ideas"][idea], [r.query for r in records if r.idea == idea])
             for idea in without_evidence(records, len(state["ideas"]))
         }
-        queries, tokens = planning.rewrite(self._providers.rewrite, state["question"], missing)
+        provider = _tagged_for(self._providers.rewrite, state["ctx"])
+        queries, tokens = planning.rewrite(provider, state["question"], missing)
         if queries is None:
             return {"new_queries": {}, "prompt_tokens": tokens}
         return {"new_queries": queries, "round": state["round"] + 1, "prompt_tokens": tokens}
@@ -273,7 +283,8 @@ class DocQa:
             ChatMessage("system", load_prompt_file("doc_qa_generate.v1.md")),
             ChatMessage("user", _user_message(state)),
         ]
-        result = self._providers.generate.complete(messages, options=ChatOptions(json_output=True))
+        provider = _tagged_for(self._providers.generate, state["ctx"])
+        result = provider.complete(messages, options=ChatOptions(json_output=True))
         draft, error = parse_draft(result.message.content)
         return {
             "draft": draft,

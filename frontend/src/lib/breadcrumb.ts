@@ -4,7 +4,10 @@ export interface Crumb {
 }
 
 /** Pages under the IT portal that are not a ticket number. */
-const DESK_PAGES: Record<string, string> = { audit: "Nhật ký kiểm toán", "security-holds": "Tài khoản bị giữ" };
+const DESK_PAGES: Record<string, string> = { audit: "Nhật ký kiểm toán", "security-holds": "Tài khoản bị giữ", trace: "Trace hội thoại" };
+
+/** A conversation id is too long for the one-line bar on a phone; the page shows it itself. */
+const DESK_CHILD_LABEL = "Chi tiết";
 
 const SECTIONS: Record<string, { label: string; to: string; root?: string }> = {
   desk: { label: "Hàng đợi", to: "/desk", root: "Cổng IT" },
@@ -38,8 +41,13 @@ export function listReturnFrom(state: unknown, listPath: string): string | undef
 
 /** The trail for a path; chat and account pages have none because they are single screens. `state` is the router state of the page, for the way back to the list. */
 export function breadcrumbFor(pathname: string, state?: unknown): Crumb[] {
-  const [section, id] = pathname.split("/").filter(Boolean);
+  const [section, id, child] = pathname.split("/").filter(Boolean);
   const deskPage = section === "desk" && id ? DESK_PAGES[id] : undefined;
+  if (deskPage && child) {
+    const list = `/desk/${id}`;
+    const listAddress = listReturnFrom(state, list) ?? list;
+    return [{ label: "Cổng IT" }, { label: deskPage, to: listAddress }, { label: DESK_CHILD_LABEL }];
+  }
   if (deskPage) return [{ label: "Cổng IT" }, { label: deskPage }];
   const known = section ? SECTIONS[section] : undefined;
   if (!known) return [];

@@ -221,7 +221,7 @@ def reset_password(
 
     previous_reason = account.lock_reason
     unlocked = account.lock_reason == LockReason.FAILED_LOGINS.value
-    _issue_temporary_password(session, account, device, clock=clock, rng=rng)
+    issue_temporary_password(session, account, device, clock=clock, rng=rng)
     if unlocked:
         _release_lock(account)
     account.failed_login_count = 0
@@ -261,7 +261,7 @@ def reset_password(
     )
 
 
-def _issue_temporary_password(
+def issue_temporary_password(
     session: Session, account: Account, device: RegisteredDevice, *, clock: Clock, rng: Rng
 ) -> None:
     """Replace the password with a temporary one that only the registered device learns. Setting
@@ -346,7 +346,7 @@ def release_security_hold(
         account.must_change_password = True
         account.password_changed_at = clock.now()
     else:
-        _issue_temporary_password(session, account, device, clock=clock, rng=rng)
+        issue_temporary_password(session, account, device, clock=clock, rng=rng)
     session.flush()
     audit.record(
         session,

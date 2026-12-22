@@ -1,5 +1,5 @@
 import { Ban, ChevronDown, ChevronRight, CircleCheck, CircleX, type LucideIcon } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { AuditEntry, AuditOutcome } from "@/api/types";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
@@ -38,7 +38,7 @@ function targetText(entry: AuditEntry): string {
   return entry.target_ref ? `${type} ${entry.target_ref}` : type;
 }
 
-function Detail({ label, children }: { label: string; children: string }) {
+function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex gap-2">
       <dt className="shrink-0 text-muted-foreground">{label}:</dt>
@@ -56,7 +56,13 @@ function DetailsPanel({ entry, id }: { entry: AuditEntry; id: string }) {
         <dl className="flex flex-col gap-1">
           <Detail label="Mã hành động">{entry.action}</Detail>
           <Detail label="Chế độ chính sách">{policyModeLabel(entry.policy_mode)}</Detail>
-          {entry.conversation_public_id && <Detail label="Hội thoại">{entry.conversation_public_id}</Detail>}
+          {entry.conversation_public_id && (
+            <Detail label="Hội thoại">
+              <Link to={`/desk/trace/${encodeURIComponent(entry.conversation_public_id)}`} className="text-primary hover:underline">
+                {entry.conversation_public_id}
+              </Link>
+            </Detail>
+          )}
           {pairs.length === 0 && <Detail label="Dữ liệu kèm theo">{NO_VALUE}</Detail>}
           {pairs.map(([key, value]) => (
             <Detail key={key} label={key}>{detailText(value)}</Detail>

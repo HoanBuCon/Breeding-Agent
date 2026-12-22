@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 
 const PARENT_REQUIRED = "Hãy nhập số ticket gốc.";
 const NUMBER_MAX_CHARS = 20;
@@ -28,6 +29,8 @@ export function DuplicateForm({ number, onDone }: { number: string; onDone: () =
     },
     onSettled: () => setConfirming(false),
   });
+
+  useUnsavedWarning(wanted !== "");
 
   const submit = () => {
     if (wanted === "") {

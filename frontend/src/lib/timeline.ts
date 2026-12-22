@@ -1,5 +1,12 @@
 import type { TicketEvent } from "@/api/types";
-import { approvalStatusLabel, groupLabel, priorityLabel, statusLabel } from "@/lib/format";
+import {
+  approvalStatusLabel,
+  EXECUTION_FAILED_REASON,
+  groupLabel,
+  handoffReasonText,
+  priorityLabel,
+  statusLabel,
+} from "@/lib/format";
 
 const ACTOR_LABEL: Readonly<Record<TicketEvent["actor_type"], string>> = {
   system: "Hệ thống",
@@ -59,6 +66,10 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
       return "Thêm ghi chú nội bộ.";
     case "approval_requested": {
       const approval = text(payload, "approval_number");
+      // The same event records a later change of approver; only that one carries these fields.
+      if (payload.previous_approver_id !== undefined || text(payload, "public_note")) {
+        return approval ? `Đổi người duyệt yêu cầu ${approval}.` : "Đổi người duyệt.";
+      }
       return approval ? `Gửi yêu cầu phê duyệt ${approval}.` : "Gửi yêu cầu phê duyệt.";
     }
     case "approval_decided": {
@@ -80,7 +91,9 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
       const parent = text(payload, "parent_number");
       const duplicate = text(payload, "duplicate_number");
       if (parent) return `Đánh dấu trùng với ${parent}.`;
-      return duplicate ? `${duplicate} được đánh dấu trùng với ticket này.` : "Liên kết với ticket khác.";
+      if (duplicate) return `${duplicate} được đánh dấu trùng với ticket này.`;
+      // Without a number it is a notice written for the requester about the ticket theirs duplicates.
+      return text(payload, "public_note") ? "Cập nhật về yêu cầu trùng." : "Liên kết với ticket khác.";
     }
     case "reopened":
       return "Mở lại ticket.";
@@ -110,12 +123,19 @@ function actorOf({ event_type, actor_type, payload }: Pick<TicketEvent, "event_t
   return actor_type === "employee" && byApprover ? "Người duyệt" : (ACTOR_LABEL[actor_type] ?? "Hệ thống");
 }
 
+/** The text of a note as people read it: two events carry a server code where the others carry words. */
+function noteText(eventType: string, key: string, value: string): string {
+  if (key !== "reason") return value;
+  if (eventType === "approval_decided") return EXECUTION_FAILED_REASON;
+  return eventType === "escalated" ? handoffReasonText(value) : value;
+}
+
 /** Plain Vietnamese for one event. Payload keys and values are never shown as they are: only the fields named here are read. */
 export function describeEvent(event: Pick<TicketEvent, "event_type" | "actor_type" | "payload">): TimelineEntry {
   const payload = event.payload;
   const notes = NOTE_FIELDS.flatMap(({ key, kind }) => {
     const value = text(payload, key);
-    return value ? [{ kind, text: value }] : [];
+    return value ? [{ kind, text: noteText(event.event_type, key, value) }] : [];
   });
   return {
     actor: actorOf(event),

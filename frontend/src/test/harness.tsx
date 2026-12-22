@@ -17,6 +17,7 @@ export const staff: User = {
   is_it_staff: true,
   must_change_password: false,
   pending_approvals: 0,
+  can_manage_people: false,
 };
 
 export const employee: User = {

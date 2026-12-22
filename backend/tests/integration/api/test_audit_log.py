@@ -8,10 +8,12 @@ from api_support import add_ticket, file_access_request
 from catalog_rows import add_item
 from sqlalchemy import event, select
 
+from helpdesk.core.errors import ForbiddenError
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.catalog import CatalogRequest
 from helpdesk.models.itsm import Ticket
 from helpdesk.services import audit_csv, audit_viewer
+from helpdesk.services.context import build_portal_context
 
 T0 = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)
 LIST = "/desk/audit"
@@ -67,12 +69,12 @@ def test_a_visitor_who_is_not_logged_in_is_refused(api, world, owner_session):
 
 
 def test_the_service_refuses_staff_who_is_not_admin_even_when_the_router_is_skipped(session, world):
-    from ticket_rows import logged_in_ctx
-
-    ctx = logged_in_ctx(world.dave.id, None)
-    with pytest.raises(Exception) as caught:
-        audit_viewer.list_entries(session, ctx, audit_viewer.AuditFilter())
-    assert getattr(caught.value, "code", None) == "admin_only"
+    # A full portal context: without the actor the refusal would come from that check, not the role
+    ctx = build_portal_context(session, world.dave.id, policy_mode="enforce", request_id="r")
+    for read in (audit_viewer.list_entries, audit_viewer.export_entries):
+        with pytest.raises(ForbiddenError) as caught:
+            read(session, ctx, audit_viewer.AuditFilter())
+        assert caught.value.code == "admin_only"
 
 
 def test_the_newest_entry_comes_first_and_order_can_be_reversed(api, world, owner_session, admin):

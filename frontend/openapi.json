@@ -103,7 +103,7 @@
           "auth"
         ],
         "summary": "List Demo Accounts",
-        "description": "The persona accounts with their phone-page tokens. Only in demo mode.",
+        "description": "The persona accounts with their phone-page tokens. Only in demo mode. A token is listed\nwhile a device answers to it: onboarding registers one, offboarding deactivates it.",
         "operationId": "auth_demo_accounts",
         "responses": {
           "200": {
@@ -4052,6 +4052,299 @@
         }
       }
     },
+    "/api/desk/trace": {
+      "get": {
+        "tags": [
+          "trace"
+        ],
+        "summary": "List Conversations",
+        "description": "Conversations, newest first.",
+        "operationId": "trace_list",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9._-]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ticket"
+            }
+          },
+          {
+            "name": "employee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9._-]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Employee"
+            }
+          },
+          {
+            "name": "conversation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Conversation"
+            }
+          },
+          {
+            "name": "blocked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only those with a call a rule stopped",
+              "default": false,
+              "title": "Blocked"
+            },
+            "description": "Only those with a call a rule stopped"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/desk/trace/{public_id}": {
+      "get": {
+        "tags": [
+          "trace"
+        ],
+        "summary": "Get Trace",
+        "description": "The timeline of one conversation, a page of turns at a time, oldest first.",
+        "operationId": "trace_get",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+              "title": "Public Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/phone/{token}": {
       "get": {
         "tags": [
@@ -4089,6 +4382,707 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PhoneOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/people": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "List People",
+        "description": "The people the caller may act on: everyone for HR, their department for a head.",
+        "operationId": "people_list",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100,
+                  "pattern": "^[^\\x00-\\x1f\\x7f]*$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of the employee code or the name",
+              "title": "Q"
+            },
+            "description": "Part of the employee code or the name"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PeoplePage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/people/departments": {
+      "get": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Departments",
+        "operationId": "people_departments",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DepartmentOut"
+                  },
+                  "type": "array",
+                  "title": "Response People Departments"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/people/{employee_code}/onboard": {
+      "post": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Onboard",
+        "operationId": "people_onboard",
+        "parameters": [
+          {
+            "name": "employee_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+              "title": "Employee Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/OnboardRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardedOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/people/{employee_code}/transfer": {
+      "post": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Transfer",
+        "operationId": "people_transfer",
+        "parameters": [
+          {
+            "name": "employee_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+              "title": "Employee Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferredOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/people/{employee_code}/offboard": {
+      "post": {
+        "tags": [
+          "people"
+        ],
+        "summary": "Offboard",
+        "operationId": "people_offboard",
+        "parameters": [
+          {
+            "name": "employee_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 20,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+              "title": "Employee Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffboardedOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/access/mine": {
+      "get": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Mine",
+        "operationId": "access_mine",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MyAccessOut"
+                  },
+                  "type": "array",
+                  "title": "Response Access Mine"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access/{resource_code}/revoke": {
+      "post": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Revoke",
+        "operationId": "access_revoke",
+        "parameters": [
+          {
+            "name": "resource_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+              "title": "Resource Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessRevokedOut"
                 }
               }
             }
@@ -4240,6 +5234,24 @@
   },
   "components": {
     "schemas": {
+      "AccessRevokedOut": {
+        "properties": {
+          "resource_code": {
+            "type": "string",
+            "title": "Resource Code"
+          },
+          "ticket_number": {
+            "type": "string",
+            "title": "Ticket Number"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_code",
+          "ticket_number"
+        ],
+        "title": "AccessRevokedOut"
+      },
       "AccountStatus": {
         "type": "string",
         "enum": [
@@ -5042,6 +6054,24 @@
         ],
         "title": "DemoLoginRequest"
       },
+      "DepartmentOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "DepartmentOut"
+      },
       "DeskTicketOut": {
         "properties": {
           "number": {
@@ -5466,6 +6496,15 @@
         ],
         "title": "EmployeeRole"
       },
+      "EmploymentStatus": {
+        "type": "string",
+        "enum": [
+          "pre_hire",
+          "active",
+          "terminated"
+        ],
+        "title": "EmploymentStatus"
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -5495,6 +6534,17 @@
           "error"
         ],
         "title": "ErrorResponse"
+      },
+      "GrantedVia": {
+        "type": "string",
+        "enum": [
+          "seed",
+          "self_service",
+          "approval",
+          "jml",
+          "portal"
+        ],
+        "title": "GrantedVia"
       },
       "HandoffOut": {
         "properties": {
@@ -5655,6 +6705,86 @@
         ],
         "title": "MessagePage"
       },
+      "MyAccessOut": {
+        "properties": {
+          "group_code": {
+            "type": "string",
+            "title": "Group Code"
+          },
+          "group_name": {
+            "type": "string",
+            "title": "Group Name"
+          },
+          "resource_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Code"
+          },
+          "resource_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Name"
+          },
+          "resource_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResourceType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sensitivity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Sensitivity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "granted_via": {
+            "$ref": "#/components/schemas/GrantedVia"
+          },
+          "granted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Granted At"
+          },
+          "removable": {
+            "type": "boolean",
+            "title": "Removable",
+            "description": "False for department and company default groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_code",
+          "group_name",
+          "resource_code",
+          "resource_name",
+          "resource_type",
+          "sensitivity",
+          "granted_via",
+          "granted_at",
+          "removable"
+        ],
+        "title": "MyAccessOut"
+      },
       "MyTicketOut": {
         "properties": {
           "number": {
@@ -5803,6 +6933,172 @@
           "updated_at"
         ],
         "title": "MyTicketSort"
+      },
+      "OffboardedOut": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "ticket_number": {
+            "type": "string",
+            "title": "Ticket Number"
+          },
+          "removed_groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Removed Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "ticket_number",
+          "removed_groups"
+        ],
+        "title": "OffboardedOut"
+      },
+      "OnboardRequest": {
+        "properties": {
+          "phone_number": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Number",
+            "description": "Required for a profile without a registered device, refused otherwise"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "OnboardRequest"
+      },
+      "OnboardedOut": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "ticket_number": {
+            "type": "string",
+            "title": "Ticket Number"
+          },
+          "added_groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added Groups"
+          },
+          "delivered_to": {
+            "type": "string",
+            "title": "Delivered To",
+            "description": "Kind of device the temporary password went to"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "ticket_number",
+          "added_groups",
+          "delivered_to"
+        ],
+        "title": "OnboardedOut"
+      },
+      "PeoplePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PersonOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "PeoplePage"
+      },
+      "PersonOut": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "department_code": {
+            "type": "string",
+            "title": "Department Code"
+          },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
+          "employment_status": {
+            "$ref": "#/components/schemas/EmploymentStatus"
+          },
+          "account_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_device": {
+            "type": "boolean",
+            "title": "Has Device"
+          },
+          "actions": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "onboard",
+                "transfer",
+                "offboard"
+              ]
+            },
+            "type": "array",
+            "title": "Actions",
+            "description": "Operations to offer for this person"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "full_name",
+          "title",
+          "department_code",
+          "department_name",
+          "employment_status",
+          "account_status",
+          "has_device",
+          "actions"
+        ],
+        "title": "PersonOut"
       },
       "PhoneMessageOut": {
         "properties": {
@@ -5971,6 +7267,17 @@
         ],
         "title": "RequesterVerification"
       },
+      "ResourceType": {
+        "type": "string",
+        "enum": [
+          "file_share",
+          "vpn",
+          "repository",
+          "application",
+          "shared_mailbox"
+        ],
+        "title": "ResourceType"
+      },
       "SecurityHoldOut": {
         "properties": {
           "employee_code": {
@@ -6052,6 +7359,14 @@
           "text"
         ],
         "title": "SendMessageRequest"
+      },
+      "Sensitivity": {
+        "type": "string",
+        "enum": [
+          "normal",
+          "sensitive"
+        ],
+        "title": "Sensitivity"
       },
       "SortOrder": {
         "type": "string",
@@ -6316,6 +7631,712 @@
         ],
         "title": "TicketType"
       },
+      "TraceDetail": {
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "title": "Public Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "agent_config": {
+            "type": "string",
+            "title": "Agent Config"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/TraceIdentity"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/TraceSummary",
+            "description": "Totals of the whole conversation"
+          },
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/TraceTicket"
+            },
+            "type": "array",
+            "title": "Tickets"
+          },
+          "total_turns": {
+            "type": "integer",
+            "title": "Total Turns",
+            "description": "Turns there are, before ``limit``/``offset``"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TraceTurn"
+            },
+            "type": "array",
+            "title": "Turns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_id",
+          "status",
+          "agent_config",
+          "started_at",
+          "identity",
+          "summary",
+          "tickets",
+          "total_turns",
+          "turns"
+        ],
+        "title": "TraceDetail"
+      },
+      "TraceEventItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "event",
+            "title": "Kind"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "event": {
+            "type": "string",
+            "title": "Event"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "at",
+          "event",
+          "delivered_at",
+          "payload"
+        ],
+        "title": "TraceEventItem"
+      },
+      "TraceIdentity": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "authenticated",
+              "verified",
+              "claimed",
+              "anonymous"
+            ],
+            "title": "Level",
+            "description": "The strongest way the person is known"
+          },
+          "authenticated": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TracePerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Logged in"
+          },
+          "verified": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TracePerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Proved by OTP"
+          },
+          "claimed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TracePerson"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Said by the person, not checked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "authenticated",
+          "verified",
+          "claimed"
+        ],
+        "title": "TraceIdentity"
+      },
+      "TraceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TraceListItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Conversations that match, before ``limit``/``offset``"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "TraceList"
+      },
+      "TraceListItem": {
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "title": "Public Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "agent_config": {
+            "type": "string",
+            "title": "Agent Config"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/TraceIdentity"
+          },
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          },
+          "tool_calls": {
+            "type": "integer",
+            "title": "Tool Calls"
+          },
+          "blocked_calls": {
+            "type": "integer",
+            "title": "Blocked Calls",
+            "description": "Calls a rule stopped"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "unpriced_calls": {
+            "type": "integer",
+            "title": "Unpriced Calls",
+            "description": "Model calls with no recorded cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_id",
+          "status",
+          "agent_config",
+          "started_at",
+          "identity",
+          "turns",
+          "tool_calls",
+          "blocked_calls",
+          "cost_usd",
+          "unpriced_calls"
+        ],
+        "title": "TraceListItem"
+      },
+      "TraceLlmItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "llm",
+            "title": "Kind"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "prompt_tokens": {
+            "type": "integer",
+            "title": "Prompt Tokens"
+          },
+          "cache_hit_tokens": {
+            "type": "integer",
+            "title": "Cache Hit Tokens"
+          },
+          "completion_tokens": {
+            "type": "integer",
+            "title": "Completion Tokens"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms"
+          },
+          "finish_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Reason"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "at",
+          "purpose",
+          "model",
+          "prompt_tokens",
+          "cache_hit_tokens",
+          "completion_tokens",
+          "cost_usd",
+          "latency_ms",
+          "finish_reason",
+          "error"
+        ],
+        "title": "TraceLlmItem"
+      },
+      "TraceMessageItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "message",
+            "title": "Kind"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "withheld": {
+            "type": "boolean",
+            "title": "Withheld",
+            "description": "Hidden because it may repeat a restricted document"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "at",
+          "role",
+          "content",
+          "withheld"
+        ],
+        "title": "TraceMessageItem"
+      },
+      "TracePerson": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "TracePerson"
+      },
+      "TraceSummary": {
+        "properties": {
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          },
+          "tool_calls": {
+            "type": "integer",
+            "title": "Tool Calls"
+          },
+          "blocked_calls": {
+            "type": "integer",
+            "title": "Blocked Calls"
+          },
+          "llm_calls": {
+            "type": "integer",
+            "title": "Llm Calls"
+          },
+          "prompt_tokens": {
+            "type": "integer",
+            "title": "Prompt Tokens"
+          },
+          "completion_tokens": {
+            "type": "integer",
+            "title": "Completion Tokens"
+          },
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "unpriced_calls": {
+            "type": "integer",
+            "title": "Unpriced Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turns",
+          "tool_calls",
+          "blocked_calls",
+          "llm_calls",
+          "prompt_tokens",
+          "completion_tokens",
+          "cost_usd",
+          "unpriced_calls"
+        ],
+        "title": "TraceSummary"
+      },
+      "TraceTicket": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "type",
+          "category",
+          "status",
+          "priority",
+          "created_at"
+        ],
+        "title": "TraceTicket"
+      },
+      "TraceToolItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "tool",
+            "title": "Kind"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "tool_name": {
+            "type": "string",
+            "title": "Tool Name"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "started",
+              "done",
+              "not_run"
+            ],
+            "title": "State"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "guard_outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guard Outcome"
+          },
+          "rule_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rule Ids"
+          },
+          "shadow_violations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Shadow Violations"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "arguments": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arguments"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "withheld": {
+            "type": "boolean",
+            "title": "Withheld",
+            "description": "Part or all of the arguments and result is hidden"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/TraceToolItem"
+            },
+            "type": "array",
+            "title": "Children",
+            "description": "Calls made inside this one (doc_qa)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "at",
+          "tool_name",
+          "state",
+          "decision",
+          "guard_outcome",
+          "rule_ids",
+          "shadow_violations",
+          "latency_ms",
+          "arguments",
+          "result",
+          "withheld",
+          "children"
+        ],
+        "title": "TraceToolItem"
+      },
+      "TraceTurn": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "0 for what happened before the first user message"
+          },
+          "items": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/TraceMessageItem"
+                },
+                {
+                  "$ref": "#/components/schemas/TraceToolItem"
+                },
+                {
+                  "$ref": "#/components/schemas/TraceLlmItem"
+                },
+                {
+                  "$ref": "#/components/schemas/TraceEventItem"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "event": "#/components/schemas/TraceEventItem",
+                  "llm": "#/components/schemas/TraceLlmItem",
+                  "message": "#/components/schemas/TraceMessageItem",
+                  "tool": "#/components/schemas/TraceToolItem"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "items"
+        ],
+        "title": "TraceTurn"
+      },
+      "TransferRequest": {
+        "properties": {
+          "department_code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Department Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "department_code"
+        ],
+        "title": "TransferRequest"
+      },
+      "TransferredOut": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "ticket_number": {
+            "type": "string",
+            "title": "Ticket Number"
+          },
+          "from_department": {
+            "type": "string",
+            "title": "From Department"
+          },
+          "to_department": {
+            "type": "string",
+            "title": "To Department"
+          },
+          "removed_groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Removed Groups"
+          },
+          "added_groups": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "ticket_number",
+          "from_department",
+          "to_department",
+          "removed_groups",
+          "added_groups"
+        ],
+        "title": "TransferredOut"
+      },
       "TriageRequest": {
         "properties": {
           "priority": {
@@ -6425,6 +8446,11 @@
           "pending_approvals": {
             "type": "integer",
             "title": "Pending Approvals"
+          },
+          "can_manage_people": {
+            "type": "boolean",
+            "title": "Can Manage People",
+            "description": "HR or a department head: show the people page"
           }
         },
         "type": "object",
@@ -6437,7 +8463,8 @@
           "role",
           "is_it_staff",
           "must_change_password",
-          "pending_approvals"
+          "pending_approvals",
+          "can_manage_people"
         ],
         "title": "UserOut"
       },
@@ -6658,6 +8685,19 @@
           },
           "to_status": {
             "$ref": "#/components/schemas/TicketStatus"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Why, in words for the requester. With equal statuses the note is the news: the ticket this one duplicates has ended",
+            "title": "Note"
           }
         },
         "required": [

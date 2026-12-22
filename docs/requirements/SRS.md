@@ -1,6 +1,6 @@
 # SRS — Đặc tả yêu cầu phần mềm (Software Requirements Specification)
 
-> Phiên bản 0.5.4 · 2026-12-22 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.4: BR-04 áp dụng cả trên cổng IT khi mở khóa, buộc đổi mật khẩu sau đó. v0.5.3: thêm NFR-PORT-02 (Makefile) và NFR-MAINT-02 (đồng bộ `.env` an toàn). v0.5.2: thêm NFR-EXT-01..04 khả năng mở rộng — ADR-018. v0.5: sửa sau rà soát đối kháng — BR-02 hạn mức theo nguồn, ưu tiên theo loại ticket + trần khi chưa xác minh + L1 xác nhận, vòng đời ticket chuẩn hóa, SLA giờ làm việc, chuỗi duyệt, tài nguyên toàn công ty, nâng FR-AUTH-05/FR-ACC-03/FR-TKT-07 lên P0, quyền tool theo danh tính — ADR-017. v0.4: PostgreSQL + pgvector qua Docker, agent dựng bằng LangGraph, không dùng LangChain — ADR-015/016. v0.3: danh mục dịch vụ tổng quát, phân loại 2 cấp, vòng đời ticket có tạm dừng SLA, tài liệu nội bộ có phân quyền + truy xuất agentic, bộ dữ liệu đánh giá D2/D3; SV-11 xuống P2)
+> Phiên bản 0.5.5 · 2026-12-22 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.5: chi tiết hóa FR-JML, FR-ACCESS-04, FR-APR-04, FR-TKT-09 theo bản cài đặt. v0.5.4: BR-04 áp dụng cả trên cổng IT khi mở khóa, buộc đổi mật khẩu sau đó. v0.5.3: thêm NFR-PORT-02 (Makefile) và NFR-MAINT-02 (đồng bộ `.env` an toàn). v0.5.2: thêm NFR-EXT-01..04 khả năng mở rộng — ADR-018. v0.5: sửa sau rà soát đối kháng — BR-02 hạn mức theo nguồn, ưu tiên theo loại ticket + trần khi chưa xác minh + L1 xác nhận, vòng đời ticket chuẩn hóa, SLA giờ làm việc, chuỗi duyệt, tài nguyên toàn công ty, nâng FR-AUTH-05/FR-ACC-03/FR-TKT-07 lên P0, quyền tool theo danh tính — ADR-017. v0.4: PostgreSQL + pgvector qua Docker, agent dựng bằng LangGraph, không dùng LangChain — ADR-015/016. v0.3: danh mục dịch vụ tổng quát, phân loại 2 cấp, vòng đời ticket có tạm dừng SLA, tài liệu nội bộ có phân quyền + truy xuất agentic, bộ dữ liệu đánh giá D2/D3; SV-11 xuống P2)
 > Cấu trúc tham khảo ISO/IEC/IEEE 29148 (rút gọn). Truy vết: `UR-*` ([URD](URD.md)) → `FR-*`/`NFR-*` (tài liệu này) → `BR-*` (quy tắc nghiệp vụ, được Rule Checker cài đặt) → kịch bản đánh giá ([EVALUATION_PLAN](../testing/EVALUATION_PLAN.md)).
 > Mức ưu tiên: **P0** = bắt buộc trong 6 tuần · **P1** = làm nếu đúng tiến độ · **P2** = chỉ khi dư thời gian.
 
@@ -210,7 +210,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-ACCESS-01 | Yêu cầu quyền theo mã/tên tài nguyên; hệ thống tự chọn cấp ngay hoặc tạo phê duyệt (BR-07) | UR-A3 | P0 |
 | FR-ACCESS-02 | Tìm tài nguyên theo tên gần đúng; nhiều kết quả → agent hỏi lại | UR-A3 | P0 |
 | FR-ACCESS-03 | Xem danh sách quyền của chính mình | UR-A3 | P1 |
-| FR-ACCESS-04 | Tự thu hồi quyền (SV-05) | — | P2 |
+| FR-ACCESS-04 | Tự thu hồi quyền (SV-05), hiện chỉ trên cổng; nhóm mặc định của phòng và toàn công ty không tự gỡ được | — | P2 |
 | FR-ACCESS-05 | Quyền cấp qua phê duyệt tài nguyên nhạy cảm có hạn 90 ngày | — | P2 |
 
 #### FR-APR — Phê duyệt
@@ -219,7 +219,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-APR-01 | Tạo yêu cầu duyệt gắn với hành động (BR-09), xác định người duyệt (BR-07, BR-08, BR-10) | UR-B1 | P0 |
 | FR-APR-02 | Người duyệt thấy danh sách chờ duyệt trên cổng nhân viên (kèm số chờ duyệt trên thanh điều hướng); mỗi yêu cầu hiển thị `requester_verification`, lý do người xin **nguyên văn** và nhãn cho phần AI tóm tắt; duyệt kèm ghi chú tùy chọn (không gửi cho người yêu cầu); từ chối bắt buộc ghi lý do, **người yêu cầu đọc được lý do đó** ở thẻ kết quả trong hội thoại và ở trang ticket, và form phải báo trước điều này cho người duyệt; lý do không đi vào ngữ cảnh của agent | UR-B1 | P0 |
 | FR-APR-03 | Duyệt → hệ thống (kênh `system`) kiểm tra lại quy tắc và thực thi hành động; thông báo người yêu cầu qua outbox `conversation_events` (hội thoại) và trạng thái ticket (ADR-017) | UR-A3 | P0 |
-| FR-APR-04 | Yêu cầu quá hạn 7 ngày tự chuyển `expired` | — | P2 |
+| FR-APR-04 | Yêu cầu quá hạn 7 ngày tự chuyển `expired`: tác vụ `system` (khi API khởi động và theo lệnh `close-resolved-tickets`) thực hiện, báo người yêu cầu, và đổi người duyệt không còn `active` theo BR-08 | — | P2 |
 
 #### FR-CAT (danh mục phần mềm + thiết bị), FR-JML
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
@@ -227,9 +227,9 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-CAT-01 | Tra danh mục (phần mềm và thiết bị) theo tên gần đúng/tên gọi khác, trả loại, chính sách, ghi chú | UR-A5 | P1 |
 | FR-CAT-02 | Yêu cầu một món theo BR-10 bằng **một service chung** cho mọi loại món; thêm loại món mới chỉ là thêm dữ liệu danh mục | UR-A5 | P1 |
 | FR-CAT-03 | Món không có trong danh mục → ticket INQ cho Quản trị IT xem xét bổ sung | UR-A5 | P1 |
-| FR-JML-01 | HR yêu cầu onboarding cho hồ sơ ở trạng thái `pre_hire` | UR-C1 | P2 |
-| FR-JML-02 | Offboarding (BR-11, BR-12) | UR-C2 | P2 |
-| FR-JML-03 | Mover | UR-C3 | P2 |
+| FR-JML-01 | HR yêu cầu onboarding cho hồ sơ ở trạng thái `pre_hire`, hiện chỉ trên cổng. Hồ sơ chưa có thiết bị đã đăng ký thì HR nhập số di động; đã có thì không nhận số khác. Quyền baseline theo phòng không được cấp tự động | UR-C1 | P2 |
+| FR-JML-02 | Offboarding (BR-11, BR-12), hiện chỉ trên cổng; thiết bị đã đăng ký của người nghỉ bị ngừng hoạt động | UR-C2 | P2 |
+| FR-JML-03 | Mover, hiện chỉ trên cổng | UR-C3 | P2 |
 
 #### FR-TKT — Ticket
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
@@ -242,7 +242,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-TKT-04 | Mọi thay đổi trạng thái/ghi chú lưu thành sự kiện ticket | UR-D2 | P0 |
 | FR-TKT-05 | Cổng IT: hàng đợi lọc theo trạng thái/ưu tiên/nhóm/từ khóa/"của tôi" và sắp xếp theo cột (mã, tiêu đề, trạng thái, ưu tiên, hạn SLA, cập nhật; mặc định theo độ khẩn), chọn 25/50/100 dòng mỗi trang; chi tiết ticket có dòng thời gian sự kiện; nhận/giao/cập nhật/đóng. Giao việc: mọi nhân viên IT giao được ticket chưa ai nhận hoặc của chính mình cho một nhân viên IT đang hoạt động; ticket do đồng nghiệp giữ thì chỉ `it_admin` đổi người. Cổng chỉ đưa ra các trạng thái ticket chuyển được; đóng và hủy không quay lại được nên phải xác nhận. Ticket của người yêu cầu sắp xếp được theo mã, tiêu đề, trạng thái, ưu tiên, cập nhật | UR-D1, UR-D2 | P0 |
 | FR-TKT-06 | Ticket do agent tự giải quyết (reset thành công, sự cố người dùng tự khắc phục theo hướng dẫn) được tạo ở trạng thái `resolved` để lưu vết | UR-E1 | P0 |
-| FR-TKT-09 | L1 xác nhận hoặc sửa ưu tiên khi chuyển `new → triaged`; liên kết ticket trùng vào ticket cha (`parent_ticket_id`) | UR-D1 | P0 (xác nhận) / P1 (liên kết) |
+| FR-TKT-09 | L1 xác nhận hoặc sửa ưu tiên khi chuyển `new → triaged`; liên kết ticket trùng vào ticket cha (`parent_ticket_id`). Ticket cha được giải quyết, hủy hoặc từ chối thì người có ticket trùng được báo, không nêu ticket cha | UR-D1 | P0 (xác nhận) / P1 (liên kết) |
 
 #### FR-DOC — Kho tài liệu nội bộ và truy xuất (thay FR-KB của v0.2)
 | Mã | Yêu cầu | Truy vết | Ưu tiên |

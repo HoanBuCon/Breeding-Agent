@@ -22,6 +22,7 @@ import {
   verificationLabel,
 } from "@/lib/format";
 import { ME_KEY } from "@/features/auth/session";
+import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 
 const BACK_TO_LIST = { to: "/approvals", label: "Về danh sách phê duyệt" };
 const REJECT_NEEDS_REASON = "Hãy nhập lý do từ chối.";
@@ -62,6 +63,7 @@ export function ApprovalPage() {
   const reasonError = noteError ?? refusal?.message ?? null;
   const approval = detail.data;
   const pending = approval?.status === "pending";
+  useUnsavedWarning(pending && !decide.isSuccess && note.trim() !== "");
   const details = Object.entries(approval?.details ?? {});
 
   return (

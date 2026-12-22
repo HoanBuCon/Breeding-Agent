@@ -12,6 +12,11 @@ from helpdesk.core.errors import DomainError
 from helpdesk.models.access import GroupMembership, Resource
 from helpdesk.models.enums import ApprovalStatus, GrantedVia, TicketStatus
 from helpdesk.models.itsm import ApprovalRequest
+from helpdesk.policy.context import Action, ActionContext, ActionType
+from helpdesk.policy.decision import Decision
+from helpdesk.policy.rules.base import RuleInput
+from helpdesk.policy.rules.br_07_access_routing import AccessRoutingRule
+from helpdesk.policy.state import StateView
 
 
 class GrantAccessAction:
@@ -53,6 +58,18 @@ class GrantAccessAction:
         )
         newly_granted = session.execute(statement).scalar_one_or_none() is not None
         return {"resource_code": resource.code, "newly_granted": newly_granted}
+
+    def route(
+        self,
+        state: StateView,
+        requester: ActionContext,
+        approval: ApprovalRequest,
+        clock: Clock,
+    ) -> Decision | None:
+        action = Action(
+            type=ActionType.REQUEST_ACCESS, resource_code=approval.action_params["resource_code"]
+        )
+        return AccessRoutingRule().evaluate(RuleInput(action, requester, state, clock))
 
     def on_closed(
         self, session: Session, approval: ApprovalRequest, closed_as: ApprovalStatus, clock: Clock

@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { User } from "@/api/types";
+import { NARROW_QUERY } from "@/lib/useMediaQuery";
 import { deskSummary, deskTicket, ticketPage } from "./fixtures";
 import { apiError, employee, mockBackend, renderApp, staff } from "./harness";
 
@@ -187,5 +189,82 @@ describe("list states", () => {
     expect(screen.getByRole("columnheader", { name: "SLA còn lại" })).toHaveClass("text-right");
     expect(screen.getByRole("columnheader", { name: "Mã" })).toHaveClass("text-left");
     expect(screen.getByRole("link", { name: "INC-000123" }).closest("td")).toHaveClass("tabular-nums");
+  });
+});
+
+describe("bottom navigation on a phone", () => {
+  const admin: User = { ...staff, role: "it_admin", pending_approvals: 3 };
+  const overflow = ["Nhật ký kiểm toán", "Tài khoản bị giữ", "Trace hội thoại"];
+
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === NARROW_QUERY,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+  });
+
+  async function openAt(path: string, user: User) {
+    mockBackend({ "GET /api/auth/me": () => user });
+    renderApp(path);
+    const nav = await screen.findByRole("navigation", { name: "Chính" });
+    await within(nav).findByRole("link", { name: /Ticket của tôi/ });
+    return nav;
+  }
+
+  it("shows four entries, keeps the approval count in sight and puts the rest under 'Thêm'", async () => {
+    const user = userEvent.setup();
+    const nav = await openAt("/tickets", admin);
+    expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/chat",
+      "/tickets",
+      "/approvals",
+      "/desk",
+    ]);
+    expect(within(nav).getByRole("link", { name: /Phê duyệt/ })).toHaveTextContent("3 yêu cầu chờ duyệt");
+    const more = within(nav).getByRole("button", { name: "Thêm" });
+    expect(more).not.toHaveClass("bg-selected");
+
+    await user.click(more);
+    const entries = await screen.findAllByRole("menuitem");
+    expect(entries.map((entry) => entry.textContent)).toEqual(overflow);
+    for (const entry of entries) {
+      expect(entry).toHaveClass("h-11");
+      expect(entry).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  it("marks 'Thêm' and the entry when the open page is one of those inside", async () => {
+    const user = userEvent.setup();
+    const nav = await openAt("/desk/audit", admin);
+    const more = within(nav).getByRole("button", { name: "Thêm , đang ở Nhật ký kiểm toán" });
+    expect(more).toHaveClass("bg-selected");
+    expect(within(nav).getByRole("link", { name: "Cổng IT" })).not.toHaveAttribute("aria-current");
+
+    await user.click(more);
+    expect(await screen.findByRole("menuitem", { name: "Nhật ký kiểm toán" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("menuitem", { name: "Trace hội thoại" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("opens, moves and follows an entry with the keyboard, and Escape gives the focus back", async () => {
+    const user = userEvent.setup();
+    const nav = await openAt("/tickets", admin);
+    const more = within(nav).getByRole("button", { name: "Thêm" });
+    more.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("menuitem", { name: overflow[0] })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(more).toHaveFocus());
+
+    await user.keyboard("{Enter}");
+    await screen.findByRole("menu");
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(await screen.findByRole("button", { name: "Thêm , đang ở Tài khoản bị giữ" })).toBeInTheDocument();
+  });
+
+  it("has no 'Thêm' when everything fits", async () => {
+    const nav = await openAt("/tickets", employee);
+    expect(within(nav).getAllByRole("link")).toHaveLength(3);
+    expect(within(nav).queryByRole("button")).toBeNull();
   });
 });

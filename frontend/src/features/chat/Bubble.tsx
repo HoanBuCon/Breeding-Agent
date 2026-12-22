@@ -7,12 +7,14 @@ interface BubbleProps {
   role: string;
   content: string;
   citations?: readonly Citation[];
+  /** Ticket numbers in the answer become links; only a signed-in reader can open a ticket page. */
+  linkTickets?: boolean;
 }
 
 const NO_CITATIONS: readonly Citation[] = [];
 
 /** Memoized: a progress label or a new notice must not re-render every message of the log. */
-export const Bubble = memo(function Bubble({ role, content, citations = NO_CITATIONS }: BubbleProps) {
+export const Bubble = memo(function Bubble({ role, content, citations = NO_CITATIONS, linkTickets }: BubbleProps) {
   const mine = role === "user";
   return (
     <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
@@ -25,7 +27,7 @@ export const Bubble = memo(function Bubble({ role, content, citations = NO_CITAT
       >
         {role === "assistant" ? (
           <>
-            <SafeMarkdown text={content} citations={citations} />
+            <SafeMarkdown text={content} citations={citations} linkTickets={linkTickets} />
             <Sources citations={citations} />
           </>
         ) : (

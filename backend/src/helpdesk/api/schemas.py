@@ -86,6 +86,7 @@ class UserOut(BaseModel):
     is_it_staff: bool
     must_change_password: bool
     pending_approvals: int
+    can_manage_people: bool = Field(description="HR or a department head: show the people page")
 
 
 class DemoAccountOut(BaseModel):
@@ -493,6 +494,11 @@ class TicketStatusChangedEvent(BaseModel):
     ticket_number: str
     from_status: TicketStatus
     to_status: TicketStatus
+    note: str | None = Field(
+        default=None,
+        description="Why, in words for the requester. With equal statuses the note is the news: "
+        "the ticket this one duplicates has ended",
+    )
 
 
 StreamEvent = Annotated[

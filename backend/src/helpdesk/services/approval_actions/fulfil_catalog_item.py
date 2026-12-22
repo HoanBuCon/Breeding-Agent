@@ -11,6 +11,11 @@ from helpdesk.core.errors import DomainError
 from helpdesk.models.catalog import CatalogItem, CatalogRequest
 from helpdesk.models.enums import ApprovalStatus, CatalogRequestStatus, TicketStatus
 from helpdesk.models.itsm import ApprovalRequest
+from helpdesk.policy.context import Action, ActionContext, ActionType
+from helpdesk.policy.decision import Decision
+from helpdesk.policy.rules.base import RuleInput
+from helpdesk.policy.rules.br_10_catalog_routing import CatalogRoutingRule
+from helpdesk.policy.state import StateView
 from helpdesk.services import catalog_state
 
 # How the approval ended maps to where the catalogue request goes. A failed execution keeps the
@@ -50,6 +55,18 @@ class FulfilCatalogItemAction:
             session, _request_of(session, approval), CatalogRequestStatus.QUEUED, clock
         )
         return {"item_code": item.code}
+
+    def route(
+        self,
+        state: StateView,
+        requester: ActionContext,
+        approval: ApprovalRequest,
+        clock: Clock,
+    ) -> Decision | None:
+        action = Action(
+            type=ActionType.REQUEST_CATALOG_ITEM, item_code=approval.action_params["item_code"]
+        )
+        return CatalogRoutingRule().evaluate(RuleInput(action, requester, state, clock))
 
     def on_closed(
         self, session: Session, approval: ApprovalRequest, closed_as: ApprovalStatus, clock: Clock

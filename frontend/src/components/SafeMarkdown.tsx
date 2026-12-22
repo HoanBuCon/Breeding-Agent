@@ -4,8 +4,10 @@ import { Children, Fragment, useMemo, type ReactNode } from "react";
 import type { Citation as CitedSource } from "@/api/types";
 import { splitCitations } from "@/lib/citations";
 import { isAllowedLink } from "@/lib/safeLinks";
+import { rehypeTicketLinks } from "@/lib/ticketLinks";
 
 const NO_CITATIONS: readonly CitedSource[] = [];
+const TICKET_PLUGINS = [rehypeTicketLinks];
 
 /** Tooltip of a citation label: the document and section when the viewer may see them, else only the code. */
 export function sourceTitle(item: { ref: string }, source: CitedSource | undefined): string {
@@ -78,20 +80,31 @@ function buildComponents(known: ReadonlyMap<string, CitedSource>): Components {
 // URL, because the component above renders only allowlisted paths.
 export const keepOnlyAllowed = (url: string): string => (isAllowedLink(url) ? url : "");
 
+interface SafeMarkdownProps {
+  text: string;
+  citations?: readonly CitedSource[];
+  linkTickets?: boolean;
+}
+
 /**
  * Renders what the agent wrote (NFR-SEC-07). Raw HTML is not parsed (react-markdown shows it
  * as text and no rehype-raw plugin is installed), images are never loaded, and a link survives
  * only when it points at a route of this app; any other link shows as its text. `citations` only
- * names sources the viewer may see; it never creates a link.
+ * names sources the viewer may see; it never creates a link. `linkTickets` turns ticket numbers
+ * into links to the ticket page, for a reader who is signed in.
  */
-export function SafeMarkdown({ text, citations = NO_CITATIONS }: { text: string; citations?: readonly CitedSource[] }) {
+export function SafeMarkdown({ text, citations = NO_CITATIONS, linkTickets = false }: SafeMarkdownProps) {
   const components = useMemo(
     () => buildComponents(new Map(citations.map((source) => [source.ref, source]))),
     [citations],
   );
   return (
     <div className="break-words">
-      <ReactMarkdown components={components} urlTransform={keepOnlyAllowed}>
+      <ReactMarkdown
+        components={components}
+        urlTransform={keepOnlyAllowed}
+        rehypePlugins={linkTickets ? TICKET_PLUGINS : undefined}
+      >
         {text}
       </ReactMarkdown>
     </div>

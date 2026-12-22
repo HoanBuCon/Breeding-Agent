@@ -134,6 +134,24 @@ const APPROVAL_DETAIL_LABEL: LabelTable = {
 
 const DETAIL_FALLBACK_LABEL = "Thông tin thêm";
 
+// Reason codes of a handoff to IT (agent/nodes/handoff.py); the same field also holds sentences.
+const HANDOFF_REASON_LABEL: LabelTable = {
+  budget_exceeded: "Trợ lý vượt giới hạn số bước xử lý",
+  llm_error: "Hệ thống AI gặp lỗi",
+  llm_budget: "Đã hết ngân sách gọi hệ thống AI",
+  recursion_limit: "Trợ lý xử lý quá số bước cho phép",
+  interrupted: "Lượt xử lý trước bị gián đoạn",
+  user_requested: "Người dùng yêu cầu gặp nhân viên IT",
+};
+const REASON_CODE = /^[a-z]+(_[a-z]+)+$/;
+
+/** A sentence stays as written; a code the table does not know is not shown to people. */
+export const handoffReasonText = (reason: string) =>
+  labelFrom(HANDOFF_REASON_LABEL, reason, REASON_CODE.test(reason) ? UNKNOWN_LABEL : reason);
+
+/** Why an approved request was not carried out. The server sends a rule code, which the audit log keeps. */
+export const EXECUTION_FAILED_REASON = "Điều kiện thực hiện không còn hợp lệ.";
+
 export const statusLabel = (status: string | null | undefined) => labelFrom(STATUS_LABEL, status);
 export const verificationLabel = (value: string | null | undefined) => labelFrom(VERIFICATION_LABEL, value);
 export const categoryLabel = (value: string | null | undefined) => labelFrom(CATEGORY_LABEL, value);

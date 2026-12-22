@@ -19,32 +19,38 @@ otherwise the agent would report one decision twice.
 Services never commit; the caller owns the transaction.
 """
 
-from collections.abc import Mapping
+import logging
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock, local_iso
-from helpdesk.core.errors import DomainError, NotFoundError
+from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.models.enums import (
     ApprovalActionType,
     ApprovalStatus,
     AuditOutcome,
     ConversationEventKind,
+    EmploymentStatus,
     TicketEventType,
     TicketStatus,
 )
 from helpdesk.models.itsm import ApprovalRequest, Ticket
-from helpdesk.models.org import Employee
+from helpdesk.models.org import Account, Employee
 from helpdesk.models.schema import APPROVAL_NUMBER_SEQUENCE
 from helpdesk.policy.action_hash import action_hash
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
+from helpdesk.policy.rules.br_13_beneficiary_active import (
+    BENEFICIARY_ACCOUNT_PARAM,
+    BENEFICIARY_EMPLOYEE_PARAM,
+)
 from helpdesk.services import audit, events, tickets, trace
 from helpdesk.services.approval_actions import action_for, describe_approvals
 from helpdesk.services.paging import MAX_PAGE_SIZE
@@ -57,10 +63,20 @@ MAX_JUSTIFICATION_CHARS = 1000
 MAX_NOTE_CHARS = 500
 NUMBER_PREFIX = "APR"
 WITHDRAWN_NOTE = "withdrawn_by_requester"
+# Both are read by the requester.
+EXPIRED_NOTE = (
+    f"Yêu cầu phê duyệt đã quá hạn {APPROVAL_VALIDITY.days} ngày mà chưa được duyệt nên đã được "
+    "đóng. Nếu vẫn cần, hãy gửi yêu cầu mới."
+)
+REASSIGNED_NOTE = (
+    "Người duyệt trước không còn làm việc nên yêu cầu đã được chuyển sang người duyệt khác."
+)
 
 _LIVE_STATUSES = (ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value)
 _LIVE_INDEX_PREDICATE = "status IN ('pending', 'approved')"
 _STAFF_ROLES = ("it_agent", "it_admin")
+
+logger = logging.getLogger(__name__)
 
 
 class _LiveDuplicate(Exception):
@@ -180,7 +196,7 @@ def create_request(
     ``params`` (which must name the beneficiary, ERD 2.4). The approver is the one BR-07/BR-10
     and BR-08 chose (``decision.approver_id``).
 
-    A request past its validity is closed first (the sweep job of FR-APR-04 is P2).
+    A request past its validity is closed first, without waiting for ``sweep_requests``.
 
     A live (pending or approved) request for the same action and beneficiary is returned instead
     of a new one, also when two callers race: the unique index on ``action_hash`` decides and the
@@ -234,7 +250,14 @@ def _expire_if_outdated(
         or clock.now() < locked.expires_at
     ):
         return False
-    _close_as_expired(session, ctx, locked, clock, note=f"{locked.number} expired")
+    _close_as_expired(
+        session,
+        ctx,
+        locked,
+        clock,
+        note=f"{locked.number} expired",
+        public_note=EXPIRED_NOTE,
+    )
     return True
 
 
@@ -246,7 +269,9 @@ def _close_as_expired(
     *,
     note: str,
     decision_note: str | None = None,
+    public_note: str | None = None,
 ) -> None:
+    """``public_note`` is told to the requester; without it the closing is silent."""
     approval.status = ApprovalStatus.EXPIRED.value
     approval.decision_note = decision_note
     session.flush()
@@ -259,9 +284,165 @@ def _close_as_expired(
             TicketStatus.CANCELLED,
             clock=clock,
             note=note,
-            announce=False,
+            public_note=public_note,
+            announce=public_note is not None,
         )
     action_for(approval).on_closed(session, approval, ApprovalStatus.EXPIRED, clock)
+
+
+def _due_for_sweep(session: Session, now: datetime) -> list[tuple[int, str]]:
+    """Waiting requests that are overdue or whose approver left, oldest first, unlocked: each is
+    locked and checked again on its own turn."""
+    rows = session.execute(
+        select(ApprovalRequest.id, ApprovalRequest.number)
+        .join(Employee, Employee.id == ApprovalRequest.approver_id)
+        .where(
+            ApprovalRequest.status == ApprovalStatus.PENDING.value,
+            or_(
+                ApprovalRequest.expires_at <= now,
+                Employee.employment_status != EmploymentStatus.ACTIVE.value,
+            ),
+        )
+        .order_by(ApprovalRequest.id)
+    )
+    return [(row.id, row.number) for row in rows]
+
+
+def _replacement_approver(
+    session: Session, ctx: ActionContext, approval: ApprovalRequest, clock: Clock
+) -> int | None:
+    requester = ActionContext(
+        channel="portal",
+        authenticated_employee_id=approval.requester_id,
+        policy_mode=ctx.policy_mode,
+    )
+    decision = action_for(approval).route(SqlStateView(session), requester, approval, clock)
+    return decision.approver_id if decision is not None else None
+
+
+def _record_sweep(
+    session: Session,
+    ctx: ActionContext,
+    clock: Clock,
+    action_type: ActionType,
+    approval: ApprovalRequest,
+    decision: Decision,
+) -> None:
+    audit.record(
+        session,
+        clock,
+        ctx,
+        action=action_type.value,
+        target_type="approval",
+        target_id=approval.id,
+        outcome=AuditOutcome.SUCCESS,
+        decision=decision,
+        details={"approval_number": approval.number, "approver_id": approval.approver_id},
+        ticket_id=approval.ticket_id,
+    )
+
+
+def _reassign(
+    session: Session,
+    ctx: ActionContext,
+    approval: ApprovalRequest,
+    approver_id: int,
+    decision: Decision,
+    clock: Clock,
+) -> None:
+    """The action hash covers the action and the beneficiary only, so it stays as it is."""
+    previous = approval.approver_id
+    approval.approver_id = approver_id
+    session.flush()
+    ticket = session.get_one(Ticket, approval.ticket_id)
+    tickets.add_event(
+        session,
+        ctx,
+        ticket,
+        TicketEventType.APPROVAL_REQUESTED,
+        clock.now(),
+        {
+            "approval_number": approval.number,
+            "previous_approver_id": previous,
+            "approver_id": approver_id,
+            "public_note": REASSIGNED_NOTE,
+        },
+    )
+    _record_sweep(session, ctx, clock, ActionType.REASSIGN_APPROVER, approval, decision)
+
+
+def _sweep_one(
+    session: Session,
+    ctx: ActionContext,
+    approval_id: int,
+    *,
+    policy: PolicyEngine,
+    clock: Clock,
+) -> str | None:
+    """What became of the request: ``expired``, ``reassigned``, ``unrouted`` or None when a
+    concurrent decision left nothing to do."""
+    approval = _lock_approval(session, approval_id)
+    if approval is None or approval.status != ApprovalStatus.PENDING.value:
+        return None
+    if _expire_if_outdated(session, ctx, approval, clock):
+        action = Action(type=ActionType.EXPIRE_APPROVAL, approval_id=approval_id)
+        decision = policy.check(action, ctx, SqlStateView(session))
+        _record_sweep(session, ctx, clock, action.type, approval, decision)
+        return "expired"
+    approver = session.get_one(Employee, approval.approver_id)
+    if approver.employment_status == EmploymentStatus.ACTIVE.value:
+        return None
+    replacement = _replacement_approver(session, ctx, approval, clock)
+    if replacement is None:
+        logger.warning(
+            "approval %s waits for an approver who left and nobody else is eligible",
+            approval.number,
+        )
+        return "unrouted"
+    action = Action(type=ActionType.REASSIGN_APPROVER, approval_id=approval_id)
+    decision = policy.check(action, ctx, SqlStateView(session))
+    _reassign(session, ctx, approval, replacement, decision, clock)
+    return "reassigned"
+
+
+def _isolated(session: Session, number: str, step: Callable[[], str | None]) -> str | None:
+    """``step`` in its own savepoint: a broken row is rolled back alone, logged and reported as
+    ``skipped``. Only the error type is logged, a message may quote what people typed."""
+    try:
+        with session.begin_nested():
+            return step()
+    except Exception as error:  # one bad row must not stop the job
+        logger.error("approval sweep skipped %s: %s", number, type(error).__name__)
+        return "skipped"
+
+
+def sweep_requests(
+    session: Session, ctx: ActionContext, *, policy: PolicyEngine, clock: Clock
+) -> ServiceResult:
+    """FR-APR-04 and approvers who left. System channel only, safe to repeat. ``data`` lists the
+    approval numbers under ``expired``, ``reassigned``, ``unrouted`` (left as they were: no
+    eligible approver) and ``skipped`` (failed, rolled back and logged)."""
+    if ctx.channel != "system":
+        raise ForbiddenError("system_only", "Chỉ tác vụ hệ thống mới quét yêu cầu phê duyệt.")
+    action = Action(type=ActionType.SWEEP_APPROVALS)
+    decision = policy.check(action, ctx, SqlStateView(session))
+    if decision.outcome != "allow":
+        _record_denial(session, clock, ctx, action, decision, None)
+        return ServiceResult(decision)
+    report: dict[str, list[str]] = {
+        key: [] for key in ("expired", "reassigned", "unrouted", "skipped")
+    }
+    for approval_id, number in _due_for_sweep(session, clock.now()):
+        outcome = _isolated(
+            session,
+            number,
+            lambda approval_id=approval_id: _sweep_one(
+                session, ctx, approval_id, policy=policy, clock=clock
+            ),
+        )
+        if outcome is not None:
+            report[outcome].append(number)
+    return ServiceResult(decision, report)
 
 
 def withdraw(session: Session, ctx: ActionContext, approval_id: int, *, clock: Clock) -> bool:
@@ -494,6 +675,8 @@ def execute(
     request in any other status is left alone and only the refusal is audited.
     """
     approval = _lock_approval(session, approval_id)
+    if approval is not None:
+        _lock_beneficiary_account(session, approval)
     action = Action(type=ActionType.EXECUTE_APPROVAL, approval_id=approval_id)
     decision = policy.check(action, ctx, SqlStateView(session))
     if approval is None:
@@ -531,6 +714,24 @@ def execute(
         ticket_id=ticket.id,
     )
     return ServiceResult(decision, {**_decision_data(approval, ticket), **details})
+
+
+def _lock_beneficiary_account(session: Session, approval: ApprovalRequest) -> None:
+    """Held from the rules to the commit, so that offboarding or a transfer cannot slip in between
+    (BR-12, BR-13). Order: approval, then account; nothing locks them the other way round.
+    ``populate_existing`` makes the rules see what was committed while this waited."""
+    params = approval.action_params
+    session.scalars(
+        select(Account)
+        .where(
+            or_(
+                Account.id == params.get(BENEFICIARY_ACCOUNT_PARAM),
+                Account.employee_id == params.get(BENEFICIARY_EMPLOYEE_PARAM),
+            )
+        )
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    ).all()
 
 
 def _fail_execution(

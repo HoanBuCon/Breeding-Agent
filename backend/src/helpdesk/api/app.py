@@ -15,12 +15,25 @@ from fastapi.routing import APIRoute
 
 from helpdesk.agent.bootstrap import build_configured_run_context, open_configured_runtime
 from helpdesk.agent.housekeeping import run_ticket_lifecycle
+from helpdesk.agent.llm.model_check import check_configured_model
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.deps import AppCore, Core
 from helpdesk.api.errors import install_error_handlers
 from helpdesk.api.hub import EventHub
 from helpdesk.api.openapi import install_stream_schema
-from helpdesk.api.routers import approvals, audit, auth, conversations, desk, events, phone, tickets
+from helpdesk.api.routers import (
+    access,
+    approvals,
+    audit,
+    auth,
+    conversations,
+    desk,
+    events,
+    people,
+    phone,
+    tickets,
+    trace,
+)
 from helpdesk.api.schemas import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
 from helpdesk.api.web import FRONTEND_DIST, serve_frontend
@@ -50,6 +63,7 @@ def _production_core_lifespan(api: ApiSettings):
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         rc = build_configured_run_context()
+        check_configured_model(rc.settings)
         async with AsyncExitStack() as stack:
             stack.callback(rc.close)
             runtime = stack.enter_context(open_configured_runtime(rc))
@@ -89,7 +103,19 @@ def create_app(core: AppCore | None = None, *, web_dist: Path = FRONTEND_DIST) -
         prefix=API_PREFIX,
         responses={status: {"model": ErrorResponse} for status in _ERROR_STATUSES},
     )
-    for module in (auth, conversations, events, tickets, approvals, desk, audit, phone):
+    for module in (
+        auth,
+        conversations,
+        events,
+        tickets,
+        approvals,
+        desk,
+        audit,
+        trace,
+        phone,
+        people,
+        access,
+    ):
         root.include_router(module.router)
 
     @root.get("/health", operation_id="health", response_model=Health, tags=["health"])

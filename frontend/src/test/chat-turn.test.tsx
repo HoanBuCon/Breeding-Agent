@@ -284,7 +284,7 @@ describe("sending", () => {
     await user.click(send);
     const box = screen.getByLabelText("Tin nhắn");
     expect(box).toHaveAttribute("aria-invalid", "true");
-    expect(box).toHaveAccessibleDescription("Hãy nhập nội dung tin nhắn.");
+    expect(box).toHaveAccessibleDescription(/^Hãy nhập nội dung tin nhắn\./);
     expect(box).toHaveFocus();
     expect(posts(backend)).toHaveLength(0);
     await user.type(box, "a");
@@ -392,7 +392,7 @@ describe("system banners", () => {
 });
 
 describe("talking to a technician", () => {
-  it("shows the stored answer once per press, with one link to the ticket", async () => {
+  it("shows the stored answer once per press, with one ticket card", async () => {
     const answer = "Đã chuyển cho kỹ thuật viên, ticket INQ-000001.";
     const stored: ReturnType<typeof assistantMessage>[] = [];
     chatBackend({
@@ -406,13 +406,16 @@ describe("talking to a technician", () => {
     renderApp("/chat/c1");
     const press = async () => user.click(await screen.findByRole("button", { name: "Gặp kỹ thuật viên" }));
 
+    // The ticket number in the answer is a link, so its text is spread over several elements.
+    const answers = () =>
+      [...document.querySelectorAll('[data-message="assistant"]')].filter((bubble) => bubble.textContent === answer);
     await press();
     expect(await screen.findByRole("link", { name: "Xem ticket INQ-000001" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByText(answer)).toHaveLength(1));
+    await waitFor(() => expect(answers()).toHaveLength(1));
 
     // Two stored messages with the same text are two messages: both stay visible.
     await press();
-    await waitFor(() => expect(screen.getAllByText(answer)).toHaveLength(2));
+    await waitFor(() => expect(answers()).toHaveLength(2));
     expect(screen.getAllByRole("link", { name: "Xem ticket INQ-000001" })).toHaveLength(1);
   });
 });

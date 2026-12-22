@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 import { canAssign, staffOptionLabel } from "./assignRules";
 
 const CHOOSE_PERSON = "Hãy chọn nhân viên IT.";
@@ -40,6 +41,8 @@ export function AssignForm({ ticket, me, onDone }: AssignFormProps) {
       onDone();
     },
   });
+
+  useUnsavedWarning(chosen !== "");
 
   const submit = () => {
     const problem = chosen === "" ? CHOOSE_PERSON : chosen === ticket.assignee_code ? ALREADY_HOLDER : null;

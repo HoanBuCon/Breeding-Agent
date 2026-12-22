@@ -1,4 +1,4 @@
-# Kịch bản trình diễn (khoảng 10 phút)
+# Kịch bản trình diễn (khoảng 12 phút)
 
 Thời lượng là ước tính, chưa đo. Chuẩn bị theo [INSTALL.md](INSTALL.md): `LLM_API_KEY` thật (không có khóa thì chỉ chạy được các bước không cần trợ lý), chạy `make db-reset` (xóa dữ liệu cũ) rồi `make demo`, mở `http://127.0.0.1:8000`. `make demo-accounts` in mật khẩu chung.
 
@@ -55,3 +55,15 @@ Luồng này không cần LLM trả lời.
 | 1 | Đăng nhập NV0004, vào **Nhật ký kiểm toán** | Thấy đăng nhập, tạo ticket, đổi trạng thái vừa làm | đã chạy |
 | 2 | Nhập **Mã ticket** vừa xử lý rồi nhấn Enter | Chỉ còn dòng của ticket đó | đã chạy |
 | 3 | Bấm **Tải CSV** | Tải file theo bộ lọc | kiểm qua HTTP bằng phiên đăng nhập (nội dung đúng bộ lọc); chưa bấm nút lưu file |
+
+## 7. Tiếp nhận rồi cho nghỉ việc (2 phút)
+
+Không cần LLM. Cần `make db-reset` nếu NV0019 đã được tiếp nhận trước đó. Luồng này có test tự động trên dữ liệu seed.
+
+| Bước | Thao tác | Kết quả mong đợi | Đã chạy |
+|---|---|---|---|
+| 1 | Đăng nhập nhanh NV0007 (HR), vào **Nhân sự**, tìm NV0019, bấm **Tiếp nhận** | Hộp thoại hỏi số điện thoại vì hồ sơ chưa có thiết bị | đã chạy |
+| 2 | Nhập `0912 345 678`, bấm **Tiếp nhận** | Thông báo kèm mã ticket REQ | đã chạy (số `0000 123 4567`) |
+| 3 | Đăng xuất, mở **Điện thoại mô phỏng** của NV0019 trong tab khác | Có tin nhắn mật khẩu tạm | kiểm qua API; chưa mở trang điện thoại |
+| 4 | Đăng nhập NV0019 bằng tên đăng nhập và mật khẩu tạm, đổi mật khẩu | Vào được ứng dụng | đã đăng nhập, được đưa tới trang đổi mật khẩu; bước đổi chưa bấm tay |
+| 5 | Đăng nhập lại NV0007, **Nhân sự**, NV0019, **Cho nghỉ việc**, xác nhận | Tài khoản vô hiệu; liên kết điện thoại biến mất khỏi trang đăng nhập | đã chạy; liên kết kiểm qua API |

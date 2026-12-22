@@ -53,6 +53,7 @@ uv run helpdesk-admin close-resolved-tickets --database <tên CSDL>
 - Phần **chưa kiểm chứng**: chưa gọi LLM thật (agent có biết dùng `reopen_my_ticket` đúng lúc hay không, prompt chưa nhắc tool này); chưa thử lifespan thật của API (chỉ thử hàm khởi động); chưa chạy trên giao diện.
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
+- Từ HO-033, tác vụ này còn quét yêu cầu phê duyệt (FR-APR-04).
 - Tác vụ tự đóng chỉ chạy lúc API khởi động và theo lệnh: API chạy nhiều ngày liền không tự đóng cho tới lần khởi động sau (đúng yêu cầu SRS "không cần bộ lập lịch"; muốn đóng đúng hạn phải gọi lệnh bằng cron/Task Scheduler của máy).
 - Không có thông báo riêng cho người yêu cầu lúc tự đóng, ngoài sự kiện `ticket_status_changed` đưa vào hội thoại của ticket (nếu có).
 - Chưa có nút "mở lại" trên giao diện (frontend do nhánh khác làm); endpoint đã sẵn.

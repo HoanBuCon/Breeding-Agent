@@ -21,7 +21,7 @@ export function PhonePage() {
       <ErrorState
         error={phone.error}
         onRetry={() => void phone.refetch()}
-        notFoundHint="Điện thoại mô phỏng chỉ có ở chế độ demo, hoặc đường dẫn này không đúng."
+        notFoundHint="Điện thoại mô phỏng chỉ có ở chế độ demo; đường dẫn này không đúng hoặc thiết bị đã bị thu hồi."
       />
     );
   }

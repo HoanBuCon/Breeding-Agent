@@ -13,6 +13,9 @@ from sqlalchemy.orm import Session
 from helpdesk.core.clock import Clock
 from helpdesk.models.enums import ApprovalActionType, ApprovalStatus, TicketStatus
 from helpdesk.models.itsm import ApprovalRequest
+from helpdesk.policy.context import ActionContext
+from helpdesk.policy.decision import Decision
+from helpdesk.policy.state import StateView
 from helpdesk.services.approval_actions.fulfil_catalog_item import FulfilCatalogItemAction
 from helpdesk.services.approval_actions.grant_access import GrantAccessAction
 
@@ -31,6 +34,17 @@ class ApprovalAction(Protocol):
 
     def execute(self, session: Session, approval: ApprovalRequest, clock: Clock) -> dict[str, Any]:
         """Carry the action out after the rules passed; the details go to the audit row."""
+        ...
+
+    def route(
+        self,
+        state: StateView,
+        requester: ActionContext,
+        approval: ApprovalRequest,
+        clock: Clock,
+    ) -> Decision | None:
+        """What the routing rule of this type says today about the request; its ``approver_id``
+        replaces an approver who left."""
         ...
 
     def on_closed(

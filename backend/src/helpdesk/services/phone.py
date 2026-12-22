@@ -21,6 +21,18 @@ class PhoneView:
     messages: list[DeviceMessage]
 
 
+def reachable_tokens(session: Session, tokens: list[str]) -> set[str]:
+    """Those of ``tokens`` that open a phone page."""
+    by_hash = {hash_token(token): token for token in tokens}
+    hashes = session.scalars(
+        select(RegisteredDevice.phone_token_hash).where(
+            RegisteredDevice.phone_token_hash.in_(by_hash),
+            RegisteredDevice.is_active.is_(True),
+        )
+    )
+    return {by_hash[value] for value in hashes if value is not None}
+
+
 def read_phone(session: Session, token: str, *, after_id: int = 0) -> PhoneView | None:
     """Messages of the active device that owns ``token``, newest last; None for an unknown or
     deactivated device."""

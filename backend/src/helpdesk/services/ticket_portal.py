@@ -34,7 +34,7 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
-from helpdesk.services import audit, catalog_state, sla, ticket_lifecycle, tickets, trace
+from helpdesk.services import audit, catalog, catalog_state, sla, ticket_lifecycle, tickets, trace
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
@@ -52,6 +52,7 @@ _REQUESTER_EVENTS = (
     TicketEventType.APPROVAL_DECIDED,
     TicketEventType.REOPENED,
     TicketEventType.AUTO_CLOSED,
+    TicketEventType.LINKED,
 )
 
 
@@ -116,9 +117,10 @@ def _ticket_by_number(session: Session, number: str, *, lock: bool = False) -> T
 _REQUESTER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
     TicketEventType.CREATED.value: ("status", "priority"),
     TicketEventType.STATUS_CHANGED.value: ("from", "to", "public_note"),
-    TicketEventType.APPROVAL_REQUESTED.value: ("approval_number",),
+    TicketEventType.APPROVAL_REQUESTED.value: ("approval_number", "public_note"),
     TicketEventType.APPROVAL_DECIDED.value: ("approval_number", "outcome", "rejection_reason"),
     TicketEventType.REOPENED.value: ("reason",),
+    TicketEventType.LINKED.value: ("public_note",),
 }
 
 
@@ -147,7 +149,12 @@ def _events_of(
     if kinds is not None:
         query = query.where(TicketEvent.event_type.in_([k.value for k in kinds]))
     rows = session.scalars(query.order_by(TicketEvent.created_at, TicketEvent.id))
-    return [_event_view(row, for_requester=for_requester) for row in rows]
+    views = [_event_view(row, for_requester=for_requester) for row in rows]
+    if not for_requester:
+        return views
+    # A link names another person's ticket; only the notices written for the requester remain.
+    linked = TicketEventType.LINKED.value
+    return [view for view in views if view["event_type"] != linked or view["payload"]]
 
 
 def _summary(ticket: Ticket) -> dict[str, Any]:
@@ -649,6 +656,8 @@ def change_ticket_status(
         )
     tickets.change_status(session, ctx, ticket, to, clock=clock, note=_clean(note))
     catalog_state.follow_ticket(session, ticket, clock)
+    if current == TicketStatus.RESOLVED and to == TicketStatus.TRIAGED:
+        catalog.restore_after_reopen(session, ctx, ticket, policy=policy, clock=clock)
     return _succeed(
         session, ctx, clock, ticket, action, decision, {"from": current.value, "to": to.value}
     )
@@ -714,7 +723,7 @@ def link_duplicate(
     tickets.change_status(
         session, ctx, ticket, TicketStatus.CANCELLED, clock=clock, public_note=DUPLICATE_NOTE
     )
-    # LINKED stays out of the requester's events: each side names a ticket that may be another's.
+    # The requester never reads these: each side names a ticket that may be another's.
     for row, payload in (
         (ticket, {"parent_number": parent.number}),
         (parent, {"duplicate_number": ticket.number}),

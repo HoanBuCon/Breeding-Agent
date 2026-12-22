@@ -64,6 +64,22 @@ _OPEN_INTAKE_TICKET = f"intake_key IS NOT NULL AND status NOT IN ({_ENDED})"
 _STAFF_ROLES = ("it_agent", "it_admin")
 _INSERT_ATTEMPTS = 2
 
+# Read by the requester of a duplicate, so neither text names the original ticket.
+_PARENT_RESOLVED_NOTICE = (
+    "Yêu cầu gốc mà ticket này trùng với đã được giải quyết. Nếu vấn đề của bạn vẫn còn, hãy "
+    "tạo yêu cầu mới."
+)
+_PARENT_DROPPED_NOTICE = (
+    "Yêu cầu gốc mà ticket này trùng với đã được hủy hoặc từ chối nên sẽ không được xử lý tiếp. "
+    "Nếu bạn vẫn cần hỗ trợ, hãy tạo yêu cầu mới."
+)
+# Keyed by the status the original reaches; also the once-only mark on the notice event.
+_PARENT_NOTICES = {
+    TicketStatus.RESOLVED: ("resolved", _PARENT_RESOLVED_NOTICE),
+    TicketStatus.CANCELLED: ("dropped", _PARENT_DROPPED_NOTICE),
+    TicketStatus.REJECTED: ("dropped", _PARENT_DROPPED_NOTICE),
+}
+
 _S = TicketStatus
 # WORKFLOWS 3.1; cancelled is reachable from every open status (FR-TKT-02).
 TRANSITIONS: dict[TicketStatus, frozenset[TicketStatus]] = {
@@ -388,6 +404,7 @@ def change_status(
     announce: bool = True,
     reopen_reason: str | None = None,
     public_note: str | None = None,
+    details: dict[str, Any] | None = None,
 ) -> None:
     """Validated transition (WORKFLOWS 3.1) with SLA pause or resume, timestamps and events.
 
@@ -396,7 +413,10 @@ def change_status(
     is for a caller that publishes a more specific event for the same change. ``reopen_reason`` is
     the requester's own words; it goes to the ``reopened`` event, which the requester can read
     (``note`` is for IT and does not). ``public_note`` is likewise for the requester: a reason the
-    system gives for a change nobody asked for.
+    system gives for a change nobody asked for; the conversation gets it too. ``details`` are
+    extra facts for the status event that the requester does not read.
+
+    Ending a ticket that has duplicates tells each of their requesters, once per outcome.
     """
     session.refresh(ticket, with_for_update=True)
     current = TicketStatus(ticket.status)
@@ -419,7 +439,7 @@ def change_status(
         _overdue_while_running(ticket, now)
     ):
         _flag_breach(session, ctx, ticket, now)
-    payload: dict[str, Any] = {"from": current.value, "to": to.value}
+    payload: dict[str, Any] = {"from": current.value, "to": to.value, **(details or {})}
     if note:
         payload["note"] = note
     if public_note:
@@ -427,13 +447,80 @@ def change_status(
     add_event(session, ctx, ticket, TicketEventType.STATUS_CHANGED, now, payload)
     session.flush()
     if announce and ticket.conversation_id is not None and ctx.channel != "agent":
-        events.publish(
+        _publish_status(session, clock, ticket.conversation_id, ticket, current, public_note)
+    if to in _PARENT_NOTICES:
+        _notify_duplicates(session, ctx, ticket, to, clock)
+
+
+def _publish_status(
+    session: Session,
+    clock: Clock,
+    conversation_id: int,
+    ticket: Ticket,
+    previous: TicketStatus,
+    note: str | None,
+) -> None:
+    payload = {
+        "ticket_number": ticket.number,
+        "from_status": previous.value,
+        "to_status": ticket.status,
+    }
+    if note:
+        payload["note"] = note
+    events.publish(
+        session,
+        clock,
+        conversation_id,
+        ConversationEventKind.TICKET_STATUS_CHANGED,
+        payload,
+    )
+
+
+def _already_told(session: Session, duplicate: Ticket, outcome: str) -> bool:
+    return (
+        session.scalars(
+            select(TicketEvent.id).where(
+                TicketEvent.ticket_id == duplicate.id,
+                TicketEvent.event_type == TicketEventType.LINKED.value,
+                TicketEvent.payload["parent_outcome"].astext == outcome,
+            )
+        ).first()
+        is not None
+    )
+
+
+def _notify_duplicates(
+    session: Session, ctx: ActionContext, parent: Ticket, to: TicketStatus, clock: Clock
+) -> None:
+    """The duplicate keeps its own status; the event is written as the system so that it says
+    nothing about who ended the original."""
+    outcome, notice = _PARENT_NOTICES[to]
+    system = ActionContext(channel="system", policy_mode=ctx.policy_mode)
+    duplicates = session.scalars(
+        select(Ticket).where(Ticket.parent_ticket_id == parent.id).order_by(Ticket.id)
+    ).all()
+    for duplicate in duplicates:
+        if _already_told(session, duplicate, outcome):
+            continue
+        now = clock.now()
+        duplicate.updated_at = now
+        add_event(
             session,
-            clock,
-            ticket.conversation_id,
-            ConversationEventKind.TICKET_STATUS_CHANGED,
-            {"ticket_number": ticket.number, "from_status": current.value, "to_status": to.value},
+            system,
+            duplicate,
+            TicketEventType.LINKED,
+            now,
+            {"public_note": notice, "parent_outcome": outcome},
         )
+        if duplicate.conversation_id is not None:
+            _publish_status(
+                session,
+                clock,
+                duplicate.conversation_id,
+                duplicate,
+                TicketStatus(duplicate.status),
+                notice,
+            )
 
 
 def _apply_timestamps(

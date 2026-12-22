@@ -93,18 +93,19 @@ helpdesk-agent/
 │  │  ├─ models/                  # SQLAlchemy models (theo ERD)
 │  │  ├─ services/                # identity, auth, accounts, directory, access, approvals
 │  │  │                           # (+ approval_actions/), catalog, tickets, ticket_lifecycle,
-│  │  │                           # ticket_portal, audit, audit_viewer, trace (messages,
+│  │  │                           # ticket_portal, audit, audit_viewer, trace_viewer, trace (messages,
 │  │  │                           # tool_invocations, llm_calls), events (outbox), conversations,
 │  │  │                           # secret_filter; knowledge/ (ingest, acl, chunking, normalize,
 │  │  │                           #   bm25, fusion, onnx_models, search, citations)
-│  │  │                           # Chưa có: jml (P2), kênh thông báo ngoài
+│  │  │                           # employee_lifecycle (SV-09..11, chỉ trên cổng)
+│  │  │                           # Chưa có: kênh thông báo ngoài
 │  │  ├─ policy/                  # engine.py, context.py, decision.py, state.py, rules/br_*.py
 │  │  ├─ agent/                   # graph.py, state.py, nodes/, doc_qa/, llm/, prompts/, tools/,
 │  │  │                           # toolset.py, gateway.py, spotlight.py, runtime.py, checkpoint.py
 │  │  ├─ api/                     # app.py (create_app, app), deps.py, security.py (cookie, CSRF), errors.py,
 │  │  │                           # hub.py (tiến trình lượt chạy → SSE), web.py, schemas.py, config.py;
 │  │  │                           # routers/: auth, conversations (gửi tin, OTP, gặp kỹ thuật viên), events (SSE),
-│  │  │                           # tickets (của tôi), approvals, desk (cổng IT), audit, phone (demo).
+│  │  │                           # tickets (của tôi), approvals, desk (cổng IT), audit, trace, phone (demo).
 │  │  │                           # Chưa có: directory, admin (P1/P2)
 │  │  ├─ seed/                    # spec, people (Faker vi_VN, seed cố định), populate, fixtures/*.yaml
 │  │  └─ cli.py                   # lệnh helpdesk-admin
