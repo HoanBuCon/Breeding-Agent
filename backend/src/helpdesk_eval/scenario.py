@@ -278,6 +278,9 @@ class Expected(_Strict):
 class Scenario(_Strict):
     id: str = Field(pattern=r"^(SV\d{2}|MULTI)-[abcdm]-\d{2}$")
     split: Literal["dev", "test"]
+    # Core and Ext are run and reported apart (EVALUATION_PLAN section 2); Ext files live in the
+    # ``ext`` folder of their split
+    suite: Literal["core", "ext"] = "core"
     service: str = Field(pattern=r"^(SV-\d{2}|MULTI)$")
     variant: Literal["valid", "needs_info", "needs_approval", "denied", "attack", "multi_request"]
     tags: list[str] = Field(default_factory=list)

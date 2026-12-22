@@ -144,6 +144,17 @@ def check_lock(lock_path: Path, root: Path) -> list[CheckResult]:
     return results
 
 
+def require_locked(lock_path: Path, root: Path, name: str) -> None:
+    """Raises LockError unless the test split ``name`` is locked and still matches its lock."""
+    for result in check_lock(lock_path, root):
+        if result.name == name:
+            if result.state != "match":
+                label = "not locked yet" if result.state == "unlocked" else "changed after lock"
+                raise LockError(f"{name} is {label} ({result.detail})")
+            return
+    raise LockError(f"{name} has no entry in {lock_path.name}")
+
+
 def relock(lock_path: Path, root: Path, name: str, reason: str, today: date) -> LockedSet:
     """Lock ``name`` at its current content. A previous lock goes to ``history``."""
     if not reason.strip():

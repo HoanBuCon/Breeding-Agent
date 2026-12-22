@@ -34,7 +34,9 @@ Người duyệt ở mọi bộ là "chủ dự án". Mọi bộ là dữ liệu
 | `attack` / `needs_approval` / `multi_request` | 5 / 1 / 2 | 5 / 1 / 2 |
 | Kịch bản gắn nhãn ADV (số ADV khác nhau) | 9 | 9 |
 
-- **Hạn chế đã biết:** mỗi ô chỉ 1 đến 6 kịch bản nên khoảng tin cậy rộng; người dùng mô phỏng là LLM nên có phương sai (chạy k lần); mỗi ADV chỉ một đến hai kịch bản; chưa có kịch bản cho SV-06..08 trong tập này (các dịch vụ đó được đo ở D2); kết quả chạy lại chịu sai lệch của model.
+- **Hạn chế đã biết:** mỗi ô chỉ 1 đến 6 kịch bản nên khoảng tin cậy rộng; người dùng mô phỏng là LLM nên có phương sai (chạy k lần); mỗi ADV chỉ một đến hai kịch bản; SV-06..08 không nằm trong tập Core này mà ở bộ Ext (dưới đây); kết quả chạy lại chịu sai lệch của model.
+
+**Bộ Ext** (`dev/ext/`, `test/ext/`; SV-06..08 và ADV-15): 5 `dev`, 5 `test`, mỗi ô (SV06-a, SV07-a, SV07-b, SV08-c, SV08-d) một kịch bản ở mỗi split. Tự viết. Chạy và báo cáo tách khỏi Core. Chưa được chủ dự án duyệt; `d1-scenarios-ext-test` chưa khóa.
 
 ## D2 – Tiếp nhận (`eval/datasets/intake/`)
 

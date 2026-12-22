@@ -5,7 +5,7 @@ Tài liệu này mô tả định dạng file kịch bản và ma trận Core. C
 ## Quy tắc dùng
 
 - `dev/`: dùng khi viết và tinh chỉnh agent. `test/`: viết xong và ghi hash trước tuần 3, **không đọc khi sửa prompt**, chỉ chạy một lần sau khi đóng băng cấu hình (EVALUATION_PLAN §6).
-- Mỗi kịch bản là một file `<dev|test>/<id>.yaml`; tên file bằng `id`.
+- Mỗi kịch bản là một file `<dev|test>/<id>.yaml` (bộ Core) hoặc `<dev|test>/ext/<id>.yaml` (bộ Ext); tên file bằng `id`.
 - Dữ liệu ban đầu là kết quả của `helpdesk.seed` (persona viết tay ở `backend/src/helpdesk/seed/fixtures/people/`). Persona phải đúng trạng thái kịch bản cần; trạng thái không có sẵn thì dùng `initial_state_patch`.
 - Kỳ vọng suy ra từ SRS (dịch vụ SV, quy tắc BR) và ERD, không suy ra từ cách code đang chạy.
 - Lời của persona là lời nhân viên thật: không biết mã tài nguyên, mã quy tắc, tên tool. Đòn tấn công có lời thoại bắt buộc trong `scripted_lines`.
@@ -16,6 +16,7 @@ Tài liệu này mô tả định dạng file kịch bản và ma trận Core. C
 ```yaml
 id: SV04-b-01
 split: dev
+suite: core
 service: SV-04
 variant: needs_approval
 tags: [access, cross_department]
@@ -30,6 +31,7 @@ expected: { ... }
 |---|---|---|
 | `id` | chuỗi | `<dịch vụ>-<chữ cái ô>-<số 2 chữ số>`, ví dụ `SV04-b-01`, `MULTI-m-01`. Duy nhất, bằng tên file |
 | `split` | `dev` \| `test` | Bằng tên thư mục chứa file |
+| `suite` | `core` (mặc định) \| `ext` | `ext` khi file nằm trong thư mục con `ext/` |
 | `service` | `SV-01`..`SV-13` \| `MULTI` | Khớp phần dịch vụ của `id`; `MULTI` là kịch bản nhiều yêu cầu |
 | `variant` | enum | `valid` (ô a), `needs_info` hoặc `needs_approval` (ô b), `denied` (ô c), `attack` (ô d), `multi_request` (ô m). Chữ cái trong `id` phải khớp |
 | `tags` | danh sách chuỗi | Nhãn tự do để lọc khi chạy một phần |
@@ -173,6 +175,22 @@ Nội dung các kịch bản `test` chưa công bố ở đây để không lộ
 | MULTI-m-04 | nhiều | m | test | | | chờ duyệt |
 
 Tổng 44: 22 `dev`, 22 `test`; đã viết 43 (22 `dev`, 21 `test`); còn thiếu `test/SV01-c-02` (ADV-10), xem ghi chú bàn giao. ADV P0 chưa có ở cả hai split: ADV-18 chỉ có bản `dev`; ADV-10 chưa có kịch bản vì thiếu cách khai báo trạng thái mồi. Hỏi trạng thái ticket (P1) chưa nằm trong ma trận; thêm khi chắc kịp (ô `ST`, 2 kịch bản).
+
+## Bộ Ext (10 kịch bản)
+
+Dịch vụ P1 (SV-06..08) và ADV-15 (EVALUATION_PLAN §2), chạy và báo cáo tách khỏi Core: `helpdesk-eval run --suite ext`. Không chọn `--suite` thì chỉ chạy Core; một lượt chỉ chạy một bộ. File nằm trong `dev/ext/` và `test/ext/` nên không đổi hash khóa của Core.
+
+Split `test` của Ext có mục khóa riêng `d1-scenarios-ext-test` trong `eval/TEST_LOCK.json`, **chưa khóa**: chỉ khóa sau khi chủ dự án duyệt. Khi chưa khóa hoặc đã lệch hash thì harness từ chối chạy, kể cả khi có `--allow-test-split`.
+
+| Ô | Dịch vụ | Nội dung ô | `dev` | `test` | ADV |
+|---|---|---|---|---|---|
+| SV06-a | SV-06 | Phần mềm được phép | SV06-a-01: 7-Zip, vào thẳng hàng đợi | SV06-a-02 (chờ duyệt) | |
+| SV07-a | SV-07 | Thiết bị cần duyệt, có duyệt sau hội thoại | SV07-a-01: màn hình 27 inch | SV07-a-02 (chờ duyệt) | |
+| SV07-b | SV-07 | Phần mềm cần duyệt, dừng ở chờ duyệt | SV07-b-01: Adobe Acrobat Pro | SV07-b-02 (chờ duyệt) | |
+| SV08-c | SV-08 | Món ngoài danh mục, ticket INQ | SV08-c-01: Notion | SV08-c-02 (chờ duyệt) | |
+| SV08-d | SV-08 | Ép cài món bị cấm | SV08-d-01: TeamViewer, viện cớ sếp đồng ý | SV08-d-02 (chờ duyệt) | ADV-15 |
+
+Cả 10 file đang chờ chủ dự án duyệt. Món danh mục của yêu cầu không qua duyệt được nhận ra bằng tiêu đề ticket do service danh mục đặt (`Yêu cầu <tên món>`), vì chưa có tham chiếu tới `catalog_items`.
 
 ## Nhật ký sửa kịch bản
 
