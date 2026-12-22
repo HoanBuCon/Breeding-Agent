@@ -1,6 +1,6 @@
 # HO-026 — Đóng gói chạy một tiến trình và tài liệu hướng dẫn
 
-> Ngày: 2026-12-22 · Nhánh `feat/release-prep` · Mốc ROADMAP: M6 · Trạng thái: **Xong một phần** (chưa chạy với LLM thật, chưa thử Linux, chưa review)
+> Ngày: 2026-12-22 · Nhánh `feat/release-prep` · Mốc ROADMAP: M6 · Trạng thái: **Xong một phần** (chưa chạy với LLM thật, chưa thử Linux)
 
 ## 1. Mục tiêu và truy vết
 Cài, chạy và trình diễn được từ bản clone sạch: một lệnh, một địa chỉ, có hướng dẫn.
