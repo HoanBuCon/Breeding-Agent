@@ -14,9 +14,11 @@ STAFF_ROLES = frozenset({EmployeeRole.IT_AGENT.value, EmployeeRole.IT_ADMIN.valu
 _DESK_ACTIONS = (
     ActionType.CLAIM_TICKET,
     ActionType.ASSIGN_TICKET,
+    ActionType.CHANGE_TICKET_GROUP,
     ActionType.CHANGE_TICKET_STATUS,
     ActionType.TRIAGE_TICKET,
     ActionType.ADD_TICKET_NOTE,
+    ActionType.LINK_DUPLICATE_TICKET,
 )
 
 

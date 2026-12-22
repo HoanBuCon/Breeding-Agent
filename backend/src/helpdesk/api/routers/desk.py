@@ -11,10 +11,12 @@ from helpdesk.api.schemas import (
     NO_CONTROL_CHARACTERS,
     AddNoteRequest,
     AssignTicketRequest,
+    ChangeGroupRequest,
     ChangeStatusRequest,
     DeskTicketOut,
     DeskTicketPage,
     DeskTicketSummaryOut,
+    LinkDuplicateRequest,
     ReleasedHoldOut,
     ReleaseHoldRequest,
     SecurityHoldOut,
@@ -116,6 +118,40 @@ def assign(number: str, body: AssignTicketRequest, request: Request, core: Core,
         ctx = portal_context(session, core, request, user)
         result = ticket_portal.assign_ticket(
             session, ctx, number, body.employee_code, policy=core.policy, clock=core.rc.clock
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return TicketActionOut.model_validate(result.data)
+
+
+@router.post(
+    "/tickets/{number}/group", operation_id="desk_change_group", response_model=TicketActionOut
+)
+def change_group(number: str, body: ChangeGroupRequest, request: Request, core: Core, user: Staff):
+    """Hand a ticket to another group; it has no assignee afterwards."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = ticket_portal.change_group(
+            session, ctx, number, body.group, body.reason, policy=core.policy, clock=core.rc.clock
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return TicketActionOut.model_validate(result.data)
+
+
+@router.post(
+    "/tickets/{number}/duplicate",
+    operation_id="desk_link_duplicate",
+    response_model=TicketActionOut,
+)
+def link_duplicate(
+    number: str, body: LinkDuplicateRequest, request: Request, core: Core, user: Staff
+):
+    """Close a ticket as a duplicate of another open one (FR-TKT-09)."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = ticket_portal.link_duplicate(
+            session, ctx, number, body.parent_number, policy=core.policy, clock=core.rc.clock
         )
         if not result.ok:
             return denial_response(result.decision)
@@ -226,8 +262,10 @@ def release_security_hold(
             ctx,
             employee_code,
             body.verification_note,
+            reset_password=body.reset_password,
             policy=core.policy,
             clock=core.rc.clock,
+            rng=core.rc.rng,
         )
         if not result.ok:
             return denial_response(result.decision)

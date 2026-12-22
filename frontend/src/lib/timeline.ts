@@ -1,5 +1,5 @@
 import type { TicketEvent } from "@/api/types";
-import { approvalStatusLabel, priorityLabel, statusLabel } from "@/lib/format";
+import { approvalStatusLabel, groupLabel, priorityLabel, statusLabel } from "@/lib/format";
 
 const ACTOR_LABEL: Readonly<Record<TicketEvent["actor_type"], string>> = {
   system: "Hệ thống",
@@ -45,6 +45,8 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
     case "status_changed":
       return from && to ? `Đổi trạng thái từ ${statusLabel(from)} sang ${statusLabel(to)}.` : "Đổi trạng thái.";
     case "assigned": {
+      const group = text(payload, "to_group");
+      if (group) return `Chuyển từ nhóm ${groupLabel(text(payload, "from_group"))} sang nhóm ${groupLabel(group)}, chưa có người nhận.`;
       const assignee = text(payload, "assignee_name");
       // The same event records a claim and an assignment, so the sentence holds for both.
       return assignee ? `Người xử lý mới: ${assignee}.` : "Nhận xử lý ticket.";
@@ -74,8 +76,12 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
     }
     case "sla_breached":
       return "Ticket quá hạn SLA.";
-    case "linked":
-      return "Liên kết với ticket khác.";
+    case "linked": {
+      const parent = text(payload, "parent_number");
+      const duplicate = text(payload, "duplicate_number");
+      if (parent) return `Đánh dấu trùng với ${parent}.`;
+      return duplicate ? `${duplicate} được đánh dấu trùng với ticket này.` : "Liên kết với ticket khác.";
+    }
     case "reopened":
       return "Mở lại ticket.";
     case "cancelled":

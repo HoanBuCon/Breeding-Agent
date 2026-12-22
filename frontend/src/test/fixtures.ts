@@ -35,6 +35,8 @@ export const deskTicket = (overrides: Record<string, unknown> = {}) => ({
   sla_paused_since: null,
   reopen_count: 0,
   next_statuses: ["pending_user", "resolved", "closed", "cancelled"],
+  parent_number: null,
+  duplicate_numbers: [],
   events: [{ event_type: "created", actor_type: "agent", payload: {}, created_at: WHEN }],
   ...overrides,
 });
@@ -42,6 +44,7 @@ export const deskTicket = (overrides: Record<string, unknown> = {}) => ({
 export const myTicket = (overrides: Record<string, unknown> = {}) => {
   return {
     ...deskSummary({ requester_code: undefined, requester_name: undefined, assignee_code: undefined, assignee_name: undefined }),
+    duplicate_of: null,
     reopen_until: null,
     can_cancel: false,
     description: "Đã thử khởi động lại máy nhưng vẫn báo lỗi xác thực.",

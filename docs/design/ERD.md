@@ -163,7 +163,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | ticket_id | FK | |
 | created_at, updated_at | DATETIME | BR-10: tối đa 1 yêu cầu `hardware` cùng `limit_group` ở trạng thái mở **hoặc đã giao trong 180 ngày** mỗi người |
 
-Đồng bộ trạng thái (một service `catalog` làm chủ, test bất biến 14): phê duyệt `executed` → request `queued` + ticket `triaged` (hàng đợi L1); ticket `resolved` → request `fulfilled`; người dùng hủy → request `cancelled` + ticket `cancelled`; phê duyệt `rejected` → request `rejected` + ticket `rejected`.
+Đồng bộ trạng thái (một service `catalog` làm chủ, test bất biến 14): phê duyệt `executed` → request `queued` + ticket `triaged` (hàng đợi L1); ticket `resolved` do IT xử lý → request `fulfilled`; ticket tự chuyển `resolved` vì người dùng không phản hồi → request `cancelled` (chưa giao gì) và giữ nguyên kể cả khi ticket được mở lại hay đóng; ticket bị đánh dấu trùng → request `cancelled`; người dùng hủy → request `cancelled` + ticket `cancelled`; phê duyệt `rejected` → request `rejected` + ticket `rejected`.
 
 **jml_requests**
 | Cột | Kiểu | Ghi chú |
@@ -198,7 +198,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | priority_confirmed | BOOL | L1 xác nhận (hoặc sửa) ưu tiên khi chuyển `new → triaged`; ưu tiên do agent đề xuất chỉ là đề xuất cho tới khi xác nhận |
 | status | TEXT | `new` \| `triaged` \| `in_progress` \| `pending_approval` \| `pending_user` \| `resolved` \| `closed` \| `rejected` \| `cancelled` |
 | escalated | BOOL | Cờ "đã chuyển cấp / người dùng đòi gặp người" — escalation là **đổi nhóm xử lý** (`assigned_group`) + cờ + sự kiện, **không phải trạng thái** |
-| parent_ticket_id | FK tickets NULL | L1 liên kết các ticket cùng một sự cố (P1); đóng ticket cha thì thông báo các ticket con |
+| parent_ticket_id | FK tickets NULL | IT đánh dấu ticket trùng (P1): ticket con chuyển `cancelled`, ticket cha còn mở và không phải ticket trùng. Thông báo ticket con khi đóng ticket cha: chưa làm |
 | sla_breached | BOOL | Hệ thống đặt khi quá `sla_resolve_due`; hiển thị trên hàng đợi |
 | assigned_group | TEXT | `L1`, `L2_NETWORK`, `L2_SYSTEM`, `IT_ADMIN` |
 | assignee_id | FK NULL | |
@@ -216,7 +216,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | ticket_id | FK | |
 | actor_type | TEXT | `agent` \| `employee` \| `staff` \| `system` |
 | actor_id | FK NULL | |
-| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được), `assigned` (payload `assignee_id`, `assignee_code`, `assignee_name`, chỉ IT thấy; sự kiện trước 2026-12-20 chỉ có `assignee_id`), `escalated`, `priority_changed`, `comment`, `approval_requested`, `approval_decided` (payload `approval_number`, `outcome`, `rejection_reason` khi bị từ chối: người yêu cầu đọc được), `sla_paused`, `sla_resumed`, `sla_breached`, `linked`, `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`) |
+| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được), `assigned` (payload `assignee_id`, `assignee_code`, `assignee_name`, hoặc `from_group`, `to_group`, `reason` khi chuyển nhóm; chỉ IT thấy; sự kiện trước 2026-12-20 chỉ có `assignee_id`), `escalated`, `priority_changed`, `comment`, `approval_requested`, `approval_decided` (payload `approval_number`, `outcome`, `rejection_reason` khi bị từ chối: người yêu cầu đọc được), `sla_paused`, `sla_resumed`, `sla_breached`, `linked` (payload `parent_number` hoặc `duplicate_number`, chỉ IT thấy), `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`) |
 | payload | JSON | |
 | created_at | DATETIME | |
 

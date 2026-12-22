@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { AiSummary, EventList, FieldHeading, HeaderFact, PageShell, TicketHeader } from "@/components/Shared";
 import { DetailSkeleton, ErrorState } from "@/components/States";
@@ -84,6 +84,14 @@ export function MyTicketPage() {
                   <p className="whitespace-pre-wrap">{data.description}</p>
                 </div>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+                  {data.duplicate_of && (
+                    <>
+                      <dt className="text-muted-foreground">Trùng với</dt>
+                      <dd>
+                        <Link to={`/tickets/${data.duplicate_of}`} className="text-primary underline">{data.duplicate_of}</Link>
+                      </dd>
+                    </>
+                  )}
                   <dt className="text-muted-foreground">Phân loại</dt>
                   <dd>{categoryText(data.category, data.subcategory)}</dd>
                   <dt className="text-muted-foreground">Hạn xử lý</dt>

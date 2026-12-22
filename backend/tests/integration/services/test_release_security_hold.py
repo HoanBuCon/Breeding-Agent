@@ -1,15 +1,20 @@
 """FR-ACC-03 / BR-04: only ``it_admin`` releases a ``security_hold``, on the portal."""
 
+from datetime import timedelta
+
 import pytest
 from access_rows import build_access_world, portal_ctx
-from api_support import give_account
+from api_support import add_phone, give_account
 from sqlalchemy import select
 
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
+from helpdesk.core.rng import SeededRng
+from helpdesk.core.security import verify_password
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.org import Account
+from helpdesk.models.org import Account, DeviceMessage
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import accounts
+from helpdesk.services.state_view import SqlStateView
 
 NOTE = "  Đã gọi số nội bộ đã đăng ký và đối chiếu thẻ nhân viên.  "
 
@@ -33,10 +38,21 @@ def account_of(session, employee):
     return session.scalars(select(Account).where(Account.employee_id == employee.id)).one()
 
 
-def release(session, clock, who, code="NV0001", note=NOTE):
+def release(session, clock, who, code="NV0001", note=NOTE, reset=False):
     return accounts.release_security_hold(
-        session, portal_ctx(who), code, note, policy=PolicyEngine(clock), clock=clock
+        session,
+        portal_ctx(who),
+        code,
+        note,
+        reset_password=reset,
+        policy=PolicyEngine(clock),
+        clock=clock,
+        rng=SeededRng(1),
     )
+
+
+def messages(session):
+    return [m.body for m in session.scalars(select(DeviceMessage))]
 
 
 def audits(session):
@@ -53,7 +69,10 @@ def test_the_admin_releases_the_hold_and_the_password_is_kept(aw, session, froze
     account = account_of(session, aw.alice)
     assert (account.status, account.lock_reason, account.failed_login_count) == ("active", None, 0)
     assert (account.password_hash, account.must_change_password) == (before, True)
+    assert account.password_changed_at == frozen_clock.now()
+    assert messages(session) == []
     (row,) = audits(session)
+    assert row.details["credential_reset"] is False
     assert (row.outcome, row.rule_ids, row.target_id) == ("success", ["BR-04"], aw.alice.id)
     assert row.actor_id == aw.world.carol.id
     assert row.details["verification_note"] == NOTE.strip()
@@ -131,3 +150,50 @@ def test_the_list_holds_only_security_holds_and_is_for_the_admin(
     assert accounts.list_security_holds(session, portal_ctx(aw.world.carol), text="nv0002")[1] == 0
     with pytest.raises(ForbiddenError):
         accounts.list_security_holds(session, portal_ctx(aw.bob))
+
+
+def test_with_a_reset_only_the_registered_device_learns_the_new_password(
+    aw, owner_session, session, frozen_clock
+):
+    add_phone(owner_session, aw.alice, secret="s", registered_at=frozen_clock.now())
+    owner_session.commit()
+    before = account_of(session, aw.alice).password_hash
+
+    result = release(session, frozen_clock, aw.world.carol, reset=True)
+
+    account = account_of(session, aw.alice)
+    assert (account.status, account.must_change_password) == ("active", True)
+    assert account.password_hash != before
+    assert account.password_changed_at == frozen_clock.now()
+    (body,) = messages(session)
+    temporary = body.removeprefix(accounts.TEMP_PASSWORD_PREFIX).split("\n")[0]
+    assert verify_password(account.password_hash, temporary)
+    (row,) = audits(session)
+    assert row.details["credential_reset"] is True
+    assert temporary not in f"{result.data}{row.details}"
+    since = frozen_clock.now() - timedelta(days=1)
+    assert SqlStateView(session).self_service_successes(aw.alice.id, since) == 0
+
+
+def test_a_reset_without_a_registered_device_changes_nothing(aw, session, frozen_clock):
+    with pytest.raises(DomainError) as error:
+        release(session, frozen_clock, aw.world.carol, reset=True)
+
+    assert error.value.code == "no_registered_device"
+    assert account_of(session, aw.alice).lock_reason == "security_hold"
+    assert audits(session) == []
+
+
+def test_the_list_says_who_can_receive_a_temporary_password(
+    aw, owner_session, session, frozen_clock
+):
+    give_account(owner_session, aw.bob, status="locked", lock_reason="security_hold")
+    add_phone(owner_session, aw.bob, secret="s", registered_at=frozen_clock.now())
+    owner_session.commit()
+
+    rows, _ = accounts.list_security_holds(session, portal_ctx(aw.world.carol))
+
+    assert {row["employee_code"]: row["has_device"] for row in rows} == {
+        "NV0001": False,
+        "NV0002": True,
+    }

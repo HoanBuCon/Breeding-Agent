@@ -48,6 +48,7 @@ class ActionType(StrEnum):
     RESET_PASSWORD = "account.reset_password"  # noqa: S105 - an action name
     UNLOCK_ACCOUNT = "account.unlock"
     RELEASE_SECURITY_HOLD = "account.release_security_hold"
+    LINK_DUPLICATE_TICKET = "ticket.link_duplicate"
     REQUEST_ACCESS = "access.request"
     REQUEST_CATALOG_ITEM = "catalog.request"
     CANCEL_CATALOG_REQUEST = "catalog.cancel"
@@ -59,6 +60,7 @@ class ActionType(StrEnum):
     LOGIN = "auth.login"
     CHANGE_OWN_PASSWORD = "auth.change_password"  # noqa: S105 - an action name
     CLAIM_TICKET = "ticket.claim"
+    CHANGE_TICKET_GROUP = "ticket.change_group"
     ASSIGN_TICKET = "ticket.assign"
     CHANGE_TICKET_STATUS = "ticket.change_status"
     TRIAGE_TICKET = "ticket.triage"

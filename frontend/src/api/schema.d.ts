@@ -499,6 +499,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/{number}/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Group
+         * @description Hand a ticket to another group; it has no assignee afterwards.
+         */
+        post: operations["desk_change_group"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/tickets/{number}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link Duplicate
+         * @description Close a ticket as a duplicate of another open one (FR-TKT-09).
+         */
+        post: operations["desk_link_duplicate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/tickets/{number}/triage": {
         parameters: {
             query?: never;
@@ -895,6 +935,12 @@ export interface components {
              */
             total: number;
         };
+        /** ChangeGroupRequest */
+        ChangeGroupRequest: {
+            group: components["schemas"]["AssignedGroup"];
+            /** Reason */
+            reason: string;
+        };
         /** ChangePasswordRequest */
         ChangePasswordRequest: {
             /** Current Password */
@@ -1092,6 +1138,16 @@ export interface components {
              * @description What ``POST /desk/tickets/{number}/status`` accepts from the current status
              */
             next_statuses: components["schemas"]["TicketStatus"][];
+            /**
+             * Parent Number
+             * @description The ticket this one was closed as a duplicate of
+             */
+            parent_number: string | null;
+            /**
+             * Duplicate Numbers
+             * @description Tickets closed as duplicates of this one
+             */
+            duplicate_numbers: string[];
             /** Events */
             events: components["schemas"]["TicketEventOut"][];
         };
@@ -1197,6 +1253,11 @@ export interface components {
          * @enum {string}
          */
         Impact: "org" | "single_blocked" | "single_degraded";
+        /** LinkDuplicateRequest */
+        LinkDuplicateRequest: {
+            /** Parent Number */
+            parent_number: string;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Username */
@@ -1281,6 +1342,11 @@ export interface components {
              * @description Whether ``POST /tickets/{number}/cancel`` is accepted now (FR-TKT-02)
              */
             can_cancel: boolean;
+            /**
+             * Duplicate Of
+             * @description The ticket this one duplicates; null unless that ticket is also the caller's
+             */
+            duplicate_of: string | null;
             /** Description */
             description: string;
             requester_verification: components["schemas"]["RequesterVerification"];
@@ -1333,6 +1399,11 @@ export interface components {
              * @description How the identity of the person was checked; kept in the audit log
              */
             verification_note: string;
+            /**
+             * Reset Password
+             * @description Also replace the password with a temporary one sent to the registered device
+             */
+            reset_password: boolean;
         };
         /** ReleasedHoldOut */
         ReleasedHoldOut: {
@@ -1374,6 +1445,11 @@ export interface components {
             username: string;
             /** Is Privileged */
             is_privileged: boolean;
+            /**
+             * Has Device
+             * @description A registered device can receive a temporary password
+             */
+            has_device: boolean;
         };
         /** SecurityHoldPage */
         SecurityHoldPage: {
@@ -3640,6 +3716,166 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AssignTicketRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketActionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    desk_change_group: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketActionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    desk_link_duplicate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkDuplicateRequest"];
             };
         };
         responses: {

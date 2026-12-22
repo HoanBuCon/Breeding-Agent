@@ -283,6 +283,8 @@ stateDiagram-v2
   triaged --> in_progress : KTV nhận
   triaged --> cancelled : người yêu cầu hủy
   in_progress --> pending_user : chờ người dùng, SLA tạm dừng
+  in_progress --> cancelled : IT hủy, hoặc ticket trùng
+  pending_user --> cancelled : IT hủy, hoặc ticket trùng
   pending_user --> in_progress : người dùng phản hồi, SLA chạy lại
   pending_user --> resolved : quá 5 ngày làm việc (lịch SLA) không phản hồi, tác vụ system
   pending_approval --> resolved : duyệt, hệ thống tự thực thi
@@ -361,7 +363,7 @@ stateDiagram-v2
   pending_approval --> rejected : trưởng phòng từ chối
   pending_approval --> cancelled : người yêu cầu hủy
   queued --> fulfilled : IT cài đặt / bàn giao, đóng ticket
-  queued --> cancelled : người yêu cầu hủy
+  queued --> cancelled : người yêu cầu hủy, IT hủy hoặc đánh dấu trùng, hoặc ticket tự giải quyết vì không phản hồi
   fulfilled --> [*]
   rejected --> [*]
   cancelled --> [*]

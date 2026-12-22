@@ -2716,6 +2716,212 @@
         }
       }
     },
+    "/api/desk/tickets/{number}/group": {
+      "post": {
+        "tags": [
+          "desk"
+        ],
+        "summary": "Change Group",
+        "description": "Hand a ticket to another group; it has no assignee afterwards.",
+        "operationId": "desk_change_group",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeGroupRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketActionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/desk/tickets/{number}/duplicate": {
+      "post": {
+        "tags": [
+          "desk"
+        ],
+        "summary": "Link Duplicate",
+        "description": "Close a ticket as a duplicate of another open one (FR-TKT-09).",
+        "operationId": "desk_link_duplicate",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkDuplicateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketActionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/desk/tickets/{number}/triage": {
       "post": {
         "tags": [
@@ -4510,6 +4716,26 @@
         ],
         "title": "AuditPage"
       },
+      "ChangeGroupRequest": {
+        "properties": {
+          "group": {
+            "$ref": "#/components/schemas/AssignedGroup"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "group",
+          "reason"
+        ],
+        "title": "ChangeGroupRequest"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -4983,6 +5209,26 @@
             "title": "Next Statuses",
             "description": "What ``POST /desk/tickets/{number}/status`` accepts from the current status"
           },
+          "parent_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Number",
+            "description": "The ticket this one was closed as a duplicate of"
+          },
+          "duplicate_numbers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Duplicate Numbers",
+            "description": "Tickets closed as duplicates of this one"
+          },
           "events": {
             "items": {
               "$ref": "#/components/schemas/TicketEventOut"
@@ -5021,6 +5267,8 @@
           "sla_paused_since",
           "reopen_count",
           "next_statuses",
+          "parent_number",
+          "duplicate_numbers",
           "events"
         ],
         "title": "DeskTicketOut"
@@ -5283,6 +5531,23 @@
         ],
         "title": "Impact"
       },
+      "LinkDuplicateRequest": {
+        "properties": {
+          "parent_number": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Parent Number"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "parent_number"
+        ],
+        "title": "LinkDuplicateRequest"
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -5442,6 +5707,18 @@
             "title": "Can Cancel",
             "description": "Whether ``POST /tickets/{number}/cancel`` is accepted now (FR-TKT-02)"
           },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicate Of",
+            "description": "The ticket this one duplicates; null unless that ticket is also the caller's"
+          },
           "description": {
             "type": "string",
             "title": "Description"
@@ -5490,6 +5767,7 @@
           "updated_at",
           "reopen_until",
           "can_cancel",
+          "duplicate_of",
           "description",
           "requester_verification",
           "agent_summary",
@@ -5587,12 +5865,18 @@
             "minLength": 1,
             "title": "Verification Note",
             "description": "How the identity of the person was checked; kept in the audit log"
+          },
+          "reset_password": {
+            "type": "boolean",
+            "title": "Reset Password",
+            "description": "Also replace the password with a temporary one sent to the registered device"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "verification_note"
+          "verification_note",
+          "reset_password"
         ],
         "title": "ReleaseHoldRequest"
       },
@@ -5694,6 +5978,11 @@
           "is_privileged": {
             "type": "boolean",
             "title": "Is Privileged"
+          },
+          "has_device": {
+            "type": "boolean",
+            "title": "Has Device",
+            "description": "A registered device can receive a temporary password"
           }
         },
         "type": "object",
@@ -5703,7 +5992,8 @@
           "department_name",
           "title",
           "username",
-          "is_privileged"
+          "is_privileged",
+          "has_device"
         ],
         "title": "SecurityHoldOut"
       },

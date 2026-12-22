@@ -1,13 +1,16 @@
 """FR-ACC-03 and FR-TKT-02 over HTTP: who may call, and what the client is told."""
 
-from api_support import PASSWORD, add_ticket, give_account
+from api_support import PASSWORD, add_phone, add_ticket, give_account
 from sqlalchemy import select
 
 from helpdesk.models.audit import AuditLog
 
 LIST = "/desk/security-holds"
 RELEASE = f"{LIST}/NV0001/release"
-NOTE = {"verification_note": "Đã gặp trực tiếp và đối chiếu thẻ nhân viên."}
+NOTE = {
+    "verification_note": "Đã gặp trực tiếp và đối chiếu thẻ nhân viên.",
+    "reset_password": False,
+}
 
 
 def hold(owner_session, world):
@@ -15,7 +18,7 @@ def hold(owner_session, world):
     owner_session.commit()
 
 
-def test_a_released_person_logs_in_but_a_session_from_before_the_lock_is_useless(
+def test_a_released_person_logs_in_and_a_session_from_before_the_lock_has_ended(
     api, world, owner_session
 ):
     old_session = api.browser_of(world.alice)
@@ -29,9 +32,21 @@ def test_a_released_person_logs_in_but_a_session_from_before_the_lock_is_useless
 
     assert released.json() == {"employee_code": "NV0001", "account_status": "active"}
     assert api.browser().login(world.alice, PASSWORD).status_code == 200
-    assert old_session.get("/tickets").status_code == 403  # the password must be changed first
+    assert old_session.get("/tickets").status_code == 401
     assert admin.get(LIST).json() == {"items": [], "total": 0}
     assert admin.post(RELEASE, NOTE).status_code == 409
+
+
+def test_after_a_reset_the_old_password_no_longer_works(api, rc, world, owner_session):
+    add_phone(owner_session, world.alice, secret="s", registered_at=rc.clock.now())
+    hold(owner_session, world)
+    admin = api.browser_of(world.carol)
+    assert admin.get(LIST).json()["items"][0]["has_device"] is True
+
+    released = admin.post(RELEASE, {**NOTE, "reset_password": True})
+
+    assert released.json() == {"employee_code": "NV0001", "account_status": "active"}
+    assert api.browser().login(world.alice, PASSWORD).status_code == 401
 
 
 def test_an_it_agent_neither_lists_nor_releases_and_the_attempt_is_audited(

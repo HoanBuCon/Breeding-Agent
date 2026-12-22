@@ -91,14 +91,18 @@ export const api = {
   deskStaff: () => request<StaffMember[]>("GET", "/desk/staff"),
   deskAssign: (number: string, employeeCode: string) =>
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/assign`, { body: { employee_code: employeeCode } }),
+  deskChangeGroup: (number: string, group: AssignedGroup, reason: string) =>
+    request<TicketAction>("POST", `/desk/tickets/${enc(number)}/group`, { body: { group, reason } }),
+  deskLinkDuplicate: (number: string, parentNumber: string) =>
+    request<TicketAction>("POST", `/desk/tickets/${enc(number)}/duplicate`, { body: { parent_number: parentNumber } }),
   deskAddNote: (number: string, text: string) =>
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/notes`, { body: { text } }),
 
   securityHolds: (filter: SecurityHoldsFilter) =>
     request<SecurityHoldPage>("GET", "/desk/security-holds", { query: filter }),
-  releaseSecurityHold: (employeeCode: string, note: string) =>
+  releaseSecurityHold: (employeeCode: string, note: string, resetPassword: boolean) =>
     request<ReleasedHold>("POST", `/desk/security-holds/${enc(employeeCode)}/release`, {
-      body: { verification_note: note },
+      body: { verification_note: note, reset_password: resetPassword },
     }),
 
   auditList: (filter: AuditFilter) => request<AuditPage>("GET", "/desk/audit", { query: filter }),

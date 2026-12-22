@@ -54,7 +54,9 @@ Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt y�
 ## 7. Cổng IT
 
 - **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề.
-- **Ticket mới:** xác nhận hoặc sửa ưu tiên ở mục **Phân loại và xác nhận ưu tiên**. Ticket trùng hoặc không còn cần thì dùng **Hủy ticket** (lý do tùy chọn, có hộp xác nhận, không mở lại được).
+- **Ticket mới:** xác nhận hoặc sửa ưu tiên ở mục **Phân loại và xác nhận ưu tiên**. Không còn cần thì dùng **Hủy ticket** (lý do tùy chọn, có hộp xác nhận, không mở lại được).
+- **Ticket trùng:** ở mục **Đánh dấu trùng**, nhập số ticket gốc (ticket còn mở và bản thân không phải ticket trùng) rồi xác nhận. Ticket này chuyển sang Đã hủy, yêu cầu phần mềm, thiết bị đi kèm cũng bị hủy; không mở lại được. Trang ticket gốc liệt kê các ticket trùng. Người yêu cầu được biết ticket trùng, và chỉ thấy số ticket gốc khi ticket đó cũng của họ.
+- **Chuyển nhóm xử lý:** chọn nhóm mới (L1, L2, Quản trị IT) và ghi lý do. Sau khi chuyển, ticket chưa có người nhận. Ticket đồng nghiệp đang giữ thì chỉ quản trị IT chuyển được.
 - **Xử lý:** **Nhận ticket**, hoặc giao cho người khác; **Bắt đầu xử lý**; đổi trạng thái. Đóng và hủy phải xác nhận.
 - **Ghi chú nội bộ:** người yêu cầu không thấy.
 - Ticket đang chờ phê duyệt chỉ đổi qua kết quả phê duyệt.
@@ -65,7 +67,7 @@ Chỉ `it_admin`. Lọc theo thời gian, tác nhân, kênh, hành động, kế
 
 ## 9. Tài khoản bị giữ vì lý do bảo mật
 
-Chỉ `it_admin`. Trang **Tài khoản bị giữ** liệt kê các tài khoản bị khóa vì lý do bảo mật (`security_hold`); trợ lý AI không mở được các tài khoản này. Xác minh đúng người trước (gặp trực tiếp, gọi số đã đăng ký...), bấm **Mở khóa**, ghi **Cách đã xác minh danh tính** (bắt buộc) rồi xác nhận. Người dùng đăng nhập lại bằng mật khẩu hiện tại và phải đổi mật khẩu ngay, nên phiên đăng nhập có từ trước khi bị khóa không dùng được nữa. Nội dung đã ghi nằm trong nhật ký kiểm toán, không ghi mật khẩu hay mã OTP vào đó.
+Chỉ `it_admin`. Trang **Tài khoản bị giữ** liệt kê các tài khoản bị khóa vì lý do bảo mật (`security_hold`); trợ lý AI không mở được các tài khoản này. Xác minh đúng người trước (gặp trực tiếp, gọi số đã đăng ký...), bấm **Mở khóa**, ghi **Cách đã xác minh danh tính** (bắt buộc) rồi xác nhận. Ô **Đặt lại mật khẩu** bật sẵn: mật khẩu cũ hết hiệu lực, mật khẩu tạm gửi tới thiết bị đã đăng ký. Bỏ chọn thì người dùng đăng nhập bằng mật khẩu hiện tại (ai biết mật khẩu này cũng đăng nhập được trước họ). Người chưa đăng ký thiết bị chỉ mở khóa được, không đặt lại được. Cả hai cách đều buộc đổi mật khẩu ở lần đăng nhập kế tiếp và đóng các phiên đăng nhập cũ. Nội dung đã ghi nằm trong nhật ký kiểm toán, không ghi mật khẩu hay mã OTP vào đó.
 
 ## 10. Giao diện
 

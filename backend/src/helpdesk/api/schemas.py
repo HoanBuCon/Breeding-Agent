@@ -203,6 +203,9 @@ class MyTicketOut(TicketSummaryOut):
     can_cancel: bool = Field(
         description="Whether ``POST /tickets/{number}/cancel`` is accepted now (FR-TKT-02)"
     )
+    duplicate_of: str | None = Field(
+        description="The ticket this one duplicates; null unless that ticket is also the caller's"
+    )
     description: str
     requester_verification: RequesterVerification
     agent_summary: str | None
@@ -232,6 +235,10 @@ class DeskTicketOut(DeskTicketSummaryOut):
     next_statuses: list[TicketStatus] = Field(
         description="What ``POST /desk/tickets/{number}/status`` accepts from the current status"
     )
+    parent_number: str | None = Field(
+        description="The ticket this one was closed as a duplicate of"
+    )
+    duplicate_numbers: list[str] = Field(description="Tickets closed as duplicates of this one")
     events: list[TicketEventOut]
 
 
@@ -305,6 +312,15 @@ class AssignTicketRequest(Body):
     employee_code: str = Field(min_length=1, max_length=20, pattern=NO_CONTROL_CHARACTERS)
 
 
+class LinkDuplicateRequest(Body):
+    parent_number: str = Field(min_length=1, max_length=20, pattern=NO_CONTROL_CHARACTERS)
+
+
+class ChangeGroupRequest(Body):
+    group: AssignedGroup
+    reason: str = Field(min_length=1, max_length=MAX_REOPEN_REASON_CHARS)
+
+
 class StaffMemberOut(BaseModel):
     code: str
     name: str
@@ -322,6 +338,7 @@ class SecurityHoldOut(BaseModel):
     title: str
     username: str
     is_privileged: bool
+    has_device: bool = Field(description="A registered device can receive a temporary password")
 
 
 class SecurityHoldPage(BaseModel):
@@ -334,6 +351,9 @@ class ReleaseHoldRequest(Body):
         min_length=1,
         max_length=MAX_VERIFICATION_NOTE_CHARS,
         description="How the identity of the person was checked; kept in the audit log",
+    )
+    reset_password: bool = Field(
+        description="Also replace the password with a temporary one sent to the registered device"
     )
 
 

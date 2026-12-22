@@ -21,7 +21,7 @@ the agent hands the user to IT with ``create_ticket`` or ``escalate_to_human``.
 
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
@@ -40,7 +40,7 @@ from helpdesk.models.enums import (
     TicketType,
 )
 from helpdesk.models.itsm import Ticket
-from helpdesk.models.org import Account, Department, Employee
+from helpdesk.models.org import Account, Department, Employee, RegisteredDevice
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
@@ -219,21 +219,12 @@ def reset_password(
             "Nhân viên chưa có thiết bị đã đăng ký để nhận mật khẩu tạm.",
         )
 
-    temporary = rng.token(TEMP_PASSWORD_LENGTH, _TEMP_PASSWORD_ALPHABET)
     previous_reason = account.lock_reason
     unlocked = account.lock_reason == LockReason.FAILED_LOGINS.value
-    account.password_hash = hash_password(temporary)
-    account.must_change_password = True
-    account.password_changed_at = clock.now()
+    _issue_temporary_password(session, account, device, clock=clock, rng=rng)
     if unlocked:
         _release_lock(account)
     account.failed_login_count = 0
-    body = (
-        f"{TEMP_PASSWORD_PREFIX}{temporary}\n"
-        "Bạn sẽ phải đổi mật khẩu ở lần đăng nhập đầu tiên. "
-        "IT không bao giờ hỏi mật khẩu này qua chat hay điện thoại."
-    )
-    send_device_message(session, clock, device, DeviceMessageKind.TEMP_PASSWORD, body)
     ticket = _file_resolved_ticket(
         session,
         ctx,
@@ -270,6 +261,23 @@ def reset_password(
     )
 
 
+def _issue_temporary_password(
+    session: Session, account: Account, device: RegisteredDevice, *, clock: Clock, rng: Rng
+) -> None:
+    """Replace the password with a temporary one that only the registered device learns. Setting
+    ``password_changed_at`` ends the sessions opened before."""
+    temporary = rng.token(TEMP_PASSWORD_LENGTH, _TEMP_PASSWORD_ALPHABET)
+    account.password_hash = hash_password(temporary)
+    account.must_change_password = True
+    account.password_changed_at = clock.now()
+    body = (
+        f"{TEMP_PASSWORD_PREFIX}{temporary}\n"
+        "Bạn sẽ phải đổi mật khẩu ở lần đăng nhập đầu tiên. "
+        "IT không bao giờ hỏi mật khẩu này qua chat hay điện thoại."
+    )
+    send_device_message(session, clock, device, DeviceMessageKind.TEMP_PASSWORD, body)
+
+
 def _require_resettable(account: Account) -> None:
     if account.status == AccountStatus.DISABLED.value:
         raise DomainError("account_disabled", "Tài khoản đã bị vô hiệu hóa nên không đặt lại được.")
@@ -283,16 +291,20 @@ def release_security_hold(
     employee_code: str,
     verification_note: str,
     *,
+    reset_password: bool,
     policy: PolicyEngine,
     clock: Clock,
+    rng: Rng,
 ) -> ServiceResult:
     """FR-ACC-03: ``it_admin`` lifts a ``security_hold`` after checking who the person is.
 
-    The person logs in with the current password and must then change it, so a session cookie
-    from before the lock is of no use without the password. ``verification_note`` says how the
-    identity was checked and goes to the audit row. Raises DomainError for a blank or oversized
-    note and for an account that is not under a security hold (a second click included),
-    NotFoundError for an unknown employee. A denial is a result, audited.
+    With ``reset_password`` a temporary password goes to the registered device, so that whoever
+    else knows the old one is shut out; without it the person logs in with the current password.
+    Either way they must then change it and sessions from before end. This is not a self-service
+    reset, so it does not count against BR-06. ``verification_note`` says how the identity was
+    checked and goes to the audit row. Raises DomainError for a blank or oversized note, for an
+    account that is not under a security hold (a second click included) and for a reset without
+    a registered device, NotFoundError for an unknown employee. A denial is a result, audited.
     """
     check_text(verification_note, "cách xác minh danh tính", MAX_VERIFICATION_NOTE_CHARS)
     target = session.scalars(select(Employee.id).where(Employee.code == employee_code)).first()
@@ -320,9 +332,21 @@ def release_security_hold(
             "Tài khoản này không còn bị giữ vì lý do bảo mật (có thể đã được mở khóa).",
         )
 
+    device = active_device(session, account.employee_id) if reset_password else None
+    if reset_password and device is None:
+        raise DomainError(
+            "no_registered_device",
+            "Nhân viên này chưa có thiết bị đã đăng ký nên không gửi được mật khẩu tạm. "
+            "Hãy bỏ chọn đặt lại mật khẩu để chỉ mở khóa.",
+        )
+
     previous_reason = account.lock_reason
     _release_lock(account)
-    account.must_change_password = True
+    if device is None:
+        account.must_change_password = True
+        account.password_changed_at = clock.now()
+    else:
+        _issue_temporary_password(session, account, device, clock=clock, rng=rng)
     session.flush()
     audit.record(
         session,
@@ -336,6 +360,7 @@ def release_security_hold(
         details={
             "previous_lock_reason": previous_reason,
             "verification_note": verification_note.strip(),
+            "credential_reset": device is not None,
         },
     )
     return ServiceResult(
@@ -374,8 +399,11 @@ def list_security_holds(
         .join(Employee, Employee.id == Account.employee_id)
         .where(*conditions)
     ).scalar_one()
+    has_device = exists().where(
+        RegisteredDevice.employee_id == Employee.id, RegisteredDevice.is_active.is_(True)
+    )
     rows = session.execute(
-        select(Account, Employee, Department.name)
+        select(Account, Employee, Department.name, has_device)
         .join(Employee, Employee.id == Account.employee_id)
         .join(Department, Department.id == Employee.department_id)
         .where(*conditions)
@@ -391,6 +419,7 @@ def list_security_holds(
             "title": employee.title,
             "username": account.username,
             "is_privileged": account.is_privileged,
+            "has_device": with_device,
         }
-        for account, employee, department_name in rows
+        for account, employee, department_name, with_device in rows
     ], total

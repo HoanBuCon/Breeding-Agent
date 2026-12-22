@@ -21,6 +21,8 @@ const ACTION_LABEL: LabelTable = {
   "ticket.change_status": "Đổi trạng thái ticket",
   "ticket.triage": "Phân loại ticket",
   "ticket.add_note": "Thêm ghi chú nội bộ",
+  "ticket.change_group": "Chuyển nhóm xử lý",
+  "ticket.link_duplicate": "Đánh dấu ticket trùng",
   "ticket.reopen": "Mở lại ticket",
   "ticket.cancel": "Người yêu cầu hủy ticket",
   "ticket.auto_close": "Tự đóng ticket",

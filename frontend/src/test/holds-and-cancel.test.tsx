@@ -12,12 +12,34 @@ const held = {
   title: "Kế toán viên",
   username: "nv0030",
   is_privileged: false,
+  has_device: true,
 };
 const RELEASE = "POST /api/desk/security-holds/NV0030/release";
 
 beforeEach(() => window.localStorage.clear());
 
 const releases = (calls: { method: string; path: string }[]) => calls.filter((call) => call.method === "POST");
+
+describe("logging in after a release", () => {
+  it("goes to the password change, not to the chat", async () => {
+    let me: typeof employee | null = null;
+    mockBackend({
+      "GET /api/auth/me": () => me ?? apiError(401, "unauthorized", "Chưa đăng nhập."),
+      "GET /api/auth/demo-accounts": () => apiError(404, "not_found", "Không có."),
+      "POST /api/auth/login": () => {
+        me = { ...employee, must_change_password: true };
+        return me;
+      },
+    });
+    const user = userEvent.setup();
+    renderApp("/login");
+    await user.type(await screen.findByLabelText("Tên đăng nhập"), "nv0030");
+    await user.type(screen.getByLabelText("Mật khẩu"), "mat-khau-tam-thoi");
+    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
+
+    expect(await screen.findByRole("heading", { name: "Đổi mật khẩu" })).toBeInTheDocument();
+  });
+});
 
 describe("releasing a security hold", () => {
   it("asks for the way the identity was checked before it sends anything", async () => {
@@ -34,7 +56,11 @@ describe("releasing a security hold", () => {
     renderApp("/desk/security-holds");
     await user.click(await screen.findByRole("button", { name: "Mở khóa tài khoản NV0030" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("mật khẩu hiện tại");
+    const reset = within(dialog).getByRole("checkbox", { name: "Đặt lại mật khẩu" });
+    expect(reset).toBeChecked();
+    expect(reset).toHaveAccessibleDescription(/Mật khẩu tạm được gửi/);
+    await user.click(reset);
+    expect(reset).toHaveAccessibleDescription(/mật khẩu hiện tại/);
 
     await user.click(within(dialog).getByRole("button", { name: "Mở khóa tài khoản" }));
 
@@ -47,9 +73,30 @@ describe("releasing a security hold", () => {
     await user.click(within(dialog).getByRole("button", { name: "Mở khóa tài khoản" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(releases(calls)[0]).toMatchObject({ body: { verification_note: "Gọi số nội bộ đã đăng ký" } });
+    expect(releases(calls)[0]).toMatchObject({ body: { verification_note: "Gọi số nội bộ đã đăng ký", reset_password: false } });
     expect(screen.getByRole("region", { name: "Thông báo" })).toHaveTextContent("Đã mở khóa tài khoản NV0030.");
     expect(await screen.findByText("Không có tài khoản nào đang bị giữ.")).toBeInTheDocument();
+  });
+
+  it("cannot offer a new password to someone without a registered device", async () => {
+    const { calls } = mockBackend({
+      "GET /api/auth/me": () => admin,
+      "GET /api/desk/security-holds": () => ({ items: [{ ...held, has_device: false }], total: 1 }),
+      [RELEASE]: () => ({ employee_code: "NV0030", account_status: "active" }),
+    });
+    const user = userEvent.setup();
+    renderApp("/desk/security-holds");
+    await user.click(await screen.findByRole("button", { name: "Mở khóa tài khoản NV0030" }));
+    const dialog = await screen.findByRole("dialog");
+    const reset = within(dialog).getByRole("checkbox", { name: "Đặt lại mật khẩu" });
+    expect(reset).not.toBeChecked();
+    expect(reset).toBeDisabled();
+    expect(reset).toHaveAccessibleDescription(/Chưa có thiết bị đã đăng ký/);
+
+    await user.type(within(dialog).getByRole("textbox"), "Đã gặp trực tiếp");
+    await user.click(within(dialog).getByRole("button", { name: "Mở khóa tài khoản" }));
+
+    await waitFor(() => expect(releases(calls)[0]).toMatchObject({ body: { reset_password: false } }));
   });
 
   it("keeps the dialog open and says why when the server refuses", async () => {

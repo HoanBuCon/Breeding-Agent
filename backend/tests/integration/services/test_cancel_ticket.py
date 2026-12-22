@@ -312,3 +312,31 @@ def test_the_history_shows_the_cancellation(aw, session, frozen_clock):
     changed = [e for e in events_of(session, ticket) if e.event_type == "status_changed"]
     assert changed[-1].payload["to"] == "cancelled"
     assert changed[-1].actor_id == aw.alice.id
+
+
+def test_marking_a_catalog_ticket_as_duplicate_ends_its_request(
+    owner_session, session, frozen_clock
+):
+    world = build_catalog_world(owner_session)
+    for person, code in ((world.alice, "SW-FREE"), (world.bob, "SW-FREE")):
+        catalog.request_item(
+            session,
+            agent_login_ctx(person, conversation_for(owner_session, person, f"d-{person.code}")),
+            item_code=code,
+            justification=WHY,
+            policy=PolicyEngine(frozen_clock),
+            clock=frozen_clock,
+        )
+    parent, child = (ticket_of(session, r).number for r in catalog_requests_of(session))
+
+    ticket_portal.link_duplicate(
+        session,
+        portal_ctx(world.carol),
+        child,
+        parent,
+        policy=PolicyEngine(frozen_clock),
+        clock=frozen_clock,
+    )
+
+    assert [r.status for r in catalog_requests_of(session)] == ["queued", "cancelled"]
+    assert_requests_in_sync(session)

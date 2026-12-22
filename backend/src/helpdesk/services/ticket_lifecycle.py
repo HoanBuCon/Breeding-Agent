@@ -28,7 +28,7 @@ from helpdesk.models.itsm import Ticket
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import approvals, audit, catalog, events, sla, tickets
+from helpdesk.services import approvals, audit, catalog, catalog_state, events, sla, tickets
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 
@@ -186,6 +186,7 @@ def _resolve_one(session: Session, ctx: ActionContext, ticket: Ticket, clock: Cl
         clock=clock,
         public_note=NO_REPLY_NOTE,
     )
+    catalog_state.cancel_undelivered(session, ticket, clock)
 
 
 def _guard_system_job(

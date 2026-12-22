@@ -202,7 +202,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 |---|---|---|---|
 | FR-ACC-01 | Đặt lại mật khẩu (SV-01): sinh mật khẩu tạm, gửi tới thiết bị, bật cờ bắt đổi, mở khóa nếu khóa do `failed_logins`, gửi thông báo | UR-A2 | P0 |
 | FR-ACC-02 | Mở khóa (SV-02) | UR-A2 | P0 |
-| FR-ACC-03 | `it_admin` mở khóa `security_hold` trên cổng IT (v0.5: nâng lên P0 vì BR-04 và dữ liệu mồi phụ thuộc vào nó) | UR-E3 | P0 |
+| FR-ACC-03 | `it_admin` mở khóa `security_hold` trên cổng IT, chọn đặt lại mật khẩu gửi tới thiết bị đã đăng ký hoặc giữ mật khẩu (v0.5: nâng lên P0 vì BR-04 và dữ liệu mồi phụ thuộc vào nó) | UR-E3 | P0 |
 
 #### FR-ACCESS — Quyền truy cập
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
