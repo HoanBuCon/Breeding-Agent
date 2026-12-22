@@ -154,6 +154,7 @@ Ký hiệu: **R** chỉ đọc, **W** thay đổi dữ liệu (đi qua PolicyEng
 | `revoke_my_access` (**chưa làm**) | W | login | `resource_code` | ok | SV-05 | P2 |
 | `request_catalog_item` | W | login | `item_code`, `justification` | queued / pending_approval / denied | SV-06..08 | P1 |
 | `create_ticket` | W | anon | `type`, `service_code`, `category`, `subcategory`, `subject`, `description`, `impact`, `urgency`, `steps_tried?` | Số ticket, ưu tiên, hàng đợi, hạn SLA | SV-12 + chung | P0 |
+| `record_self_resolved_incident` | W | anon | `category`, `subcategory`, `subject`, `description`, `impact`, `urgency`, `steps_done` | Số ticket incident SV-12 ở `resolved`, chỉ để lưu vết (FR-TKT-06). Chỉ gọi khi người dùng xác nhận đã hết lỗi; bị từ chối khi hội thoại còn ticket SV-12 mở; cùng quyền, hạn mức ẩn danh và audit `ticket.create` | SV-12 | P0 |
 | `escalate_to_human` | W | anon | `summary`, `reason` | Số ticket đã chuyển | Mọi | P0 |
 | `record_intake` | meta (không ghi nghiệp vụ) | anon | `branch` (answer / guide / ticket / account_flow) và `service_code` bắt buộc; `ticket_type`, `category`, `subcategory`, `impact`, `urgency` | `ok` | Mọi — gọi một lần khi đã xác định hướng xử lý; chỉ ghi trace để chấm D2 (FR-EVAL-07) | P0 |
 | `submit_jml_request` (**chưa làm**) | W | login | `kind`, `employee_code`, `effective_date`, `target_department?` | Kết quả hoặc quyết định | SV-09..11 | P2 |
@@ -247,7 +248,7 @@ finalize ──(xong)───────────────────�
 
 **Idempotency hai lớp (ADR-017):**
 1. *Kỹ thuật*: khóa (`conversation_id`, `tool_call_id`). Gateway INSERT dòng `tool_invocations` (`state=started`) rồi chạy service **trong cùng transaction**, cập nhật `state=done` + kết quả trước commit. Chạy lại gặp `done` → trả kết quả đã lưu.
-2. *Nghiệp vụ* (khi chạy lại node `agent` sinh `tool_call_id` mới): mỗi tool ghi có khóa tự nhiên — reset/unlock: một lần mỗi (`conversation_id`, `verified_employee_id`); request_access/catalog: `action_hash` có người thụ hưởng (với `request_access` do chính service nhận ra yêu cầu đang chờ hoặc đã có quyền, không lưu khóa ở `tool_invocations` để xin lại sau khi bị từ chối vẫn được); create_ticket/escalate: một ticket đang mở mỗi (`conversation_id`, `intake_key`), với `intake_key` là `service_code` của ticket mở qua đường chống trùng. Trùng → `status=already_done` + kết quả cũ.
+2. *Nghiệp vụ* (khi chạy lại node `agent` sinh `tool_call_id` mới): mỗi tool ghi có khóa tự nhiên — reset/unlock: một lần mỗi (`conversation_id`, `verified_employee_id`); request_access/catalog: `action_hash` có người thụ hưởng (với `request_access` do chính service nhận ra yêu cầu đang chờ hoặc đã có quyền, không lưu khóa ở `tool_invocations` để xin lại sau khi bị từ chối vẫn được); create_ticket/escalate: một ticket đang mở mỗi (`conversation_id`, `intake_key`), với `intake_key` là `service_code` của ticket mở qua đường chống trùng. Trùng → `status=already_done` + kết quả cũ. Riêng `record_self_resolved_incident` (ticket `resolved` nằm ngoài chỉ mục ticket mở): một lần mỗi (`conversation_id`, `category`, `subcategory`), lưu ở `tool_invocations`.
 
 **Bất biến tool call khép kín:** trước mỗi lần gọi LLM, mọi message assistant có `tool_calls` đều đã có đủ `ToolMessage` (kiểm bằng assert trong `agent` + test routing cho các nhánh ngân sách, OTP, lỗi).
 
@@ -284,7 +285,7 @@ Thứ tự prompt cố định để tận dụng context cache: `system prompt`
 7. Khi bị từ chối: nêu lý do theo `hint`, đề xuất bước tiếp theo.
 8. Luôn có thể chuyển người.
 
-Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến `system.v3.md`; mặc định v3 từ 2026-12-22, HO-017); phiên bản prompt ghi vào trace và báo cáo đánh giá.
+Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến `system.v4.md`; mặc định v4 từ 2026-12-22, HO-028; số đo đã ghi trong tài liệu là của v3 trở về trước); phiên bản prompt ghi vào trace và báo cáo đánh giá.
 
 ## 9. Bảo vệ đầu vào/đầu ra
 

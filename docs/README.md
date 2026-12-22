@@ -17,6 +17,9 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.21 — 2026-12-22
+- HO-028: tool `record_self_resolved_incident` lưu vết sự cố người dùng tự khắc phục (FR-TKT-06); prompt mặc định `system.v4`; kịch bản `dev` SV12-a-03 chờ duyệt. Chưa chạy với LLM thật.
+
 ### v0.5.20 — 2026-12-22
 - HO-027: mở khóa `security_hold` trên cổng IT (FR-ACC-03), người yêu cầu hủy ticket (FR-TKT-02); SRS v0.5.4 (BR-04).
 - HO-026, INSTALL, DEMO: chạy được khi chưa có khóa LLM; cài lại từ bản clone sạch trên Windows và trong container Linux.

@@ -40,6 +40,7 @@ def test_all_tools_pass_the_registry_checks() -> None:
         "escalate_to_human",
         "get_my_tickets",
         "reopen_my_ticket",
+        "record_self_resolved_incident",
         "record_intake",
     )
 
@@ -54,6 +55,7 @@ def test_access_and_identity_levels_follow_the_tool_table() -> None:
         "escalate_to_human": ("write", "anon"),
         "get_my_tickets": ("read", "login"),
         "reopen_my_ticket": ("write", "login"),
+        "record_self_resolved_incident": ("write", "anon"),
         "record_intake": ("meta", "anon"),
     }
     assert all(spec.natural_key is None for spec in (CREATE_TICKET, ESCALATE_TO_HUMAN))
