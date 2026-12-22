@@ -7,8 +7,8 @@ from contextlib import contextmanager
 
 from sqlalchemy import Engine, text
 
+from helpdesk.agent.bootstrap import build_doc_qa
 from helpdesk.agent.checkpoint import open_checkpointer
-from helpdesk.agent.doc_qa import DocQa
 from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.agent.llm.provider import (
     ChatMessage,
@@ -28,7 +28,6 @@ from helpdesk.agent.runtime import (
 from helpdesk.agent.toolset import build_registry
 from helpdesk.core.config import Settings
 from helpdesk.core.run_context import RunContext
-from helpdesk.models.enums import LlmPurpose
 from helpdesk.services import conversations
 from helpdesk_eval.agent_configs import AgentConfig
 from helpdesk_eval.conversation import RunAborted
@@ -103,10 +102,7 @@ def agent_runtime(
     rc: RunContext, provider: ChatProvider, prices: PriceTable, database: str
 ) -> Iterator[AgentRuntime]:
     metered = metered_provider(rc, provider, prices)
-    doc_qa = DocQa(
-        metered.bind(purpose=LlmPurpose.DOC_QA_GENERATE, conversation_id=None, graph_node="doc_qa"),
-        rc,
-    )
+    doc_qa = build_doc_qa(metered, rc)
     with open_checkpointer(rc.settings, database) as checkpointer:
         yield build_runtime(
             rc, metered=metered, registry=build_registry(doc_qa), checkpointer=checkpointer

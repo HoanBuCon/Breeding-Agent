@@ -153,7 +153,10 @@ def test_the_passages_the_model_writes_from_never_include_a_forbidden_document(
 
     qa.answer(ANONYMOUS, "mật khẩu lương", "policy")
 
-    sent = json.dumps([m.content for m in qa._provider.calls[0].messages], ensure_ascii=False)  # type: ignore[attr-defined]
+    sent = json.dumps(
+        [m.content for m in qa._providers.generate.calls[0].messages],  # type: ignore[attr-defined]
+        ensure_ascii=False,
+    )
     assert "SECRETMARK" not in sent
 
 

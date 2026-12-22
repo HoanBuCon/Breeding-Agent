@@ -32,3 +32,4 @@ Quy ước:
 | [HO-021](HO-021-nap-docx-pdf.md) | Nạp tài liệu Word (.docx) và PDF dạng văn bản, metadata trong `knowledge/_catalog.yaml` | 2026-12-21 | T5 | Xong (PDF thật mới thử một file in từ Edge) |
 | [HO-022](HO-022-trang-audit-log.md) | Trang nhật ký kiểm toán cho quản trị IT: lọc, phân trang, xuất CSV | 2026-12-21 | T5 | Xong |
 | [HO-023](HO-023-thong-ke-danh-gia.md) | Khoảng tin cậy bootstrap, paired bootstrap, McNemar chính xác; lệnh `helpdesk-eval compare` | 2026-12-21 | T5 | Xong (chưa gồm LLM-as-judge) |
+| [HO-024](HO-024-doc-qa-agentic.md) | `doc_qa` agentic: tách ý, chấm chứng cứ, viết lại truy vấn, lấy trọn mục; ba chế độ cho E5 | 2026-12-22 | T5 | Xong một phần (mới kiểm với LLM giả) |

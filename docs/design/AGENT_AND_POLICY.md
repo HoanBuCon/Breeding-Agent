@@ -170,11 +170,11 @@ Agent chính gọi `consult_documents`; node `gateway` thực thi bằng cách c
 
 | Node | Loại | Việc | Mức |
 |---|---|---|---|
-| `decompose` | LLM (đầu ra có cấu trúc) | Tách câu hỏi thành 1–3 ý cần chứng cứ, mỗi ý một truy vấn | P1 (P0: 1 ý = nguyên câu hỏi) |
-| `retrieve` | Tất định | Pipeline truy xuất bên dưới cho mỗi ý; P1 chạy song song bằng `Send` (mỗi nhánh một Session CSDL riêng; kết quả gom bằng reducer rồi sắp theo (ý, mã đoạn) để trace tất định; kênh kết quả xóa đầu mỗi vòng) | P0 |
-| `grade` | Tất định | Ý nào chưa có đoạn đạt ngưỡng điểm (theo chế độ truy xuất, ngưỡng chọn trên D3 dev) → đánh dấu thiếu | P1 |
+| `decompose` | LLM (đầu ra có cấu trúc) | Tách câu hỏi thành 1–3 ý cần chứng cứ, mỗi ý một truy vấn; trả lời không dùng được thì coi nguyên câu hỏi là một ý | P1 (chỉ chế độ `agentic`) |
+| `retrieve` | Tất định | Pipeline truy xuất bên dưới cho mỗi ý; P1 chạy song song bằng `Send` (mỗi nhánh một Session CSDL riêng; mỗi truy vấn ghi một bản ghi, danh sách đoạn đưa cho model được dựng lại sau mỗi vòng, bỏ trùng theo mã đoạn, sắp theo (ý, hạng) nên không phụ thuộc nhánh nào xong trước) | P0 |
+| `grade` | Tất định | Gom đoạn (mọi chế độ). Chế độ `agentic`: ý nào chưa có đoạn đạt ngưỡng → thiếu. Ngưỡng theo điểm của tầng đã chạy: điểm reranker nếu có, nếu không thì điểm BM25 (kể cả chế độ `hybrid`); chọn trên D3 dev (HO-024) | P1 |
 | `rewrite` | LLM | Viết lại truy vấn cho ý thiếu (đồng nghĩa, tên quy định, tách ý, không dấu); tối đa 2 vòng | P1 |
-| `expand` | Tất định | Lấy trọn mục của các đoạn tốt nhất (thay tool `read_document_section` cũ), vẫn lọc quyền | P1 |
+| `expand` | Tất định | Lấy trọn mục (cùng tài liệu, cùng heading) của tối đa 3 mục có đoạn tốt nhất, đọc lại dưới quyền người hỏi và RLS; trần 20 đoạn, 12.000 ký tự (thay tool `read_document_section` cũ) | P1 |
 | `generate` | LLM (đầu ra có cấu trúc) | Câu trả lời + trích dẫn cho từng ý + danh sách ý không có chứng cứ | P0 |
 | `verify` | Tất định | BR-20 trên bản nháp: trích dẫn ⊆ đoạn đã truy xuất trong subgraph; sai → quay `generate` 1 lần, vẫn sai → gỡ | P1 |
 
@@ -203,7 +203,7 @@ query ──► chuẩn hóa VN ──► [1] tập tài liệu được phép: 
 
 **Ngân sách:** tối đa 2 lời gọi `consult_documents` mỗi lượt; trong subgraph tối đa 3 ý, 2 vòng viết lại; mọi lời gọi LLM trong subgraph **cộng vào ngân sách token của lượt** (§6); `recursion_limit` của subgraph truyền tường minh = 25, nếu không sẽ thừa hưởng giới hạn của graph chính (ADR-017).
 
-**Đối chứng cho thí nghiệm E5:** cùng subgraph với cấu hình `agentic=false` — bỏ `decompose`, `grade`, `rewrite`, `expand` (một lần truy xuất với nguyên câu hỏi → `generate` → `verify`). Hai chế độ khác nhau đúng ở phần "agentic", còn lại giống hệt.
+**Ba chế độ cho thí nghiệm E5** (`DOC_QA_MODE`): `single` (một lần truy xuất với nguyên câu hỏi → `generate` → `verify`), `single_expand` (thêm `expand`), `agentic` (đủ các node). Prompt sinh và bước `verify` giống nhau; `agentic` chỉ thêm danh sách ý vào prompt khi có từ 2 ý. Mỗi lời gọi LLM ghi `llm_calls` theo mục đích riêng (`doc_qa_decompose`, `doc_qa_rewrite`, `doc_qa_generate`).
 
 ## 6. Graph chính `helpdesk_agent` (một lượt người dùng)
 
