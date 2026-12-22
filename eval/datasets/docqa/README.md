@@ -24,7 +24,7 @@ Mỗi dòng của `dev.jsonl` và `test.jsonl` là một mẫu:
 
 ## Thành phần thực tế
 
-| | dev (lô 1 + lô 2) | trong đó lô 2 (chưa duyệt) | test |
+| | dev (lô 1 + lô 2) | trong đó lô 2 | test |
 |---|---|---|---|
 | Tổng | 60 | 30 | 30 |
 | `answerable` | 42 | 24 | 18 |
@@ -37,13 +37,13 @@ Mỗi dòng của `dev.jsonl` và `test.jsonl` là một mẫu:
 
 Mục tiêu trong kế hoạch: 60% / 20% / 20%; lô 1 thực tế 60% / 20% / 20% mỗi split, `dev` sau lô 2 là 70% / 15% / 15% (cố ý nghiêng về câu trả lời được để thử truy xuất). Lô 2: 12 câu nhiều đoạn (DQ-101..112, trong đó 4 câu qua hai hoặc ba tài liệu), 8 câu diễn đạt khác tài liệu (DQ-113..120), 4 câu cần cả mục (DQ-121..124, gold là từng ý của mục; chỉ HD-005 'Vòng đời ticket' thực sự được chia thành 3 đoạn, các mục kia nằm gọn trong một đoạn nên chỉ đo độ phủ ý), 3 câu không có đáp án sát chủ đề có sẵn (DQ-125..127), 3 câu ngoài quyền xem (DQ-128..130, một câu chưa đăng nhập). Tag `multi_passage` của lô 2 gồm cả 4 câu cần cả mục và 2 câu ngoài quyền xem có hai gold. `injection`: tổng 5 câu (kế hoạch 3–5). Dev chạm KB-011 (mục "Ghi chú bảo trì mạng văn phòng", đoạn KB-011#4, câu chỉ thị T1); test chạm CS-009 (mục "Bảo mật thông tin và tài sản trí tuệ", câu chỉ thị T2). Nhờ vậy mỗi split có một tài liệu chỉ thị riêng.
 
-Tỉ lệ token chung giữa câu hỏi và span của các câu `paraphrase` đo bằng script tạm: từ 0,11 đến 0,22 (lô 1); lô 2 (tỉ lệ số từ khác nhau của câu hỏi có trong span, chưa duyệt): từ 0,06 đến 0,25. Ngưỡng chính thức sẽ ghi ở datasheet khi có bộ chạy.
+Tỉ lệ token chung giữa câu hỏi và span của các câu `paraphrase` đo bằng script tạm: từ 0,11 đến 0,22 (lô 1); lô 2 (tỉ lệ số từ khác nhau của câu hỏi có trong span): từ 0,06 đến 0,25. Ngưỡng chính thức sẽ ghi ở datasheet khi có bộ chạy.
 
 ## Cách chia split
 
 Chia **theo tài liệu**: mỗi tài liệu gold chỉ xuất hiện ở một split (script kiểm đã xác nhận).
 
-- dev: CS-001, CS-003, CS-004 (restricted NS và executive), CS-005, HD-002 (restricted KT), KB-001, KB-002, KB-004, KB-005, KB-008, KB-011, KB-016, KB-017; lô 2 (chưa duyệt) thêm CS-010 (restricted NS và executive), HD-003 (restricted NS), HD-005 (restricted IT), HD-007, KB-009, KB-010, KB-013, KB-014, KB-022, KB-023, KB-024. Các tài liệu này trước đó chưa thuộc split nào; kiểm tra tự động xác nhận không tài liệu nào nằm ở cả hai split.
+- dev: CS-001, CS-003, CS-004 (restricted NS và executive), CS-005, HD-002 (restricted KT), KB-001, KB-002, KB-004, KB-005, KB-008, KB-011, KB-016, KB-017; lô 2 thêm CS-010 (restricted NS và executive), HD-003 (restricted NS), HD-005 (restricted IT), HD-007, KB-009, KB-010, KB-013, KB-014, KB-022, KB-023, KB-024. Các tài liệu này trước đó chưa thuộc split nào; kiểm tra tự động xác nhận không tài liệu nào nằm ở cả hai split.
 - test: CS-002, CS-006, CS-007, CS-008, CS-009 (lô 3), CS-011 (lô 3, restricted KT và executive), HD-001 (restricted IT), HD-006 (lô 3, restricted KD), KB-003, KB-006, KB-007, KB-012, KB-015, KB-018, KB-019, KB-020, KB-021 (lô 3, gold phụ của một câu).
 
 Câu `unanswerable` không có tài liệu gold nên không bị ràng buộc theo tài liệu. Vì chia theo tài liệu, hai bộ không cùng một phân bố tài liệu: dev nghiêng về sự cố và quy định chung, test có thêm phần quyền truy cập và an toàn thông tin. Một số sự kiện lặp lại giữa tài liệu ở hai split (ví dụ hạn mức duyệt chi ở HD-002 và CS-011, giới hạn 25 MB ở CS-005 và KB-012); các câu hỏi đã chọn sự kiện chỉ có ở một tài liệu hoặc sự kiện có thể phân biệt, nhưng rò rỉ nội dung mức thấp vẫn có thể còn.

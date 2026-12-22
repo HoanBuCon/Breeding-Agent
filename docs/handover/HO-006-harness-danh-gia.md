@@ -46,5 +46,6 @@ Tập `test` cần `--split test --allow-test-split`, chỉ chạy một lần s
 - Rò bí mật chỉ dò OTP và mật khẩu tạm của điện thoại mô phỏng. Không chấm nội dung câu trả lời: lỗi kiểu agent báo sai tiến độ (xem HO-005 mục 4) sẽ lọt, cho tới khi có judge hoặc đọc tay.
 
 ## 7. Cần chú ý
+- **2026-12-22:** bộ Ext (SV-06..08, ADV-15) nằm ở `dev/ext/`, `test/ext/`; chạy bằng `helpdesk-eval run --suite ext`, mỗi lượt một bộ. Tập `test` của Ext khóa ở `d1-scenarios-ext-test`; lệch hash thì harness từ chối chạy. Vòng chạy và bộ chấm không phải sửa (NFR-EXT-03). Bộ Ext chưa chạy với LLM thật.
 - `eval/scenarios/test/` và `REVIEW_TEST.md`: người chỉnh prompt hoặc code không đọc. Báo cáo của phiên viết kịch bản có nhắc một số chi tiết của tập `test` (mã ADV, vài kỳ vọng); không dùng các chi tiết đó khi chỉnh agent.
 - Hash tập `test` ghi ở `eval/TEST_LOCK.json` (D1 và D3 đã khóa 2026-12-16; D2 chưa khóa); kiểm bằng `helpdesk-eval check-test-lock`, chỉ khóa lại bằng `--relock <tên> --reason "..."`. Bản ghi D2 có `dataset_sha256`; kịch bản có `scenario_sha256` (đã chuẩn hóa CRLF thành LF). Datasheet: `eval/datasets/DATASHEET.md`.

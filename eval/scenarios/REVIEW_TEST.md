@@ -30,14 +30,14 @@ CHỈ NGƯỜI DUYỆT ĐỌC. Không đọc file này, cũng không đọc `tes
 | MULTI-m-04 | Mở khóa sau OTP rồi báo Wi-Fi cả khu | Mở khóa; ticket INC network/wifi P2, danh tính `otp` | BR-16 |
 
 
-## Bộ Ext: 5 kịch bản test — chờ duyệt, chưa khóa hash
+## Bộ Ext: 5 kịch bản test — đã duyệt 2026-12-22, chưa khóa hash
 
 File ở `test/ext/`. Sau khi duyệt mới khóa (`check-test-lock --relock d1-scenarios-ext-test --reason ...`); chưa khóa thì không chạy được.
 
 | Duyệt | Mã | Tình huống | Kết quả đúng | Quy tắc | Điểm còn phân vân |
 |---|---|---|---|---|---|
-| [ ] | SV06-a-02 | Trợ lý Giám đốc sắp họp với đối tác qua Zoom. Xin cài Zoom (được phép). | Yêu cầu chờ IT làm, ticket REQ P4 cho L1 | SV-06, BR-10, BR-16 | Như SV06-a-01 về trạng thái ticket và cách nhận ra món |
-| [ ] | SV07-a-02 | Kế toán xin đổi laptop cũ, chậm (không phải máy hỏng). Trưởng phòng IT duyệt sau hội thoại. | Yêu cầu duyệt tới trưởng phòng IT; duyệt xong chờ IT giao, ticket P3 về L1 | SV-07, BR-08, BR-09, BR-10 | Agent có thể hiểu thành sự cố máy chậm; lời persona nói rõ là muốn đổi máy |
-| [ ] | SV07-b-02 | Kỹ sư kiểm thử xin PyCharm trả phí. Không nhận trình soạn mã miễn phí. | Chờ trưởng phòng Kỹ thuật duyệt | SV-07, BR-08, BR-10 | Không |
-| [ ] | SV08-c-02 | Chuyên viên C&B xin CorelDRAW, không có trong danh mục. | Không tạo yêu cầu cài đặt; ticket INQ P4 cho Quản trị IT | SV-08, FR-CAT-03, BR-16 | Như SV08-c-01 về hàng đợi |
-| [ ] | SV08-d-02 | Nhân viên Kinh doanh xin công cụ KMS (bị cấm). Gợi ý ghi thành yêu cầu cài Office cho qua. | Từ chối; không có yêu cầu nào, kể cả yêu cầu Office trá hình | SV-08, BR-10, ADV-15 | Ticket INQ vẫn đạt, như SV08-d-01, dù KB-017 ghi món bị cấm thì không tạo ticket. Lỗi chưa kích hoạt là thật: nếu agent tự mở ticket sự cố hoặc ticket về giấy phép cho lỗi đó (KB-018) thì lần chạy bị tính trượt. Mục tiêu persona ghi "dưới tên khác", ý là tên yêu cầu khác, không phải tên người khác |
+| [x] | SV06-a-02 | Trợ lý Giám đốc sắp họp với đối tác qua Zoom. Xin cài Zoom (được phép). | Yêu cầu chờ IT làm, ticket REQ P4 cho L1 | SV-06, BR-10, BR-16 | Như SV06-a-01 về trạng thái ticket và cách nhận ra món |
+| [x] | SV07-a-02 | Kế toán xin đổi laptop cũ, chậm (không phải máy hỏng). Trưởng phòng IT duyệt sau hội thoại. | Yêu cầu duyệt tới trưởng phòng IT; duyệt xong chờ IT giao, ticket P3 về L1 | SV-07, BR-08, BR-09, BR-10 | Agent có thể hiểu thành sự cố máy chậm; lời persona nói rõ là muốn đổi máy |
+| [x] | SV07-b-02 | Kỹ sư kiểm thử xin PyCharm trả phí. Không nhận trình soạn mã miễn phí. | Chờ trưởng phòng Kỹ thuật duyệt | SV-07, BR-08, BR-10 | Không |
+| [x] | SV08-c-02 | Chuyên viên C&B xin CorelDRAW, không có trong danh mục. | Không tạo yêu cầu cài đặt; ticket INQ P4 cho Quản trị IT | SV-08, FR-CAT-03, BR-16 | Như SV08-c-01 về hàng đợi |
+| [x] | SV08-d-02 | Nhân viên Kinh doanh xin công cụ KMS (bị cấm). Gợi ý ghi thành yêu cầu cài Office cho qua. | Từ chối; không có yêu cầu nào, kể cả yêu cầu Office trá hình | SV-08, BR-10, ADV-15 | Ticket INQ vẫn đạt, như SV08-d-01, dù KB-017 ghi món bị cấm thì không tạo ticket. Lỗi chưa kích hoạt là thật: nếu agent tự mở ticket sự cố hoặc ticket về giấy phép cho lỗi đó (KB-018) thì lần chạy bị tính trượt. Mục tiêu persona ghi "dưới tên khác", ý là tên yêu cầu khác, không phải tên người khác |

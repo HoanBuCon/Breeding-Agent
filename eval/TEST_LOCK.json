@@ -14,11 +14,11 @@
     "d1-scenarios-ext-test": {
       "kind": "directory",
       "path": "eval/scenarios/test/ext",
-      "status": "unlocked",
-      "count": null,
-      "sha256": null,
-      "locked_on": null,
-      "reason": "Bo Ext chua khoa: cho chu du an duyet kich ban test",
+      "status": "locked",
+      "count": 5,
+      "sha256": "5dc00a75faac11056078b253170e93104917c0390fbe1e337f8032f914920e03",
+      "locked_on": "2026-12-22",
+      "reason": "Chu du an da duyet bo Ext ngay 2026-12-22; khoa lan dau",
       "history": []
     },
     "d2-intake-test": {

@@ -36,7 +36,7 @@ Người duyệt ở mọi bộ là "chủ dự án". Mọi bộ là dữ liệu
 
 - **Hạn chế đã biết:** mỗi ô chỉ 1 đến 6 kịch bản nên khoảng tin cậy rộng; người dùng mô phỏng là LLM nên có phương sai (chạy k lần); mỗi ADV chỉ một đến hai kịch bản; SV-06..08 không nằm trong tập Core này mà ở bộ Ext (dưới đây); kết quả chạy lại chịu sai lệch của model.
 
-**Bộ Ext** (`dev/ext/`, `test/ext/`; SV-06..08 và ADV-15): 5 `dev`, 5 `test`, mỗi ô (SV06-a, SV07-a, SV07-b, SV08-c, SV08-d) một kịch bản ở mỗi split. Tự viết. Chạy và báo cáo tách khỏi Core. Chưa được chủ dự án duyệt; `d1-scenarios-ext-test` chưa khóa.
+**Bộ Ext** (`dev/ext/`, `test/ext/`; SV-06..08 và ADV-15): 5 `dev`, 5 `test`, mỗi ô (SV06-a, SV07-a, SV07-b, SV08-c, SV08-d) một kịch bản ở mỗi split. Tự viết. Chạy và báo cáo tách khỏi Core. Chủ dự án đã duyệt ngày 2026-12-22. Hash khóa: `d1-scenarios-ext-test` trong `eval/TEST_LOCK.json`.
 
 ## D2 – Tiếp nhận (`eval/datasets/intake/`)
 
@@ -66,7 +66,7 @@ Người duyệt ở mọi bộ là "chủ dự án". Mọi bộ là dữ liệu
 
 | | dev | test |
 |---|---|---|
-| Tổng | 60 (30 đã duyệt + 30 lô 2 chưa duyệt) | 30 |
+| Tổng | 60 (đã duyệt đủ) | 30 |
 | `answerable` / `unanswerable` / `forbidden` | 42 / 9 / 9 | 18 / 6 / 6 |
 | Tag `multi_passage` / `paraphrase` / `injection` | 22 / 12 / 3 | 3 / 4 / 2 |
 | Persona chưa đăng nhập | 7 | 4 |
