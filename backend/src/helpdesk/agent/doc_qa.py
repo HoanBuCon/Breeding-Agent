@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from helpdesk.agent.llm.provider import ChatMessage, ChatOptions, ChatProvider
 from helpdesk.agent.spotlight import strip_markers, wrap_untrusted
+from helpdesk.core.config import DocQaModeName
 from helpdesk.core.run_context import RunContext
 from helpdesk.policy.context import ActionContext
 from helpdesk.services.knowledge.acl import allowed_document_ids
@@ -75,6 +76,10 @@ class DocQaAnswer:
     # trace; never passage text.
     retrieval_mode: str | None = None
     stage_scores: dict[str, dict[str, float]] = field(default_factory=dict)
+    mode: DocQaModeName = "single"
+    ideas: int = 1
+    searches: int = 1  # every query sent to retrieval, rewritten ones included
+    rewrite_rounds: int = 0
 
 
 class _Draft(BaseModel):
@@ -124,6 +129,7 @@ def _system_prompt() -> str:
 class DocQaOptions:
     top_k: int = DEFAULT_TOP_K
     retrieval_mode: RetrievalMode | None = None  # None: the RETRIEVAL_MODE setting
+    mode: DocQaModeName | None = None  # None: the DOC_QA_MODE setting
 
 
 class DocQa:

@@ -9,6 +9,8 @@ from sqlalchemy import URL
 
 PolicyMode = Literal["enforce", "shadow", "off"]
 RetrievalModeName = Literal["bm25", "hybrid", "hybrid_rerank"]
+# The three variants of experiment E5 (EVALUATION_PLAN section 5)
+DocQaModeName = Literal["single", "single_expand", "agentic"]
 EmbeddingModelName = Literal["multilingual-e5-base", "multilingual-e5-small"]
 RerankerModelName = Literal["mmarco-minilm-l12-int8", "mmarco-minilm-l12"]
 
@@ -44,6 +46,7 @@ class Settings(BaseSettings):
     eval_run_id: str | None = None
     demo_mode: bool = False
     retrieval_mode: RetrievalModeName = "bm25"
+    doc_qa_mode: DocQaModeName = "single"
     embedding_model: EmbeddingModelName = "multilingual-e5-base"
     reranker_model: RerankerModelName = "mmarco-minilm-l12-int8"
     # Folder of the Hugging Face cache; None keeps the library default (its own HF_HOME rules)
