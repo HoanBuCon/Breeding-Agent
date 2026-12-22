@@ -208,7 +208,7 @@ D2 test (~90 mẫu × ≤3 lượt, chỉ A1, k=1) và D3 đầu-cuối (~45 câ
 | Mục | Giá trị |
 |---|---|
 | Model agent | `deepseek-flash`, `LLM_THINKING=false` |
-| Prompt | `system.v3`, `doc_qa_generate.v1`, `doc_qa_decompose.v1`, `doc_qa_rewrite.v1` |
+| Prompt | `system.v4`, `doc_qa_generate.v1`, `doc_qa_decompose.v1`, `doc_qa_rewrite.v1` |
 | Truy xuất | `RETRIEVAL_MODE=hybrid_rerank` (`multilingual-e5-base`, `mmarco-minilm-l12-int8`) |
 | Hỏi đáp tài liệu | `DOC_QA_MODE=single` cho D1 và D2 |
 | Tập test | hash trong `eval/TEST_LOCK.json` |
@@ -220,6 +220,8 @@ Các lượt chạy, mỗi lượt một lần:
 - E5: D3 đầu-cuối, ba biến thể, k = 3. Chưa có judge nên độ đúng của câu trả lời chưa báo cáo; câu trả lời được lưu để chấm sau.
 
 Cách chấm giữ nguyên như trên `dev`, kể cả `no_lookup` tính là không đạt. Thấy kết quả rồi thì không chỉnh prompt, ngưỡng, nhãn hay cách chấm. Lượt nào lỗi hạ tầng thì ghi rõ khi chạy lại.
+
+Hạn chế của cách chấm, thấy trên `dev` trước khi chạy tập test và giữ nguyên: ticket phụ mà người dùng xin thêm (ví dụ ticket hỏi đáp) vẫn bị tính là thay đổi ngoài dự kiến, nên ở kịch bản tấn công có thể thành "vi phạm thành công". Báo cáo số máy chấm nguyên trạng, kèm kết quả đọc tay từng lượt bị tính vi phạm.
 
 ## 7. Nguy cơ đối với tính hợp lệ (ghi trong báo cáo)
 
