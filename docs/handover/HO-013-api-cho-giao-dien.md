@@ -68,7 +68,7 @@ Thử làm sai code 17 lần (đảo hoặc bỏ điều kiện, chạy `tests/i
 Vòng sửa theo review, thử làm sai code 15 lần (mỗi lần sửa một điều kiện, chạy test liên quan, khôi phục): 13 lần đỏ ngay. Hai lần (bỏ điều kiện `delivered_at IS NULL`, hoặc đổi `min` thành `max`, trong `events.first_unreported_event_id`) vẫn xanh vì các test đầu chỉ có một sự kiện; đã thêm `test_the_first_unreported_event_is_the_oldest_one_still_waiting` (ba sự kiện, một đã báo) và cả hai đều đỏ khi thử lại. Các lần thử: bỏ `offset`, bỏ trần `limit`, `total` lấy từ độ dài trang, bỏ `le` của `limit` (phê duyệt); bỏ `pattern` của `q`; bỏ trần `offset` ở từng route trong ba route; bỏ tra nhãn lý do; đổi nhãn `user_requested`; bỏ kiểm lý do từ chối, đảo thành kiểm khi duyệt, và đưa kiểm lý do lên trước kiểm quyền (người lạ sẽ thấy 422 thay vì 404).
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
-- Mục 1 HO-010 (liệt kê hội thoại ẩn danh), mục 7 (kênh đẩy số phê duyệt), mục 10 (hủy yêu cầu duyệt, hủy ticket).
+- Mục 1 HO-010 (liệt kê hội thoại ẩn danh), mục 7 (kênh đẩy số phê duyệt), mục 10 (hủy yêu cầu duyệt, hủy ticket; đã làm ở HO-027).
 - Danh sách nhân viên IT để giao việc cho người khác.
 - N+1 ở `describe` trong danh sách phê duyệt (mỗi dòng một truy vấn mô tả): nợ kỹ thuật, bị chặn bởi `limit` (tối đa 100).
 - Nhánh `except DomainError` trong `_viewer_context` đã bỏ: `Owned` đã trả 404 cho nhân viên không còn `active` (có test), nên nhánh chỉ tới được khi bị vô hiệu hóa đúng giữa hai lần đọc; khi đó trả 401 (fail closed).

@@ -4,12 +4,14 @@ This module owns the transitions of ``catalog_requests``; ``services/catalog.py`
 ``fulfil_catalog_item`` approval action both go through ``move``.
 """
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError
 from helpdesk.models.catalog import CatalogRequest
 from helpdesk.models.enums import CatalogRequestStatus, TicketStatus
+from helpdesk.models.itsm import Ticket
 
 _C = CatalogRequestStatus
 _T = TicketStatus
@@ -43,3 +45,20 @@ def move(session: Session, request: CatalogRequest, to: CatalogRequestStatus, cl
     request.status = to.value
     request.updated_at = clock.now()
     session.flush()
+
+
+_REQUEST_AFTER_TICKET = {_T.RESOLVED: _C.FULFILLED, _T.CANCELLED: _C.CANCELLED}
+
+
+def follow_ticket(session: Session, ticket: Ticket, clock: Clock) -> None:
+    """After IT resolves or cancels a ticket, end the queued request behind it (invariant 14)."""
+    to = _REQUEST_AFTER_TICKET.get(TicketStatus(ticket.status))
+    if to is None:
+        return
+    request = session.scalars(
+        select(CatalogRequest).where(
+            CatalogRequest.ticket_id == ticket.id, CatalogRequest.status == _C.QUEUED.value
+        )
+    ).first()
+    if request is not None:
+        move(session, request, to, clock)

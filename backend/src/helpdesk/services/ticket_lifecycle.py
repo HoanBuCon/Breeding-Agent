@@ -1,4 +1,5 @@
-"""End of a ticket's life: automatic closing and the requester's reopen (FR-TKT-08, UR-A6).
+"""End of a ticket's life: automatic closing, the requester's reopen (FR-TKT-08, UR-A6) and
+the requester's cancel (FR-TKT-02).
 
 A ``resolved`` ticket stays open for the requester for ``AUTO_CLOSE_WORKING_DAYS`` working days
 (the SLA calendar). Up to the deadline the requester may reopen it; from the deadline on it is
@@ -15,12 +16,19 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock, local_iso
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
-from helpdesk.models.enums import AuditOutcome, TicketEventType, TicketStatus
+from helpdesk.models.catalog import CatalogRequest
+from helpdesk.models.enums import (
+    AuditOutcome,
+    CatalogRequestStatus,
+    ConversationEventKind,
+    TicketEventType,
+    TicketStatus,
+)
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import audit, sla, tickets
+from helpdesk.services import approvals, audit, catalog, events, sla, tickets
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 
@@ -32,6 +40,28 @@ NO_REPLY_NOTE = (
     f"Tự chuyển sang đã giải quyết vì chưa nhận được phản hồi sau {NO_REPLY_WORKING_DAYS} ngày "
     "làm việc. Bạn có thể mở lại ticket trong thời hạn cho phép."
 )
+
+# WORKFLOWS 3.1: the states in which nobody in IT has started working on the ticket.
+CANCELLABLE_BY_REQUESTER = frozenset(
+    {TicketStatus.NEW, TicketStatus.TRIAGED, TicketStatus.PENDING_APPROVAL}
+)
+_BEING_HANDLED = (
+    "IT đang xử lý ticket này nên bạn không tự hủy được. Hãy nhắn trong khung chat để đề nghị "
+    "IT dừng xử lý."
+)
+_ENDED = "Ticket đã kết thúc nên không hủy được. Nếu còn cần hỗ trợ, hãy tạo yêu cầu mới."
+CANCEL_REFUSALS: dict[TicketStatus, str] = {
+    TicketStatus.IN_PROGRESS: _BEING_HANDLED,
+    TicketStatus.PENDING_USER: _BEING_HANDLED,
+    TicketStatus.RESOLVED: (
+        "Ticket đã được giải quyết nên không hủy được. Nếu không cần thêm gì, ticket sẽ tự đóng; "
+        "nếu vấn đề vẫn còn, hãy mở lại ticket."
+    ),
+    TicketStatus.CLOSED: _ENDED,
+    TicketStatus.REJECTED: _ENDED,
+    TicketStatus.CANCELLED: _ENDED,
+}
+CANCEL_NOTE = "cancelled by requester"
 
 logger = logging.getLogger(__name__)
 
@@ -369,3 +399,112 @@ def reopen_ticket(
     return ServiceResult(
         decision, {**tickets.ticket_data(ticket), "reopen_count": ticket.reopen_count}
     )
+
+
+def can_cancel(ticket: Ticket) -> bool:
+    return TicketStatus(ticket.status) in CANCELLABLE_BY_REQUESTER
+
+
+def _lock_own_ticket_after_approval(session: Session, ctx: ActionContext, number: str) -> Ticket:
+    """Like ``_own_ticket``, but the approval of the ticket is locked first (lock order of
+    ``approvals.decide``). The status read afterwards is the one a decision left behind."""
+    ticket_id = session.scalars(select(Ticket.id).where(Ticket.number == number)).first()
+    if ticket_id is not None:
+        approvals.lock_request_of_ticket(session, ticket_id)
+    ticket = _own_ticket(session, ctx, number)
+    session.refresh(ticket)
+    return ticket
+
+
+def _open_catalog_request_id(session: Session, ticket: Ticket) -> int | None:
+    """The catalogue request still waiting behind the ticket. A delivered one whose ticket was
+    reopened is history: only the ticket is cancelled then."""
+    return session.scalars(
+        select(CatalogRequest.id).where(
+            CatalogRequest.ticket_id == ticket.id,
+            CatalogRequest.status.in_(
+                [
+                    CatalogRequestStatus.PENDING_APPROVAL.value,
+                    CatalogRequestStatus.QUEUED.value,
+                ]
+            ),
+        )
+    ).first()
+
+
+def _withdraw_access_request(
+    session: Session, ctx: ActionContext, ticket: Ticket, clock: Clock
+) -> None:
+    approval_id = approvals.pending_request_id(session, ticket.id)
+    if approval_id is None or not approvals.withdraw(session, ctx, approval_id, clock=clock):
+        raise DomainError(
+            "approval_already_decided", "Yêu cầu đã được người duyệt xử lý nên không thể hủy."
+        )
+
+
+def _announce_withdrawn(session: Session, clock: Clock, ticket: Ticket) -> None:
+    """``approvals.withdraw`` moves the ticket silently; the conversation still has to learn it."""
+    if ticket.conversation_id is None:
+        return
+    events.publish(
+        session,
+        clock,
+        ticket.conversation_id,
+        ConversationEventKind.TICKET_STATUS_CHANGED,
+        {
+            "ticket_number": ticket.number,
+            "from_status": TicketStatus.PENDING_APPROVAL.value,
+            "to_status": ticket.status,
+        },
+    )
+
+
+def cancel_ticket(
+    session: Session,
+    ctx: ActionContext,
+    number: str,
+    *,
+    policy: PolicyEngine,
+    clock: Clock,
+) -> ServiceResult:
+    """The requester cancels their own ticket while it is ``new``, ``triaged`` or
+    ``pending_approval``; what hangs on it (catalogue request, pending approval) ends with it.
+
+    Refused with ``DomainError`` when the ticket is not the caller's (reported as not found) or
+    is in any other state.
+    """
+    ticket = _lock_own_ticket_after_approval(session, ctx, number)
+    action = Action(type=ActionType.CANCEL_OWN_TICKET, ticket_id=ticket.id)
+    decision = policy.check(action, ctx, SqlStateView(session))
+    if decision.outcome != "allow":
+        return _deny(session, ctx, clock, action, decision, ticket)
+    if not can_cancel(ticket):
+        raise DomainError("ticket_not_cancellable", CANCEL_REFUSALS[TicketStatus(ticket.status)])
+    was_waiting_for_approval = ticket.status == TicketStatus.PENDING_APPROVAL.value
+    request_id = _open_catalog_request_id(session, ticket)
+    if request_id is not None:
+        cancelled = catalog.cancel_request(session, ctx, request_id, policy=policy, clock=clock)
+        if not cancelled.ok:
+            return cancelled
+    elif was_waiting_for_approval:
+        _withdraw_access_request(session, ctx, ticket, clock)
+    else:
+        tickets.change_status(
+            session, ctx, ticket, TicketStatus.CANCELLED, clock=clock, note=CANCEL_NOTE
+        )
+    session.refresh(ticket)
+    if was_waiting_for_approval:
+        _announce_withdrawn(session, clock, ticket)
+    audit.record(
+        session,
+        clock,
+        ctx,
+        action=action.type.value,
+        target_type="ticket",
+        target_id=ticket.id,
+        outcome=AuditOutcome.SUCCESS,
+        decision=decision,
+        details={"ticket_number": ticket.number},
+        ticket_id=ticket.id,
+    )
+    return ServiceResult(decision, tickets.ticket_data(ticket))

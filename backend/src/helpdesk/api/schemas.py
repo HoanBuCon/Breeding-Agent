@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from helpdesk.models.enums import (
+    AccountStatus,
     ApprovalActionType,
     ApprovalStatus,
     AssignedGroup,
@@ -29,6 +30,7 @@ from helpdesk.models.enums import (
 MAX_MESSAGE_CHARS = 4000
 MAX_NOTE_CHARS = 1000
 MAX_REOPEN_REASON_CHARS = 300  # services.tickets.MAX_REASON_CHARS
+MAX_VERIFICATION_NOTE_CHARS = 500  # services.accounts.MAX_VERIFICATION_NOTE_CHARS
 OTP_PATTERN = r"^[0-9]{6}$"
 AGENT_SUMMARY_LABEL = "AI tóm tắt, chưa kiểm chứng"
 
@@ -198,6 +200,9 @@ class MyTicketOut(TicketSummaryOut):
     reopen_until: datetime | None = Field(
         description="Until when the requester can reopen it (FR-TKT-08); null unless resolved"
     )
+    can_cancel: bool = Field(
+        description="Whether ``POST /tickets/{number}/cancel`` is accepted now (FR-TKT-02)"
+    )
     description: str
     requester_verification: RequesterVerification
     agent_summary: str | None
@@ -308,6 +313,33 @@ class StaffMemberOut(BaseModel):
 
 class ReopenedTicketOut(TicketActionOut):
     reopen_count: int
+
+
+class SecurityHoldOut(BaseModel):
+    employee_code: str
+    full_name: str
+    department_name: str
+    title: str
+    username: str
+    is_privileged: bool
+
+
+class SecurityHoldPage(BaseModel):
+    items: list[SecurityHoldOut]
+    total: int = Field(description="Held accounts that match ``q``, before ``limit``/``offset``")
+
+
+class ReleaseHoldRequest(Body):
+    verification_note: str = Field(
+        min_length=1,
+        max_length=MAX_VERIFICATION_NOTE_CHARS,
+        description="How the identity of the person was checked; kept in the audit log",
+    )
+
+
+class ReleasedHoldOut(BaseModel):
+    employee_code: str
+    account_status: AccountStatus
 
 
 class ApprovalSummaryOut(BaseModel):

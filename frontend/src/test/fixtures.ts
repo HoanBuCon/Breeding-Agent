@@ -43,6 +43,7 @@ export const myTicket = (overrides: Record<string, unknown> = {}) => {
   return {
     ...deskSummary({ requester_code: undefined, requester_name: undefined, assignee_code: undefined, assignee_name: undefined }),
     reopen_until: null,
+    can_cancel: false,
     description: "Đã thử khởi động lại máy nhưng vẫn báo lỗi xác thực.",
     requester_verification: "session",
     agent_summary: null,

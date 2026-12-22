@@ -20,7 +20,9 @@ import type {
   MyTicket,
   Phone,
   Priority,
+  ReleasedHold,
   ReopenedTicket,
+  SecurityHoldPage,
   SortOrderName,
   StaffMember,
   TicketAction,
@@ -66,6 +68,8 @@ export const api = {
   reopenMyTicket: (number: string, reason: string) =>
     request<ReopenedTicket>("POST", `/tickets/${enc(number)}/reopen`, { body: { reason } }),
 
+  cancelMyTicket: (number: string) => request<TicketAction>("POST", `/tickets/${enc(number)}/cancel`),
+
   approvals: (filter: ApprovalsFilter) => request<ApprovalList>("GET", "/approvals", { query: filter }),
   approval: (number: string) => request<ApprovalDetail>("GET", `/approvals/${enc(number)}`),
   decide: (number: string, approve: boolean, note?: string) =>
@@ -89,6 +93,13 @@ export const api = {
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/assign`, { body: { employee_code: employeeCode } }),
   deskAddNote: (number: string, text: string) =>
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/notes`, { body: { text } }),
+
+  securityHolds: (filter: SecurityHoldsFilter) =>
+    request<SecurityHoldPage>("GET", "/desk/security-holds", { query: filter }),
+  releaseSecurityHold: (employeeCode: string, note: string) =>
+    request<ReleasedHold>("POST", `/desk/security-holds/${enc(employeeCode)}/release`, {
+      body: { verification_note: note },
+    }),
 
   auditList: (filter: AuditFilter) => request<AuditPage>("GET", "/desk/audit", { query: filter }),
 
@@ -118,6 +129,12 @@ export type DeskFilter = {
   group?: AssignedGroup;
   sort?: DeskSortKey;
   order?: SortOrderName;
+  limit?: number;
+  offset?: number;
+};
+
+export type SecurityHoldsFilter = {
+  q?: string;
   limit?: number;
   offset?: number;
 };

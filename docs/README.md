@@ -17,6 +17,10 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 
 ## Nhật ký thay đổi
 
+### v0.5.20 — 2026-12-22
+- HO-027: mở khóa `security_hold` trên cổng IT (FR-ACC-03), người yêu cầu hủy ticket (FR-TKT-02); SRS v0.5.4 (BR-04).
+- HO-026, INSTALL, DEMO: chạy được khi chưa có khóa LLM; cài lại từ bản clone sạch trên Windows và trong container Linux.
+
 ### v0.5.18 — 2026-12-22
 Prompt v3 và số đo `dev` với LLM thật.
 - AGENT_AND_POLICY: `search_catalog` trả danh mục và danh mục con; prompt mặc định `system.v3`.

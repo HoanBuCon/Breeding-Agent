@@ -4,6 +4,7 @@ from helpdesk.policy.rules.base import Rule
 from helpdesk.policy.rules.br_01_verified_identity import VerifiedIdentityRule
 from helpdesk.policy.rules.br_02_otp_limits import OtpLimitsRule
 from helpdesk.policy.rules.br_03_self_only import SelfOnlyRule
+from helpdesk.policy.rules.br_04_release_hold import SecurityHoldReleaseRule
 from helpdesk.policy.rules.br_04_security_hold import SecurityHoldRule
 from helpdesk.policy.rules.br_05_privileged import PrivilegedAccountRule
 from helpdesk.policy.rules.br_06_daily_limit import DailyLimitRule
@@ -29,4 +30,5 @@ DEFAULT_RULES: tuple[Rule, ...] = (
     CatalogRoutingRule(),
     BeneficiaryActiveRule(),
     StaffOnlyRule(),
+    SecurityHoldReleaseRule(),
 )

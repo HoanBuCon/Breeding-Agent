@@ -34,7 +34,7 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
-from helpdesk.services import audit, sla, ticket_lifecycle, tickets
+from helpdesk.services import audit, catalog_state, sla, ticket_lifecycle, tickets
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
@@ -209,6 +209,7 @@ def my_ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[
     return {
         **_summary(ticket),
         "reopen_until": ticket_lifecycle.reopen_until(ticket),
+        "can_cancel": ticket_lifecycle.can_cancel(ticket),
         "description": ticket.description,
         "requester_verification": ticket.requester_verification,
         "agent_summary": ticket.agent_summary,
@@ -600,6 +601,7 @@ def change_ticket_status(
             "use_triage", "Chuyển ticket mới sang đã phân loại bằng thao tác phân loại."
         )
     tickets.change_status(session, ctx, ticket, to, clock=clock, note=_clean(note))
+    catalog_state.follow_ticket(session, ticket, clock)
     return _succeed(
         session, ctx, clock, ticket, action, decision, {"from": current.value, "to": to.value}
     )

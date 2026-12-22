@@ -1,4 +1,5 @@
-"""The requester's own tickets (FR-TKT-05 for employees) and reopening one (FR-TKT-08)."""
+"""The requester's own tickets (FR-TKT-05 for employees), reopening one (FR-TKT-08) and
+cancelling one (FR-TKT-02)."""
 
 from typing import Annotated
 
@@ -10,6 +11,7 @@ from helpdesk.api.schemas import (
     MyTicketOut,
     ReopenedTicketOut,
     ReopenRequest,
+    TicketActionOut,
     TicketPage,
     TicketSummaryOut,
 )
@@ -70,3 +72,18 @@ def reopen_my_ticket(
         if not result.ok:
             return denial_response(result.decision)
         return ReopenedTicketOut.model_validate(result.data)
+
+
+@router.post("/{number}/cancel", operation_id="tickets_cancel_mine", response_model=TicketActionOut)
+def cancel_my_ticket(number: str, request: Request, core: Core, user: LoggedIn):
+    """Only for the requester, only while nobody in IT works on it; a pending approval and a
+    waiting catalogue request end with the ticket. Someone else's ticket is reported as not
+    found."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = ticket_lifecycle.cancel_ticket(
+            session, ctx, number, policy=core.policy, clock=core.rc.clock
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return TicketActionOut.model_validate(result.data)

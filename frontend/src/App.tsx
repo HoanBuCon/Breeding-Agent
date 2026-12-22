@@ -17,6 +17,7 @@ import { MyTicketPage, MyTicketsPage } from "@/features/tickets/TicketsPages";
 const DeskQueuePage = lazy(() => import("@/features/desk/DeskPages").then((pages) => ({ default: pages.DeskQueuePage })));
 const DeskTicketPage = lazy(() => import("@/features/desk/DeskPages").then((pages) => ({ default: pages.DeskTicketPage })));
 const AuditLogPage = lazy(() => import("@/features/audit/AuditLogPage").then((page) => ({ default: page.AuditLogPage })));
+const SecurityHoldsPage = lazy(() => import("@/features/security/SecurityHoldsPage").then((page) => ({ default: page.SecurityHoldsPage })));
 const PhonePage = lazy(() => import("@/features/phone/PhonePage").then((page) => ({ default: page.PhonePage })));
 
 export function App() {
@@ -37,7 +38,8 @@ export function App() {
               <Route path="/approvals/:number" element={<RequireUser><ApprovalPage /></RequireUser>} />
               <Route path="/desk" element={<RequireUser><RequireIt><DeskQueuePage /></RequireIt></RequireUser>} />
               <Route path="/desk/:number" element={<RequireUser><RequireIt><DeskTicketPage /></RequireIt></RequireUser>} />
-              <Route path="/desk/audit" element={<RequireUser><RequireItAdmin><AuditLogPage /></RequireItAdmin></RequireUser>} />
+              <Route path="/desk/audit" element={<RequireUser><RequireItAdmin hint="Nhật ký kiểm toán chỉ quản trị IT xem được. Nếu cần tra cứu, hãy nhờ quản trị IT."><AuditLogPage /></RequireItAdmin></RequireUser>} />
+              <Route path="/desk/security-holds" element={<RequireUser><RequireItAdmin hint="Chỉ quản trị IT mở khóa được tài khoản đang bị giữ vì lý do bảo mật."><SecurityHoldsPage /></RequireItAdmin></RequireUser>} />
               <Route path="*" element={<Navigate to="/chat" replace />} />
             </Route>
           </Route>

@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { listReturnFrom } from "@/lib/breadcrumb";
 import { categoryText, formatDateTime, groupLabel, verificationLabel } from "@/lib/format";
 import { useNow } from "@/lib/useNow";
+import { CancelTicketDialog } from "./CancelTicketDialog";
 import { BACK_TO_LIST } from "./paths";
 import { ReopenForm } from "./ReopenForm";
 
@@ -19,6 +20,7 @@ export function MyTicketPage() {
   const now = useNow();
   const [reopening, setReopening] = useState(false);
   const [reopened, setReopened] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const back = { ...BACK_TO_LIST, to: listReturnFrom(state, BACK_TO_LIST.to) ?? BACK_TO_LIST.to };
   const ticket = useQuery({ queryKey: ["tickets", "mine", number], queryFn: () => api.myTicket(number) });
   const data = ticket.data;
@@ -50,6 +52,10 @@ export function MyTicketPage() {
             action={
               canReopen && !reopening ? (
                 <Button onClick={() => setReopening(true)}>Mở lại ticket</Button>
+              ) : data.can_cancel ? (
+                <Button variant="destructive" onClick={() => setCancelling(true)}>
+                  Hủy ticket
+                </Button>
               ) : undefined
             }
           />
@@ -58,6 +64,7 @@ export function MyTicketPage() {
               Đã mở lại ticket. IT sẽ xử lý tiếp và cập nhật vào lịch sử bên dưới.
             </p>
           )}
+          {cancelling && <CancelTicketDialog number={data.number} onClose={() => setCancelling(false)} />}
           <div className="flex flex-col gap-4">
             {canReopen && reopening && data.reopen_until && (
               <ReopenForm

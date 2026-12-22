@@ -3,9 +3,9 @@ services check it again."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Path, Query, Request
 
-from helpdesk.api.deps import Core, Staff, portal_context, transaction
+from helpdesk.api.deps import Admin, Core, Staff, portal_context, transaction
 from helpdesk.api.errors import denial_response
 from helpdesk.api.schemas import (
     NO_CONTROL_CHARACTERS,
@@ -15,12 +15,16 @@ from helpdesk.api.schemas import (
     DeskTicketOut,
     DeskTicketPage,
     DeskTicketSummaryOut,
+    ReleasedHoldOut,
+    ReleaseHoldRequest,
+    SecurityHoldOut,
+    SecurityHoldPage,
     StaffMemberOut,
     TicketActionOut,
     TriageRequest,
 )
 from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
-from helpdesk.services import ticket_portal
+from helpdesk.services import accounts, ticket_portal
 from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE, SortOrder
 
 router = APIRouter(prefix="/desk", tags=["desk"])
@@ -174,3 +178,57 @@ def add_note(number: str, body: AddNoteRequest, request: Request, core: Core, us
         if not result.ok:
             return denial_response(result.decision)
         return TicketActionOut.model_validate(result.data)
+
+
+@router.get("/security-holds", operation_id="desk_security_holds", response_model=SecurityHoldPage)
+def security_holds(
+    request: Request,
+    core: Core,
+    user: Admin,
+    q: Annotated[
+        str | None,
+        Query(
+            max_length=MAX_SEARCH_CHARS,
+            pattern=NO_CONTROL_CHARACTERS,
+            description="Part of the employee code or the name",
+        ),
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+):
+    """Accounts locked for security reasons, for ``it_admin`` (FR-ACC-03)."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        rows, total = accounts.list_security_holds(session, ctx, text=q, limit=limit, offset=offset)
+        return SecurityHoldPage(
+            items=[SecurityHoldOut.model_validate(row) for row in rows], total=total
+        )
+
+
+@router.post(
+    "/security-holds/{employee_code}/release",
+    operation_id="desk_release_security_hold",
+    response_model=ReleasedHoldOut,
+)
+def release_security_hold(
+    employee_code: Annotated[str, Path(max_length=20, pattern=NO_CONTROL_CHARACTERS)],
+    body: ReleaseHoldRequest,
+    request: Request,
+    core: Core,
+    user: Staff,
+):
+    """Release a ``security_hold`` (FR-ACC-03). Open to any IT role at this door so that the
+    attempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = accounts.release_security_hold(
+            session,
+            ctx,
+            employee_code,
+            body.verification_note,
+            policy=core.policy,
+            clock=core.rc.clock,
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return ReleasedHoldOut.model_validate(result.data)

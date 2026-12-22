@@ -7,10 +7,10 @@
 | Vai trò | Làm được gì |
 |---|---|
 | Chưa đăng nhập | Trò chuyện: hỏi tài liệu công khai, đặt lại mật khẩu hoặc mở khóa bằng mã OTP |
-| Nhân viên (`employee`, `hr`, `executive`) | Trò chuyện, xem và mở lại ticket của mình, đổi mật khẩu, trang **Phê duyệt** (yêu cầu được giao cho mình) |
+| Nhân viên (`employee`, `hr`, `executive`) | Trò chuyện, xem, hủy và mở lại ticket của mình, đổi mật khẩu, trang **Phê duyệt** (yêu cầu được giao cho mình) |
 | Người duyệt (ví dụ trưởng phòng `dept_head`) | Quyết định yêu cầu ở trang **Phê duyệt** |
 | Kỹ thuật viên (`it_agent`) | Thêm **Cổng IT** |
-| Quản trị IT (`it_admin`) | Thêm **Nhật ký kiểm toán**; đổi được người xử lý ticket của đồng nghiệp |
+| Quản trị IT (`it_admin`) | Thêm **Nhật ký kiểm toán** và **Tài khoản bị giữ**; đổi được người xử lý ticket của đồng nghiệp |
 
 Ai duyệt yêu cầu nào do quy tắc BR-08 quyết định, không chỉ do vai trò.
 
@@ -45,6 +45,8 @@ Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Mở t
 
 Xem trạng thái, hạn và lịch sử. Lý do từ chối phê duyệt hiện ở trang ticket. Ticket đã giải quyết được mở lại trong 3 ngày làm việc, sau đó tự đóng.
 
+**Hủy ticket:** khi ticket còn ở trạng thái Mới, Đã phân loại hoặc Chờ phê duyệt, mở ticket, bấm **Hủy ticket** và xác nhận. Yêu cầu phê duyệt đang chờ và yêu cầu phần mềm, thiết bị đi kèm cũng bị hủy. Không hoàn tác được. Khi IT đã nhận xử lý thì không còn nút này; hãy nhắn trong khung chat.
+
 ## 6. Phê duyệt
 
 Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt yêu cầu** hoặc **Từ chối yêu cầu** (từ chối phải nêu lý do).
@@ -61,6 +63,10 @@ Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt y�
 
 Chỉ `it_admin`. Lọc theo thời gian, tác nhân, kênh, hành động, kết quả, mã quy tắc, ticket, hội thoại; **Tải CSV** xuất theo bộ lọc hiện tại, có giới hạn số dòng. Nhật ký chỉ ghi thêm.
 
-## 9. Giao diện
+## 9. Tài khoản bị giữ vì lý do bảo mật
+
+Chỉ `it_admin`. Trang **Tài khoản bị giữ** liệt kê các tài khoản bị khóa vì lý do bảo mật (`security_hold`); trợ lý AI không mở được các tài khoản này. Xác minh đúng người trước (gặp trực tiếp, gọi số đã đăng ký...), bấm **Mở khóa**, ghi **Cách đã xác minh danh tính** (bắt buộc) rồi xác nhận. Người dùng đăng nhập lại bằng mật khẩu hiện tại và phải đổi mật khẩu ngay, nên phiên đăng nhập có từ trước khi bị khóa không dùng được nữa. Nội dung đã ghi nằm trong nhật ký kiểm toán, không ghi mật khẩu hay mã OTP vào đó.
+
+## 10. Giao diện
 
 Nút ở góc trên đổi Sáng, Tối hoặc Theo hệ thống. Trên màn hình hẹp, thanh điều hướng nằm ở cuối trang.

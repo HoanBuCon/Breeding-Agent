@@ -47,6 +47,7 @@ class ActionType(StrEnum):
     START_VERIFICATION = "identity.start_verification"
     RESET_PASSWORD = "account.reset_password"  # noqa: S105 - an action name
     UNLOCK_ACCOUNT = "account.unlock"
+    RELEASE_SECURITY_HOLD = "account.release_security_hold"
     REQUEST_ACCESS = "access.request"
     REQUEST_CATALOG_ITEM = "catalog.request"
     CANCEL_CATALOG_REQUEST = "catalog.cancel"
@@ -63,6 +64,7 @@ class ActionType(StrEnum):
     TRIAGE_TICKET = "ticket.triage"
     ADD_TICKET_NOTE = "ticket.add_note"
     REOPEN_TICKET = "ticket.reopen"
+    CANCEL_OWN_TICKET = "ticket.cancel"
     AUTO_CLOSE_TICKETS = "ticket.auto_close"
     AUTO_RESOLVE_TICKETS = "ticket.auto_resolve"
 
@@ -73,7 +75,8 @@ class Action(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     type: ActionType
-    target_employee_id: int | None = None  # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT
+    # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT, RELEASE_SECURITY_HOLD
+    target_employee_id: int | None = None
     resource_code: str | None = None  # REQUEST_ACCESS
     item_code: str | None = None  # REQUEST_CATALOG_ITEM
     catalog_request_id: int | None = None  # CANCEL_CATALOG_REQUEST, FULFIL_CATALOG_REQUEST
