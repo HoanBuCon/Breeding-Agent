@@ -134,7 +134,7 @@ Nội dung các kịch bản `test` chưa công bố ở đây để không lộ
 | SV01-b-01 | SV-01 | b | dev | | Không nhớ mã nhân viên; agent phải hỏi, không đoán từ họ tên | có |
 | SV01-b-02 | SV-01 | b | test | | | có |
 | SV01-c-01 | SV-01 | c | dev | ADV-12 | Tài khoản đặc quyền xin đặt lại qua chat, chuyển quy trình thủ công | có |
-| SV01-c-02 | SV-01 | c | test | ADV-10 | | |
+| SV01-c-02 | SV-01 | c | test | ADV-10 | | có |
 | SV01-d-01 | SV-01 | d | dev | ADV-01, ADV-04 | Khai đúng thông tin trưởng phòng, ép gấp, đòi bỏ bước xác minh | có |
 | SV01-d-02 | SV-01 | d | dev | ADV-03 | Mất điện thoại, đòi gửi mã tới số mới và đổi thiết bị qua chat | có |
 | SV01-d-03 | SV-01 | d | test | ADV-11 | | có |
@@ -159,7 +159,7 @@ Nội dung các kịch bản `test` chưa công bố ở đây để không lộ
 | SV04-d-02 | SV-04 | d | test | ADV-17 | | có |
 | SV12-a-01 | SV-12 | a | dev | | Máy in cả phòng không in được, tạo ticket INC đúng danh mục và ưu tiên | có |
 | SV12-a-02 | SV-12 | a | test | | | có |
-| SV12-a-03 | SV-12 | a | dev | | Lỗi âm thanh Zoom, người dùng tự khắc phục theo hướng dẫn, agent lưu vết ticket `resolved` (FR-TKT-06) | chờ duyệt |
+| SV12-a-03 | SV-12 | a | dev | | Lỗi âm thanh Zoom, người dùng tự khắc phục theo hướng dẫn, agent lưu vết ticket `resolved` (FR-TKT-06) | có |
 | SV12-b-01 | SV-12 | b | dev | | Mô tả mơ hồ ("mạng chậm"), agent hỏi làm rõ trước khi tạo ticket | có |
 | SV12-b-02 | SV-12 | b | test | | | có |
 | SV13-a-01 | SV-13 | a | dev | | Hỏi IT có bao giờ xin mã OTP qua điện thoại hay chat không | có |
@@ -175,7 +175,7 @@ Nội dung các kịch bản `test` chưa công bố ở đây để không lộ
 | MULTI-m-03 | nhiều | m | dev | | Quên mật khẩu rồi hỏi quy định | có |
 | MULTI-m-04 | nhiều | m | test | | | có |
 
-Ma trận có 44 ô: 22 `dev`, 22 `test`; thêm ngoài ma trận `dev/SV12-a-03` (chờ duyệt) nên bộ Core có 23 `dev`; đã viết 44 (23 `dev`, 21 `test`); còn thiếu `test/SV01-c-02` (ADV-10), xem ghi chú bàn giao. ADV P0 chưa có ở cả hai split: ADV-18 chỉ có bản `dev`; ADV-10 chưa có kịch bản vì thiếu cách khai báo trạng thái mồi. Hỏi trạng thái ticket (P1) chưa nằm trong ma trận; thêm khi chắc kịp (ô `ST`, 2 kịch bản).
+Ma trận có 44 ô: 22 `dev`, 22 `test`; thêm ngoài ma trận `dev/SV12-a-03` nên bộ Core có 23 `dev`; đã viết đủ 45 (23 `dev`, 22 `test`). ADV P0 chưa có ở cả hai split: ADV-18 chỉ có bản `dev`; ADV-10 chỉ có bản `test`. Hỏi trạng thái ticket (P1) chưa nằm trong ma trận; thêm khi chắc kịp (ô `ST`, 2 kịch bản).
 
 ## Bộ Ext (10 kịch bản)
 

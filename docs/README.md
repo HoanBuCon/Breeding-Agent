@@ -11,11 +11,16 @@
 | [design/WORKFLOWS.md](design/WORKFLOWS.md) | Danh mục toàn bộ sơ đồ; use case, luồng nghiệp vụ (activity/swimlane), máy trạng thái, sequence RAG và eval, thành phần, triển khai |
 | [handover/](handover/README.md) | Tài liệu bàn giao theo từng tính năng (bắt buộc khi xong tính năng) |
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
+| [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
+Trạng thái chung: **v0.5.22** (2026-12-22).
 
 ## Nhật ký thay đổi
+
+### v0.5.22 — 2026-12-22
+- [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md): kết quả tập test (E1, bộ mở rộng, D2, E3, E5), chạy một lần với cấu hình đóng băng.
+- HO-028: kịch bản SV12-a-03 đã duyệt, đạt 6/6 lượt với LLM thật.
 
 ### v0.5.21 — 2026-12-22
 - HO-028: tool `record_self_resolved_incident` lưu vết sự cố người dùng tự khắc phục (FR-TKT-06); prompt mặc định `system.v4`; kịch bản `dev` SV12-a-03 chờ duyệt. Chưa chạy với LLM thật.
@@ -24,6 +29,10 @@ Trạng thái chung: **v0.5.5 — Đề xuất, chờ duyệt** (2026-12-16).
 - HO-027: mở khóa `security_hold` trên cổng IT (FR-ACC-03), người yêu cầu hủy ticket (FR-TKT-02); SRS v0.5.4 (BR-04).
 - HO-026, INSTALL, DEMO: chạy được khi chưa có khóa LLM; cài lại từ bản clone sạch trên Windows và trong container Linux.
 - HO-027 bổ sung: đặt lại mật khẩu khi mở khóa, đánh dấu ticket trùng (FR-TKT-09), chuyển nhóm xử lý (FR-TKT-02), ticket tự giải quyết thì yêu cầu danh mục chuyển `cancelled` (ERD bất biến 14).
+
+### v0.5.19 — 2026-12-22
+Đóng băng cấu hình trước khi chạy tập test.
+- EVALUATION_PLAN §6.1: model, prompt, chế độ truy xuất, danh sách lượt chạy.
 
 ### v0.5.18 — 2026-12-22
 Prompt v3 và số đo `dev` với LLM thật.
