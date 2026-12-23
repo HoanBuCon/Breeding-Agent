@@ -126,6 +126,10 @@ class Settings(BaseSettings):
             )
         return self
 
+    def missing_glpi_settings(self) -> list[str]:
+        """Names of the environment variables GLPI needs that are empty."""
+        return [name.upper() for name in _GLPI_SETTINGS if not self._text_of(name)]
+
     @model_validator(mode="after")
     def _selected_integrations_are_configured(self) -> Self:
         required: tuple[str, ...] = ()

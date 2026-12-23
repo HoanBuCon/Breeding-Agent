@@ -1,5 +1,5 @@
-"""The requester's own tickets (FR-TKT-05 for employees), reopening one (FR-TKT-08) and
-cancelling one (FR-TKT-02)."""
+"""The requester's own tickets (FR-TKT-05 for employees): reopening one (FR-TKT-08),
+cancelling one (FR-TKT-02) and answering on one (FR-INT-08)."""
 
 from typing import Annotated
 
@@ -12,12 +12,13 @@ from helpdesk.api.schemas.tickets import (
     MyTicketOut,
     ReopenedTicketOut,
     ReopenRequest,
+    ReplyRequest,
     TicketActionOut,
     TicketPage,
     TicketSummaryOut,
 )
 from helpdesk.models.enums import TicketStatus
-from helpdesk.services.desk import requester_view, ticket_lifecycle
+from helpdesk.services.desk import requester_view, ticket_lifecycle, ticket_reply
 from helpdesk.services.paging import SortOrder
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
@@ -80,6 +81,28 @@ def reopen_my_ticket(
         if not result.ok:
             return denial_response(result.decision)
         return ReopenedTicketOut.model_validate(result.data)
+
+
+@router.post("/{number}/reply", operation_id="tickets_reply_mine", response_model=TicketActionOut)
+def reply_to_my_ticket(
+    number: str, body: ReplyRequest, request: Request, core: Core, user: LoggedIn
+):
+    """Answer IT on my own ticket while it is open; a ticket waiting for me goes back to IT.
+    Someone else's ticket is reported as not found."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = ticket_reply.reply_to_ticket(
+            session,
+            ctx,
+            number,
+            body.text,
+            policy=core.policy,
+            clock=core.rc.clock,
+            secret=core.rc.settings.app_secret_key.get_secret_value(),
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return TicketActionOut.model_validate(result.data)
 
 
 @router.post("/{number}/cancel", operation_id="tickets_cancel_mine", response_model=TicketActionOut)

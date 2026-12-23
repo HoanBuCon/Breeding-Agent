@@ -18,7 +18,7 @@ CLONE = "run_clone_check"
 SCRATCH = "helpdesk_reset_check"
 TEMPLATE = "helpdesk_template_check"
 # The tables of the models and alembic_version
-TABLE_COUNT = 29
+TABLE_COUNT = 30
 
 
 @pytest.mark.parametrize(

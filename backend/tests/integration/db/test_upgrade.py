@@ -130,6 +130,7 @@ def test_an_upgraded_release_keeps_its_data_and_matches_a_new_database(
             "public.integration_state",
             "public.ticket_comment_sync",
             "public.ticket_sync",
+            "public.ticket_sync_conflicts",
             "public.worker_job_state",
         }
         assert _rows(engine, "SELECT last_value FROM ticket_number_inc_seq") == ["(1,)"]
@@ -268,7 +269,8 @@ def test_a_database_behind_at_a_known_revision_is_brought_forward(
     try:
         _run(
             engine,
-            "DROP TABLE integration_state, ticket_sync, ticket_comment_sync, worker_job_state",
+            "DROP TABLE integration_state, ticket_sync, ticket_comment_sync, worker_job_state, "
+            "ticket_sync_conflicts",
             "UPDATE alembic_version SET version_num = '0001'",
         )
 

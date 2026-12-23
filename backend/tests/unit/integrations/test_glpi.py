@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -11,6 +12,7 @@ import pytest
 from helpdesk.core.config import Settings, TicketDesk
 from helpdesk.core.integrations import (
     CheckOutcome,
+    ExternalAccount,
     NoteKind,
     OutboundNote,
     OutboundTicket,
@@ -19,13 +21,14 @@ from helpdesk.core.integrations import (
     TemporarySinkError,
     UnreachableSinkError,
 )
-from helpdesk.integrations.glpi import GlpiTicketSink
+from helpdesk.integrations.glpi import MAX_COMMENT_CHARS, GlpiTicketSink
 from helpdesk.models.enums import Priority, RequesterVerification, TicketStatus
 
 API = "/api.php/v2.3"
 TICKETS = f"{API}/Assistance/Ticket"
 SECRETS = ("client-secret-value", "password-value")
 AN = Requester("NV0001", "Nguyễn Văn An", "annv")
+SERVICE_USER = 7
 ALL_RIGHTS = {"ticket": 74758, "followup": 12289, "user": 1, "itilcategory": 1}
 
 Handler = Callable[[httpx.Request], httpx.Response | None]
@@ -64,7 +67,8 @@ class Server:
             self.tokens += 1
             return httpx.Response(200, json={"access_token": f"token-{self.tokens}"})
         if request.url.path == f"{API}/Session":
-            return httpx.Response(200, json={"active_profile": {"rights": ALL_RIGHTS}})
+            session = {"user_id": SERVICE_USER, "active_profile": {"rights": ALL_RIGHTS}}
+            return httpx.Response(200, json=session)
         if request.url.path == "/api.php":
             return httpx.Response(200, json={"api_versions": [{"version": "2.3.0"}]})
         return httpx.Response(200, json=[])
@@ -116,6 +120,7 @@ def _row(**changes: Any) -> dict[str, Any]:
             {"id": 9, "role": "assigned", "type": "User"},
         ],
         "is_deleted": False,
+        "date_mod": "2026-12-23T16:02:29+00:00",
     }
     return {**row, **changes}
 
@@ -297,9 +302,11 @@ def test_a_note_is_private_and_found_again_by_its_exact_marker() -> None:
     body = json.loads(server.requests[-1].content)
     assert body["is_private"] is True
 
+    own = {"id": SERVICE_USER}
     rows = [
-        {"item": {"id": 29, "content": "x [agent67:INC-000007:123]"}},
-        {"item": {"id": 30, "content": body["content"]}},
+        {"item": {"id": 28, "content": body["content"], "user": {"id": 4}}},
+        {"item": {"id": 29, "content": "x [agent67:INC-000007:123]", "user": own}},
+        {"item": {"id": 30, "content": body["content"], "user": own}},
     ]
     listing = Server(_on(path, httpx.Response(200, json=rows)))
     assert listing.sink().find_note("5", note) == "30"
@@ -345,3 +352,159 @@ def test_the_checks_name_what_is_wrong(answer: Handler, failing: str) -> None:
     assert [item for item, outcome in outcomes.items() if outcome is CheckOutcome.FAILED] == [
         failing
     ]
+
+
+def _timeline(followups: list[dict[str, Any]], solutions: list[dict[str, Any]]) -> Server:
+    def answer(request: httpx.Request) -> httpx.Response | None:
+        rows = {"Followup": followups, "Solution": solutions}
+        kind = request.url.path.rsplit("/", 1)[-1]
+        if kind not in rows:
+            return None
+        return httpx.Response(200, json=[{"item": item} for item in rows[kind]])
+
+    return Server(answer)
+
+
+def _comment(comment_id: int, content: str, **changes: Any) -> dict[str, Any]:
+    return {
+        "id": comment_id,
+        "content": content,
+        "is_private": False,
+        "date": "2026-12-23T16:00:00+00:00",
+        "user": {"id": 4, "name": "tech"},
+        **changes,
+    }
+
+
+def test_only_public_comments_and_solutions_come_back_as_plain_text() -> None:
+    followups = [
+        _comment(
+            1,
+            "<p>Chào&nbsp;<b>bạn</b></p><script>alert(1)</script><br>"
+            "&lt;img src=x&gt; &amp; hết\x00",
+        ),
+        _comment(2, "nội bộ", is_private=True),
+        _comment(3, "không rõ công khai hay không", is_private=None),
+    ]
+    solution = _comment(2, "Đã sửa.", date=None, date_creation="2026-12-23T17:00:00+00:00")
+    del solution["is_private"]
+
+    found = _timeline(followups, [solution]).sink().public_comments("5")
+
+    assert [(c.id, c.author_name) for c in found] == [("1", "tech"), ("solution:2", "tech")]
+    assert found[0].text == "Chào bạn\n\n<img src=x> & hết"
+    assert found[0].own_mark is None
+
+
+def test_a_long_comment_is_cut_and_says_so() -> None:
+    (found,) = _timeline([_comment(1, "ă" * 5000)], []).sink().public_comments("5")
+
+    assert len(found.text) == MAX_COMMENT_CHARS
+    assert found.text.endswith("[đã cắt bớt]")
+
+
+def test_a_mark_is_believed_only_on_what_the_service_account_wrote() -> None:
+    quoted = "trích [agent67:INC-000007:12]"
+    own = {"id": SERVICE_USER, "name": "svc"}
+    followups = [_comment(1, quoted), _comment(2, quoted, user=own)]
+
+    found = _timeline(followups, []).sink().public_comments("5")
+
+    assert [c.own_mark for c in found] == [None, ("INC-000007", 12)]
+
+
+def test_user_text_cannot_pass_for_a_mark_of_ours() -> None:
+    fake_mark = "[agent67:INC-000007:1]"
+    server = Server(
+        _on(f"{TICKETS}/5/Timeline/Followup", httpx.Response(201, json={"id": 30}), "POST")
+    )
+    sink = server.sink()
+
+    note = OutboundNote("INC-000007", 12, NoteKind.REQUESTER_REPLY, f"xem {fake_mark}")
+    sink.add_note("5", note)
+    fields = sink.render(_ticket(subject=fake_mark, description=fake_mark)).fields
+
+    (sent,) = [r for r in server.requests if r.url.path.endswith("Followup")]
+    body = json.loads(sent.content)
+    assert body["is_private"] is False
+    assert body["content"].count("[agent67:") == 1
+    assert body["content"].endswith("[agent67:INC-000007:12]")
+    assert "[agent67:" not in f"{fields['title']}{fields['body']}"
+
+
+def test_changes_are_read_page_by_page_from_the_time_of_the_last_one() -> None:
+    def moment(n: int) -> str:
+        return f"2026-12-23T10:{n // 60:02d}:{n % 60:02d}+00:00"
+
+    rows = [_row(id=n, date_mod=moment(n)) for n in range(1, 251)]
+    rows[9]["team"] = None
+
+    def answer(request: httpx.Request) -> httpx.Response | None:
+        if request.url.path != TICKETS:
+            return None
+        params = request.url.params
+        since = params.get("filter", "date_mod=ge=2000-01-01T00:00:00+00:00").split("=ge=")[1]
+        start, limit = int(params["start"]), int(params["limit"])
+        found = [r for r in rows if r["date_mod"] >= since]
+        return httpx.Response(200, json=found[start : start + limit])
+
+    server = Server(answer)
+
+    changes = server.sink().changes_since(None)
+
+    assert [t.id for t in changes.tickets] == [str(n) for n in range(1, 251) if n != 10]
+    assert changes.unreadable == ("10",)
+    queries = [r.url.params for r in server.requests if r.url.path == TICKETS]
+    assert {q["sort"] for q in queries} == {"date_mod:asc,id:asc"}
+    assert queries[1]["filter"] == f"date_mod=ge={moment(100)}"
+
+
+def test_more_tickets_than_a_page_in_one_second_are_all_read() -> None:
+    rows = [_row(id=n) for n in range(1, 231)]
+
+    def answer(request: httpx.Request) -> httpx.Response | None:
+        if request.url.path != TICKETS:
+            return None
+        start, limit = int(request.url.params["start"]), int(request.url.params["limit"])
+        return httpx.Response(200, json=rows[start : start + limit])
+
+    assert len(Server(answer).sink().changes_since(None).tickets) == 230
+
+
+def test_the_time_asked_from_always_names_its_zone() -> None:
+    server = Server()
+    moment = datetime(2026, 12, 23, 23, 0, tzinfo=timezone(timedelta(hours=7)))
+
+    server.sink().changes_since(moment)
+
+    assert server.requests[-1].url.params["filter"] == "date_mod=ge=2026-12-23T16:00:00+00:00"
+
+
+def test_values_of_the_other_side_are_read_in_our_terms() -> None:
+    sink = Server().sink()
+
+    read = {s: sink.meaning({"status": s}).status for s in (1, 2, 3, 4, 5, 6)}
+    urgent = [sink.meaning({"priority": p}).priority for p in (1, 2, 3, 4, 5, 6)]
+
+    assert [read[s] for s in (1, 2, 3, 4, 5, 6)] == [
+        "new", "working", "working", "waiting", "solved", "closed",
+    ]  # fmt: skip
+    assert urgent == ["P4", "P4", "P3", "P2", "P1", "P1"]
+
+
+def test_an_account_is_read_only_when_it_can_be_used() -> None:
+    def answer(request: httpx.Request) -> httpx.Response | None:
+        person = request.url.path.rsplit("/", 1)[-1]
+        if person == "9":
+            return httpx.Response(404)
+        if person in ("4", "5"):
+            user = _user(id=int(person), registration_number="NV0003", is_active=person == "4")
+            return httpx.Response(200, json=user)
+        return None
+
+    sink = Server(answer).sink()
+
+    assert sink.account_of("4") == ExternalAccount("annv", "NV0003")
+    assert sink.account_of("5") is None
+    assert sink.account_of("9") is None
+    assert sink.web_url("5") == "http://glpi.test/front/ticket.form.php?id=5"

@@ -7,20 +7,20 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError, NotFoundError
 from helpdesk.models.enums import SyncState
-from helpdesk.models.integration import TicketSync
+from helpdesk.models.integration import TicketSync, TicketSyncConflict
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit
 from helpdesk.services.context import require_admin
 from helpdesk.services.integration import records
-from helpdesk.services.integration.push import JOB_NAME
+from helpdesk.services.integration.cycle import JOB_NAME
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 
@@ -35,6 +35,7 @@ class Overview:
     last_run_finished_at: datetime | None
     last_error: str | None
     counts: dict[SyncState, int]
+    recorded_conflicts: int
 
 
 def overview(session: Session, ctx: ActionContext, *, enabled: bool) -> Overview:
@@ -50,7 +51,35 @@ def overview(session: Session, ctx: ActionContext, *, enabled: bool) -> Overview
         last_run_finished_at=job.finished_at if job else None,
         last_error=job.error if job else None,
         counts=counts,
+        recorded_conflicts=session.scalar(select(func.count()).select_from(TicketSyncConflict)) or 0
+        if enabled
+        else 0,
     )
+
+
+def list_conflicts(
+    session: Session, ctx: ActionContext, *, enabled: bool, limit: int, offset: int
+) -> tuple[list[dict[str, Any]], int]:
+    """Newest first: what was overridden or left alone (INTEGRATION_SRS 3.4)."""
+    require_admin(ctx, _ADMIN_ONLY)
+    if not enabled:
+        return [], 0
+    total = session.scalar(select(func.count()).select_from(TicketSyncConflict))
+    rows = session.execute(
+        select(
+            Ticket.number.label("ticket_number"),
+            Ticket.subject,
+            TicketSyncConflict.kind,
+            TicketSyncConflict.core_value,
+            TicketSyncConflict.external_value,
+            TicketSyncConflict.created_at,
+        )
+        .join(Ticket, Ticket.id == TicketSyncConflict.ticket_id)
+        .order_by(TicketSyncConflict.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return [dict(row) for row in rows.mappings()], total or 0
 
 
 def list_tickets(
@@ -76,7 +105,7 @@ def list_tickets(
             TicketSync.external_id,
             func.coalesce(TicketSync.attempts, 0).label("attempts"),
             TicketSync.next_attempt_at,
-            TicketSync.last_error,
+            func.coalesce(TicketSync.last_error, TicketSync.pull_error).label("last_error"),
             TicketSync.synced_at,
             func.coalesce(TicketSync.requester_attached, False).label("requester_attached"),
         )
@@ -96,7 +125,14 @@ def _start_over(session: Session, *ticket_ids: int) -> None:
     session.execute(
         update(TicketSync)
         .where(TicketSync.ticket_id.in_(ticket_ids))
-        .values(state=SyncState.PENDING.value, attempts=0, next_attempt_at=None, last_error=None)
+        .values(
+            state=SyncState.PENDING.value,
+            attempts=0,
+            next_attempt_at=None,
+            last_error=None,
+            checked_at=None,
+            pull_error=None,
+        )
     )
 
 
@@ -113,7 +149,7 @@ def retry_ticket(
     action = Action(type=ActionType.RETRY_TICKET_SYNC)
     decision = policy.check(action, ctx, SqlStateView(session))
     row = session.execute(
-        select(Ticket.id, TicketSync.state)
+        select(Ticket.id, TicketSync.state, TicketSync.pull_error)
         .outerjoin(TicketSync, TicketSync.ticket_id == Ticket.id)
         .where(Ticket.number == number)
     ).first()
@@ -124,7 +160,7 @@ def retry_ticket(
     _require_enabled(enabled)
     if row is None:
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
-    if row.state not in _RETRYABLE:
+    if row.state not in _RETRYABLE and row.pull_error is None:
         raise DomainError("nothing_to_retry", "Ticket này không có việc đồng bộ nào cần thử lại.")
     _start_over(session, row.id)
     audit.succeed(
@@ -146,7 +182,15 @@ def retry_failed(
     failed = list(
         session.scalars(
             select(TicketSync.ticket_id)
-            .where(TicketSync.state == SyncState.FAILED.value)
+            .where(
+                or_(
+                    TicketSync.state == SyncState.FAILED.value,
+                    and_(
+                        TicketSync.pull_error.is_not(None),
+                        TicketSync.state.not_in(records.HELD_STATES),
+                    ),
+                )
+            )
             .with_for_update()
         )
     )

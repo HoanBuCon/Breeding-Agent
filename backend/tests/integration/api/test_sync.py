@@ -45,7 +45,7 @@ def tickets(rc, owner_session, world):
     _row(owner_session, made["conflict"], "conflict", external_id="9", last_error="đã đóng")
     _row(owner_session, made["pending"], "pending", attempts=4, next_attempt_at=later)
     owner_session.add(
-        WorkerJobState(name="ticket_push", started_at=START, finished_at=START, error="hỏng")
+        WorkerJobState(name="ticket_sync", started_at=START, finished_at=START, error="hỏng")
     )
     owner_session.commit()
     return made

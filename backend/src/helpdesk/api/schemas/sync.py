@@ -5,7 +5,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from helpdesk.core.config import TicketDesk
-from helpdesk.models.enums import SyncState
+from helpdesk.models.enums import SyncConflictKind, SyncState
 
 
 class SyncOverviewOut(BaseModel):
@@ -18,6 +18,10 @@ class SyncOverviewOut(BaseModel):
     synced: int
     failed: int
     conflict: int
+    skipped: int = Field(description="Ended before the switch and not copied there")
+    recorded_conflicts: int = Field(
+        description="Entries of ``GET /desk/sync/conflicts``: changes overridden or left alone"
+    )
 
 
 class SyncTicketOut(BaseModel):
@@ -35,6 +39,20 @@ class SyncTicketOut(BaseModel):
 class SyncTicketPage(BaseModel):
     items: list[SyncTicketOut]
     total: int = Field(description="Tickets that match, before ``limit``/``offset``")
+
+
+class SyncConflictOut(BaseModel):
+    ticket_number: str
+    subject: str
+    kind: SyncConflictKind
+    core_value: str | None = Field(description="The status or priority here at that moment")
+    external_value: str | None = Field(description="The status or priority read from outside")
+    created_at: datetime
+
+
+class SyncConflictPage(BaseModel):
+    items: list[SyncConflictOut]
+    total: int
 
 
 class SyncRetryOut(BaseModel):

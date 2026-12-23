@@ -61,6 +61,14 @@ class FakeState:
     owner_failures: dict[int, list[datetime]] = field(default_factory=dict)
     self_service: dict[int, list[datetime]] = field(default_factory=dict)
     since_args: list[tuple[str, datetime]] = field(default_factory=list)
+    desk: str = "core"
+    ticket_requesters: dict[int, int] = field(default_factory=dict)
+
+    def ticket_desk(self) -> str:
+        return self.desk
+
+    def ticket_requester_id(self, ticket_id: int) -> int | None:
+        return self.ticket_requesters.get(ticket_id)
 
     def employee(self, employee_id: int) -> EmployeeView | None:
         return self.employees.get(employee_id)

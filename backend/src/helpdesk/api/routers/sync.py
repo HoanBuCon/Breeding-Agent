@@ -9,6 +9,8 @@ from helpdesk.api.deps import Admin, Core, portal_context, transaction
 from helpdesk.api.errors import denial_response
 from helpdesk.api.params import DEFAULT_PAGE_SIZE, Limit, Offset
 from helpdesk.api.schemas.sync import (
+    SyncConflictOut,
+    SyncConflictPage,
     SyncOverviewOut,
     SyncRetryOut,
     SyncTicketOut,
@@ -40,6 +42,27 @@ def overview(request: Request, core: Core, user: Admin):
             synced=found.counts[SyncState.SYNCED],
             failed=found.counts[SyncState.FAILED],
             conflict=found.counts[SyncState.CONFLICT],
+            skipped=found.counts[SyncState.SKIPPED],
+            recorded_conflicts=found.recorded_conflicts,
+        )
+
+
+@router.get("/conflicts", operation_id="sync_conflicts", response_model=SyncConflictPage)
+def conflicts(
+    request: Request,
+    core: Core,
+    user: Admin,
+    limit: Limit = DEFAULT_PAGE_SIZE,
+    offset: Offset = 0,
+):
+    """Newest first; empty while no external system is selected."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        rows, total = status.list_conflicts(
+            session, ctx, enabled=_enabled(core), limit=limit, offset=offset
+        )
+        return SyncConflictPage(
+            items=[SyncConflictOut.model_validate(row) for row in rows], total=total
         )
 
 

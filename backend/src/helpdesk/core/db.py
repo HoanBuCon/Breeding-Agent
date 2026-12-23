@@ -139,6 +139,20 @@ def conversation_lock(
         conn.close()
 
 
+def other_application_sessions(connection: Connection, application_role: str) -> int:
+    """Connections of the application role to this database, apart from the worker lock: a
+    running API keeps some in its pool once it has checked the database at startup."""
+    count = connection.execute(
+        text(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+            "AND usename = :role AND pid NOT IN (SELECT pid FROM pg_locks WHERE locktype = "
+            "'advisory' AND classid = :ns AND objid = :id AND objsubid = 2)"
+        ),
+        {"role": application_role, **_WORKER_KEY},
+    ).scalar_one()
+    return int(count)
+
+
 class WorkerLock:
     """Session-level advisory lock of the worker, on a connection of its own."""
 

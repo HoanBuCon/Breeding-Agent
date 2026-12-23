@@ -104,9 +104,13 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
     "ticket_sync": {
         "ticket_id", "external_id", "state", "snapshot", "last_event_id", "requester_attached",
         "requester_check_at", "attempts", "next_attempt_at", "last_error", "synced_at",
+        "seen", "external_url", "checked_at", "pull_error",
+    },
+    "ticket_sync_conflicts": {
+        "ticket_id", "kind", "core_value", "external_value", "created_at",
     },
     "ticket_comment_sync": {"ticket_id", "event_id", "external_comment_id", "created_at"},
-    "worker_job_state": {"name", "started_at", "finished_at", "error"},
+    "worker_job_state": {"name", "started_at", "finished_at", "error", "cursor"},
 }
 # fmt: on
 

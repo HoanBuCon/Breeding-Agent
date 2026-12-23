@@ -15,7 +15,8 @@ from helpdesk.core.config import Settings, TicketDesk
 from helpdesk.core.db import WorkerLock
 from helpdesk.core.errors import DomainError
 from helpdesk.integrations.glpi import GlpiTicketSink
-from helpdesk.services.integration.push import JOB_NAME, push_tickets
+from helpdesk.policy.engine import PolicyEngine
+from helpdesk.services.integration.cycle import JOB_NAME, sync_tickets
 
 CYCLE_SECONDS = 30.0
 
@@ -48,11 +49,19 @@ def configured_jobs(
     if settings.ticket_desk is not TicketDesk.GLPI:
         return []
     sink = GlpiTicketSink(settings)
+    policy = PolicyEngine(clock)
 
-    def push(ensure_lock: Callable[[], None]) -> None:
-        push_tickets(session_factory, clock, sink, ensure_lock)
+    def sync(ensure_lock: Callable[[], None]) -> None:
+        sync_tickets(
+            session_factory,
+            clock,
+            sink,
+            policy,
+            ensure_lock,
+            policy_mode=settings.policy_mode,
+        )
 
-    return [WorkerJob(JOB_NAME, push)]
+    return [WorkerJob(JOB_NAME, sync)]
 
 
 class Worker:

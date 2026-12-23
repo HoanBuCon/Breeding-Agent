@@ -16,6 +16,9 @@ from helpdesk.policy.rules.br_10_catalog_guard import CatalogGuardRule
 from helpdesk.policy.rules.br_10_catalog_routing import CatalogRoutingRule
 from helpdesk.policy.rules.br_11_jml import JoinerMoverLeaverRule
 from helpdesk.policy.rules.br_13_beneficiary_active import BeneficiaryActiveRule
+from helpdesk.policy.rules.int_05_system_only import SystemIntegrationRule
+from helpdesk.policy.rules.int_08_ticket_reply import TicketReplyRule
+from helpdesk.policy.rules.int_11_external_desk import ExternalDeskRule
 from helpdesk.policy.rules.sec_03_admin_sync import AdminSyncRule
 from helpdesk.policy.rules.sec_03_staff_only import StaffOnlyRule
 
@@ -37,4 +40,7 @@ DEFAULT_RULES: tuple[Rule, ...] = (
     JoinerMoverLeaverRule(),
     OwnAccessOnlyRule(),
     AdminSyncRule(),
+    SystemIntegrationRule(),
+    TicketReplyRule(),
+    ExternalDeskRule(),
 )

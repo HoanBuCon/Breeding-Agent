@@ -219,6 +219,9 @@ class TicketEventType(StrEnum):
     REOPENED = "reopened"
     CANCELLED = "cancelled"
     AUTO_CLOSED = "auto_closed"
+    # A public comment written in the external ticket system, and the requester's answer
+    EXTERNAL_COMMENT = "external_comment"
+    REQUESTER_REPLY = "requester_reply"
 
 
 class ApprovalActionType(StrEnum):
@@ -309,6 +312,20 @@ class SyncState(StrEnum):
     SYNCED = "synced"
     FAILED = "failed"
     CONFLICT = "conflict"
+    # Ended before the switch to the external system and not copied there
+    SKIPPED = "skipped"
+
+
+class SyncConflictKind(StrEnum):
+    """Why a change over there was not simply taken, or what it overrode (INTEGRATION_SRS 3.4)."""
+
+    BOTH_CHANGED = "both_changed"
+    REOPENED_HERE_WINS = "reopened_here_wins"
+    ENDED_HERE_WINS = "ended_here_wins"
+    CHANGED_AFTER_END = "changed_after_end"
+    WAITING_FOR_APPROVAL = "waiting_for_approval"
+    CLOSED_BEFORE_DECISION = "closed_before_decision"
+    DELETED_OVER_THERE = "deleted_over_there"
 
 
 class AuditOutcome(StrEnum):

@@ -1,5 +1,6 @@
 """What of a ticket may leave the system (INTEGRATION_SRS 3.5): nothing is read here beyond what
-``OutboundTicket`` and ``OutboundNote`` hold, apart from what decides the kind of a note."""
+``OutboundTicket`` and ``OutboundNote`` hold, apart from what decides the kind of a note. The only
+free text of an event that leaves is the requester's reply."""
 
 from dataclasses import dataclass
 
@@ -13,7 +14,11 @@ from helpdesk.models.org import Account, Employee
 from helpdesk.services.integration import records
 from helpdesk.services.requests.approvals import WITHDRAWN_NOTE
 
-_STATUS_EVENTS = (TicketEventType.CREATED.value, TicketEventType.STATUS_CHANGED.value)
+_NOTED_EVENTS = (
+    TicketEventType.CREATED.value,
+    TicketEventType.STATUS_CHANGED.value,
+    TicketEventType.REQUESTER_REPLY.value,
+)
 
 
 @dataclass(frozen=True)
@@ -36,16 +41,16 @@ def read_outbound(session: Session, ticket_id: int) -> Outbound:
         .where(
             TicketEvent.ticket_id == ticket_id,
             TicketEvent.id <= last_event_id,
-            TicketEvent.event_type.in_(_STATUS_EVENTS),
+            TicketEvent.event_type.in_(_NOTED_EVENTS),
         )
         .order_by(TicketEvent.id)
     ).all()
     ticket = session.get_one(Ticket, ticket_id)
     linked = records.linked_event_ids(session, ticket_id)
     notes = tuple(
-        OutboundNote(ticket.number, event.id, kind)
+        note
         for event in events
-        if event.id not in linked and (kind := _note_kind(session, ticket, event)) is not None
+        if event.id not in linked and (note := _note(session, ticket, event)) is not None
     )
     return Outbound(_outbound_ticket(session, ticket), notes, last_event_id)
 
@@ -75,6 +80,14 @@ def _requester(session: Session, employee_id: int | None) -> Requester | None:
         .where(Employee.id == employee_id)
     ).one()
     return Requester(code, full_name, username)
+
+
+def _note(session: Session, ticket: Ticket, event: TicketEvent) -> OutboundNote | None:
+    if event.event_type == TicketEventType.REQUESTER_REPLY.value:
+        kind = NoteKind.REQUESTER_REPLY
+        return OutboundNote(ticket.number, event.id, kind, event.payload["text"])
+    kind = _note_kind(session, ticket, event)
+    return None if kind is None else OutboundNote(ticket.number, event.id, kind)
 
 
 def _note_kind(session: Session, ticket: Ticket, event: TicketEvent) -> NoteKind | None:

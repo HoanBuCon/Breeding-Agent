@@ -317,6 +317,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tickets/{number}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply To My Ticket
+         * @description Answer IT on my own ticket while it is open; a ticket waiting for me goes back to IT.
+         *     Someone else's ticket is reported as not found.
+         */
+        post: operations["tickets_reply_mine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tickets/{number}/cancel": {
         parameters: {
             query?: never;
@@ -905,6 +926,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/sync/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conflicts
+         * @description Newest first; empty while no external system is selected.
+         */
+        get: operations["sync_conflicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/sync/tickets": {
         parameters: {
             query?: never;
@@ -1447,9 +1488,19 @@ export interface components {
             reopen_count: number;
             /**
              * Next Statuses
-             * @description What ``POST /desk/tickets/{number}/status`` accepts from the current status
+             * @description What ``POST /desk/tickets/{number}/status`` accepts from the current status; empty while an external system is the ticket desk
              */
             next_statuses: components["schemas"]["TicketStatus"][];
+            /**
+             * External Url
+             * @description The ticket in the external system; null when it is not copied there
+             */
+            external_url: string | null;
+            /**
+             * External Assignee Name
+             * @description Who handles it in the external system, matched to IT staff here or not
+             */
+            external_assignee_name: string | null;
             /**
              * Parent Number
              * @description The ticket this one was closed as a duplicate of
@@ -1730,6 +1781,11 @@ export interface components {
              */
             can_cancel: boolean;
             /**
+             * Can Reply
+             * @description Whether ``POST /tickets/{number}/reply`` is accepted now (FR-INT-08)
+             */
+            can_reply: boolean;
+            /**
              * Duplicate Of
              * @description The ticket this one duplicates; null unless that ticket is also the caller's
              */
@@ -1854,6 +1910,11 @@ export interface components {
             /** Reopen Count */
             reopen_count: number;
         };
+        /** ReplyRequest */
+        ReplyRequest: {
+            /** Text */
+            text: string;
+        };
         /**
          * RequesterVerification
          * @enum {string}
@@ -1892,6 +1953,42 @@ export interface components {
             /** Code */
             code: string;
         };
+        /**
+         * SyncConflictKind
+         * @description Why a change over there was not simply taken, or what it overrode (INTEGRATION_SRS 3.4).
+         * @enum {string}
+         */
+        SyncConflictKind: "both_changed" | "reopened_here_wins" | "ended_here_wins" | "changed_after_end" | "waiting_for_approval" | "closed_before_decision" | "deleted_over_there";
+        /** SyncConflictOut */
+        SyncConflictOut: {
+            /** Ticket Number */
+            ticket_number: string;
+            /** Subject */
+            subject: string;
+            kind: components["schemas"]["SyncConflictKind"];
+            /**
+             * Core Value
+             * @description The status or priority here at that moment
+             */
+            core_value: string | null;
+            /**
+             * External Value
+             * @description The status or priority read from outside
+             */
+            external_value: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** SyncConflictPage */
+        SyncConflictPage: {
+            /** Items */
+            items: components["schemas"]["SyncConflictOut"][];
+            /** Total */
+            total: number;
+        };
         /** SyncOverviewOut */
         SyncOverviewOut: {
             ticket_desk: components["schemas"]["TicketDesk"];
@@ -1920,6 +2017,16 @@ export interface components {
             failed: number;
             /** Conflict */
             conflict: number;
+            /**
+             * Skipped
+             * @description Ended before the switch and not copied there
+             */
+            skipped: number;
+            /**
+             * Recorded Conflicts
+             * @description Entries of ``GET /desk/sync/conflicts``: changes overridden or left alone
+             */
+            recorded_conflicts: number;
         };
         /** SyncRetryOut */
         SyncRetryOut: {
@@ -1931,7 +2038,7 @@ export interface components {
          * @description How far a ticket is copied to the external ticket system.
          * @enum {string}
          */
-        SyncState: "pending" | "synced" | "failed" | "conflict";
+        SyncState: "pending" | "synced" | "failed" | "conflict" | "skipped";
         /** SyncTicketOut */
         SyncTicketOut: {
             /** Ticket Number */
@@ -2007,7 +2114,7 @@ export interface components {
          * TicketEventType
          * @enum {string}
          */
-        TicketEventType: "created" | "status_changed" | "assigned" | "escalated" | "priority_changed" | "comment" | "approval_requested" | "approval_decided" | "sla_paused" | "sla_resumed" | "sla_breached" | "linked" | "reopened" | "cancelled" | "auto_closed";
+        TicketEventType: "created" | "status_changed" | "assigned" | "escalated" | "priority_changed" | "comment" | "approval_requested" | "approval_decided" | "sla_paused" | "sla_resumed" | "sla_breached" | "linked" | "reopened" | "cancelled" | "auto_closed" | "external_comment" | "requester_reply";
         /** TicketPage */
         TicketPage: {
             /** Items */
@@ -2413,6 +2520,8 @@ export interface components {
              * @description HR or a department head: show the people page
              */
             can_manage_people: boolean;
+            /** @description Where IT works on tickets; unless ``core`` the desk here is read only */
+            ticket_desk: components["schemas"]["TicketDesk"];
         };
         /**
          * ApprovalDecidedEvent
@@ -3822,6 +3931,86 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReopenedTicketOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    tickets_reply_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketActionOut"];
                 };
             };
             /** @description Unauthorized */
@@ -6202,6 +6391,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncOverviewOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sync_conflicts: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncConflictPage"];
                 };
             };
             /** @description Unauthorized */

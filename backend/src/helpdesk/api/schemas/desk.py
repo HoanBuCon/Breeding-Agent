@@ -48,7 +48,14 @@ class DeskTicketOut(DeskTicketSummaryOut):
     sla_paused_since: datetime | None
     reopen_count: int
     next_statuses: list[TicketStatus] = Field(
-        description="What ``POST /desk/tickets/{number}/status`` accepts from the current status"
+        description="What ``POST /desk/tickets/{number}/status`` accepts from the current status; "
+        "empty while an external system is the ticket desk"
+    )
+    external_url: str | None = Field(
+        description="The ticket in the external system; null when it is not copied there"
+    )
+    external_assignee_name: str | None = Field(
+        description="Who handles it in the external system, matched to IT staff here or not"
     )
     parent_number: str | None = Field(
         description="The ticket this one was closed as a duplicate of"

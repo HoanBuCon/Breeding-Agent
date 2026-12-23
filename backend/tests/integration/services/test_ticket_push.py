@@ -6,7 +6,7 @@ from dataclasses import fields
 from datetime import timedelta
 
 import pytest
-from fake_sink import FakeSink
+from fake_sink import STATUS_OF, FakeSink
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 from sync_rows import SyncWorld, build_sync_world, file_ticket, move, requester_ctx, sync_of
@@ -28,7 +28,8 @@ from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.context import build_portal_context
 from helpdesk.services.desk import desk_actions, ticket_lifecycle
-from helpdesk.services.integration.push import JOB_NAME, push_tickets
+from helpdesk.services.integration.cycle import JOB_NAME, recorded_run
+from helpdesk.services.integration.push import push_tickets
 from helpdesk.services.requests.approvals import WITHDRAWN_NOTE
 from helpdesk.services.tickets import history
 from helpdesk.worker import WorkerLockLostError
@@ -46,7 +47,7 @@ class Sync:
     def __init__(self, engine: Engine, world: SyncWorld) -> None:
         self.engine = engine
         self.world = world
-        self.sink = FakeSink()
+        self.sink = FakeSink(world.clock)
         self.sink.people[world.person_code] = "77"
         self.factory = make_session_factory(engine)
         self.lock_held = True
@@ -56,7 +57,9 @@ class Sync:
             raise WorkerLockLostError
 
     def run(self) -> None:
-        push_tickets(self.factory, self.world.clock, self.sink, self.ensure_lock)
+        with recorded_run(self.factory, self.world.clock):
+            self.sink.begin_cycle()
+            push_tickets(self.factory, self.world.clock, self.sink, self.ensure_lock)
 
     def later(self, delta: timedelta = timedelta(hours=2)) -> None:
         self.world.clock.advance(delta)
@@ -118,7 +121,7 @@ def _assert_copied(sync: Sync, tickets: dict[str, Ticket]) -> None:
     assert len(sync.sink.tickets) == len(tickets)
     for name, ticket in tickets.items():
         (copy,) = sync.sink.by_reference(ticket.number)
-        assert copy.fields["status"] == ticket.status, name
+        assert copy.fields["status"] == STATUS_OF[ticket.status], name
         assert copy.fields["title"] == ticket.subject
         assert copy.requesters == (set() if name == "anonymous" else {"77"}), name
         kinds = [note.kind for note in copy.notes.values()]
@@ -321,7 +324,7 @@ def test_only_what_changed_here_is_sent_and_the_reference_is_restored(
     sync.run()
 
     assert sync.sink.writes() == [
-        ("update", external_id, {"status": "triaged", "reference": ticket.number})
+        ("update", external_id, {"status": "working", "reference": ticket.number})
     ]
     assert copy.fields["priority"] == "P1-over-there"
     assert len(sync.sink.tickets) == 1
@@ -487,7 +490,7 @@ def test_a_doubtful_match_is_a_conflict_and_nothing_is_overwritten(
     assert sync_of(owner_session, ticket).state == "conflict"
 
 
-@pytest.mark.parametrize("gone", ["deleted", "closed", "missing"])
+@pytest.mark.parametrize("gone", ["deleted", "missing"])
 def test_a_copy_that_can_no_longer_take_changes_is_a_conflict(
     sync: Sync, owner_session: Session, world: SyncWorld, gone: str
 ) -> None:
@@ -496,8 +499,6 @@ def test_a_copy_that_can_no_longer_take_changes_is_a_conflict(
     ((external_id, copy),) = sync.sink.tickets.items()
     if gone == "deleted":
         copy.deleted = True
-    elif gone == "closed":
-        copy.fields["status"] = "closed"
     else:
         del sync.sink.tickets[external_id]
     sync.sink.calls.clear()
@@ -507,6 +508,23 @@ def test_a_copy_that_can_no_longer_take_changes_is_a_conflict(
 
     assert sync.sink.writes() == []
     assert sync_of(owner_session, ticket).state == "conflict"
+
+
+def test_a_status_changed_on_both_sides_is_left_for_the_next_read(
+    sync: Sync, owner_session: Session, world: SyncWorld
+) -> None:
+    ticket = file_ticket(owner_session, world)
+    sync.run()
+    ((external_id, _),) = sync.sink.tickets.items()
+    sync.sink.tech_set(external_id, status="closed")
+    sync.sink.calls.clear()
+
+    move(owner_session, world, ticket, S.TRIAGED)
+    sync.run()
+
+    row = sync_of(owner_session, ticket)
+    assert sync.sink.writes() == []
+    assert (row.state, row.checked_at) == ("pending", None)
 
 
 def test_a_filter_the_server_ignores_does_not_lead_to_taking_another_ticket(

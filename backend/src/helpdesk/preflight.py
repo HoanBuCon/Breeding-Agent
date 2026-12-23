@@ -40,15 +40,24 @@ def check_integration_state(connection: Connection, settings: Settings) -> str |
     if state is None:
         return "Bảng integration_state không có dòng trạng thái."
     pairs = (
-        ("TICKET_DESK", "switch-desk", state.ticket_desk, settings.ticket_desk),
-        ("IDENTITY_PROVIDER", "switch-identity", state.identity_provider,
-         settings.identity_provider),
-    )  # fmt: skip
+        (
+            "TICKET_DESK",
+            state.ticket_desk,
+            settings.ticket_desk,
+            "phải dùng lệnh helpdesk-admin switch-desk --to "
+            f"{settings.ticket_desk} (dừng API và worker trước)",
+        ),
+        (
+            "IDENTITY_PROVIDER",
+            state.identity_provider,
+            settings.identity_provider,
+            "phải dùng lệnh switch-identity, bản này chưa có lệnh đó",
+        ),
+    )
     differences = [
         f"CSDL đang dùng {name}={stored} nhưng cấu hình là {configured}. Sửa .env không chuyển "
-        f"được dữ liệu: việc chuyển phải dùng lệnh {command}, bản này chưa có lệnh đó, nên chỉ "
-        f"khởi động được với {name}={stored}."
-        for name, command, stored, configured in pairs
+        f"được dữ liệu: việc chuyển {how}. Chưa chuyển thì chỉ khởi động được với {name}={stored}."
+        for name, stored, configured, how in pairs
         if stored != configured
     ]
     return " ".join(differences) or None

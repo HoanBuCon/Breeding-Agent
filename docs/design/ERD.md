@@ -24,7 +24,8 @@ erDiagram
   employees ||--o{ catalog_requests : "yêu cầu"
   employees ||--o{ tickets : "yêu cầu"
   tickets ||--o{ ticket_events : "lịch sử"
-  tickets ||--o| ticket_sync : "đẩy sang hệ thống ngoài"
+  tickets ||--o| ticket_sync : "đồng bộ với hệ thống ngoài"
+  tickets ||--o{ ticket_sync_conflicts : "xung đột đã ghi"
   ticket_events ||--o| ticket_comment_sync : "thành bình luận ngoài"
   tickets ||--o{ approval_requests : "cần duyệt"
   employees ||--o{ approval_requests : "duyệt"
@@ -220,7 +221,7 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | ticket_id | FK | |
 | actor_type | TEXT | `agent` \| `employee` \| `staff` \| `system` |
 | actor_id | FK NULL | |
-| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được; `cancelled_catalog_request_id` khi tự giải quyết làm hủy yêu cầu danh mục, người yêu cầu không đọc), `assigned` (payload `assignee_id`, `assignee_code`, `assignee_name`, hoặc `from_group`, `to_group`, `reason` khi chuyển nhóm; chỉ IT thấy; sự kiện trước 2026-12-20 chỉ có `assignee_id`), `escalated`, `priority_changed`, `comment`, `approval_requested` (payload `approval_number`; khi đổi người duyệt thêm `previous_approver_id`, `approver_id` chỉ IT thấy và `public_note`), `approval_decided` (payload `approval_number`, `outcome`, `rejection_reason` khi bị từ chối: người yêu cầu đọc được), `sla_paused`, `sla_resumed`, `sla_breached`, `linked` (payload `parent_number` hoặc `duplicate_number`, chỉ IT thấy; thông báo cho ticket con có `public_note` người yêu cầu đọc được và `parent_outcome`), `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`) |
+| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được; `cancelled_catalog_request_id` khi tự giải quyết làm hủy yêu cầu danh mục, người yêu cầu không đọc), `assigned` (payload `assignee_id`, `assignee_code`, `assignee_name`, hoặc `from_group`, `to_group`, `reason` khi chuyển nhóm; chỉ IT thấy; sự kiện trước 2026-12-20 chỉ có `assignee_id`), `escalated`, `priority_changed`, `comment`, `approval_requested` (payload `approval_number`; khi đổi người duyệt thêm `previous_approver_id`, `approver_id` chỉ IT thấy và `public_note`), `approval_decided` (payload `approval_number`, `outcome`, `rejection_reason` khi bị từ chối: người yêu cầu đọc được), `sla_paused`, `sla_resumed`, `sla_breached`, `linked` (payload `parent_number` hoặc `duplicate_number`, chỉ IT thấy; thông báo cho ticket con có `public_note` người yêu cầu đọc được và `parent_outcome`), `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`), `external_comment` (bình luận công khai hoặc lời giải viết ở hệ thống ticket bên ngoài; payload `text`, `author`, `written_at`), `requester_reply` (người yêu cầu trả lời trên ticket, FR-INT-08; payload `text`). Sự kiện nhận về từ bên ngoài có `source = external_desk` trong payload. Nội dung bình luận không vào ngữ cảnh LLM (FR-INT-09) |
 | payload | JSON | |
 | created_at | DATETIME | |
 
@@ -364,13 +365,13 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | identity_provider | TEXT | `simulated` \| `keycloak` |
 | updated_at | DATETIME | |
 
-**ticket_sync** (đẩy ticket sang hệ thống ticket bên ngoài; một dòng cho mỗi ticket đã được worker xét; `helpdesk_app` `SELECT, INSERT, UPDATE`)
+**ticket_sync** (đồng bộ ticket với hệ thống ticket bên ngoài; một dòng cho mỗi ticket đã được worker xét; `helpdesk_app` `SELECT, INSERT, UPDATE`)
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | ticket_id | FK UNIQUE | |
 | external_id | TEXT NULL UNIQUE | Ghi ngay sau khi tạo hoặc nhận lại ticket bên kia |
-| state | TEXT | `pending` \| `synced` \| `failed` \| `conflict` |
-| snapshot | JSONB | Các trường bên kia đã được đọc lại và xác nhận; lần sau chỉ gửi trường khác ảnh chụp |
+| state | TEXT | `pending` \| `synced` \| `failed` \| `conflict` \| `skipped` (đã kết thúc trước lúc chuyển sang hệ thống ngoài, không đẩy) |
+| snapshot | JSONB | Các trường dựng từ phía này ở lần hai bên khớp gần nhất; lần sau chỉ gửi trường khác ảnh chụp |
 | last_event_id | BIGINT, mặc định 0 | Sự kiện ticket mới nhất đã xử lý; sự kiện mới hơn làm ticket đến lượt lại |
 | requester_attached | BOOL | |
 | requester_check_at | DATETIME NULL | Lần tìm lại người yêu cầu kế tiếp khi bên kia chưa có người dùng khớp |
@@ -378,6 +379,19 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | next_attempt_at | DATETIME NULL | |
 | last_error | TEXT NULL | Không chứa bí mật hay nội dung ticket |
 | synced_at | DATETIME NULL | |
+| seen | JSONB | Giá trị bên kia lần cuối đã thấy, theo khái niệm của hệ thống này: `status`, `priority`, `assignees` (mã bên ngoài), `assignee_name`, và `sending` (trường đang gửi, nguyên dạng bên kia; nếu tiến trình chết giữa chừng thì nhận ra thay đổi của chính mình và coi là giá trị đã khớp). Bên kia đổi = hiện tại khác `seen`; bên này đổi = giá trị dựng bây giờ khác `snapshot` |
+| external_url | TEXT NULL | Địa chỉ web của ticket bên ngoài |
+| checked_at | DATETIME NULL | Lần đọc gần nhất; trống thì chu kỳ kế đọc lại dù ticket không nằm trong danh sách đã đổi |
+| pull_error | TEXT NULL | Lỗi khi nhận thay đổi về; ticket được đọc lại cho tới khi hết lỗi |
+
+**ticket_sync_conflicts** (thay đổi bị ghi đè hoặc bị giữ lại, để `it_admin` xem lại; `helpdesk_app` chỉ `SELECT, INSERT`)
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| ticket_id | FK | |
+| kind | TEXT | `both_changed` \| `reopened_here_wins` \| `ended_here_wins` \| `changed_after_end` \| `waiting_for_approval` \| `closed_before_decision` \| `deleted_over_there` |
+| core_value | TEXT NULL | Trạng thái hoặc ưu tiên phía này lúc đó |
+| external_value | TEXT NULL | Giá trị đọc từ bên ngoài |
+| created_at | DATETIME | |
 
 **ticket_comment_sync** (ánh xạ sự kiện ticket với bình luận bên ngoài; `helpdesk_app` chỉ `SELECT, INSERT`)
 | Cột | Kiểu | Ghi chú |
@@ -390,10 +404,11 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 **worker_job_state** (lần chạy gần nhất của từng việc nền, một dòng mỗi việc; `helpdesk_app` `SELECT, INSERT, UPDATE`)
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
-| name | TEXT UNIQUE | Ví dụ `ticket_push` |
+| name | TEXT UNIQUE | `ticket_sync` (chu kỳ đồng bộ), `ticket_pull` (giữ con trỏ đọc về) |
 | started_at | DATETIME | |
 | finished_at | DATETIME NULL | Trống khi đang chạy hoặc bị ngắt |
 | error | TEXT NULL | Lỗi chung của lần chạy, ví dụ không tới được hệ thống ngoài |
+| cursor | DATETIME NULL | Thời điểm của thay đổi bên ngoài mới nhất đã đọc hết, theo đồng hồ bên kia; lần đọc sau lùi 2 phút |
 
 ### 2.7. Checkpoint LangGraph (schema `lg`, do thư viện quản lý)
 Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setup của thư viện (chạy bằng `helpdesk_owner` trong `reset-db`), đặt trong schema `lg` bằng tùy chọn kết nối `-c search_path=lg` (đã kiểm chứng 2026-12-13, ADR-015); `helpdesk_app` được `SELECT/INSERT/UPDATE` trên `lg`. Không tự định nghĩa cột, không ghi trực tiếp. Khóa liên kết: `thread_id` = `conversations.public_id`. Chứa state của graph: `messages` gửi LLM (đã lọc bí mật, kể cả `reasoning_content`), bộ đếm ngân sách, trạng thái interrupt. Không chứa OTP/mật khẩu (bất biến 5) — bảo đảm bằng lọc bí mật ở tầng API **trước** `graph.invoke` (ADR-017), có test quét. Nằm cùng database nên được sao cùng khi tạo database cho eval.

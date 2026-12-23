@@ -16,7 +16,12 @@ from helpdesk.agent.console import run_console
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings, TicketDesk
-from helpdesk.core.db import make_engine, make_session_factory
+from helpdesk.core.db import (
+    WorkerLock,
+    make_engine,
+    make_session_factory,
+    other_application_sessions,
+)
 from helpdesk.core.errors import DomainError
 from helpdesk.core.integrations import CheckOutcome, CheckResult
 from helpdesk.core.logging import configure_logging
@@ -27,9 +32,15 @@ from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.models import schema
 from helpdesk.models.upgrade import upgrade_database
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.preflight import DATABASE_CHECKS, require_ready
+from helpdesk.preflight import (
+    DATABASE_CHECKS,
+    NotReadyError,
+    check_schema_revision,
+    require_ready,
+)
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
+from helpdesk.services.integration.switch import DeskSwitch, SwitchReport
 from helpdesk.services.knowledge.ingest import (
     IngestReport,
     embed_chunks,
@@ -43,7 +54,12 @@ from helpdesk.services.knowledge.onnx_models import (
     fetch_files,
     load_retrieval_models,
 )
-from helpdesk.worker import Worker, configured_jobs
+from helpdesk.worker import (
+    Worker,
+    WorkerBusyError,
+    WorkerLockLostError,
+    configured_jobs,
+)
 
 app = typer.Typer(no_args_is_help=True, help="Helpdesk administration.")
 
@@ -276,6 +292,98 @@ def run_worker(
         typer.echo("worker đã dừng")
     finally:
         engine.dispose()
+
+
+@app.command("switch-desk")
+def switch_desk(
+    to: Annotated[TicketDesk, typer.Option("--to", help="Where IT works on tickets from now on")],
+    include_closed: Annotated[
+        bool, typer.Option("--include-closed", help="Also copy tickets that already ended")
+    ] = False,
+    accept_conflicts: Annotated[
+        bool,
+        typer.Option(
+            "--accept-conflicts",
+            help="Switch although some tickets are held as conflicts; they stay as they are",
+        ),
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", help="The API is stopped; do not ask")] = False,
+) -> None:
+    """Move the ticket desk, copying and comparing the tickets first (FR-INT-14). The API and the
+    worker must be stopped. Nothing is recorded when a ticket differs."""
+    settings = _load_settings()
+    _use_utf8_console()
+    configure_logging()
+    if missing := settings.missing_glpi_settings():
+        typer.echo(f"Thiếu biến trong .env: {', '.join(missing)}", err=True)
+        raise typer.Exit(code=2)
+    engine = make_engine(settings)
+    owner_engine = make_engine(settings, role="owner")
+    lock = WorkerLock(engine)
+    sink = GlpiTicketSink(settings)
+
+    def ensure_lock() -> None:
+        if not lock.is_held():
+            raise WorkerLockLostError
+
+    try:
+        with engine.connect() as connection:
+            if problem := check_schema_revision(connection, settings):
+                raise NotReadyError(problem)
+        if not lock.try_acquire():
+            raise WorkerBusyError
+        with owner_engine.connect() as connection:
+            if other_application_sessions(connection, db_admin.APP_ROLE):
+                raise DomainError(
+                    "application_running",
+                    "Còn tiến trình đang kết nối CSDL bằng tài khoản ứng dụng. Dừng API rồi chạy "
+                    "lại.",
+                )
+        if not yes:
+            typer.confirm(
+                "Lệnh không tự biết chắc API đã dừng. API (và mọi worker) đã dừng hẳn?", abort=True
+            )
+        if to is TicketDesk.GLPI:
+            failed = [r for r in sink.diagnose() if r.outcome is CheckOutcome.FAILED]
+            if failed:
+                problems = "; ".join(f"{r.item}: {r.detail}" for r in failed)
+                raise DomainError("external_not_ready", f"GLPI chưa dùng được. {problems}")
+        report = DeskSwitch(
+            make_session_factory(engine),
+            make_session_factory(owner_engine),
+            SystemClock(),
+            sink,
+            PolicyEngine(SystemClock()),
+            ensure_lock,
+            policy_mode=settings.policy_mode,
+        ).run(to, include_closed=include_closed, accept_conflicts=accept_conflicts)
+    except DomainError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=1) from error
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    finally:
+        lock.release()
+        sink.close()
+        engine.dispose()
+        owner_engine.dispose()
+    _show_switch(to, report)
+
+
+def _show_switch(to: TicketDesk, report: SwitchReport) -> None:
+    typer.echo(f"đã đối chiếu {report.compared} ticket, không đẩy {report.skipped} ticket đã đóng")
+    for difference in report.accepted:
+        typer.echo(f"giữ nguyên {difference.ticket_number}: {difference.reason}")
+    if report.differences:
+        for difference in report.differences:
+            typer.echo(f"lệch {difference.ticket_number}: {difference.reason}", err=True)
+        typer.echo("Chưa chuyển: nơi xử lý ticket vẫn như cũ.", err=True)
+        raise typer.Exit(code=1)
+    if not report.changed:
+        typer.echo(f"CSDL đang dùng TICKET_DESK={to}, không cần chuyển")
+        return
+    typer.echo(f"đã chuyển. Đặt TICKET_DESK={to} trong .env rồi khởi động API và worker")
 
 
 @app.command("ingest-docs")

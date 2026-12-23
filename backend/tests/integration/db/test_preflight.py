@@ -21,7 +21,7 @@ from helpdesk.core.run_context import build_run_context
 from helpdesk.models import schema
 from helpdesk.models.upgrade import head_revision
 from helpdesk.preflight import NotReadyError, require_ready
-from helpdesk.services.integration.push import JOB_NAME
+from helpdesk.services.integration.cycle import JOB_NAME
 from helpdesk.worker import Worker, configured_jobs
 
 pytestmark = pytest.mark.db
@@ -111,7 +111,7 @@ def test_what_is_wrong_is_named(
         require_ready(app_side, settings)
 
 
-def test_a_mismatch_says_the_switch_command_does_not_exist_yet(
+def test_a_mismatch_names_the_way_to_switch(
     settings: Settings, owner: Engine, app_side: Engine
 ) -> None:
     _run(owner, BROKEN["desk"][0], BROKEN["identity"][0])
@@ -122,7 +122,8 @@ def test_a_mismatch_says_the_switch_command_does_not_exist_yet(
     message = caught.value.message
     assert "TICKET_DESK=glpi nhưng cấu hình là core" in message
     assert "IDENTITY_PROVIDER=keycloak nhưng cấu hình là simulated" in message
-    assert message.count("bản này chưa có lệnh đó") == 2
+    assert "helpdesk-admin switch-desk --to core" in message
+    assert message.count("bản này chưa có lệnh đó") == 1
     assert settings.db_app_password.get_secret_value() not in message
 
 

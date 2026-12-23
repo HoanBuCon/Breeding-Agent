@@ -1707,6 +1707,109 @@
         }
       }
     },
+    "/api/tickets/{number}/reply": {
+      "post": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Reply To My Ticket",
+        "description": "Answer IT on my own ticket while it is open; a ticket waiting for me goes back to IT.\nSomeone else's ticket is reported as not found.",
+        "operationId": "tickets_reply_mine",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketActionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/tickets/{number}/cancel": {
       "post": {
         "tags": [
@@ -5339,6 +5442,114 @@
         }
       }
     },
+    "/api/desk/sync/conflicts": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Conflicts",
+        "description": "Newest first; empty while no external system is selected.",
+        "operationId": "sync_conflicts",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncConflictPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/desk/sync/tickets": {
       "get": {
         "tags": [
@@ -6813,7 +7024,31 @@
             },
             "type": "array",
             "title": "Next Statuses",
-            "description": "What ``POST /desk/tickets/{number}/status`` accepts from the current status"
+            "description": "What ``POST /desk/tickets/{number}/status`` accepts from the current status; empty while an external system is the ticket desk"
+          },
+          "external_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Url",
+            "description": "The ticket in the external system; null when it is not copied there"
+          },
+          "external_assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Assignee Name",
+            "description": "Who handles it in the external system, matched to IT staff here or not"
           },
           "parent_number": {
             "anyOf": [
@@ -6874,6 +7109,8 @@
           "sla_paused_since",
           "reopen_count",
           "next_statuses",
+          "external_url",
+          "external_assignee_name",
           "parent_number",
           "duplicate_numbers",
           "events"
@@ -7506,6 +7743,11 @@
             "title": "Can Cancel",
             "description": "Whether ``POST /tickets/{number}/cancel`` is accepted now (FR-TKT-02)"
           },
+          "can_reply": {
+            "type": "boolean",
+            "title": "Can Reply",
+            "description": "Whether ``POST /tickets/{number}/reply`` is accepted now (FR-INT-08)"
+          },
           "duplicate_of": {
             "anyOf": [
               {
@@ -7566,6 +7808,7 @@
           "updated_at",
           "reopen_until",
           "can_cancel",
+          "can_reply",
           "duplicate_of",
           "description",
           "requester_verification",
@@ -7868,6 +8111,22 @@
         ],
         "title": "ReopenedTicketOut"
       },
+      "ReplyRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ReplyRequest"
+      },
       "RequesterVerification": {
         "type": "string",
         "enum": [
@@ -7958,6 +8217,95 @@
         ],
         "title": "SubmitOtpRequest"
       },
+      "SyncConflictKind": {
+        "type": "string",
+        "enum": [
+          "both_changed",
+          "reopened_here_wins",
+          "ended_here_wins",
+          "changed_after_end",
+          "waiting_for_approval",
+          "closed_before_decision",
+          "deleted_over_there"
+        ],
+        "title": "SyncConflictKind",
+        "description": "Why a change over there was not simply taken, or what it overrode (INTEGRATION_SRS 3.4)."
+      },
+      "SyncConflictOut": {
+        "properties": {
+          "ticket_number": {
+            "type": "string",
+            "title": "Ticket Number"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SyncConflictKind"
+          },
+          "core_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Core Value",
+            "description": "The status or priority here at that moment"
+          },
+          "external_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Value",
+            "description": "The status or priority read from outside"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket_number",
+          "subject",
+          "kind",
+          "core_value",
+          "external_value",
+          "created_at"
+        ],
+        "title": "SyncConflictOut"
+      },
+      "SyncConflictPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SyncConflictOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SyncConflictPage"
+      },
       "SyncOverviewOut": {
         "properties": {
           "ticket_desk": {
@@ -8020,6 +8368,16 @@
           "conflict": {
             "type": "integer",
             "title": "Conflict"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped",
+            "description": "Ended before the switch and not copied there"
+          },
+          "recorded_conflicts": {
+            "type": "integer",
+            "title": "Recorded Conflicts",
+            "description": "Entries of ``GET /desk/sync/conflicts``: changes overridden or left alone"
           }
         },
         "type": "object",
@@ -8032,7 +8390,9 @@
           "pending",
           "synced",
           "failed",
-          "conflict"
+          "conflict",
+          "skipped",
+          "recorded_conflicts"
         ],
         "title": "SyncOverviewOut"
       },
@@ -8055,7 +8415,8 @@
           "pending",
           "synced",
           "failed",
-          "conflict"
+          "conflict",
+          "skipped"
         ],
         "title": "SyncState",
         "description": "How far a ticket is copied to the external ticket system."
@@ -8268,7 +8629,9 @@
           "linked",
           "reopened",
           "cancelled",
-          "auto_closed"
+          "auto_closed",
+          "external_comment",
+          "requester_reply"
         ],
         "title": "TicketEventType"
       },
@@ -9263,6 +9626,10 @@
             "type": "boolean",
             "title": "Can Manage People",
             "description": "HR or a department head: show the people page"
+          },
+          "ticket_desk": {
+            "$ref": "#/components/schemas/TicketDesk",
+            "description": "Where IT works on tickets; unless ``core`` the desk here is read only"
           }
         },
         "type": "object",
@@ -9277,7 +9644,8 @@
           "must_change_password",
           "pending_approvals",
           "department_pending",
-          "can_manage_people"
+          "can_manage_people",
+          "ticket_desk"
         ],
         "title": "UserOut"
       },

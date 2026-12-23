@@ -1,5 +1,5 @@
 """Which systems hold the tickets and the accounts of this database (FR-PLT-03), what has been
-copied to the external ticket system (FR-INT-01) and how the jobs of the worker went."""
+exchanged with the external ticket system (FR-INT-01, 05) and how the jobs of the worker went."""
 
 from datetime import datetime
 from typing import Any
@@ -27,7 +27,7 @@ from helpdesk.models.base import (
     one_of,
     zero_default,
 )
-from helpdesk.models.enums import IdentityProvider, SyncState, TicketDesk
+from helpdesk.models.enums import IdentityProvider, SyncConflictKind, SyncState, TicketDesk
 
 INTEGRATION_STATE_ID = 1
 
@@ -74,7 +74,7 @@ class TicketSync(IdMixin, Base):
     ticket_id: Mapped[int] = fk("tickets.id")
     external_id: Mapped[str | None]
     state: Mapped[str] = mapped_column(server_default=text(f"'{SyncState.PENDING}'"))
-    # The fields as last confirmed over there
+    # The fields as built here the last time both sides agreed on them
     snapshot: Mapped[Any] = mapped_column(JSONB, server_default=empty_json_object())
     last_event_id: Mapped[int] = mapped_column(BigInteger, server_default=zero_default())
     requester_attached: Mapped[bool] = mapped_column(server_default=false_default())
@@ -83,6 +83,25 @@ class TicketSync(IdMixin, Base):
     next_attempt_at: Mapped[datetime | None]
     last_error: Mapped[str | None]
     synced_at: Mapped[datetime | None]
+    # What the other side held when last looked at, in our terms
+    seen: Mapped[Any] = mapped_column(JSONB, server_default=empty_json_object())
+    external_url: Mapped[str | None]
+    # None: read the ticket again in the next cycle, whether it shows as changed or not
+    checked_at: Mapped[datetime | None]
+    pull_error: Mapped[str | None]
+
+
+class TicketSyncConflict(IdMixin, Base):
+    """What an IT admin may want to look at again. Rows are never changed."""
+
+    __tablename__ = "ticket_sync_conflicts"
+    __table_args__ = (one_of("kind", SyncConflictKind),)
+
+    ticket_id: Mapped[int] = fk("tickets.id")
+    kind: Mapped[str]
+    core_value: Mapped[str | None]
+    external_value: Mapped[str | None]
+    created_at: Mapped[datetime]
 
 
 class TicketCommentSync(IdMixin, Base):
@@ -106,3 +125,5 @@ class WorkerJobState(IdMixin, Base):
     started_at: Mapped[datetime]
     finished_at: Mapped[datetime | None]
     error: Mapped[str | None]
+    # The time of the newest external change read in full, by the clock of the other side
+    cursor: Mapped[datetime | None]

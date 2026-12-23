@@ -13,6 +13,7 @@ from sqlalchemy import ColumnElement, Select, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from helpdesk.core.clock import Clock
+from helpdesk.core.config import TicketDesk
 from helpdesk.core.errors import ForbiddenError, NotFoundError
 from helpdesk.models.enums import (
     FINAL_TICKET_STATUSES,
@@ -23,12 +24,14 @@ from helpdesk.models.enums import (
     Priority,
     TicketStatus,
 )
+from helpdesk.models.integration import TicketSync
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account, Employee
 from helpdesk.policy.context import ActionContext
 from helpdesk.services.conversation import trace
 from helpdesk.services.desk import ticket_views
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
+from helpdesk.services.state_view import stored_ticket_desk
 from helpdesk.services.tickets import transitions
 
 
@@ -144,6 +147,10 @@ def ticket_detail(
     if ticket is None:
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
     parent = ticket_views.parent_of(session, ticket)
+    desk_here = stored_ticket_desk(session) == TicketDesk.CORE.value
+    external_url, external_assignee = (
+        _external_side(session, ticket) if not desk_here else (None,) * 2
+    )
     return {
         **_with_people(session, ticket, clock.now()),
         "description": ticket.description,
@@ -157,11 +164,21 @@ def ticket_detail(
         "sla_response_due": ticket.sla_response_due,
         "sla_paused_since": ticket.sla_paused_since,
         "reopen_count": ticket.reopen_count,
-        "next_statuses": next_statuses(TicketStatus(ticket.status)),
+        "next_statuses": next_statuses(TicketStatus(ticket.status)) if desk_here else [],
+        "external_url": external_url,
+        "external_assignee_name": external_assignee,
         "parent_number": parent.number if parent else None,
         "duplicate_numbers": ticket_views.duplicates_of(session, ticket),
         "events": ticket_views.events_of(session, ticket),
     }
+
+
+def _external_side(session: Session, ticket: Ticket) -> tuple[str | None, str | None]:
+    """Where the ticket is over there and who handles it there, as last read."""
+    found = session.execute(
+        select(TicketSync.external_url, TicketSync.seen).where(TicketSync.ticket_id == ticket.id)
+    ).one_or_none()
+    return (None, None) if found is None else (found[0], found[1].get("assignee_name"))
 
 
 def assignable_staff(*conditions: ColumnElement[bool]) -> Select[Employee]:
