@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock, local_iso
 from helpdesk.core.db import lock_text_key
-from helpdesk.core.errors import DomainError
+from helpdesk.core.errors import DomainError, InvalidInputError, RateLimitedError
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import (
     FINAL_TICKET_STATUSES,
@@ -171,10 +171,10 @@ def add_event(
 def check_text(value: str | None, field: str, limit: int, *, required: bool = True) -> None:
     if value is None or not value.strip():
         if required:
-            raise DomainError("invalid_ticket_text", f"Thiếu nội dung: {field}.")
+            raise InvalidInputError("invalid_ticket_text", f"Thiếu nội dung: {field}.")
         return
     if len(value) > limit:
-        raise DomainError("invalid_ticket_text", f"{field} dài quá {limit} ký tự.")
+        raise InvalidInputError("invalid_ticket_text", f"{field} dài quá {limit} ký tự.")
 
 
 def _check_draft(draft: TicketDraft) -> None:
@@ -185,7 +185,7 @@ def _check_draft(draft: TicketDraft) -> None:
         draft.category, draft.subcategory
     ) or taxonomy.incident_error(draft.type, draft.impact, draft.urgency)
     if problem:
-        raise DomainError("invalid_ticket_classification", problem)
+        raise InvalidInputError("invalid_ticket_classification", problem)
 
 
 def _can_dedupe(ctx: ActionContext, service_code: str | None, status: TicketStatus) -> bool:
@@ -593,7 +593,7 @@ def _enforce_anonymous_quota(session: Session, ctx: ActionContext, clock: Clock)
         )
     ).scalar_one()
     if created >= ANONYMOUS_TICKETS_PER_SOURCE:
-        raise DomainError(
+        raise RateLimitedError(
             "ticket_rate_limited",
             "Bạn đã gửi quá nhiều yêu cầu trong một giờ. Vui lòng thử lại sau hoặc "
             "đăng nhập để tiếp tục.",

@@ -11,7 +11,7 @@ from knowledge_corpus import write_doc
 from pydantic import TypeAdapter
 from sqlalchemy import select
 
-from helpdesk.api.schemas import StreamEvent
+from helpdesk.api.schemas.events import StreamEvent
 from helpdesk.models.conversations import Conversation, ConversationEvent, Message
 from helpdesk.models.documents import Document, DocumentChunk
 from helpdesk.models.itsm import ApprovalRequest

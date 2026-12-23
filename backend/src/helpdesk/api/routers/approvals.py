@@ -12,7 +12,8 @@ from pydantic import BaseModel
 
 from helpdesk.api.deps import Core, LoggedIn, portal_context, transaction
 from helpdesk.api.errors import denial_response, error_response
-from helpdesk.api.schemas import (
+from helpdesk.api.params import DEFAULT_PAGE_SIZE, Limit, Offset
+from helpdesk.api.schemas.approvals import (
     ApprovalDetailOut,
     ApprovalList,
     ApprovalSummaryOut,
@@ -22,7 +23,6 @@ from helpdesk.api.schemas import (
 from helpdesk.core.errors import NotFoundError
 from helpdesk.models.enums import ApprovalStatus
 from helpdesk.services import approvals
-from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 
@@ -41,8 +41,8 @@ def list_pending(
     core: Core,
     user: LoggedIn,
     status: Annotated[list[ApprovalStatus] | None, Query()] = None,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    limit: Limit = DEFAULT_PAGE_SIZE,
+    offset: Offset = 0,
 ):
     """Requests waiting for me, oldest first, with the count for the navigation badge.
 

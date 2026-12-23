@@ -17,7 +17,7 @@ from sqlalchemy import ColumnElement, Select, SQLColumnExpression, case, func, o
 from sqlalchemy.orm import Session, aliased
 
 from helpdesk.core.clock import Clock
-from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
+from helpdesk.core.errors import DomainError, ForbiddenError, InvalidInputError, NotFoundError
 from helpdesk.models.enums import (
     FINAL_TICKET_STATUSES,
     STAFF_ROLES,
@@ -483,7 +483,9 @@ def assign_ticket(
         raise DomainError("already_assigned", "Ticket đã có người nhận xử lý.")
     assignee = session.scalars(_assignable_staff(Employee.code == employee_code)).first()
     if assignee is None:
-        raise DomainError("invalid_assignee", "Người được giao không phải nhân viên IT hợp lệ.")
+        raise InvalidInputError(
+            "invalid_assignee", "Người được giao không phải nhân viên IT hợp lệ."
+        )
     changed = ticket.assignee_id != assignee.id
     if changed:
         _assign(session, ctx, ticket, assignee, clock)
@@ -669,7 +671,7 @@ def link_duplicate(
     if parent is None:
         raise NotFoundError("parent_ticket_not_found", f"Không tìm thấy ticket {wanted}.")
     if parent.id == ticket.id:
-        raise DomainError("invalid_parent_ticket", "Ticket không thể trùng với chính nó.")
+        raise InvalidInputError("invalid_parent_ticket", "Ticket không thể trùng với chính nó.")
     if ticket.status == TicketStatus.PENDING_APPROVAL.value:
         raise DomainError(
             "ticket_awaiting_approval", "Ticket đang chờ phê duyệt, chỉ người duyệt mới xử lý được."
@@ -732,7 +734,7 @@ def add_ticket_note(
     requester does not see it."""
     cleaned = _clean(text)
     if cleaned is None:
-        raise DomainError("invalid_note", "Ghi chú không được để trống.")
+        raise InvalidInputError("invalid_note", "Ghi chú không được để trống.")
     opened = _open_for_desk(
         session, ctx, number, ActionType.ADD_TICKET_NOTE, policy=policy, clock=clock
     )
@@ -751,5 +753,5 @@ def _clean(note: str | None) -> str | None:
         return None
     cleaned = note.strip()
     if len(cleaned) > MAX_NOTE_CHARS:
-        raise DomainError("invalid_note", f"Ghi chú dài quá {MAX_NOTE_CHARS} ký tự.")
+        raise InvalidInputError("invalid_note", f"Ghi chú dài quá {MAX_NOTE_CHARS} ký tự.")
     return cleaned

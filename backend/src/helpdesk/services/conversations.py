@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.db import lock_source_quota
-from helpdesk.core.errors import DomainError
+from helpdesk.core.errors import RateLimitedError
 from helpdesk.core.rng import Rng
 from helpdesk.core.security import hash_token
 from helpdesk.models.audit import AuditLog
@@ -137,7 +137,7 @@ def open_anonymous_conversation(
         from_source >= ANONYMOUS_CONVERSATIONS_PER_SOURCE
         or from_network >= ANONYMOUS_CONVERSATIONS_PER_NETWORK
     ):
-        raise DomainError(
+        raise RateLimitedError(
             "conversation_rate_limited",
             "Bạn đã mở quá nhiều hội thoại trong một giờ. Vui lòng thử lại sau hoặc đăng nhập.",
         )
@@ -166,7 +166,7 @@ def assert_turn_available(session: Session, conversation: Conversation) -> None:
         .where(Message.conversation_id == conversation.id, Message.role == MessageRole.USER.value)
     ).scalar_one()
     if turns >= ANONYMOUS_TURNS_PER_CONVERSATION:
-        raise DomainError(
+        raise RateLimitedError(
             "turn_limit_reached",
             "Hội thoại này đã đạt giới hạn số lượt. Hãy đăng nhập hoặc mở hội thoại mới.",
         )

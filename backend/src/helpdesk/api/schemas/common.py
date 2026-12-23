@@ -1,0 +1,31 @@
+"""What more than one router uses, and the shape of an error."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict
+
+IdentityLevelName = Literal["anonymous", "verified", "authenticated"]
+UiActionName = Literal["otp_input"]
+# NUL makes PostgreSQL reject the value; the others are never typed in a one-line field.
+NO_CONTROL_CHARACTERS = r"^[^\x00-\x1f\x7f]*$"
+AGENT_SUMMARY_LABEL = "AI tóm tắt, chưa kiểm chứng"
+
+
+class Body(BaseModel):
+    """Requests are strict: an unknown field is an error, not something silently ignored."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorBody
+
+
+class Health(BaseModel):
+    status: Literal["ok"]
+    demo_mode: bool

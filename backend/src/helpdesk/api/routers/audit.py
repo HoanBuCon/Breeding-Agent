@@ -7,18 +7,18 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from helpdesk.api.deps import Admin, Core, portal_context, transaction
-from helpdesk.api.schemas import NO_CONTROL_CHARACTERS, AuditEntryOut, AuditPage
+from helpdesk.api.params import CODE_PATTERN, DEFAULT_PAGE_SIZE, MAX_CODE_CHARS, Limit, Offset
+from helpdesk.api.schemas.audit import AuditEntryOut, AuditPage
+from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS
 from helpdesk.core.clock import VIETNAM_TIME
 from helpdesk.models.enums import AuditOutcome, Channel
 from helpdesk.services import audit_csv, audit_viewer
 from helpdesk.services.audit_viewer import AuditFilter
-from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE, SortOrder
+from helpdesk.services.paging import SortOrder
 
 router = APIRouter(prefix="/desk/audit", tags=["audit"])
 
 TRUNCATED_HEADER = "X-Export-Truncated"
-MAX_CODE_CHARS = 64
-_CODE_PATTERN = r"^[A-Za-z0-9._-]+$"
 _ACTION_PATTERN = r"^[a-z0-9_.]+$"
 
 
@@ -32,7 +32,7 @@ def _filter(
     actor_type: Annotated[audit_viewer.ActorType | None, Query()] = None,
     actor: Annotated[
         str | None,
-        Query(max_length=MAX_CODE_CHARS, pattern=_CODE_PATTERN, description="Employee code"),
+        Query(max_length=MAX_CODE_CHARS, pattern=CODE_PATTERN, description="Employee code"),
     ] = None,
     channel: Channel | None = None,
     action: Annotated[
@@ -44,10 +44,10 @@ def _filter(
         ),
     ] = None,
     outcome: AuditOutcome | None = None,
-    rule_id: Annotated[str | None, Query(max_length=MAX_CODE_CHARS, pattern=_CODE_PATTERN)] = None,
+    rule_id: Annotated[str | None, Query(max_length=MAX_CODE_CHARS, pattern=CODE_PATTERN)] = None,
     ticket: Annotated[
         str | None,
-        Query(max_length=MAX_CODE_CHARS, pattern=_CODE_PATTERN, description="Ticket number"),
+        Query(max_length=MAX_CODE_CHARS, pattern=CODE_PATTERN, description="Ticket number"),
     ] = None,
     conversation: Annotated[
         str | None,
@@ -83,8 +83,8 @@ def list_entries(
     user: Admin,
     flt: Filters,
     order: Order = SortOrder.DESC,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    limit: Limit = DEFAULT_PAGE_SIZE,
+    offset: Offset = 0,
 ):
     """The log, newest first unless ``order`` is ``asc``."""
     with transaction(core) as session:

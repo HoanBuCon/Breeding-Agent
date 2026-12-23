@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.config import PolicyMode
 from helpdesk.core.db import set_rls_context
-from helpdesk.core.errors import DomainError, ForbiddenError
+from helpdesk.core.errors import DomainError, ForbiddenError, UnauthenticatedError
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import ConversationStatus, EmployeeRole, EmploymentStatus
 from helpdesk.models.org import Department, Employee
@@ -128,7 +128,7 @@ def build_portal_context(
     """
     active = _active_employee(session, employee_id)
     if active is None:
-        raise DomainError("not_authenticated", "Phiên đăng nhập không còn hiệu lực.")
+        raise UnauthenticatedError("not_authenticated", "Phiên đăng nhập không còn hiệu lực.")
     employee, department_code = active
     return ActionContext(
         channel="portal",

@@ -26,12 +26,12 @@ from helpdesk.api.deps import (
     transaction,
 )
 from helpdesk.api.errors import error_response
-from helpdesk.api.schemas import (
+from helpdesk.api.schemas.common import IdentityLevelName
+from helpdesk.api.schemas.conversations import (
     CitationOut,
     ConversationListItem,
     ConversationOut,
     HandoffOut,
-    IdentityLevelName,
     MessageOut,
     MessagePage,
     SendMessageRequest,
@@ -43,6 +43,7 @@ from helpdesk.api.security import (
     CLIENT_COOKIE_MAX_AGE,
     CONVERSATIONS_COOKIE,
     CONVERSATIONS_COOKIE_MAX_AGE,
+    set_http_only_cookie,
 )
 from helpdesk.core.errors import DomainError
 from helpdesk.models.conversations import Conversation
@@ -123,17 +124,16 @@ def open_conversation(request: Request, response: Response, core: Core, user: Ma
             )
         conversation = opened.conversation
     if new_client_cookie is not None:
-        response.set_cookie(
+        set_http_only_cookie(
+            response,
             CLIENT_COOKIE,
             new_client_cookie,
             max_age=CLIENT_COOKIE_MAX_AGE,
-            httponly=True,
-            samesite="lax",
             secure=core.api.cookie_secure,
-            path="/",
         )
     if user is None:
-        response.set_cookie(
+        set_http_only_cookie(
+            response,
             CONVERSATIONS_COOKIE,
             core.conversation_cookie.add(
                 request.cookies.get(CONVERSATIONS_COOKIE),
@@ -141,10 +141,7 @@ def open_conversation(request: Request, response: Response, core: Core, user: Ma
                 opened.access_token,
             ),
             max_age=CONVERSATIONS_COOKIE_MAX_AGE,
-            httponly=True,
-            samesite="lax",
             secure=core.api.cookie_secure,
-            path="/",
         )
     return _conversation_out(conversation, awaiting_otp=False)
 

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.db import lock_source_quota
-from helpdesk.core.errors import DomainError
+from helpdesk.core.errors import InvalidInputError, UnauthenticatedError
 from helpdesk.core.security import hash_password, verify_password
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import AccountStatus, AuditOutcome, EmploymentStatus, LockReason
@@ -293,14 +293,14 @@ def session_account(session: Session, employee_id: int, stamp: int) -> SessionAc
 
 def _check_new_password(new_password: str, current_password: str, username: str) -> None:
     if not MIN_PASSWORD_LENGTH <= len(new_password) <= MAX_PASSWORD_LENGTH:
-        raise DomainError(
+        raise InvalidInputError(
             "weak_password",
             f"Mật khẩu mới cần từ {MIN_PASSWORD_LENGTH} đến {MAX_PASSWORD_LENGTH} ký tự.",
         )
     if new_password == current_password:
-        raise DomainError("weak_password", "Mật khẩu mới phải khác mật khẩu hiện tại.")
+        raise InvalidInputError("weak_password", "Mật khẩu mới phải khác mật khẩu hiện tại.")
     if username.lower() in new_password.lower():
-        raise DomainError("weak_password", "Mật khẩu mới không được chứa tên đăng nhập.")
+        raise InvalidInputError("weak_password", "Mật khẩu mới không được chứa tên đăng nhập.")
 
 
 def change_own_password(
@@ -319,7 +319,7 @@ def change_own_password(
     """
     found = _find(session, Account.employee_id == ctx.actor_employee_id)
     if found is None:
-        raise DomainError("not_authenticated", "Phiên đăng nhập không còn hiệu lực.")
+        raise UnauthenticatedError("not_authenticated", "Phiên đăng nhập không còn hiệu lực.")
     account, employee = found
     _check_new_password(new_password, current_password, account.username)
     action = Action(type=ActionType.CHANGE_OWN_PASSWORD, target_employee_id=employee.id)
