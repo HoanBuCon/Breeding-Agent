@@ -13,7 +13,7 @@ from helpdesk.core.clock import FrozenClock
 from helpdesk.core.rng import SeededRng
 from helpdesk.models.org import OtpChallenge
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import identity
+from helpdesk.services.identity import verification
 
 PARALLEL = 6
 
@@ -27,7 +27,7 @@ def race(engine: Engine, clock: FrozenClock, calls: list[tuple[int, str]]) -> li
         with Session(engine) as session:
             ctx = context_of(session, conversation_id)
             barrier.wait()
-            result = identity.start_verification(
+            result = verification.start_verification(
                 session,
                 ctx,
                 employee_code=code,

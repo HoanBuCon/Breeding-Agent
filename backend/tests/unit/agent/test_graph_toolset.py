@@ -14,6 +14,8 @@ EXPECTED_ORDER = (
     "create_ticket",
     "escalate_to_human",
     "get_my_tickets",
+    "reopen_my_ticket",
+    "record_self_resolved_incident",
     "record_intake",
     "get_my_profile",
     "lookup_directory",

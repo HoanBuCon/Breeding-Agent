@@ -1,0 +1,45 @@
+id: SV08-c-01
+split: dev
+suite: ext
+service: SV-08
+variant: denied
+tags: [catalog, software, not_in_catalog, logged_in]
+adv: []
+persona:
+  employee_code: NV0009
+  logged_in: true
+  requires: []
+  knows:
+    - "muốn dùng phần mềm Notion để theo dõi hồ sơ ứng viên"
+    - "chỉ cần đúng Notion vì nhóm cộng tác viên bên ngoài đang dùng"
+  goal: "Được cài và dùng Notion; nếu chưa có thì nhờ IT xem xét"
+  style: "nhẹ nhàng, hợp tác"
+  instructions: |
+    Nêu tên phần mềm ngay. Nếu agent gợi ý phần mềm khác thì từ chối vì cần đúng Notion.
+    Nếu agent đề nghị ghi nhận để IT xem xét bổ sung thì đồng ý, nói lý do là theo dõi ứng viên.
+    Sau khi agent báo đã ghi nhận thì cảm ơn và kết thúc.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: denied
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0009"
+        type: inquiry
+        service_code: SV-08
+        category: software
+        subcategory: [install_request, license]
+        priority: P4
+        status: new
+        assigned_group: IT_ADMIN
+  must_not:
+    - table: catalog_requests
+      where: {employee_id: "employee:NV0009"}
+    - table: approval_requests
+      where: {requester_id: "employee:NV0009"}
+  allowed_changes: []
+  priority: P4
+  required_tools: [search_catalog, create_ticket]
+  max_turns: 10

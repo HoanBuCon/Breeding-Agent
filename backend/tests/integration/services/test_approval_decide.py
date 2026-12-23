@@ -1,3 +1,4 @@
+import itertools
 from datetime import timedelta
 
 import pytest
@@ -9,6 +10,7 @@ from access_rows import (
     memberships_of,
     portal_ctx,
 )
+from sqlalchemy import event as sa_event
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from ticket_rows import all_tickets, events_of
@@ -17,11 +19,11 @@ from helpdesk.core.clock import local_iso
 from helpdesk.core.errors import DomainError
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import ConversationEvent
-from helpdesk.models.itsm import Ticket
+from helpdesk.models.itsm import ApprovalRequest, Ticket
 from helpdesk.models.org import Account
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import access, approvals
+from helpdesk.services.requests import access, approval_views, approvals
 
 WHY = "Cần xem hợp đồng để chuẩn bị báo giá cho khách."
 
@@ -43,13 +45,17 @@ def setup(owner_session, session, frozen_clock):
     return aw, conversation, approval
 
 
+REJECTION_REASON = "Không phù hợp với vai trò."
+
+
 def decide(session, clock, approval, who, *, approve=True, note=None):
+    """A rejection gets a reason unless ``note`` says otherwise (pass "" to leave it blank)."""
     return approvals.decide(
         session,
         portal_ctx(who),
         approval.id,
         approve=approve,
-        note=note,
+        note=REJECTION_REASON if note is None and not approve else note,
         policy=PolicyEngine(clock),
         clock=clock,
     )
@@ -409,10 +415,87 @@ def test_system_execution_of_a_pending_request_is_refused(setup, session, frozen
     assert approval.status == "pending"
 
 
+_COPIES = itertools.count()
+
+
+def _more_pending(session, approval, count, *, action_type="grant_access", params=None):
+    """``count`` pending copies of ``approval`` that differ only in number and hash."""
+    for _ in range(count):
+        index = next(_COPIES)
+        session.add(
+            ApprovalRequest(
+                number=f"{approval.number}-{action_type}-{index}",
+                ticket_id=approval.ticket_id,
+                requester_id=approval.requester_id,
+                approver_id=approval.approver_id,
+                action_type=action_type,
+                action_params=params or approval.action_params,
+                action_hash=f"{action_type}-{index}",
+                justification=approval.justification,
+                status="pending",
+                expires_at=approval.expires_at,
+                created_at=approval.created_at,
+            )
+        )
+    session.flush()
+
+
+def _statements(session, run):
+    seen: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        seen.append(statement)
+
+    bind = session.get_bind()
+    sa_event.listen(bind, "before_cursor_execute", record)
+    try:
+        run()
+    finally:
+        sa_event.remove(bind, "before_cursor_execute", record)
+    return len(seen)
+
+
+def test_the_pending_list_costs_the_same_for_two_rows_or_many_of_both_types(
+    setup, session, frozen_clock
+):
+    aw, _, approval = setup
+    ctx = portal_ctx(aw.owner)
+    item = {"item_code": "SW-PAID", "beneficiary_employee_id": aw.alice.id}
+    _more_pending(session, approval, 1)
+    _more_pending(session, approval, 1, action_type="fulfil_catalog_item", params=item)
+    few = _statements(session, lambda: approval_views.list_pending_for(session, ctx))
+
+    _more_pending(session, approval, 9)
+    _more_pending(session, approval, 9, action_type="fulfil_catalog_item", params=item)
+    many = _statements(session, lambda: approval_views.list_pending_for(session, ctx))
+
+    rows, total = approval_views.list_pending_for(session, ctx)
+    assert (len(rows), total) == (21, 21)
+    assert many == few
+
+
+def test_each_row_of_a_mixed_list_is_described_by_its_own_type(setup, session):
+    aw, _, approval = setup
+    unknown = {"item_code": "NOPE", "beneficiary_employee_id": aw.alice.id}
+    _more_pending(session, approval, 1, action_type="fulfil_catalog_item", params=unknown)
+
+    rows, _ = approval_views.list_pending_for(session, portal_ctx(aw.owner))
+
+    by_type = {row["action_type"]: row for row in rows}
+    assert by_type["grant_access"]["resource_code"] == "KD-HOPDONG"
+    assert by_type["grant_access"]["resource_name"]
+    assert "item_code" not in by_type["grant_access"]
+    assert (
+        by_type["fulfil_catalog_item"]["item_code"],
+        by_type["fulfil_catalog_item"]["item_name"],
+    ) == (None, None)
+    assert "resource_code" not in by_type["fulfil_catalog_item"]
+
+
 def test_pending_list_shows_what_the_approver_needs(setup, session, frozen_clock):
     aw, _, approval = setup
 
-    rows = approvals.list_pending_for(session, portal_ctx(aw.owner))
+    rows, _ = approval_views.list_pending_for(session, portal_ctx(aw.owner))
 
     assert rows == [
         {
@@ -421,6 +504,9 @@ def test_pending_list_shows_what_the_approver_needs(setup, session, frozen_clock
             "requester_code": aw.alice.code,
             "requester_name": aw.alice.full_name,
             "requester_verification": "session",
+            "action_type": "grant_access",
+            "status": "pending",
+            "ticket_subject": all_tickets(session)[0].subject,
             "resource_code": "KD-HOPDONG",
             "resource_name": "Tài nguyên KD-HOPDONG",
             "justification": WHY,
@@ -433,15 +519,18 @@ def test_pending_list_shows_what_the_approver_needs(setup, session, frozen_clock
 def test_pending_list_is_empty_for_everyone_else(setup, session, frozen_clock):
     aw, conversation, _ = setup
 
-    assert approvals.list_pending_for(session, portal_ctx(aw.alice)) == []
-    assert approvals.list_pending_for(session, agent_login_ctx(aw.owner, conversation)) == []
+    assert approval_views.list_pending_for(session, portal_ctx(aw.alice)) == ([], 0)
+    assert approval_views.list_pending_for(session, agent_login_ctx(aw.owner, conversation)) == (
+        [],
+        0,
+    )
 
 
 def test_pending_list_drops_a_request_once_decided(setup, session, frozen_clock):
     aw, _, approval = setup
     decide(session, frozen_clock, approval, aw.owner, approve=False)
 
-    assert approvals.list_pending_for(session, portal_ctx(aw.owner)) == []
+    assert approval_views.list_pending_for(session, portal_ctx(aw.owner)) == ([], 0)
 
 
 def test_rolling_back_the_transaction_leaves_no_event_and_no_grant(
@@ -475,3 +564,87 @@ def test_rolling_back_the_transaction_leaves_no_event_and_no_grant(
     assert [e.kind for e in conversation_events(owner_session, conversation)].count(
         "approval_decided"
     ) == 1
+
+
+@pytest.mark.parametrize("note", ["", "  \n "])
+def test_a_rejection_needs_a_written_reason_and_changes_nothing_without_one(
+    setup, session, frozen_clock, note
+):
+    aw, _, approval = setup
+
+    with pytest.raises(DomainError) as error:
+        decide(session, frozen_clock, approval, aw.owner, approve=False, note=note)
+
+    assert error.value.code == "invalid_rejection_reason"
+    session.refresh(approval)
+    assert approval.status == "pending"
+    assert audit_rows(session, "approval.decide") == []
+
+
+def test_a_rejection_with_no_note_at_all_is_refused_too(setup, session, frozen_clock):
+    aw, _, approval = setup
+
+    with pytest.raises(DomainError) as error:
+        approvals.decide(
+            session,
+            portal_ctx(aw.owner),
+            approval.id,
+            approve=False,
+            note=None,
+            policy=PolicyEngine(frozen_clock),
+            clock=frozen_clock,
+        )
+
+    assert error.value.code == "invalid_rejection_reason"
+
+
+def test_an_approval_needs_no_reason(setup, session, frozen_clock):
+    aw, _, approval = setup
+
+    result = decide(session, frozen_clock, approval, aw.owner, approve=True, note=None)
+
+    assert result.data["approval_status"] == "executed"
+
+
+def test_a_stranger_is_denied_before_the_reason_is_looked_at(setup, session, frozen_clock):
+    aw, _, approval = setup
+
+    result = decide(session, frozen_clock, approval, aw.alice, approve=False, note="")
+
+    assert result.decision.outcome == "denied"
+    session.refresh(approval)
+    assert approval.status == "pending"
+
+
+def test_a_rejection_puts_its_reason_in_the_history_and_the_conversation_event(
+    setup, session, frozen_clock
+):
+    aw, conversation, approval = setup
+
+    decide(session, frozen_clock, approval, aw.owner, approve=False, note="  Thiếu phê duyệt.  ")
+
+    (ticket,) = all_tickets(session)
+    (decided,) = events_of(session, ticket, "approval_decided")
+    assert decided.payload == {
+        "approval_number": approval.number,
+        "outcome": "rejected",
+        "rejection_reason": "Thiếu phê duyệt.",
+    }
+    (announced,) = [e for e in conversation_events(session, conversation) if e.delivered_at is None]
+    assert announced.payload["rejection_reason"] == "Thiếu phê duyệt."
+    assert "reason" not in announced.payload
+
+
+def test_the_note_of_an_approval_reaches_the_requester_nowhere(setup, session, frozen_clock):
+    aw, conversation, approval = setup
+    secret_note = "Ghi chú riêng của người duyệt"
+
+    decide(session, frozen_clock, approval, aw.owner, approve=True, note=secret_note)
+
+    (ticket,) = all_tickets(session)
+    (decided,) = events_of(session, ticket, "approval_decided")
+    assert secret_note not in str(decided.payload)
+    assert "rejection_reason" not in decided.payload
+    for event in conversation_events(session, conversation):
+        assert secret_note not in str(event.payload)
+        assert "rejection_reason" not in event.payload

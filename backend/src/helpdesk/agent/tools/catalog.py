@@ -9,8 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from helpdesk.agent.tools.registry import ToolEnv, ToolOutcome, ToolSpec
 from helpdesk.models.enums import CatalogKind
-from helpdesk.services import catalog
-from helpdesk.services.approvals import MAX_JUSTIFICATION_CHARS
+from helpdesk.services.requests import catalog
+from helpdesk.services.requests.approvals import MAX_JUSTIFICATION_CHARS
 
 
 class SearchCatalogArgs(BaseModel):
@@ -64,7 +64,8 @@ SEARCH_CATALOG = ToolSpec(
     name="search_catalog",
     description=(
         "Tra danh mục phần mềm và thiết bị theo tên, tên gọi khác hoặc mã, không phân biệt dấu. "
-        "Kết quả có mã, tên, loại, chính sách (allowed: cấp thẳng, approval_required: cần duyệt, "
+        "Kết quả có mã, tên, loại, danh mục và danh mục con để phân loại yêu cầu, chính sách "
+        "(allowed: cấp thẳng, approval_required: cần duyệt, "
         "banned: bị cấm) và ghi chú. Danh sách rỗng nghĩa là món không có trong danh mục."
     ),
     args_model=SearchCatalogArgs,

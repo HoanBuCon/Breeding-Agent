@@ -1,6 +1,6 @@
 # TECH_STACK — Công nghệ sử dụng
 
-> Phiên bản 1.0 · 2026-12-13 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` (sau này thêm `web/package.json`). Lý do chọn và phương án đã loại nằm trong ADR.
+> Phiên bản 1.1 · 2026-12-19 · Nguồn sự thật về phiên bản: `backend/pyproject.toml` + `backend/uv.lock` và `frontend/package-lock.json`. `backend/requirements.txt` (và `requirements-rag.txt` có nhóm `rag`) là bản xuất từ `uv.lock`, đã khóa phiên bản và có hash, chỉ gồm phụ thuộc chạy (không có công cụ dev), cho ai cài bằng pip (`pip install --require-hashes -r backend/requirements.txt`); sinh lại bằng `make requirements`, CI kiểm không lệch. Lý do chọn và phương án đã loại nằm trong ADR.
 >
 > Trạng thái: **Đang dùng** = đã cài và có code/test chạy qua · **Dự kiến** = đã chốt trong thiết kế, chưa cài · **Tùy chọn** = P2 hoặc chờ quyết định.
 
@@ -30,18 +30,23 @@
 | argon2-cffi | 25.1.0 | Băm mật khẩu | Đang dùng | — |
 | Typer | 0.29.3 | Lệnh `helpdesk-admin` | Đang dùng | — |
 | Faker, PyYAML | 40.69.0 (ghim cứng) / 6.0.4 | Dữ liệu mẫu tất định, fixture persona | Đang dùng | — |
-| FastAPI, uvicorn | chốt khi cài (T3) | REST, SSE, phục vụ giao diện đã build | Dự kiến | 002 |
+| FastAPI | 0.168.1 | REST, SSE theo hội thoại, sinh OpenAPI cho kiểu TypeScript | Đang dùng | 002 |
+| Starlette | 1.10.0 | Nền của FastAPI: cookie, CORS, `StreamingResponse` | Đang dùng (kèm FastAPI) | 002 |
+| uvicorn | 0.57.0 | Chạy ứng dụng ASGI: `uvicorn helpdesk.api.app:app` | Đang dùng | 002 |
+| python-docx, pypdf | 1.2.0 (MIT) / 6.21.4 (BSD-3) | Đọc Word (.docx) và PDF dạng văn bản khi nạp tài liệu (FR-DOC-02); python-docx kéo thêm lxml | Đang dùng | — |
+| itsdangerous | 2.2.0 | Ký cookie phiên và cookie hội thoại | Đang dùng | — |
+| httpx | 0.29 (nhóm dev) | Máy khách của `TestClient` trong test API | Đang dùng (dev) | — |
 
 ## 3. Agent và LLM
 
 | Công nghệ | Phiên bản | Dùng để | Trạng thái | ADR |
 |---|---|---|---|---|
-| LangGraph | 1.3.3 | Graph hội thoại, interrupt cho OTP, retry, `Send` | Đang dùng (spike), graph thật ở T2 | 016, 017 |
+| LangGraph | 1.3.3 | Graph hội thoại, interrupt cho OTP, retry, `Send` | Đang dùng | 016, 017 |
 | langgraph-checkpoint-postgres | 3.3.0 | Lưu trạng thái hội thoại vào schema `lg` | Đang dùng | 015, 016 |
 | langchain-core | 1.9.4 | Chỉ kiểu message; có mặt vì LangGraph bắt buộc | Đang dùng | 016 |
 | openai (SDK) | 3.68.0 | Gọi API tương thích OpenAI | Đang dùng | 004 |
 | DeepSeek | `deepseek-flash`, đổi qua `LLM_MODEL` | LLM cho agent và user simulator | Đang dùng (đã gọi thật 2026-12-13) | 004 |
-| Model judge khác họ | chưa chọn | Chấm câu trả lời trong đánh giá | Dự kiến (T4) | 009, 014 |
+| Model judge khác họ | chưa chọn | Chấm câu trả lời trong đánh giá | Dự kiến: đã có khung chấm (HO-025), chưa chọn model | 009, 014 |
 
 **Cấm thêm**: `langchain`, `langchain-openai`, `langchain-community`, `langchain-deepseek` (import-linter chặn trong CI). Không dùng LangSmith.
 
@@ -49,10 +54,10 @@
 
 | Công nghệ | Dùng để | Trạng thái | ADR |
 |---|---|---|---|
-| BM25 tự viết bằng Python | Tìm theo từ khóa trên tập đoạn được phép xem | Dự kiến (T2, P0) | 015, 017 |
-| `intfloat/multilingual-e5-base` qua `sentence-transformers` | Embedding chạy local trên CPU | Dự kiến (T5, P1) | 012 |
-| `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Xếp hạng lại, chạy local | Dự kiến (T5, P1) | 012 |
-| PyTorch CPU | Chạy hai model trên; nằm trong nhóm tùy chọn `rag` | Dự kiến (T5) | 012 |
+| BM25 tự viết bằng Python | Tìm theo từ khóa trên tập đoạn được phép xem | Đang dùng | 015, 017 |
+| `intfloat/multilingual-e5-base` (ONNX, fp32) | Embedding chạy local trên CPU | Đang dùng | 012, 019 |
+| `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Xếp hạng lại, chạy local | Đang dùng | 012, 019 |
+| ONNX Runtime + `tokenizers` (<1.0) + `numpy` | Chạy hai model trên bằng CPU, thay PyTorch; nhóm tùy chọn `rag` | Đang dùng | 019 |
 | Jina Reranker API | Reranker ngoài, tắt mặc định | Tùy chọn (P2) | 012 |
 
 Thiếu nhóm `rag` thì hệ thống tự chạy ở chế độ `bm25`.
@@ -71,15 +76,24 @@ Chưa dùng Alembic: CSDL dựng lại từ models và seed.
 
 ## 6. Giao diện
 
-Chưa cài gì; phiên bản ghim trong `web/package.json` khi dựng ở T3.
+Thư mục `frontend/`, phiên bản ghim trong `frontend/package.json` và `package-lock.json`.
 
-| Công nghệ | Dùng để | Trạng thái | ADR |
-|---|---|---|---|
-| React + Vite + TypeScript | Cổng nhân viên, cổng IT, điện thoại mô phỏng | Dự kiến (T3) | 002 |
-| Tailwind CSS + shadcn/ui | Giao diện | Dự kiến (T3) | 002 |
-| TanStack Query | Gọi API, cache phía client | Dự kiến (T3) | 002 |
-| openapi-typescript | Sinh kiểu TypeScript từ OpenAPI | Dự kiến (T3) | 002 |
-| Node.js | Chỉ cần khi build giao diện | Dự kiến (T3) | 002 |
+| Công nghệ | Phiên bản | Dùng để | Trạng thái | ADR |
+|---|---|---|---|---|
+| React + React DOM | 19.3.1 | Cổng nhân viên, cổng IT, điện thoại mô phỏng | Đang dùng | 002 |
+| Vite | 8.4.4 | Dev server (proxy `/api`), build | Đang dùng | 002 |
+| TypeScript | 5.9.3 (strict) | Ngôn ngữ giao diện; 5.x vì `openapi-typescript` và `typescript-eslint` chưa nhận 6/7 | Đang dùng | 002 |
+| Tailwind CSS | 4.3.5 (`@tailwindcss/vite`) | Giao diện | Đang dùng | 002 |
+| shadcn/ui | không có phiên bản (mã chép vào `src/components/ui/`) | Button, Input, Card, Badge viết theo kiểu shadcn: `@radix-ui/react-slot` 1.5.3, `class-variance-authority` 0.7.1, `clsx` 2.1.1, `tailwind-merge` 3.7.3, `lucide-react` 1.93.0 | Đang dùng (viết tay, chưa chạy CLI shadcn) | 002 |
+| Radix Dialog | 1.3.6 (`@radix-ui/react-dialog`) | Hộp thoại xác nhận (`components/ui/dialog.tsx`, `ConfirmDialog`): giữ focus, Esc, vai trò `dialog` | Đang dùng | — |
+| TanStack Query | 5.108.7 | Gọi API, cache phía client | Đang dùng | 002 |
+| React Router | 7.18.7 (`react-router-dom`) | Định tuyến phía client | Đang dùng | — |
+| react-markdown | 10.1.0 | Hiển thị câu trả lời của agent; không HTML thô, không ảnh, link theo allowlist (NFR-SEC-07) | Đang dùng | — |
+| openapi-typescript | 7.13.0 | Sinh kiểu TypeScript từ OpenAPI (`src/api/schema.d.ts`) | Đang dùng | 002 |
+| Vitest + Testing Library + jsdom | 5.1.2 / 16.3.3 / 31.3.0 | Test giao diện | Đang dùng | — |
+| ESLint + typescript-eslint | 10.17.0 / 8.76.0 | Lint | Đang dùng | — |
+| Prettier | 3.10.3 | Định dạng, 120 cột; `npm run lint` kiểm, `npm run format` sửa | Đang dùng | — |
+| Node.js | 24.22 (máy phát triển) | Chỉ cần khi chạy hoặc build giao diện | Đang dùng | 002 |
 
 ## 7. Chất lượng và vận hành
 
@@ -89,8 +103,15 @@ Chưa cài gì; phiên bản ghim trong `web/package.json` khi dựng ở T3.
 | ruff | 0.17.7 | Định dạng và lint | Đang dùng |
 | pyright | 1.1.414 | Kiểm tra kiểu | Đang dùng |
 | import-linter | 2.17 | Ép phân tầng và cấm gói LangChain | Đang dùng |
-| Docker Compose | — | Chạy PostgreSQL (dev, demo) | Đang dùng |
+| Docker Compose | 2.1 trở lên (cờ `--wait`) | Chạy PostgreSQL (dev, demo) | Đang dùng |
+| GNU Make | 4.0 trở lên (đã thử 4.4.1 ezwinports và 4.3 mingw32-make) | `Makefile`: khởi động nhanh, lệnh tiện ích (NFR-PORT-02) | Đang dùng |
 | GitHub Actions | — | CI: lint, kiểu, phân tầng, test | Đang dùng |
+
+### GNU Make (NFR-PORT-02)
+- **Lý do:** một nơi liệt kê lệnh (`make` không tham số in danh sách tiếng Việt), không thêm phụ thuộc Python hay npm, quen thuộc, và là công cụ duy nhất trong nhóm này có sẵn trên Linux. Recipe chỉ gọi lệnh đa nền tảng (`uv`, `npm`, `docker compose`, `git`); logic phức tạp nằm trong `scripts/*.py` (`sync_env.py`, `make_help.py`, chỉ thư viện chuẩn).
+- **Cài:** Windows 11 `winget install ezwinports.make` (hoặc `mingw32-make` có sẵn trong bộ MinGW); Linux `sudo apt install make` hoặc tương đương. Kiểm bằng `make --version`.
+- **Không có Make vẫn chạy được:** mỗi target là lệnh gốc; `make -n <target>` in ra đúng các lệnh đó, và CI gọi lệnh gốc chứ không qua Make. Bảng đối chiếu ở `docs/handover/HO-016-makefile-dong-bo-env.md`.
+- `Makefile` dùng cuối dòng LF (khai báo ở `.gitattributes`) vì Make trên Linux không chịu CRLF.
 
 ## 8. Chờ quyết định
 Đóng gói trọn bộ bằng Docker, email thử (Mailpit), OTP qua Telegram, Keycloak và triển khai trên VPS mới là đề xuất, chưa thuộc Tech Stack.

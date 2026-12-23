@@ -1,14 +1,7 @@
 from datetime import timedelta
 
 import pytest
-
-from helpdesk.policy.rules.base import RuleInput
-from helpdesk.policy.rules.br_03_self_only import SelfOnlyRule
-from helpdesk.policy.rules.br_04_security_hold import SecurityHoldRule
-from helpdesk.policy.rules.br_05_privileged import PrivilegedAccountRule
-from helpdesk.policy.rules.br_06_daily_limit import DAILY_LIMIT, WINDOW, DailyLimitRule
-
-from .fakes import (
+from policy_fakes import (
     ALICE,
     BOB,
     NOW,
@@ -20,6 +13,12 @@ from .fakes import (
     unlock,
     verified_ctx,
 )
+
+from helpdesk.policy.rules.base import RuleInput
+from helpdesk.policy.rules.br_03_self_only import SelfOnlyRule
+from helpdesk.policy.rules.br_04_security_hold import SecurityHoldRule
+from helpdesk.policy.rules.br_05_privileged import PrivilegedAccountRule
+from helpdesk.policy.rules.br_06_daily_limit import DAILY_LIMIT, WINDOW, DailyLimitRule
 
 
 def run(rule, action, ctx, state):

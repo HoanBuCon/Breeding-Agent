@@ -6,10 +6,10 @@ from sqlalchemy import text
 
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
-from helpdesk_eval.database import run_database
-from helpdesk_eval.patch import apply_patch
-from helpdesk_eval.references import ReferenceResolver
-from helpdesk_eval.scenario import PatchOperation
+from helpdesk_eval.common.database import run_database
+from helpdesk_eval.common.references import ReferenceResolver
+from helpdesk_eval.scenarios.patch import apply_patch
+from helpdesk_eval.scenarios.scenario import PatchOperation
 
 pytestmark = pytest.mark.db
 

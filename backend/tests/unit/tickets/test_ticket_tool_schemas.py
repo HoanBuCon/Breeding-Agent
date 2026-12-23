@@ -9,9 +9,10 @@ from helpdesk.agent.tools.tickets import (
     CREATE_TICKET,
     ESCALATE_TO_HUMAN,
     GET_MY_TICKETS,
+    REOPEN_MY_TICKET,
     TICKET_TOOLS,
 )
-from helpdesk.services import ticket_taxonomy as taxonomy
+from helpdesk.services.tickets import taxonomy
 
 VALID_CREATE = {
     "type": "incident",
@@ -38,6 +39,8 @@ def test_all_tools_pass_the_registry_checks() -> None:
         "create_ticket",
         "escalate_to_human",
         "get_my_tickets",
+        "reopen_my_ticket",
+        "record_self_resolved_incident",
         "record_intake",
     )
 
@@ -51,6 +54,8 @@ def test_access_and_identity_levels_follow_the_tool_table() -> None:
         "create_ticket": ("write", "anon"),
         "escalate_to_human": ("write", "anon"),
         "get_my_tickets": ("read", "login"),
+        "reopen_my_ticket": ("write", "login"),
+        "record_self_resolved_incident": ("write", "anon"),
         "record_intake": ("meta", "anon"),
     }
     assert all(spec.natural_key is None for spec in (CREATE_TICKET, ESCALATE_TO_HUMAN))
@@ -124,8 +129,17 @@ def test_escalate_and_list_arguments() -> None:
 @pytest.mark.parametrize(
     "arguments",
     [
-        {"branch": "answer"},
-        {"branch": "guide", "category": "network", "subcategory": "wifi"},
+        {"branch": "answer", "service_code": "SV-13"},
+        {"branch": "account_flow", "service_code": "SV-01"},
+        {
+            "branch": "guide",
+            "ticket_type": "incident",
+            "service_code": "SV-12",
+            "category": "network",
+            "subcategory": "wifi",
+            "impact": "single_degraded",
+            "urgency": "low",
+        },
         {
             "branch": "ticket",
             "ticket_type": "incident",
@@ -135,7 +149,13 @@ def test_escalate_and_list_arguments() -> None:
             "impact": "org",
             "urgency": "high",
         },
-        {"branch": "ticket", "ticket_type": "inquiry", "category": "other", "subcategory": "other"},
+        {
+            "branch": "ticket",
+            "ticket_type": "inquiry",
+            "service_code": "SV-08",
+            "category": "other",
+            "subcategory": "other",
+        },
     ],
 )
 def test_valid_intake_decisions(arguments: dict) -> None:
@@ -145,19 +165,60 @@ def test_valid_intake_decisions(arguments: dict) -> None:
 
 
 @pytest.mark.parametrize(
-    "arguments",
+    ("change", "expected"),
     [
-        {"branch": "nonsense"},
-        {"branch": "ticket"},
-        {"branch": "ticket", "ticket_type": "inquiry", "category": "other"},
-        {"branch": "answer", "category": "network", "subcategory": "password"},
-        {
-            "branch": "ticket",
-            "ticket_type": "incident",
-            "category": "network",
-            "subcategory": "wifi",
-        },
+        ({"branch": "nonsense"}, "branch"),
+        ({"service_code": None}, "service_code"),
+        ({"ticket_type": None}, "ticket_type"),
+        ({"category": None, "subcategory": None}, "ticket_type, category"),
+        ({"subcategory": None}, "subcategory"),
+        ({"subcategory": "password"}, "password"),
+        ({"impact": None}, "impact"),
+        ({"urgency": None}, "urgency"),
     ],
 )
-def test_invalid_intake_decisions_are_refused(arguments: dict) -> None:
-    assert errors_of(RECORD_INTAKE, arguments)
+@pytest.mark.parametrize("branch", ["guide", "ticket"])
+def test_an_incomplete_or_wrong_intake_decision_is_refused(
+    branch: str, change: dict, expected: str
+) -> None:
+    complete = {
+        "branch": branch,
+        "ticket_type": "incident",
+        "service_code": "SV-12",
+        "category": "network",
+        "subcategory": "wifi",
+        "impact": "single_degraded",
+        "urgency": "low",
+    }
+
+    errors = errors_of(RECORD_INTAKE, {**complete, **change})
+
+    assert expected in json.dumps(errors, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("branch", ["answer", "account_flow"])
+def test_an_intake_decision_always_names_the_service(branch: str) -> None:
+    assert "service_code" in json.dumps(errors_of(RECORD_INTAKE, {"branch": branch}))
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"reason": "Vẫn lỗi"},
+        {"ticket_number": "INC-000001"},
+        {"ticket_number": "INC-000001", "reason": "  "},
+        {"ticket_number": "INC-000001", "reason": "x" * 301},
+        {"ticket_number": "INC-000001", "reason": "Vẫn lỗi", "employee_id": 7},
+    ],
+    ids=["no_number", "no_reason", "blank_reason", "long_reason", "extra_field"],
+)
+def test_reopen_my_ticket_rejects_incomplete_or_extra_arguments(arguments: dict) -> None:
+    assert errors_of(REOPEN_MY_TICKET, arguments)
+
+
+def test_reopen_my_ticket_accepts_a_number_and_a_reason() -> None:
+    parsed, errors = parse_arguments(
+        REOPEN_MY_TICKET, json.dumps({"ticket_number": "INC-000001", "reason": "Vẫn lỗi"})
+    )
+
+    assert errors == [] and parsed is not None

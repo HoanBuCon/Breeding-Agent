@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from helpdesk.models.catalog import CatalogItem, CatalogRequest
 from helpdesk.models.enums import CatalogRequestStatus
 from helpdesk.models.itsm import Ticket
-from helpdesk.services import catalog_state
+from helpdesk.services.requests import catalog_state
 
 
 @dataclass

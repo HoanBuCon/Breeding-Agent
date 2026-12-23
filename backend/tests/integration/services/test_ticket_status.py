@@ -10,8 +10,8 @@ from helpdesk.models.conversations import ConversationEvent
 from helpdesk.models.enums import TicketStatus, TicketType
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.context import ActionContext
-from helpdesk.services import tickets
-from helpdesk.services.tickets import TRANSITIONS
+from helpdesk.services.tickets import filing, transitions
+from helpdesk.services.tickets.transitions import TRANSITIONS
 
 S = TicketStatus
 ALL_STATUSES = list(TicketStatus)
@@ -47,11 +47,11 @@ def ticket_in(session, clock, conversation, status: TicketStatus) -> Ticket:
     """Reach ``status`` through the service, so every row is built the way production builds it."""
     initial, steps = ROUTES[status]
     draft = incident_draft(service_code=f"SV-{status.value}")
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session, agent_ctx(conversation.id), draft, clock=clock, status=initial
     )
     for step in steps:
-        tickets.change_status(session, staff_ctx(), ticket, step, clock=clock)
+        transitions.change_status(session, staff_ctx(), ticket, step, clock=clock)
     return ticket
 
 
@@ -60,7 +60,7 @@ def test_every_valid_transition_is_accepted(session, frozen_clock, conversation,
     ticket = ticket_in(session, frozen_clock, conversation, source)
     assert ticket.status == source.value
 
-    tickets.change_status(session, staff_ctx(), ticket, target, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, target, clock=frozen_clock)
 
     assert ticket.status == target.value
     session.flush()
@@ -74,7 +74,7 @@ def test_every_invalid_transition_is_refused_and_leaves_no_trace(
     event_count = len(events_of(session, ticket))
 
     with pytest.raises(DomainError) as caught:
-        tickets.change_status(session, staff_ctx(), ticket, target, clock=frozen_clock)
+        transitions.change_status(session, staff_ctx(), ticket, target, clock=frozen_clock)
 
     assert caught.value.code == "invalid_ticket_transition"
     assert ticket.status == source.value
@@ -84,7 +84,7 @@ def test_every_invalid_transition_is_refused_and_leaves_no_trace(
 def test_transition_is_recorded_with_actor_and_note(session, frozen_clock, conversation):
     ticket = ticket_in(session, frozen_clock, conversation, S.NEW)
 
-    tickets.change_status(
+    transitions.change_status(
         session, staff_ctx(), ticket, S.TRIAGED, clock=frozen_clock, note="Đã xác nhận ưu tiên"
     )
 
@@ -99,10 +99,10 @@ def test_pausing_stops_the_clock_and_resuming_moves_the_deadline(
     ticket = ticket_in(session, frozen_clock, conversation, S.IN_PROGRESS)
     due_before = ticket.sla_resolve_due
 
-    tickets.change_status(session, staff_ctx(), ticket, S.PENDING_USER, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.PENDING_USER, clock=frozen_clock)
     assert ticket.sla_paused_since == frozen_clock.now()
     frozen_clock.advance(timedelta(hours=1))
-    tickets.change_status(session, staff_ctx(), ticket, S.IN_PROGRESS, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.IN_PROGRESS, clock=frozen_clock)
 
     assert ticket.sla_paused_since is None
     assert ticket.sla_paused_seconds == 3600
@@ -113,11 +113,11 @@ def test_pausing_stops_the_clock_and_resuming_moves_the_deadline(
 
 def test_a_pause_overnight_only_counts_working_hours(session, frozen_clock, conversation):
     ticket = ticket_in(session, frozen_clock, conversation, S.IN_PROGRESS)
-    tickets.change_status(session, staff_ctx(), ticket, S.PENDING_USER, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.PENDING_USER, clock=frozen_clock)
     due_before = ticket.sla_resolve_due
 
     frozen_clock.advance(timedelta(hours=24))
-    tickets.change_status(session, staff_ctx(), ticket, S.IN_PROGRESS, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.IN_PROGRESS, clock=frozen_clock)
 
     # Monday 15:00 to Tuesday 15:00 in Vietnam holds 2.5 + 7 working hours.
     assert ticket.sla_paused_seconds == int(timedelta(hours=9.5).total_seconds())
@@ -129,7 +129,7 @@ def test_leaving_pending_approval_by_rejection_also_resumes_the_clock(
 ):
     ticket = ticket_in(session, frozen_clock, conversation, S.PENDING_APPROVAL)
 
-    tickets.change_status(session, staff_ctx(), ticket, S.REJECTED, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.REJECTED, clock=frozen_clock)
 
     assert ticket.sla_paused_since is None
 
@@ -137,10 +137,10 @@ def test_leaving_pending_approval_by_rejection_also_resumes_the_clock(
 def test_resolved_and_closed_set_their_timestamps(session, frozen_clock, conversation):
     ticket = ticket_in(session, frozen_clock, conversation, S.IN_PROGRESS)
 
-    tickets.change_status(session, staff_ctx(), ticket, S.RESOLVED, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.RESOLVED, clock=frozen_clock)
     assert (ticket.resolved_at, ticket.closed_at) == (frozen_clock.now(), None)
     frozen_clock.advance(timedelta(days=3))
-    tickets.change_status(session, staff_ctx(), ticket, S.CLOSED, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.CLOSED, clock=frozen_clock)
 
     assert ticket.closed_at == frozen_clock.now()
 
@@ -148,7 +148,7 @@ def test_resolved_and_closed_set_their_timestamps(session, frozen_clock, convers
 def test_reopening_counts_clears_resolved_at_and_is_recorded(session, frozen_clock, conversation):
     ticket = ticket_in(session, frozen_clock, conversation, S.RESOLVED)
 
-    tickets.change_status(session, staff_ctx(), ticket, S.TRIAGED, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.TRIAGED, clock=frozen_clock)
 
     assert (ticket.reopen_count, ticket.resolved_at) == (1, None)
     assert len(events_of(session, ticket, "reopened")) == 1
@@ -158,8 +158,8 @@ def test_overdue_ticket_is_flagged_once_when_it_changes_state(session, frozen_cl
     ticket = ticket_in(session, frozen_clock, conversation, S.NEW)
     frozen_clock.advance(timedelta(days=30))
 
-    tickets.change_status(session, staff_ctx(), ticket, S.TRIAGED, clock=frozen_clock)
-    tickets.change_status(session, staff_ctx(), ticket, S.IN_PROGRESS, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.TRIAGED, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.IN_PROGRESS, clock=frozen_clock)
 
     assert ticket.sla_breached
     assert len(events_of(session, ticket, "sla_breached")) == 1
@@ -169,10 +169,10 @@ def test_a_paused_ticket_is_not_flagged_while_the_clock_is_stopped(
     session, frozen_clock, conversation
 ):
     ticket = ticket_in(session, frozen_clock, conversation, S.IN_PROGRESS)
-    tickets.change_status(session, staff_ctx(), ticket, S.PENDING_USER, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.PENDING_USER, clock=frozen_clock)
 
     assert not ticket.sla_breached
-    assert tickets.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock) == 0
+    assert transitions.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock) == []
 
 
 def test_mark_overdue_tickets_flags_running_tickets_only(session, frozen_clock, conversation):
@@ -180,11 +180,23 @@ def test_mark_overdue_tickets_flags_running_tickets_only(session, frozen_clock, 
     resolved = ticket_in(session, frozen_clock, conversation, S.RESOLVED)
     frozen_clock.advance(timedelta(days=30))
 
-    count = tickets.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock)
+    flagged = transitions.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock)
 
-    assert count == 1
+    assert flagged == [running.number]
     assert running.sla_breached and not resolved.sla_breached
-    assert tickets.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock) == 0
+    assert transitions.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock) == []
+
+
+def test_only_a_running_ticket_past_its_deadline_reads_as_breached(
+    session, frozen_clock, conversation
+):
+    built = {status: ticket_in(session, frozen_clock, conversation, status) for status in S}
+    assert not any(transitions.is_breached(t, frozen_clock.now()) for t in built.values())
+
+    later = frozen_clock.now() + timedelta(days=30)
+
+    breached = {status for status, t in built.items() if transitions.is_breached(t, later)}
+    assert breached == {S.NEW, S.TRIAGED, S.IN_PROGRESS}
 
 
 def test_a_change_from_the_portal_is_published_to_the_conversation(
@@ -192,7 +204,7 @@ def test_a_change_from_the_portal_is_published_to_the_conversation(
 ):
     ticket = ticket_in(session, frozen_clock, conversation, S.NEW)
 
-    tickets.change_status(session, staff_ctx(), ticket, S.TRIAGED, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.TRIAGED, clock=frozen_clock)
 
     (event,) = session.scalars(select(ConversationEvent)).all()
     assert (event.kind, event.conversation_id) == ("ticket_status_changed", conversation.id)
@@ -206,7 +218,7 @@ def test_a_change_from_the_portal_is_published_to_the_conversation(
 def test_a_change_made_by_the_agent_is_not_published(session, frozen_clock, conversation):
     ticket = ticket_in(session, frozen_clock, conversation, S.NEW)
 
-    tickets.change_status(
+    transitions.change_status(
         session, agent_ctx(conversation.id), ticket, S.CANCELLED, clock=frozen_clock
     )
 
@@ -214,13 +226,13 @@ def test_a_change_made_by_the_agent_is_not_published(session, frozen_clock, conv
 
 
 def test_a_ticket_without_conversation_publishes_nothing(session, frozen_clock, conversation):
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session,
         ActionContext(channel="portal", role="employee", source_key="s"),
         incident_draft(type=TicketType.INQUIRY, impact=None, urgency=None, service_code=None),
         clock=frozen_clock,
     )
 
-    tickets.change_status(session, staff_ctx(), ticket, S.TRIAGED, clock=frozen_clock)
+    transitions.change_status(session, staff_ctx(), ticket, S.TRIAGED, clock=frozen_clock)
 
     assert session.scalars(select(ConversationEvent)).all() == []

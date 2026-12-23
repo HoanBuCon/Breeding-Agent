@@ -1,6 +1,16 @@
 from datetime import timedelta
 
 import pytest
+from policy_fakes import (
+    ALICE,
+    BOB,
+    NOW,
+    clock,
+    events_ago,
+    make_ctx,
+    make_state,
+    start_verification,
+)
 
 from helpdesk.policy.rules.base import RuleInput
 from helpdesk.policy.rules.br_02_otp_limits import (
@@ -12,8 +22,6 @@ from helpdesk.policy.rules.br_02_otp_limits import (
     WINDOW,
     OtpLimitsRule,
 )
-
-from .fakes import ALICE, BOB, NOW, clock, events_ago, make_ctx, make_state, start_verification
 
 HOUR = timedelta(hours=1)
 

@@ -2,10 +2,7 @@
 
 from datetime import timedelta
 
-from helpdesk.policy.engine import PolicyEngine
-from helpdesk.policy.state import ApprovalView
-
-from .fakes import (
+from policy_fakes import (
     ALICE,
     BOB,
     OWNER,
@@ -18,6 +15,9 @@ from .fakes import (
     unlock,
     verified_ctx,
 )
+
+from helpdesk.policy.engine import PolicyEngine
+from helpdesk.policy.state import ApprovalView
 
 
 def engine() -> PolicyEngine:

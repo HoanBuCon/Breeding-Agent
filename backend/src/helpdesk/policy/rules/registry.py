@@ -3,7 +3,9 @@
 from helpdesk.policy.rules.base import Rule
 from helpdesk.policy.rules.br_01_verified_identity import VerifiedIdentityRule
 from helpdesk.policy.rules.br_02_otp_limits import OtpLimitsRule
+from helpdesk.policy.rules.br_03_own_access import OwnAccessOnlyRule
 from helpdesk.policy.rules.br_03_self_only import SelfOnlyRule
+from helpdesk.policy.rules.br_04_release_hold import SecurityHoldReleaseRule
 from helpdesk.policy.rules.br_04_security_hold import SecurityHoldRule
 from helpdesk.policy.rules.br_05_privileged import PrivilegedAccountRule
 from helpdesk.policy.rules.br_06_daily_limit import DailyLimitRule
@@ -12,7 +14,9 @@ from helpdesk.policy.rules.br_08_approver_invariant import ApproverInvariantRule
 from helpdesk.policy.rules.br_09_execution_integrity import ExecutionIntegrityRule
 from helpdesk.policy.rules.br_10_catalog_guard import CatalogGuardRule
 from helpdesk.policy.rules.br_10_catalog_routing import CatalogRoutingRule
+from helpdesk.policy.rules.br_11_jml import JoinerMoverLeaverRule
 from helpdesk.policy.rules.br_13_beneficiary_active import BeneficiaryActiveRule
+from helpdesk.policy.rules.sec_03_staff_only import StaffOnlyRule
 
 DEFAULT_RULES: tuple[Rule, ...] = (
     VerifiedIdentityRule(),
@@ -27,4 +31,8 @@ DEFAULT_RULES: tuple[Rule, ...] = (
     CatalogGuardRule(),
     CatalogRoutingRule(),
     BeneficiaryActiveRule(),
+    StaffOnlyRule(),
+    SecurityHoldReleaseRule(),
+    JoinerMoverLeaverRule(),
+    OwnAccessOnlyRule(),
 )

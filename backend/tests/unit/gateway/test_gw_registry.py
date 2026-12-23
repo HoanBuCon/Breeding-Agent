@@ -3,8 +3,8 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ConfigDict
 
-from helpdesk.agent.tools.account import ACCOUNT_TOOLS, NoArgs
-from helpdesk.agent.tools.registry import ToolOutcome, ToolRegistry, ToolSpec
+from helpdesk.agent.tools.account import ACCOUNT_TOOLS
+from helpdesk.agent.tools.registry import NoArgs, ToolOutcome, ToolRegistry, ToolSpec
 
 
 class Query(BaseModel):

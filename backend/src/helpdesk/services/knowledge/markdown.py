@@ -15,9 +15,15 @@ from pydantic import (
 )
 
 from helpdesk.core.errors import DomainError
-from helpdesk.models.enums import DocumentKind, EmployeeRole, PrincipalType, Visibility
+from helpdesk.models.enums import (
+    DocumentKind,
+    EmployeeRole,
+    PrincipalType,
+    SourceFormat,
+    Visibility,
+)
 from helpdesk.services.knowledge.chunking import Chunk, chunk_body
-from helpdesk.services.knowledge.normalize import strip_fake_delimiters
+from helpdesk.services.knowledge.text_clean import strip_fake_delimiters
 
 _FRONT_MATTER_DELIMITER = "---"
 _CODE_PATTERN = r"[A-Z]{2,4}-\d{3}"
@@ -88,6 +94,9 @@ class ParsedDocument:
     meta: DocumentMeta
     chunks: tuple[Chunk, ...]
     source_path: str
+    source_format: SourceFormat = SourceFormat.MD
+    # Hash of the file bytes; only formats whose text is derived from binary data carry one.
+    source_sha256: str | None = None
 
 
 def parse_markdown(source_path: str, raw: str) -> ParsedDocument:
@@ -118,11 +127,16 @@ def _read_meta(source_path: str, front: str) -> DocumentMeta:
         raise KnowledgeFormatError(source_path, f"invalid YAML front matter: {error}") from error
     if not isinstance(data, dict):
         raise KnowledgeFormatError(source_path, "the front matter must be a YAML mapping")
+    return validate_meta(source_path, data, where="front matter")
+
+
+def validate_meta(source_path: str, data: object, *, where: str) -> DocumentMeta:
+    """``where`` names the place the metadata came from, for the message."""
     try:
         return DocumentMeta.model_validate(data)
     except ValidationError as error:
         problems = "; ".join(
-            f"{'.'.join(str(part) for part in e['loc']) or 'front matter'}: {e['msg']}"
+            f"{'.'.join(str(part) for part in e['loc']) or where}: {e['msg']}"
             for e in error.errors()
         )
         raise KnowledgeFormatError(source_path, problems) from error

@@ -11,9 +11,10 @@ from helpdesk.agent.spotlight import system_event
 from helpdesk.agent.state import MAX_INPUT_TOKENS, MAX_LLM_STEPS, AgentState
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.enums import AuditOutcome, MessageRole
-from helpdesk.services import audit, trace
+from helpdesk.services import audit
 from helpdesk.services.context import build_action_context
-from helpdesk.services.secret_filter import redact_secrets
+from helpdesk.services.conversation import trace
+from helpdesk.services.identity.secret_filter import redact_secrets
 
 EMPTY_ANSWER = (
     "Xin lỗi, mình chưa có câu trả lời phù hợp. "
@@ -57,6 +58,7 @@ def finalize(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
     with rc.session_factory() as session:
         if wrong:
             text = f"{strip_refs(text, set(wrong))}\n\n{UNVERIFIED_SOURCE_NOTE}"
+            # Only names who the audit row is about; nothing here reads a document, so no RLS.
             ctx = build_action_context(
                 session,
                 conversation_id,

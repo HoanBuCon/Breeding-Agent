@@ -14,7 +14,7 @@ from ticket_rows import agent_ctx, all_tickets
 from helpdesk.core.errors import DomainError
 from helpdesk.models.audit import AuditLog
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import catalog
+from helpdesk.services.requests import catalog
 
 WHY = "Cần để làm việc với khách hàng."
 

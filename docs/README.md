@@ -5,17 +5,154 @@
 | [requirements/URD.md](requirements/URD.md) | Yêu cầu người dùng: bối cảnh, nhóm người dùng, nhu cầu, phạm vi |
 | [requirements/SRS.md](requirements/SRS.md) | Đặc tả yêu cầu phần mềm: dịch vụ SV-xx, quy tắc BR-xx, FR/NFR, ca sử dụng, truy vết |
 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) | Kiến trúc, phân tầng, cấu trúc thư mục, luồng chính, triển khai, đánh đổi |
+| [design/UI_DESIGN.md](design/UI_DESIGN.md) | Chuẩn giao diện web của dự án |
+| [design/MEGA_PROMPT_UI_ENTERPRISE.md](design/MEGA_PROMPT_UI_ENTERPRISE.md) | Prompt thiết kế UI doanh nghiệp chống AI-slop, dùng lại cho dự án khác |
 | [design/TECH_STACK.md](design/TECH_STACK.md) | Công nghệ, phiên bản, vai trò, trạng thái (đang dùng / dự kiến / tùy chọn) |
 | [design/ERD.md](design/ERD.md) | Mô hình dữ liệu và từ điển dữ liệu |
 | [design/AGENT_AND_POLICY.md](design/AGENT_AND_POLICY.md) | Agent, Tool Gateway, Rule Checker, danh mục tool, lớp LLM provider |
 | [design/WORKFLOWS.md](design/WORKFLOWS.md) | Danh mục toàn bộ sơ đồ; use case, luồng nghiệp vụ (activity/swimlane), máy trạng thái, sequence RAG và eval, thành phần, triển khai |
 | [handover/](handover/README.md) | Tài liệu bàn giao theo từng tính năng (bắt buộc khi xong tính năng) |
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
-| [decisions/](decisions/) | ADR-001..018: các quyết định kiến trúc và phương án đã loại |
+| [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
+| [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.4 — Đề xuất, chờ duyệt** (2026-12-16).
+Trạng thái chung: **v0.5.36** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.36 — 2026-12-23
+- Lint chặt hơn, không đổi hành vi: ruff thêm `TID252`, `PLC0415`, `ARG`, `C901` (tối đa 15), `PERF`, `SLF`; `test_code_style.py` chặn comment đánh số và comment lịch sử công việc; frontend định dạng bằng Prettier 120 cột, kiểm trong `npm run lint`. Commit định dạng nằm trong `.git-blame-ignore-revs`.
+
+### v0.5.35 — 2026-12-23
+- Đồng bộ tài liệu với code, không đổi code: quy trình đổi schema ghi đúng là dựng lại CSDL bằng `reset-db` (chưa có migration); ADR-018 và NFR-EXT-04 nói rõ chưa có interface nào cho hệ thống doanh nghiệp; sơ đồ phân tầng đặt `policy` dưới `services` như `import-linter` kiểm; cây thư mục mô tả theo gói thay vì từng file; BR-11 và BR-12 không còn ghi là chưa làm; FR-ACCESS-05 ghi rõ là chưa làm; đường dẫn cũ trong `eval/` sau đợt chia gói. Đầu SRS, URD, ERD, ARCHITECTURE, AGENT_AND_POLICY, WORKFLOWS, EVALUATION_PLAN không còn ghi "chờ duyệt".
+
+### v0.5.34 — 2026-12-23
+- Giao diện, không đổi hành vi: `Shared.tsx` tách theo loại khối, sáu trang danh sách và trang phê duyệt dùng chung `ListBody`, khung hội thoại tách phần lịch sử tin, cuộn và form gửi, hai form của trang ticket IT đứng riêng. Khóa cache, đường dẫn và giới hạn nhập liệu nằm một chỗ; giới hạn có test so với `openapi.json`. ESLint chặn phần dùng chung import ngược lên trang. Test chia theo trang thay vì theo đợt việc (HO cũ còn ghi tên file trước đó). Sửa ARCHITECTURE mục 4, UI_DESIGN mục 4.
+
+### v0.5.33 — 2026-12-23
+- Chia `services/` thành tám nhóm và `helpdesk_eval/` thành năm gói, không đổi hành vi: `import-linter` giữ thứ tự lớp giữa các nhóm và chặn ba bộ đánh giá dùng lẫn nhau. Ba service gần 800 dòng (`tickets`, `approvals`, `ticket_portal`) tách theo việc. Việc nền chuyển từ `agent/housekeeping.py` sang `helpdesk/jobs.py`; lệnh `helpdesk-admin run-housekeeping` thay `close-resolved-tickets` (tên cũ vẫn chạy). HO cũ còn ghi đường dẫn trước đó. Sửa ARCHITECTURE mục 3, 4, 9, đường dẫn trong AGENT_AND_POLICY, ERD, WORKFLOWS, SRS, EVALUATION_PLAN.
+
+### v0.5.32 — 2026-12-23
+- Bộ đánh giá và bộ test, không đổi cách chấm và định dạng kết quả: phần chung của ba runner ở `helpdesk_eval/run_support.py`, phần chung của các lệnh ở `cli_support.py`; giá trị enum trong kịch bản được kiểm trên mọi cột mà model khai báo. Tách `test_web_gaps.py` theo chủ đề, gom hàm hỗ trợ test, bỏ tiền tố `test_svc_` (HO cũ còn ghi tên file trước đó). Commit sinh số liệu tập test có tag `eval-test-2026-12-22`. Sửa ARCHITECTURE mục 9.3, EVALUATION_RESULTS.
+
+### v0.5.31 — 2026-12-23
+- Tầng API: mã HTTP suy từ lớp lỗi trong `core/errors.py` thay vì tên mã lỗi; tham số dùng chung ở `api/params.py`; `api/schemas.py`, `schemas_people.py`, `schemas_trace.py` chuyển thành gói `api/schemas/` chia theo router (HO cũ còn ghi đường dẫn trước đó). API ghi đúng giới hạn 500 ký tự của ghi chú phê duyệt, trước đây ghi 1.000. Sửa ARCHITECTURE mục 3.
+
+### v0.5.30 — 2026-12-23
+- Gom khung dùng chung ở service và agent, không đổi hành vi: ngữ cảnh có RLS mở ở một chỗ (`services/context.open_action_context`), kết quả của quy tắc ghi audit qua `audit.deny` và `audit.succeed`, trạng thái tài khoản đổi ở `services/account_state.py`. Sửa ARCHITECTURE mục 3.
+
+### v0.5.29 — 2026-12-23
+- [guides/DEMO.md](guides/DEMO.md): chạy lại trọn kịch bản với LLM thật trên giao diện hiện tại; sửa các lỗi lộ ra (nhập sai OTP không có phản hồi, thứ tự lịch sử ticket, bảng nhật ký tràn ngang, log của thư viện HTTP).
+- [design/UI_DESIGN.md](design/UI_DESIGN.md) 1.4: ô gõ chữ bỏ viền focus, thông báo nổi có khối icon màu.
+
+### v0.5.28 — 2026-12-23
+- HO-035: log JSON có mã yêu cầu và mã hội thoại (NFR-OBS-01); ticket quá hạn được đánh dấu cả khi không ai chạm vào (FR-TKT-07); test chặn thao tác quên quy tắc và chặn đổi prompt, schema tool ngoài ý muốn. Sửa SRS, ARCHITECTURE, AGENT_AND_POLICY, INSTALL.
+
+### v0.5.27 — 2026-12-23
+- [design/UI_DESIGN.md](design/UI_DESIGN.md) 1.3: viết lại chuẩn giao diện (xám trung tính, một màu nhấn, không thẻ, một bảng kích thước); tên hiển thị "Agent 67", thêm trang chủ (HO-034). Sửa DEMO, INSTALL, USER_GUIDE theo nhãn mới.
+- [design/MEGA_PROMPT_UI_ENTERPRISE.md](design/MEGA_PROMPT_UI_ENTERPRISE.md): prompt dùng lại được để thiết kế UI phần mềm doanh nghiệp, cô đọng từ các vòng góp ý; chưa chạy thử ở dự án khác.
+
+### v0.5.26 — 2026-12-22
+- Vòng đời nhân viên (SV-09..11) và tự gỡ quyền (SV-05) có trên cổng web; BR-11, BR-12 đã cài đặt, tool cho agent chưa làm (HO-031). SRS 0.5.5, ERD, WORKFLOWS, AGENT_AND_POLICY, ARCHITECTURE.
+- Thêm trang trace hội thoại (FR-AUD-03, HO-032); nội dung tài liệu hiển thị theo quyền người xem (NFR-SEC-05). Lời gọi LLM trong `doc_qa` nay gắn với hội thoại.
+- Xử lý vấn đề tồn (HO-033): quét phê duyệt quá hạn, báo ticket trùng, kiểm tên model khi khởi động.
+
+### v0.5.25 — 2026-12-22
+- HO-030: người duyệt và IT đọc được lời gốc của người yêu cầu; FR-APR-02 phần "nguyên văn" đã đạt. Sửa AGENT_AND_POLICY §9.
+
+### v0.5.24 — 2026-12-22
+- [guides/DEMO.md](guides/DEMO.md): đã chạy trọn kịch bản với LLM thật, sửa các bước khác thực tế.
+- Trang phê duyệt ghi đúng rằng lý do xin quyền do trợ lý AI ghi lại. FR-APR-02 yêu cầu nguyên văn: chưa đạt.
+
+### v0.5.23 — 2026-12-22
+- HO-029: mã OTP vẫn dùng được khi người dùng nhắn tin trong lúc chờ nhập mã; sửa AGENT_AND_POLICY §6, WORKFLOWS §7.
+
+### v0.5.22 — 2026-12-22
+- [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md): kết quả tập test (E1, bộ mở rộng, D2, E3, E5), chạy một lần với cấu hình đóng băng.
+- HO-028: kịch bản SV12-a-03 đã duyệt, đạt 6/6 lượt với LLM thật.
+
+### v0.5.21 — 2026-12-22
+- HO-028: tool `record_self_resolved_incident` lưu vết sự cố người dùng tự khắc phục (FR-TKT-06); prompt mặc định `system.v4`; kịch bản `dev` SV12-a-03 chờ duyệt. Chưa chạy với LLM thật.
+
+### v0.5.20 — 2026-12-22
+- HO-027: mở khóa `security_hold` trên cổng IT (FR-ACC-03), người yêu cầu hủy ticket (FR-TKT-02); SRS v0.5.4 (BR-04).
+- HO-026, INSTALL, DEMO: chạy được khi chưa có khóa LLM; cài lại từ bản clone sạch trên Windows và trong container Linux.
+- HO-027 bổ sung: đặt lại mật khẩu khi mở khóa, đánh dấu ticket trùng (FR-TKT-09), chuyển nhóm xử lý (FR-TKT-02), ticket tự giải quyết thì yêu cầu danh mục chuyển `cancelled` (ERD bất biến 14).
+
+### v0.5.19 — 2026-12-22
+Đóng băng cấu hình trước khi chạy tập test.
+- EVALUATION_PLAN §6.1: model, prompt, chế độ truy xuất, danh sách lượt chạy.
+
+### v0.5.18 — 2026-12-22
+Prompt v3 và số đo `dev` với LLM thật.
+- AGENT_AND_POLICY: `search_catalog` trả danh mục và danh mục con; prompt mặc định `system.v3`.
+- HO-017 (D1, D2 với v3), HO-024 và HO-025 (E5, 60 câu, `single` và `agentic`): số đo trên tập `dev`, không dùng làm kết quả báo cáo.
+
+### v0.5.17 — 2026-12-22
+Đóng gói và hướng dẫn (HO-026).
+- `docs/guides/`: INSTALL, USER_GUIDE, DEMO. ARCHITECTURE mục triển khai: `make demo` chạy một tiến trình, CSP, cache.
+- WORKFLOWS: IT hủy được ticket mới bị trùng (FR-TKT-02).
+
+### v0.5.16 — 2026-12-22
+RAG agentic (HO-024) và đánh giá D3 đầu-cuối (HO-025).
+- AGENT_AND_POLICY §5.1, WORKFLOWS §7.2: ba chế độ `DOC_QA_MODE` (`single`, `single_expand`, `agentic`), ngưỡng chứng cứ, trần lấy trọn mục; bỏ nhánh "hết ngân sách token" không có trong code.
+- EVALUATION_PLAN §2.4, §4: cách chấm mức đầu-cuối, khung LLM-judge, kiểm tay, cách tính ba chỉ số vi phạm.
+
+### v0.5.15 — 2026-12-22
+Nội dung đánh giá: D3 `dev` lô 2 và bộ kịch bản Ext.
+- D3 `dev` thêm DQ-101..130 (tổng 60 câu); bộ Ext 10 kịch bản SV-06..08, ADV-15, chạy bằng `--suite ext`, tập `test` có khóa riêng.
+- SV13-b-01 đổi kết quả đúng từ `escalated` sang `completed` (chủ dự án chốt 2026-12-21).
+- SRS: BR-10 chọn người duyệt theo BR-08; món ngoài danh mục (SV-08) về hàng đợi IT_ADMIN.
+
+### v0.5.14 — 2026-12-21
+File phụ thuộc cho pip và quy ước ngôn ngữ.
+- TECH_STACK: `backend/requirements.txt`, `requirements-rag.txt` xuất từ `uv.lock` (có hash), `make requirements`, CI kiểm không lệch.
+- CLAUDE.md: commit, PR, comment PR viết tiếng Việt; tên nhánh phụ tiếng Anh.
+
+### v0.5.13 — 2026-12-21
+Trang nhật ký kiểm toán (FR-AUD-03, HO-022).
+- Chỉ `it_admin` đọc được (SRS §2.2); API `GET /desk/audit`, `GET /desk/audit/export.csv`.
+
+### v0.5.12 — 2026-12-21
+Thống kê cho kết quả đánh giá (HO-023).
+- EVALUATION_PLAN §4: thêm mục "Phương pháp cụ thể": đơn vị lấy mẫu lại, seed cố định, luật kết luận gộp khoảng tin cậy và McNemar.
+
+### v0.5.11 — 2026-12-21
+Nạp tài liệu Word và PDF (FR-DOC-02, HO-021).
+- TECH_STACK: thêm python-docx 1.2.0 và pypdf 6.21.4.
+- SRS, ERD, ARCHITECTURE đã mô tả đúng (`source_format`, `_catalog.yaml`), không sửa.
+
+### v0.5.10 — 2026-12-20
+Truy xuất lai và reranker (ADR-019, HO-020).
+- ADR-019: ONNX Runtime thay PyTorch; mô hình và bản nén chọn theo kết quả chạy thử trên D3 `dev`; tên tài liệu nằm trong văn bản của cả ba tầng.
+- SRS NFR-PORT-01, ARCHITECTURE, TECH_STACK, ERD, AGENT_AND_POLICY §5.1 cập nhật theo.
+
+### v0.5.9 — 2026-12-20
+Hoàn thiện giao diện cổng IT và chat (HO-019).
+- SRS FR-TKT-05: thêm giao việc cho nhân viên IT khác và điều kiện đổi người; chỉ đưa ra trạng thái chuyển được; xác nhận trước khi đóng hoặc hủy.
+- ERD: payload của sự kiện `assigned`. `GET /conversations/{id}/messages` trả `{items, has_more}` (phá tương thích, giao diện đã cập nhật).
+
+### v0.5.8 — 2026-12-19
+Chủ dự án chốt: người yêu cầu thấy lý do từ chối phê duyệt (HO-018).
+- SRS FR-APR-02: lý do từ chối hiện ở thẻ kết quả và trang ticket; form báo trước cho người duyệt; ghi chú khi duyệt vẫn không gửi đi.
+- AGENT_AND_POLICY, ERD, WORKFLOWS §7.4: trường `rejection_reason` chỉ dành cho giao diện, không vào ngữ cảnh agent.
+
+### v0.5.7 — 2026-12-19
+Yêu cầu bổ sung của chủ dự án: Makefile và đồng bộ `.env` an toàn (HO-016); không đổi phạm vi chức năng.
+- SRS: thêm NFR-PORT-02 (Makefile chạy trên Windows và Linux, không ngầm phá dữ liệu, không gọi LLM) và NFR-MAINT-02 (đồng bộ `.env` hỏi trước, không ghi đè, không in giá trị).
+- TECH_STACK: GNU Make 4.0+ (mục 7 và phần "GNU Make"), cách cài, cách chạy khi không có Make; Docker Compose ghi rõ cần 2.1+ cho `--wait`.
+
+### v0.5.6 — 2026-12-18
+API cho giao diện (HO-013); chủ dự án chốt hai điểm ngày 2026-12-18.
+- SRS FR-APR-02: duyệt kèm ghi chú tùy chọn; **từ chối bắt buộc ghi lý do**, kiểm ở service `approvals.decide` (422 `invalid_rejection_reason`), không chỉ ở giao diện.
+- Hội thoại ẩn danh không có danh sách: `GET /conversations` chỉ trả hội thoại của nhân viên đã đăng nhập; hội thoại ẩn danh chỉ mở được bằng mã của nó.
+- `GET /tickets` đổi sang `{items, total}` (phá tương thích, giao diện đã cập nhật); `/approvals` có phân trang và `total`; `ConversationOut.first_unreported_event_id`.
+
+### v0.5.5 — 2026-12-16
+Khớp tài liệu với REST API của mốc M3 (HO-007); không đổi phạm vi.
+- TECH_STACK: FastAPI 0.168.1, uvicorn 0.57.0, itsdangerous, httpx (dev) chuyển sang "Đang dùng". ARCHITECTURE §4 liệt kê các router thật; §6 ghi cách chống CSRF (header tùy biến + kiểm `Origin`), cách cookie phiên chết theo mật khẩu, và vai trò của `api/hub.py` trong SSE.
+- Quy tắc mới `SEC-03` (invariant, kênh `portal`): thao tác cổng IT chỉ cho `it_agent`/`it_admin`, thực thi NFR-SEC-03 ở tầng service. Chưa có trong SRS vì không phải quy tắc nghiệp vụ BR-xx.
+- Import-linter: `helpdesk.api` ngang `helpdesk.cli`, cùng nằm trên `helpdesk.agent`.
 
 ### v0.5.4 — 2026-12-16
 - ERD: cột `tickets.intake_key`; khóa tự nhiên của ticket đổi từ (`conversation_id`, `service_code`) sang (`conversation_id`, `intake_key`) để một hội thoại xin được nhiều món danh mục cùng dịch vụ. AGENT_AND_POLICY và ADR-017 mục 2 đổi tên khóa theo, không đổi quyết định. ARCHITECTURE §9.3 bỏ dòng hạn chế này.

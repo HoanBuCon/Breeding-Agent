@@ -3,25 +3,10 @@
 from sqlalchemy import ColumnElement, and_, exists, false, or_, select
 from sqlalchemy.orm import Session
 
-from helpdesk.core.db import set_rls_context
 from helpdesk.models.documents import Document, DocumentAcl
 from helpdesk.models.enums import PrincipalType, Visibility
 from helpdesk.policy.context import ActionContext
-
-
-def is_logged_in(ctx: ActionContext) -> bool:
-    """Only a logged-in employee sees internal documents; an OTP alone is not a login (BR-19)."""
-    return ctx.identity_level == "authenticated" and ctx.authenticated_employee_id is not None
-
-
-def apply_rls_context(session: Session, ctx: ActionContext) -> None:
-    """Set the row-level security variables for the current transaction: the second layer.
-
-    Without them the application role sees public documents only.
-    """
-    set_rls_context(
-        session, authenticated=is_logged_in(ctx), department=ctx.department_code, role=ctx.role
-    )
+from helpdesk.services.context import apply_rls_context, is_logged_in
 
 
 def allowed_document_ids(session: Session, ctx: ActionContext) -> frozenset[int]:

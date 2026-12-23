@@ -1,12 +1,12 @@
 """BR-10 routing part: where a catalogue request goes (queue it, or ask the approver)."""
 
+from helpdesk.models.enums import EmploymentStatus
 from helpdesk.policy.approvers import select_approver
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block
 from helpdesk.policy.rules.base import RuleInput, RuleKind
 
-ACTIVE = "active"
 ALLOWED = "allowed"
 APPROVAL_REQUIRED = "approval_required"
 
@@ -29,7 +29,7 @@ class CatalogRoutingRule:
                 "requester_unknown",
                 "Bạn cần đăng nhập để yêu cầu phần mềm hoặc thiết bị.",
             )
-        if requester.employment_status != ACTIVE:
+        if requester.employment_status != EmploymentStatus.ACTIVE.value:
             return block(
                 self.id,
                 "denied",

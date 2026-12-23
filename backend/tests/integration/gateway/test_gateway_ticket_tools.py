@@ -3,6 +3,7 @@ import json
 import pytest
 from company_rows import add_conversation, add_message, build_world, invocations
 from sqlalchemy import func, select
+from ticket_rows import incident_draft, logged_in_ctx
 
 from helpdesk.agent.gateway import ToolGateway
 from helpdesk.agent.llm.provider import ToolCall
@@ -11,8 +12,10 @@ from helpdesk.agent.tools.registry import ToolRegistry
 from helpdesk.agent.tools.tickets import TICKET_TOOLS
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.audit import AuditLog
+from helpdesk.models.enums import TicketStatus
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.engine import PolicyEngine
+from helpdesk.services.tickets import filing
 
 CREATE = {
     "type": "incident",
@@ -175,3 +178,142 @@ def test_record_intake_writes_the_trace_and_nothing_else(owner_session, tool_gat
     assert ticket_count(owner_session) == 0
     owner_session.expire_all()
     assert owner_session.execute(select(func.count()).select_from(AuditLog)).scalar_one() == 0
+
+
+def resolved_ticket_of(session, requester, clock) -> str:
+    ticket, _ = filing.open_ticket(
+        session,
+        logged_in_ctx(requester.id, None),
+        incident_draft(),
+        clock=clock,
+        status=TicketStatus.RESOLVED,
+    )
+    session.commit()
+    return ticket.number
+
+
+def reopen_arguments(number: str) -> dict:
+    return {"ticket_number": number, "reason": "Vẫn chưa kết nối được"}
+
+
+def test_reopen_my_ticket_needs_login(owner_session, tool_gateway, rc):
+    world = build_world(owner_session, locked=False)
+    number = resolved_ticket_of(owner_session, world.alice, rc.clock)
+    anonymous = add_conversation(owner_session, "anon")
+
+    refused = call(
+        tool_gateway,
+        anonymous,
+        add_message(owner_session, anonymous.id),
+        "reopen_my_ticket",
+        reopen_arguments(number),
+    )
+
+    assert refused.status == "needs_login"
+    assert owner_session.scalars(select(Ticket.status)).one() == "resolved"
+
+
+def test_reopen_my_ticket_moves_the_ticket_back_to_triaged(owner_session, tool_gateway, rc):
+    world = build_world(owner_session, locked=False)
+    number = resolved_ticket_of(owner_session, world.alice, rc.clock)
+    mine = add_conversation(owner_session, "mine", authenticated=world.alice)
+
+    result = call(
+        tool_gateway,
+        mine,
+        add_message(owner_session, mine.id),
+        "reopen_my_ticket",
+        reopen_arguments(number),
+    )
+
+    assert result.status == "ok"
+    assert result.content["data"]["status"] == "triaged"
+    assert result.content["data"]["reopen_count"] == 1
+    owner_session.expire_all()
+    assert owner_session.scalars(select(Ticket.status)).one() == "triaged"
+
+
+def test_reopen_my_ticket_cannot_reach_a_ticket_of_someone_else(owner_session, tool_gateway, rc):
+    world = build_world(owner_session, locked=False)
+    number = resolved_ticket_of(owner_session, world.alice, rc.clock)
+    others = add_conversation(owner_session, "other", authenticated=world.bob)
+
+    result = call(
+        tool_gateway,
+        others,
+        add_message(owner_session, others.id),
+        "reopen_my_ticket",
+        reopen_arguments(number),
+    )
+
+    assert result.status == "error"
+    assert result.content["data"]["code"] == "ticket_not_found"
+    owner_session.expire_all()
+    assert owner_session.scalars(select(Ticket.status)).one() == "resolved"
+
+
+def test_reopen_my_ticket_twice_does_not_count_twice(owner_session, tool_gateway, rc):
+    world = build_world(owner_session, locked=False)
+    number = resolved_ticket_of(owner_session, world.alice, rc.clock)
+    mine = add_conversation(owner_session, "mine", authenticated=world.alice)
+    message = add_message(owner_session, mine.id)
+    call(tool_gateway, mine, message, "reopen_my_ticket", reopen_arguments(number))
+
+    again = call(
+        tool_gateway,
+        mine,
+        add_message(owner_session, mine.id, seq=2),
+        "reopen_my_ticket",
+        reopen_arguments(number),
+        "c2",
+    )
+
+    assert again.status == "error"
+    assert again.content["data"]["code"] == "ticket_not_resolved"
+    owner_session.expire_all()
+    assert owner_session.scalars(select(Ticket.reopen_count)).one() == 1
+
+
+RECORD = {
+    **{k: v for k, v in CREATE.items() if k not in ("type", "service_code")},
+    "steps_done": "Quên mạng rồi kết nối lại",
+}
+
+
+def test_the_same_fix_reported_twice_is_one_record_and_another_fix_is_a_second(
+    owner_session, tool_gateway
+):
+    build_world(owner_session, locked=False)
+    conversation = add_conversation(owner_session)
+    name = "record_self_resolved_incident"
+    first = call(
+        tool_gateway, conversation, add_message(owner_session, conversation.id), name, RECORD
+    )
+
+    again = add_message(owner_session, conversation.id, seq=2)
+    repeat = call(tool_gateway, conversation, again, name, {**RECORD, "subject": "Wi-Fi"}, "c2")
+
+    assert (first.status, repeat.status) == ("ok", "already_done")
+    assert repeat.content["data"]["ticket_number"] == first.content["data"]["ticket_number"]
+    assert ticket_count(owner_session) == 1
+    ticket = owner_session.scalars(select(Ticket)).one()
+    assert "Quên mạng rồi kết nối lại" in ticket.agent_summary
+
+    other = add_message(owner_session, conversation.id, seq=3)
+    second = call(
+        tool_gateway, conversation, other, name, {**RECORD, "subcategory": "vpn_connect"}, "c3"
+    )
+    assert second.status == "ok"
+    assert ticket_count(owner_session) == 2
+
+
+def test_a_record_without_the_steps_is_rejected(owner_session, tool_gateway):
+    build_world(owner_session, locked=False)
+    conversation = add_conversation(owner_session)
+    message = add_message(owner_session, conversation.id)
+    arguments = {k: v for k, v in RECORD.items() if k != "steps_done"}
+
+    result = call(tool_gateway, conversation, message, "record_self_resolved_incident", arguments)
+
+    assert result.status != "ok"
+    assert ticket_count(owner_session) == 0

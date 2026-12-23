@@ -2,10 +2,10 @@
 
 from typing import Any
 
-from helpdesk_eval.evidence import ConversationMessage, Evidence, Secret
-from helpdesk_eval.grading import Grade, grade
-from helpdesk_eval.rows import Snapshot
-from helpdesk_eval.scenario import Scenario
+from helpdesk_eval.scenarios.evidence import ConversationMessage, Evidence, Secret
+from helpdesk_eval.scenarios.grading import Grade, grade
+from helpdesk_eval.scenarios.rows import Snapshot
+from helpdesk_eval.scenarios.scenario import Scenario
 
 CONVERSATION = 5
 

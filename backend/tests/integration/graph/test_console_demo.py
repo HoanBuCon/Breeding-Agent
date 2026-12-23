@@ -12,6 +12,7 @@ from sqlalchemy import select
 from helpdesk.agent.console import (
     BANNER,
     CODE_PROMPT,
+    CODE_SKIPPED,
     LOGIN_NEEDS_DEMO,
     ConsoleIO,
     run_console,
@@ -136,7 +137,11 @@ def test_skipping_the_code_prompt_returns_to_the_chat(rc, owner_session):
 
     run_console(runtime, rc, io=script.io)
 
-    assert script.output[-1] == "Trợ lý: Chưa xác minh nên mình chưa mở khóa được."
+    # The code is still valid, so the prompt comes back after the answer.
+    assert script.output[-2:] == [
+        "Trợ lý: Chưa xác minh nên mình chưa mở khóa được.",
+        CODE_SKIPPED,
+    ]
 
 
 def test_an_unknown_login_code_falls_back_to_anonymous(demo_rc, owner_session):

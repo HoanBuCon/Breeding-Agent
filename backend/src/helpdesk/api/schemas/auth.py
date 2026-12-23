@@ -1,0 +1,41 @@
+"""Login, the person behind the session and the demo shortcuts."""
+
+from pydantic import BaseModel, Field
+
+from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS, Body
+from helpdesk.models.enums import EmployeeRole
+
+
+class LoginRequest(Body):
+    username: str = Field(min_length=1, max_length=100, pattern=NO_CONTROL_CHARACTERS)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class DemoLoginRequest(Body):
+    employee_code: str = Field(min_length=1, max_length=20, pattern=NO_CONTROL_CHARACTERS)
+
+
+class ChangePasswordRequest(Body):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=1, max_length=200)
+
+
+class UserOut(BaseModel):
+    employee_code: str
+    full_name: str
+    title: str
+    department_code: str
+    department_name: str
+    role: EmployeeRole
+    is_it_staff: bool
+    must_change_password: bool
+    pending_approvals: int
+    can_manage_people: bool = Field(description="HR or a department head: show the people page")
+
+
+class DemoAccountOut(BaseModel):
+    employee_code: str
+    username: str
+    role: EmployeeRole
+    purpose: str
+    phone_token: str | None

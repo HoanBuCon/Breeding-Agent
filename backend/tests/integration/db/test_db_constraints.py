@@ -26,6 +26,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import Message, ToolInvocation
 from helpdesk.models.documents import DocumentChunk
 from helpdesk.models.itsm import ApprovalRequest
@@ -91,8 +92,6 @@ class TestEnumChecks:
         )
 
     def test_audit_policy_mode(self, session: Session) -> None:
-        from helpdesk.models.audit import AuditLog
-
         row = {
             "ts": NOW,
             "actor_type": "agent",

@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from helpdesk.agent.llm.provider import ToolSchema
@@ -29,6 +29,11 @@ _IDENTITY_PARAM = re.compile(
 )
 
 
+# No docstring on purpose: it would go into the schema the model reads.
+class NoArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
 @dataclass(frozen=True, slots=True)
 class ToolEnv:
     """What a handler gets. The session belongs to the gateway, which commits or rolls back."""
@@ -47,6 +52,9 @@ class ToolOutcome:
 
     ``prompt_tokens`` is the LLM input the handler itself spent (the doc_qa subgraph), so that it
     counts against the turn's token budget (ADR-017 item 10).
+
+    ``trace`` is recorded in ``tool_invocations.result`` and never shown to the model: it would
+    stay in the conversation history and cost tokens on every later step.
     """
 
     status: str
@@ -54,6 +62,7 @@ class ToolOutcome:
     decision: Decision | None = None
     ui_action: str | None = None
     prompt_tokens: int = 0
+    trace: dict[str, Any] = field(default_factory=dict)
 
 
 Handler = Callable[[ToolEnv, Any], ToolOutcome]

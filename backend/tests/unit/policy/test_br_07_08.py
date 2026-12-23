@@ -1,12 +1,5 @@
 import pytest
-
-from helpdesk.policy.approvers import select_approver
-from helpdesk.policy.rules.base import RuleInput
-from helpdesk.policy.rules.br_07_access_routing import AccessRoutingRule
-from helpdesk.policy.rules.br_08_approver_invariant import ApproverInvariantRule
-from helpdesk.policy.state import ApprovalView
-
-from .fakes import (
+from policy_fakes import (
     ALICE,
     BOB,
     CAROL,
@@ -23,6 +16,13 @@ from .fakes import (
     reset,
     system_ctx,
 )
+
+from helpdesk.policy.approvers import select_approver
+from helpdesk.policy.context import Action, ActionType
+from helpdesk.policy.rules.base import RuleInput
+from helpdesk.policy.rules.br_07_access_routing import AccessRoutingRule
+from helpdesk.policy.rules.br_08_approver_invariant import ApproverInvariantRule
+from helpdesk.policy.state import ApprovalView
 
 
 def run(rule, action, ctx, state):
@@ -184,8 +184,6 @@ def test_br07_unknown_resource_denied():
 
 
 def test_br07_no_resource_code_denied():
-    from helpdesk.policy.context import Action, ActionType
-
     d = run(AccessRoutingRule(), Action(type=ActionType.REQUEST_ACCESS), portal(), make_state())
     assert d is not None
     assert d.outcome == "denied"

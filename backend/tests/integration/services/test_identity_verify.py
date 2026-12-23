@@ -19,13 +19,13 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.org import OtpChallenge
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import identity
+from helpdesk.services.identity import verification
 
 WRONG = "000000"
 
 
 def start(session: Session, clock, rng, conversation_id: int, code: str | None):
-    return identity.start_verification(
+    return verification.start_verification(
         session,
         context_of(session, conversation_id),
         employee_code=code,
@@ -37,7 +37,7 @@ def start(session: Session, clock, rng, conversation_id: int, code: str | None):
 
 
 def verify(session: Session, clock, conversation_id: int, code: str):
-    return identity.verify_otp(
+    return verification.verify_otp(
         session, context_of(session, conversation_id), code, clock=clock, secret=SECRET
     )
 
@@ -198,6 +198,10 @@ def test_source_with_five_failures_is_blocked_even_for_the_right_code(
 
     assert (result.status, result.attempts_left) == ("blocked", 0)
     assert conversation_of(session, conv.id).verified_employee_id is None
+    # The box closes: otherwise every further attempt would start another agent turn.
+    assert verify(session, frozen_clock, conv.id, "000000").status == "blocked"
+    pending = select(OtpChallenge).where(OtpChallenge.status == "pending")
+    assert session.scalars(pending).all() == []
 
 
 def test_failures_of_another_source_do_not_block(owner_session, session, frozen_clock, seeded_rng):

@@ -2,7 +2,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from access_rows import agent_login_ctx, approvals_of, conversation_for, portal_ctx
 from catalog_rows import build_catalog_world, catalog_requests_of
-from sqlalchemy import Engine, func, select, update
+from concurrency import run_in_parallel
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from ticket_rows import all_tickets
 
@@ -10,21 +11,10 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.itsm import ApprovalRequest
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import approvals, catalog
+from helpdesk.services.requests import approvals, catalog
 
 WORKERS = 6
 WHY = "Cần để làm việc với khách hàng."
-
-
-def run_in_parallel(app_engine: Engine, job) -> list:
-    def one(index: int):
-        with Session(app_engine) as db:
-            value = job(db, index)
-            db.commit()
-            return value
-
-    with ThreadPoolExecutor(WORKERS) as pool:
-        return list(pool.map(one, range(WORKERS)))
 
 
 def request(db, clock, world, conversation, code):
@@ -47,6 +37,7 @@ def test_parallel_identical_requests_create_one_request_approval_and_ticket(
     results = run_in_parallel(
         app_engine,
         lambda db, _: request(db, frozen_clock, world, conversation, "SW-PAID").data["result"],
+        workers=WORKERS,
     )
 
     assert results.count("pending_approval") == 1
@@ -62,6 +53,7 @@ def test_parallel_queued_requests_create_one_request(owner_session, app_engine, 
     results = run_in_parallel(
         app_engine,
         lambda db, _: request(db, frozen_clock, world, conversation, "SW-FREE").data["result"],
+        workers=WORKERS,
     )
 
     assert results.count("queued") == 1
@@ -110,7 +102,7 @@ def test_two_clicks_on_approve_queue_the_request_once(owner_session, app_engine,
             clock=frozen_clock,
         ).decision.reason
 
-    reasons = run_in_parallel(app_engine, click)
+    reasons = run_in_parallel(app_engine, click, workers=WORKERS)
 
     assert reasons.count("approval_not_pending") == WORKERS - 1
     assert approvals_of(owner_session)[0].status == "executed"
@@ -138,7 +130,7 @@ def test_parallel_executions_of_an_approved_request_run_once(
             db, ctx, approval.id, policy=PolicyEngine(frozen_clock), clock=frozen_clock
         ).decision.outcome
 
-    outcomes = run_in_parallel(app_engine, execute)
+    outcomes = run_in_parallel(app_engine, execute, workers=WORKERS)
 
     assert outcomes.count("allow") == 1
     assert outcomes.count("denied") == WORKERS - 1

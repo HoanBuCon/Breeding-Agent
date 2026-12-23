@@ -1,5 +1,3 @@
-from concurrent.futures import ThreadPoolExecutor
-
 from access_rows import (
     agent_login_ctx,
     approvals_of,
@@ -8,27 +6,17 @@ from access_rows import (
     memberships_of,
     portal_ctx,
 )
-from sqlalchemy import Engine, func, select
+from concurrency import run_in_parallel
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from ticket_rows import all_tickets
 
 from helpdesk.models.audit import AuditLog
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import access, approvals
+from helpdesk.services.requests import access, approvals
 
 WORKERS = 6
 WHY = "Cần xem hợp đồng để chuẩn bị báo giá cho khách."
-
-
-def run_in_parallel(app_engine: Engine, job) -> list:
-    def one(index: int):
-        with Session(app_engine) as db:
-            value = job(db, index)
-            db.commit()
-            return value
-
-    with ThreadPoolExecutor(WORKERS) as pool:
-        return list(pool.map(one, range(WORKERS)))
 
 
 def request(db, clock, aw, conversation):
@@ -49,7 +37,9 @@ def test_parallel_identical_requests_create_one_approval_and_one_ticket(
     conversation = conversation_for(owner_session, aw.alice)
 
     results = run_in_parallel(
-        app_engine, lambda db, _: request(db, frozen_clock, aw, conversation).data["result"]
+        app_engine,
+        lambda db, _: request(db, frozen_clock, aw, conversation).data["result"],
+        workers=WORKERS,
     )
 
     assert sorted(results).count("pending_approval") == 1
@@ -65,7 +55,9 @@ def test_parallel_requests_from_several_conversations_still_create_one_approval(
     conversations = [conversation_for(owner_session, aw.alice, f"c-{n}") for n in range(WORKERS)]
 
     run_in_parallel(
-        app_engine, lambda db, index: request(db, frozen_clock, aw, conversations[index])
+        app_engine,
+        lambda db, index: request(db, frozen_clock, aw, conversations[index]),
+        workers=WORKERS,
     )
 
     assert len(approvals_of(owner_session)) == 1
@@ -91,7 +83,7 @@ def test_two_clicks_on_approve_execute_the_request_once(owner_session, app_engin
             clock=frozen_clock,
         ).decision.reason
 
-    reasons = run_in_parallel(app_engine, click)
+    reasons = run_in_parallel(app_engine, click, workers=WORKERS)
 
     assert reasons.count("approval_not_pending") == WORKERS - 1
     assert len(memberships_of(owner_session, aw.alice)) == 1

@@ -2,7 +2,8 @@ import unicodedata
 
 import pytest
 
-from helpdesk.services.knowledge.normalize import normalize, strip_fake_delimiters, tokenize
+from helpdesk.services.knowledge.text_clean import strip_fake_delimiters
+from helpdesk.services.text_normalize import normalize, tokenize
 
 
 def test_normalize_lowercases_and_removes_vietnamese_diacritics() -> None:

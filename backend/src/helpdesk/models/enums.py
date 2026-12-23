@@ -162,6 +162,11 @@ class TicketStatus(StrEnum):
     CANCELLED = "cancelled"
 
 
+# Who works the IT desk. Values, because the context and the table carry the role as a string.
+STAFF_ROLES = frozenset({EmployeeRole.IT_AGENT.value, EmployeeRole.IT_ADMIN.value})
+# BR-12: accounts that may hold access; a locked one is still somebody's.
+USABLE_ACCOUNT_STATUSES = (AccountStatus.ACTIVE, AccountStatus.LOCKED)
+
 # Statuses in which the SLA clock is paused (ERD invariant 10) and those that end a ticket.
 SLA_PAUSED_STATUSES = (TicketStatus.PENDING_USER, TicketStatus.PENDING_APPROVAL)
 TERMINAL_TICKET_STATUSES = (
@@ -170,6 +175,8 @@ TERMINAL_TICKET_STATUSES = (
     TicketStatus.REJECTED,
     TicketStatus.CANCELLED,
 )
+# Those nothing leads out of; a ``resolved`` ticket can still be reopened.
+FINAL_TICKET_STATUSES = (TicketStatus.CLOSED, TicketStatus.REJECTED, TicketStatus.CANCELLED)
 
 
 class AssignedGroup(StrEnum):

@@ -9,13 +9,14 @@ from typing import Annotated
 from pydantic import Field
 
 from helpdesk.models.enums import Impact, TicketCategory, TicketType, Urgency
-from helpdesk.services import ticket_taxonomy as taxonomy
-from helpdesk.services.ticket_taxonomy import ServiceCode, Subcategory
+from helpdesk.services.tickets import filing, taxonomy
+from helpdesk.services.tickets.taxonomy import ServiceCode, Subcategory
 
-MAX_SUBJECT = 200
+MAX_SUBJECT = filing.MAX_SUBJECT_CHARS
 MAX_DESCRIPTION = 4000
 MAX_STEPS = 2000
 MAX_REASON = 300
+MAX_TICKET_NUMBER = 20
 
 TICKET_TYPE_HELP = (
     "Loại ticket: incident = dịch vụ đang hỏng hoặc trục trặc; service_request = xin một thứ "
@@ -24,13 +25,15 @@ TICKET_TYPE_HELP = (
 )
 IMPACT_HELP = (
     "Mức ảnh hưởng, chỉ khi type là incident: org = cả phòng hoặc nhiều người bị ảnh hưởng; "
-    "single_blocked = một người, không làm việc được; single_degraded = một người, vẫn làm "
-    "việc được. Chọn theo đúng lời người dùng, không phóng đại."
+    "single_blocked = một người, không làm được việc đang cần và chưa có cách thay thế (kể cả khi "
+    "còn việc khác để làm); single_degraded = một người, vẫn làm được việc đó dù chậm, bất tiện "
+    "hoặc phải làm cách khác. Chọn theo đúng lời người dùng, không phóng đại."
 )
 URGENCY_HELP = (
-    "Mức khẩn cấp, chỉ khi type là incident: high = công việc quan trọng bị dừng ngay hoặc có "
-    "rủi ro bảo mật; medium = cần xử lý trong ngày; low = có thể chờ. Email lừa đảo hoặc spam "
-    "đáng ngờ: chọn high."
+    "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu: high = "
+    "có việc quan trọng phải xong hôm nay hoặc ngày mai, mất dữ liệu, hoặc rủi ro bảo mật (email "
+    "lừa đảo hoặc spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm "
+    "việc được nhưng không nêu hạn; low = vẫn làm việc được và không có hạn."
 )
 CATEGORY_HELP = (
     "Danh mục: account (tài khoản), access (quyền truy cập), software, network, email, "
@@ -41,14 +44,16 @@ SUBCATEGORY_HELP = (
     "file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, "
     "internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, "
     "scan, driver · hardware: laptop, monitor, peripheral, request_new · software: "
-    "install_request, app_error, license · other: other."
+    "install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ "
+    "ngồi hay khu vực là wifi; không ra được internet là internet."
 )
 SERVICE_HELP = (
     "Mã dịch vụ SV-01..SV-13: SV-12 hỗ trợ sự cố, SV-13 hỏi quy định, SV-01 đặt lại mật "
     "khẩu, SV-02 mở khóa tài khoản, SV-03 xin quyền tài nguyên của chính phòng mình hoặc dùng "
-    "chung toàn công ty, SV-04 xin quyền tài nguyên nhạy cảm hoặc của phòng khác (cần duyệt), "
-    "SV-06..08 danh mục phần mềm/thiết bị (SV-08: món không có trong danh mục, dùng với "
-    "type inquiry)."
+    "chung toàn công ty, SV-04 xin quyền tài nguyên nhạy cảm, của phòng khác hoặc hộp thư chung "
+    "(cần duyệt). Phần mềm, thiết bị chọn theo chính sách trong danh mục: SV-06 = allowed, "
+    "SV-07 = approval_required, SV-08 = banned hoặc không có trong danh mục (không có trong danh "
+    "mục thì type là inquiry)."
 )
 UNVERIFIED_NOTE = (
     "Khi danh tính người dùng chưa được xác minh, mọi thông tin về họ (tên, mã, phòng ban) "

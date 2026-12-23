@@ -1,13 +1,13 @@
 from dataclasses import dataclass, field
 
 import pytest
+from policy_fakes import clock, make_ctx, make_state, request_access, reset
 
-from helpdesk.policy.context import Action, ActionContext, Channel
+from helpdesk.policy.context import Action, ActionContext, ActionType, Channel
 from helpdesk.policy.decision import Decision, Outcome
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.base import RuleInput, RuleKind
-
-from .fakes import clock, make_ctx, make_state, request_access, reset
+from helpdesk.policy.rules.registry import DEFAULT_RULES
 
 
 @dataclass
@@ -220,12 +220,11 @@ def test_deterministic():
 
 
 def test_default_rules_order_and_kinds():
-    from helpdesk.policy.rules.registry import DEFAULT_RULES
-
-    ids = [f"BR-0{i}" for i in range(1, 10)] + ["BR-10", "BR-10", "BR-13"]
+    ids = [f"BR-0{i}" for i in range(1, 10)] + ["BR-10", "BR-10", "BR-13", "SEC-03", "BR-04"]
+    ids += ["BR-11", "BR-03"]
     assert [r.id for r in DEFAULT_RULES] == ids
     assert [r.kind for r in DEFAULT_RULES] == (
-        ["guard"] * 6 + ["routing"] + ["invariant"] * 2 + ["guard", "routing"] + ["invariant"]
+        ["guard"] * 6 + ["routing"] + ["invariant"] * 2 + ["guard", "routing"] + ["invariant"] * 5
     )
 
 
@@ -241,3 +240,32 @@ def test_unverified_reset_asks_for_verification_instead_of_refusing():
     """The service has no target before the OTP step; the agent must be told to start it."""
     d = PolicyEngine(clock()).check(reset(None), make_ctx(), make_state())
     assert (d.outcome, d.reason) == ("needs_verification", "identity_not_verified")
+
+
+# The engine allows an action no rule speaks about. These are decided by the service named here;
+# a new action needs a rule or a line in this table.
+WITHOUT_A_RULE = {
+    ActionType.CANCEL_CATALOG_REQUEST: "catalog: own request, or the system with its ticket",
+    ActionType.FULFIL_CATALOG_REQUEST: "catalog: IT staff only",
+    ActionType.CREATE_TICKET: "tickets: open to everyone, with the anonymous quota",
+    ActionType.ESCALATE: "tickets: open to everyone, for their own conversation",
+    ActionType.LOGIN: "auth: the password decides",
+    ActionType.CHANGE_OWN_PASSWORD: "auth: the current password decides",
+    ActionType.REOPEN_TICKET: "ticket_lifecycle: own ticket only",
+    ActionType.CANCEL_OWN_TICKET: "ticket_lifecycle: own ticket only",
+    ActionType.AUTO_CLOSE_TICKETS: "ticket_lifecycle: system channel only",
+    ActionType.AUTO_RESOLVE_TICKETS: "ticket_lifecycle: system channel only",
+    ActionType.SWEEP_APPROVALS: "approvals: system channel only",
+    ActionType.EXPIRE_APPROVAL: "approvals: system channel only",
+    ActionType.REASSIGN_APPROVER: "approvals: system channel only",
+}
+
+
+def test_every_action_has_a_rule_or_a_stated_reason_to_have_none() -> None:
+    uncovered = {
+        kind
+        for kind in ActionType
+        if not any(rule.applies_to(Action(type=kind)) for rule in DEFAULT_RULES)
+    }
+
+    assert uncovered == set(WITHOUT_A_RULE)

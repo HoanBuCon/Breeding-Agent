@@ -18,7 +18,7 @@ from helpdesk.models.itsm import ApprovalRequest
 from helpdesk.models.org import Account
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import access
+from helpdesk.services.requests import access
 
 WHY = "Cần xem hợp đồng để chuẩn bị báo giá cho khách."
 
@@ -209,6 +209,7 @@ def test_disabled_account_is_denied_and_audited(setup, owner_session, session, f
     assert all_tickets(session) == []
     row = session.scalars(select(AuditLog).where(AuditLog.action == "access.request")).one()
     assert row.outcome == "denied"
+    assert row.details["resource_code"] == "KT-CHUNGTU"
 
 
 def test_employee_who_left_is_denied_for_a_needs_approval_resource(

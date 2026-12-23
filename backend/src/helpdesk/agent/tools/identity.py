@@ -3,10 +3,10 @@ box that calls the verification API (ADR-017 item 5)."""
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from helpdesk.agent.gateway import OTP_INPUT
-from helpdesk.agent.tools.registry import ToolEnv, ToolOutcome, ToolSpec
+from helpdesk.agent.state import OTP_INPUT
+from helpdesk.agent.tools.registry import NoArgs, ToolEnv, ToolOutcome, ToolSpec
 from helpdesk.policy.rules.br_01_verified_identity import MAX_VERIFICATION_AGE
-from helpdesk.services import identity
+from helpdesk.services.identity import verification
 from helpdesk.services.state_view import SqlStateView
 
 MAX_EMPLOYEE_CODE_LENGTH = 32
@@ -18,12 +18,8 @@ class StartVerificationArgs(BaseModel):
     employee_code: str | None = Field(default=None, max_length=MAX_EMPLOYEE_CODE_LENGTH)
 
 
-class NoArgs(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
 def _start_identity_verification(env: ToolEnv, args: StartVerificationArgs) -> ToolOutcome:
-    result = identity.start_verification(
+    result = verification.start_verification(
         env.session,
         env.ctx,
         employee_code=args.employee_code,

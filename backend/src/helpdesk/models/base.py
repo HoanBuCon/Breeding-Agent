@@ -49,10 +49,19 @@ def fk(target: str, *, nullable: bool = False, **kwargs: Any) -> Mapped[Any]:
     return mapped_column(BigInteger, ForeignKey(target, **kwargs), nullable=nullable)
 
 
+# Keys of ``info`` on the constraints ``one_of`` makes, for code that reads the models.
+ONE_OF_COLUMN = "one_of_column"
+ONE_OF_ENUM = "one_of_enum"
+
+
 def one_of(column: str, enum: type[StrEnum], *, label: str | None = None) -> CheckConstraint:
     """CHECK (column IN (...enum values...)); NULL passes, so pair with NOT NULL where needed."""
     values = ", ".join(f"'{member.value}'" for member in enum)
-    return CheckConstraint(f"{column} IN ({values})", name=label or f"{column}_valid")
+    return CheckConstraint(
+        f"{column} IN ({values})",
+        name=label or f"{column}_valid",
+        info={ONE_OF_COLUMN: column, ONE_OF_ENUM: enum},
+    )
 
 
 def false_default() -> Any:

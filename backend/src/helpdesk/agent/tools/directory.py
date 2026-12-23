@@ -2,9 +2,8 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from helpdesk.agent.tools.account import NoArgs
-from helpdesk.agent.tools.registry import ToolEnv, ToolOutcome, ToolSpec
-from helpdesk.services import directory
+from helpdesk.agent.tools.registry import NoArgs, ToolEnv, ToolOutcome, ToolSpec
+from helpdesk.services.people import directory
 
 
 class LookupDirectoryArgs(BaseModel):

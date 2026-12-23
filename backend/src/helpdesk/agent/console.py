@@ -1,6 +1,6 @@
 """Terminal chat for demos without the web interface.
 
-It is a client of ``AgentRuntime`` like the future API: it opens a conversation, sends messages,
+It is a client of ``AgentRuntime`` like the API: it opens a conversation, sends messages,
 shows progress events, and when the turn asks for an OTP it reads the code from a separate
 prompt and hands it to ``submit_otp``; the code never travels as a chat message.
 
@@ -18,7 +18,7 @@ from helpdesk.agent.state import OTP_INPUT
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.org import DeviceMessage, Employee, RegisteredDevice
-from helpdesk.services import conversations
+from helpdesk.services.conversation import conversations
 
 EXIT_COMMANDS = frozenset({"/thoat", "/exit", "/quit"})
 CONSOLE_CLIENT_ID = "console"

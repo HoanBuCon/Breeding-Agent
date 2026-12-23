@@ -47,7 +47,13 @@ class ActionType(StrEnum):
     START_VERIFICATION = "identity.start_verification"
     RESET_PASSWORD = "account.reset_password"  # noqa: S105 - an action name
     UNLOCK_ACCOUNT = "account.unlock"
+    RELEASE_SECURITY_HOLD = "account.release_security_hold"
+    LINK_DUPLICATE_TICKET = "ticket.link_duplicate"
     REQUEST_ACCESS = "access.request"
+    REVOKE_ACCESS = "access.revoke"
+    ONBOARD_EMPLOYEE = "jml.onboard"
+    TRANSFER_EMPLOYEE = "jml.transfer"
+    OFFBOARD_EMPLOYEE = "jml.offboard"
     REQUEST_CATALOG_ITEM = "catalog.request"
     CANCEL_CATALOG_REQUEST = "catalog.cancel"
     FULFIL_CATALOG_REQUEST = "catalog.fulfil"
@@ -55,6 +61,26 @@ class ActionType(StrEnum):
     EXECUTE_APPROVAL = "approval.execute"
     CREATE_TICKET = "ticket.create"
     ESCALATE = "ticket.escalate"
+    LOGIN = "auth.login"
+    CHANGE_OWN_PASSWORD = "auth.change_password"  # noqa: S105 - an action name
+    CLAIM_TICKET = "ticket.claim"
+    CHANGE_TICKET_GROUP = "ticket.change_group"
+    ASSIGN_TICKET = "ticket.assign"
+    CHANGE_TICKET_STATUS = "ticket.change_status"
+    TRIAGE_TICKET = "ticket.triage"
+    ADD_TICKET_NOTE = "ticket.add_note"
+    REOPEN_TICKET = "ticket.reopen"
+    CANCEL_OWN_TICKET = "ticket.cancel"
+    AUTO_CLOSE_TICKETS = "ticket.auto_close"
+    AUTO_RESOLVE_TICKETS = "ticket.auto_resolve"
+    SWEEP_APPROVALS = "approval.sweep"
+    EXPIRE_APPROVAL = "approval.expire"
+    REASSIGN_APPROVER = "approval.reassign"
+
+
+# What people do to their own account through the agent. The guards of BR-01, 03, 04, 05 and 06
+# all protect this same set, so a new action listed here gets every one of them.
+SELF_SERVICE_ACCOUNT_ACTIONS = (ActionType.RESET_PASSWORD, ActionType.UNLOCK_ACCOUNT)
 
 
 class Action(BaseModel):
@@ -63,8 +89,11 @@ class Action(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     type: ActionType
-    target_employee_id: int | None = None  # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT
-    resource_code: str | None = None  # REQUEST_ACCESS
+    # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT, RELEASE_SECURITY_HOLD, the JML actions,
+    # REVOKE_ACCESS
+    target_employee_id: int | None = None
+    resource_code: str | None = None  # REQUEST_ACCESS, REVOKE_ACCESS
     item_code: str | None = None  # REQUEST_CATALOG_ITEM
     catalog_request_id: int | None = None  # CANCEL_CATALOG_REQUEST, FULFIL_CATALOG_REQUEST
     approval_id: int | None = None  # DECIDE_APPROVAL, EXECUTE_APPROVAL
+    ticket_id: int | None = None  # the ticket-desk actions of IT staff

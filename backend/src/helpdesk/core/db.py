@@ -149,3 +149,9 @@ def lock_source_quota(session: Session, source_key: str) -> None:
     session.execute(
         text("SELECT pg_advisory_xact_lock(:ns, :id)"), {"ns": LOCK_NS_SOURCE_QUOTA, "id": key}
     )
+
+
+def lock_text_key(session: Session, key: str) -> None:
+    """Serialise work on one named thing until the transaction ends. Uses the single 64-bit key
+    form, a separate space from the two-int namespaces above; ``key`` starts with its purpose."""
+    session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})

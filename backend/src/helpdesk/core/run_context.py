@@ -1,6 +1,6 @@
 """Everything a process needs to run the system, built explicitly (no module-level singletons)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from helpdesk.core.clock import Clock, SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine, make_session_factory
+from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.rng import Rng, SystemRng
 
 
@@ -18,6 +19,7 @@ class RunContext:
     session_factory: sessionmaker[Session]
     clock: Clock
     rng: Rng
+    retrieval_models: RetrievalModels = field(default_factory=RetrievalModels)
 
     def close(self) -> None:
         self.engine.dispose()
@@ -29,6 +31,7 @@ def build_run_context(
     clock: Clock | None = None,
     rng: Rng | None = None,
     database: str | None = None,
+    retrieval_models: RetrievalModels | None = None,
 ) -> RunContext:
     """Application-role context. ``database`` overrides ``settings.db_name`` (evaluation runs)."""
     settings = settings or Settings()  # pyright: ignore[reportCallIssue]
@@ -39,4 +42,5 @@ def build_run_context(
         session_factory=make_session_factory(engine),
         clock=clock or SystemClock(),
         rng=rng or SystemRng(),
+        retrieval_models=retrieval_models or RetrievalModels(),
     )

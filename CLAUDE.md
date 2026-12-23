@@ -44,9 +44,10 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
   - Mọi `invoke`/`stream`/resume của graph chính: `durability="sync"` (subgraph `doc_qa`: `"exit"`), `recursion_limit` tường minh, `context=RunContext`; `config["configurable"]` chỉ chứa `thread_id`.
   - `RetryPolicy` luôn có `retry_on` lọc theo `LLMError.retryable`.
   - Trước khi gọi graph, kiểm `get_state(cfg).interrupts`: gửi input mới vào thread đang chờ OTP sẽ âm thầm hủy bước chờ.
-- **Service**: bị luật từ chối thì trả về `ServiceResult`, không raise (raise sẽ mất dòng audit); lỗi nghiệp vụ thì raise `DomainError`. Mẫu: `services/accounts.py`.
+- **Service**: bị luật từ chối thì trả về `ServiceResult`, không raise (raise sẽ mất dòng audit); lỗi nghiệp vụ thì raise `DomainError`. Mẫu: `services/identity/accounts.py`. Module mới đặt vào nhóm có sẵn trong `services/`; nhóm chỉ dùng nhóm ở lớp dưới (ARCHITECTURE mục 3, `lint-imports` kiểm).
 
 ## Lệnh thường dùng (chạy trong `backend/`)
+- Từ gốc repo có `Makefile` (NFR-PORT-02): `make` liệt kê lệnh tắt (`quickstart`, `env`, `db-reset`, `api`, `web`, `check`...); `make env` đồng bộ `.env` theo `.env.example`, luôn hỏi trước.
 - `docker compose up -d db` · `uv sync` · `uv run helpdesk-admin reset-db --yes` · `uv run helpdesk-admin demo-accounts`
 - Đếm dòng code (loại thư viện, cấu hình, tài liệu): `uv run python ../scripts/count_loc.py` (tùy chọn `--by-dir`, `--top N`, `--json`, `--show-excluded`)
 - Trước khi báo xong: `uv run ruff format --check . ../scripts`, `uv run ruff check . ../scripts`, `uv run pyright`, `uv run lint-imports`, `uv run pytest`
@@ -58,16 +59,19 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - **Không ký tự trang trí** trong code, comment, log, output: không vạch kẻ (`# ---- x ----`, `# ====`), emoji, mũi tên, khung. Cần chia mục nghĩa là file đang gộp nhiều chủ đề: tách file.
 - Docstring ngắn cho module và hàm công khai khi hợp đồng không hiện rõ qua chữ ký hàm (điều kiện gọi, transaction, lỗi trả về).
 - Lỗi phải lộ ra: không `except` nuốt lỗi; thông điệp lỗi đủ để dò nguyên nhân nhưng không chứa bí mật hay nội dung hội thoại.
-- Phần kiểm được bằng máy do `ruff` và `backend/tests/unit/test_code_style.py` chặn; phần còn lại kiểm ở bước review.
+- Import ở đầu file; import trong hàm chỉ cho gói tùy chọn. Comment không ghi số thứ tự hay lịch sử công việc.
+- Phần kiểm được bằng máy do `ruff`, Prettier (`npm run format`) và `backend/tests/unit/test_code_style.py` chặn; phần còn lại kiểm ở bước review.
 
 ## Nhánh và Pull Request (bắt buộc, chủ dự án yêu cầu 2026-12-14)
 - `develop` là nhánh làm việc chính. **Không làm việc, không commit trực tiếp trên `main`**.
 - Mỗi hạng mục làm trên nhánh phụ tách từ `develop`, tên `<loại>/<mô-tả-ngắn>` với loại là `feat`, `fix`, `refactor`, `docs`, `test`, `chore`; xong thì tạo PR vào `develop`.
+- PR đã merge thì xóa nhánh phụ trên remote và local (gỡ worktree trước nếu có).
+- Commit message, tiêu đề và mô tả PR, comment trên PR viết bằng **tiếng Việt** (thuật ngữ chuyên ngành giữ tiếng Anh); tên nhánh phụ viết bằng **tiếng Anh** (chủ dự án yêu cầu 2026-12-21). Không đưa thông tin cá nhân vào commit hay PR.
 - Hạn chế PR thừa: gom các việc liên quan hoặc cả một hạng mục lớn vào một PR; tài liệu và bàn giao của tính năng đi cùng PR của tính năng đó.
 
 ## Quy ước
 - Python 3.12, quản lý bằng `uv`; định dạng/lint `ruff`; kiểm tra kiểu `pyright`; test `pytest`.
-- CSDL: PostgreSQL 17 + pgvector chạy bằng `docker compose up -d db` (ADR-015); SQLAlchemy 2 + psycopg 3; migration theo ERD §4. Test cần CSDL dùng cùng image Docker, không thay bằng SQLite.
+- CSDL: PostgreSQL 17 + pgvector chạy bằng `docker compose up -d db` (ADR-015); SQLAlchemy 2 + psycopg 3; chưa có migration, đổi schema thì dựng lại bằng `reset-db` (ERD §4). Test cần CSDL dùng cùng image Docker, không thay bằng SQLite.
 - Agent: LangGraph (Graph API) + `langgraph-checkpoint-postgres`. **Cấm** thêm `langchain`, `langchain-openai`, `langchain-community`, `langchain-deepseek`; `langchain-core` chỉ dùng kiểu message. Test graph bằng `FakeProvider` + checkpointer trong bộ nhớ.
 - Mỗi quy tắc BR-xx có test cho phép và test chặn. Test không được gọi LLM thật (dùng `FakeProvider`); test gọi API thật đánh dấu `@pytest.mark.llm`.
 - Frontend: React + Vite + TypeScript + Tailwind + shadcn/ui; kiểu API sinh từ OpenAPI, không viết tay.

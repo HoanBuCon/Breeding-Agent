@@ -14,8 +14,8 @@ from helpdesk.agent.state import AgentState
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import MessageRole
-from helpdesk.services import events, trace
-from helpdesk.services.secret_filter import redact_secrets
+from helpdesk.services.conversation import events, trace
+from helpdesk.services.identity.secret_filter import redact_secrets
 
 SESSION_EVENT_KIND = "session"
 _LOGGED_IN_TEXT = (
@@ -79,7 +79,9 @@ def prepare(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
         if len(state["messages"]) == 1:
             new_messages.append(_session_notice(session, conversation_id))
         for event in events.take_undelivered(session, rc.clock, conversation_id):
-            body = system_event(event.kind, json.dumps(event.payload, ensure_ascii=False))
+            body = system_event(
+                event.kind, json.dumps(events.payload_for_agent(event.payload), ensure_ascii=False)
+            )
             trace.add_message(
                 session,
                 rc.clock,

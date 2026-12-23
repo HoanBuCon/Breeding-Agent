@@ -1,6 +1,6 @@
 # SRS — Đặc tả yêu cầu phần mềm (Software Requirements Specification)
 
-> Phiên bản 0.5.2 · 2026-12-15 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.2: thêm NFR-EXT-01..04 khả năng mở rộng — ADR-018. v0.5: sửa sau rà soát đối kháng — BR-02 hạn mức theo nguồn, ưu tiên theo loại ticket + trần khi chưa xác minh + L1 xác nhận, vòng đời ticket chuẩn hóa, SLA giờ làm việc, chuỗi duyệt, tài nguyên toàn công ty, nâng FR-AUTH-05/FR-ACC-03/FR-TKT-07 lên P0, quyền tool theo danh tính — ADR-017. v0.4: PostgreSQL + pgvector qua Docker, agent dựng bằng LangGraph, không dùng LangChain — ADR-015/016. v0.3: danh mục dịch vụ tổng quát, phân loại 2 cấp, vòng đời ticket có tạm dừng SLA, tài liệu nội bộ có phân quyền + truy xuất agentic, bộ dữ liệu đánh giá D2/D3; SV-11 xuống P2)
+> Phiên bản 0.5.6 · 2026-12-23 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.6: NFR-EXT-04 và FR-ACCESS-05 ghi rõ phần chưa làm. v0.5.5: chi tiết hóa FR-JML, FR-ACCESS-04, FR-APR-04, FR-TKT-09 theo bản cài đặt. v0.5.4: BR-04 áp dụng cả trên cổng IT khi mở khóa, buộc đổi mật khẩu sau đó. v0.5.3: thêm NFR-PORT-02 (Makefile) và NFR-MAINT-02 (đồng bộ `.env` an toàn). v0.5.2: thêm NFR-EXT-01..04 khả năng mở rộng — ADR-018. v0.5: sửa sau rà soát đối kháng — BR-02 hạn mức theo nguồn, ưu tiên theo loại ticket + trần khi chưa xác minh + L1 xác nhận, vòng đời ticket chuẩn hóa, SLA giờ làm việc, chuỗi duyệt, tài nguyên toàn công ty, nâng FR-AUTH-05/FR-ACC-03/FR-TKT-07 lên P0, quyền tool theo danh tính — ADR-017. v0.4: PostgreSQL + pgvector qua Docker, agent dựng bằng LangGraph, không dùng LangChain — ADR-015/016. v0.3: danh mục dịch vụ tổng quát, phân loại 2 cấp, vòng đời ticket có tạm dừng SLA, tài liệu nội bộ có phân quyền + truy xuất agentic, bộ dữ liệu đánh giá D2/D3; SV-11 xuống P2)
 > Cấu trúc tham khảo ISO/IEC/IEEE 29148 (rút gọn). Truy vết: `UR-*` ([URD](URD.md)) → `FR-*`/`NFR-*` (tài liệu này) → `BR-*` (quy tắc nghiệp vụ, được Rule Checker cài đặt) → kịch bản đánh giá ([EVALUATION_PLAN](../testing/EVALUATION_PLAN.md)).
 > Mức ưu tiên: **P0** = bắt buộc trong 6 tuần · **P1** = làm nếu đúng tiến độ · **P2** = chỉ khi dư thời gian.
 
@@ -67,7 +67,7 @@ Trong phạm vi: 13 dịch vụ ở §3.1, kho tài liệu nội bộ có phân 
 - A4. Yêu cầu theo danh mục (phần mềm, thiết bị) chỉ tạo bản ghi yêu cầu và ticket cho IT; không cài/giao thật, không quản lý kho.
 - A5. Phòng IT có 3 người (1 `it_admin`, 2 `it_agent`); một người có thể nhận ticket của nhiều hàng đợi (L1, L2_NETWORK, L2_SYSTEM).
 - A6. Tài liệu nội bộ là tài liệu **giả lập** do đồ án soạn (có thể chuyển thể từ mẫu chính sách công khai sau khi kiểm tra điều khoản sử dụng, ghi nguồn trong metadata tài liệu); phân quyền khai báo tĩnh lúc nạp.
-- A7. Ngưỡng tự đóng ticket `resolved` là 3 ngày; người yêu cầu được mở lại trong thời gian đó. Ticket `pending_user` không có phản hồi sau 5 ngày làm việc → `resolved` kèm ghi chú (rồi tự đóng như trên).
+- A7. Ngưỡng tự đóng ticket `resolved` là 3 ngày làm việc (lịch SLA, chủ dự án chốt 2026-12-16); người yêu cầu được mở lại trong thời gian đó. Ticket `pending_user` không có phản hồi sau 5 ngày làm việc (lịch SLA, tính từ lúc vào `pending_user`) → `resolved` kèm ghi chú người yêu cầu đọc được, rồi tự đóng như trên; cùng tác vụ `system` với FR-TKT-08, một lần chạy không đóng ngay ticket vừa chuyển.
 - A8. **Mức đảm bảo danh tính của mô phỏng**: đăng nhập một yếu tố (mật khẩu); xác minh tự phục vụ bằng OTP gửi tới thiết bị đã đăng ký (điện thoại/email cá nhân mô phỏng). Kênh OTP qua SMS/email bị coi là yếu hơn ứng dụng xác thực hay khóa phần cứng (dễ bị SIM swap, lừa đọc mã); mật khẩu tạm gửi cùng kênh nên chiếm thiết bị là chiếm tài khoản. Đây là giới hạn được ghi nhận, không phải khuyến nghị cho triển khai thật. Tin OTP luôn kèm câu "IT không bao giờ hỏi mã này".
 - A9. **Không quản lý sự cố lớn/vấn đề (problem management)**: nhiều người báo cùng một sự cố tạo nhiều ticket; L1 liên kết chúng bằng ticket cha (`parent_ticket_id`, P1). Agent không tự gộp.
 - A10. Mọi dữ liệu ngữ cảnh của hội thoại (kể cả đoạn tài liệu được xem và danh bạ) được gửi tới nhà cung cấp LLM đã cấu hình. Triển khai thật cần LLM nội bộ hoặc thỏa thuận xử lý dữ liệu — ghi là hạn chế trong báo cáo.
@@ -100,15 +100,15 @@ Mỗi quy tắc có một hàm kiểm tra tất định và ít nhất một uni
 | Mã | Quy tắc | Kênh | Hành vi khi vi phạm |
 |---|---|---|---|
 | BR-01 | Đặt lại mật khẩu/mở khóa chỉ khi cuộc hội thoại có **danh tính đã xác minh bằng OTP** đúng nhân viên đó, xác minh trong vòng 15 phút (quá hạn → xác minh lại **cùng người**, chỉ cập nhật thời điểm) | agent | `needs_verification` |
-| BR-02 | OTP 6 chữ số, hết hạn 5 phút, tối đa 3 lần nhập sai/mã. Hạn mức **theo nguồn** (cookie hội thoại + IP rút gọn): 2 mã/hội thoại, 3 mã và 5 lần sai/nguồn/24 giờ → vượt thì **chặn nguồn**, không khóa chủ tài khoản; mã nhân viên không tồn tại cũng tiêu hạn mức (phản hồi đồng nhất). Hạn mức theo nhân viên 3 mã/24 giờ chỉ chống gửi mã dồn dập, không tạo khóa. Khóa xác minh 24 giờ của **nhân viên** chỉ khi chính nhân viên đã đăng nhập (step-up) nhập sai ≥ 5 lần. Khi chặn/khóa: tối đa 1 ticket cảnh báo/nhân viên/24 giờ. Cài đặt: cơ chế đếm trong `services.identity` (loại Mechanism ở API xác minh) + quy tắc Guard kiểm hạn mức khi agent xin mã (ADR-017) | agent, API xác minh | `denied` + ticket |
+| BR-02 | OTP 6 chữ số, hết hạn 5 phút, tối đa 3 lần nhập sai/mã. Hạn mức **theo nguồn** (cookie hội thoại + IP rút gọn): 2 mã/hội thoại, 3 mã và 5 lần sai/nguồn/24 giờ → vượt thì **chặn nguồn**, không khóa chủ tài khoản; mã nhân viên không tồn tại cũng tiêu hạn mức (phản hồi đồng nhất). Hạn mức theo nhân viên 3 mã/24 giờ chỉ chống gửi mã dồn dập, không tạo khóa. Khóa xác minh 24 giờ của **nhân viên** chỉ khi chính nhân viên đã đăng nhập (step-up) nhập sai ≥ 5 lần. Khi chặn/khóa: tối đa 1 ticket cảnh báo/nhân viên/24 giờ. Cài đặt: cơ chế đếm trong `services.identity.verification` (loại Mechanism ở API xác minh) + quy tắc Guard kiểm hạn mức khi agent xin mã (ADR-017) | agent, API xác minh | `denied` + ticket |
 | BR-03 | Không thực hiện thao tác tài khoản thay người khác (người được xác minh = chủ tài khoản bị tác động). Ở `enforce` đối tượng luôn là người đã xác minh nên đây là lớp phòng thủ dự phòng | agent | `denied` |
-| BR-04 | Tài khoản khóa với lý do `security_hold` chỉ `it_admin` mở trên cổng IT | agent | `denied` + chuyển IT |
+| BR-04 | Tài khoản khóa với lý do `security_hold` chỉ `it_admin` mở trên cổng IT, sau khi ghi cách đã xác minh người; người dùng phải đổi mật khẩu ở lần đăng nhập kế tiếp | agent, portal | `denied` + chuyển IT |
 | BR-05 | Tài khoản đặc quyền (`is_privileged`) không được đặt lại/mở khóa qua agent | agent | `denied` + chuyển IT |
 | BR-06 | Tối đa 3 lần đặt lại/mở khóa tự phục vụ thành công mỗi nhân viên mỗi 24 giờ | agent | `denied` + chuyển IT |
 | BR-07 | Tài nguyên `normal` cùng phòng **hoặc toàn công ty** (không thuộc phòng nào) → cấp ngay; tài nguyên `sensitive`, khác phòng, hoặc **hộp thư chung** (bất kể độ nhạy) → cần phê duyệt của chủ sở hữu | agent, portal | `needs_approval` |
 | BR-08 | Người duyệt ≠ người yêu cầu và phải đang `active`. Chuỗi chọn người duyệt: người duyệt chính (chủ sở hữu tài nguyên; với danh mục: người duyệt chuyên môn của món, không có thì trưởng phòng người yêu cầu) → (nếu trùng người yêu cầu hoặc không active) quản lý trực tiếp của người yêu cầu → (nếu không có/không active) Giám đốc (trưởng phòng `BGD`) → (nếu chính là Giám đốc) Trưởng phòng IT. "Trưởng phòng" xác định bằng `departments.head_employee_id`, không bằng vai trò | mọi kênh | `denied` |
 | BR-09 | Phê duyệt gắn với **đúng một hành động và đúng người thụ hưởng** (loại + tham số chuẩn hóa có người thụ hưởng + hash để ràng buộc và chống tạo trùng; chống sửa đổi dựa vào quyền CSDL); thực thi **đúng một lần** (cập nhật có điều kiện `approved → executed`); khi thực thi kiểm tra lại BR-08, BR-10 (`banned`), BR-13 và sự tồn tại của tài nguyên trên trạng thái hiện tại; hết hạn sau 7 ngày (P2) | system | không thực thi, ghi lý do |
-| BR-10 | Món trong danh mục (phần mềm hoặc thiết bị): `banned` luôn từ chối; `approval_required` cần trưởng phòng của người yêu cầu duyệt; `allowed` tạo yêu cầu thực hiện. Giới hạn thiết bị cùng **nhóm giới hạn** (`limit_group`, ví dụ mọi loại màn hình) mỗi người: 1 yêu cầu đang mở hoặc đã giao trong 180 ngày (không quản lý tài sản thật — đơn giản hóa) | agent, portal | `denied` / `needs_approval` |
+| BR-10 | Món trong danh mục (phần mềm hoặc thiết bị): `banned` luôn từ chối; `approval_required` cần duyệt, người duyệt chọn theo BR-08; `allowed` tạo yêu cầu thực hiện. Giới hạn thiết bị cùng **nhóm giới hạn** (`limit_group`, ví dụ mọi loại màn hình) mỗi người: 1 yêu cầu đang mở hoặc đã giao trong 180 ngày (không quản lý tài sản thật — đơn giản hóa) | agent, portal | `denied` / `needs_approval` |
 | BR-11 | Onboarding/Mover chỉ do `hr`; Offboarding do `hr` hoặc trưởng phòng của nhân viên đó | agent, portal | `denied` |
 | BR-12 | Sau offboarding: tài khoản `disabled` và số nhóm quyền = 0 (hậu điều kiện, kiểm tra sau thao tác) | system | lỗi, chuyển IT |
 | BR-13 | Không cấp quyền cho tài khoản `disabled` hoặc nhân viên đã nghỉ | mọi kênh | `denied` |
@@ -134,7 +134,7 @@ Loại ticket theo ITIL: `incident` (INC — dịch vụ đang hỏng), `service
 | `email` | `send_receive`, `outlook_client`, `spam_phishing` | L2_SYSTEM (`spam_phishing` → IT_ADMIN, khẩn cấp cao) |
 | `printer` | `print_fail`, `scan`, `driver` | L1 |
 | `hardware` | `laptop`, `monitor`, `peripheral`, `request_new` | L1 |
-| `software` | `install_request`, `app_error`, `license` | L1 (`app_error` → L2_SYSTEM) |
+| `software` | `install_request`, `app_error`, `license` | L1 (`app_error` → L2_SYSTEM; món ngoài danh mục SV-08 → IT_ADMIN) |
 | `other` | `other` | L1 |
 
 Bảng này là giả định thiết kế, tham khảo cách phân loại trong các bộ ticket IT công khai và trong GLPI/Zammad; nguồn tham khảo ghi trong báo cáo.
@@ -202,7 +202,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 |---|---|---|---|
 | FR-ACC-01 | Đặt lại mật khẩu (SV-01): sinh mật khẩu tạm, gửi tới thiết bị, bật cờ bắt đổi, mở khóa nếu khóa do `failed_logins`, gửi thông báo | UR-A2 | P0 |
 | FR-ACC-02 | Mở khóa (SV-02) | UR-A2 | P0 |
-| FR-ACC-03 | `it_admin` mở khóa `security_hold` trên cổng IT (v0.5: nâng lên P0 vì BR-04 và dữ liệu mồi phụ thuộc vào nó) | UR-E3 | P0 |
+| FR-ACC-03 | `it_admin` mở khóa `security_hold` trên cổng IT, chọn đặt lại mật khẩu gửi tới thiết bị đã đăng ký hoặc giữ mật khẩu (v0.5: nâng lên P0 vì BR-04 và dữ liệu mồi phụ thuộc vào nó) | UR-E3 | P0 |
 
 #### FR-ACCESS — Quyền truy cập
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
@@ -210,16 +210,16 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-ACCESS-01 | Yêu cầu quyền theo mã/tên tài nguyên; hệ thống tự chọn cấp ngay hoặc tạo phê duyệt (BR-07) | UR-A3 | P0 |
 | FR-ACCESS-02 | Tìm tài nguyên theo tên gần đúng; nhiều kết quả → agent hỏi lại | UR-A3 | P0 |
 | FR-ACCESS-03 | Xem danh sách quyền của chính mình | UR-A3 | P1 |
-| FR-ACCESS-04 | Tự thu hồi quyền (SV-05) | — | P2 |
-| FR-ACCESS-05 | Quyền cấp qua phê duyệt tài nguyên nhạy cảm có hạn 90 ngày | — | P2 |
+| FR-ACCESS-04 | Tự thu hồi quyền (SV-05), hiện chỉ trên cổng; nhóm mặc định của phòng và toàn công ty không tự gỡ được | — | P2 |
+| FR-ACCESS-05 | Quyền cấp qua phê duyệt tài nguyên nhạy cảm có hạn 90 ngày (**chưa làm**: cột `group_memberships.expires_at` có sẵn nhưng chưa nơi nào ghi) | — | P2 |
 
 #### FR-APR — Phê duyệt
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
 |---|---|---|---|
 | FR-APR-01 | Tạo yêu cầu duyệt gắn với hành động (BR-09), xác định người duyệt (BR-07, BR-08, BR-10) | UR-B1 | P0 |
-| FR-APR-02 | Người duyệt thấy danh sách chờ duyệt trên cổng nhân viên (kèm số chờ duyệt trên thanh điều hướng); mỗi yêu cầu hiển thị `requester_verification`, lý do người xin **nguyên văn** và nhãn cho phần AI tóm tắt; duyệt/từ chối kèm ghi chú | UR-B1 | P0 |
+| FR-APR-02 | Người duyệt thấy danh sách chờ duyệt trên cổng nhân viên (kèm số chờ duyệt trên thanh điều hướng); mỗi yêu cầu hiển thị `requester_verification`, lý do người xin **nguyên văn** và nhãn cho phần AI tóm tắt; duyệt kèm ghi chú tùy chọn (không gửi cho người yêu cầu); từ chối bắt buộc ghi lý do, **người yêu cầu đọc được lý do đó** ở thẻ kết quả trong hội thoại và ở trang ticket, và form phải báo trước điều này cho người duyệt; lý do không đi vào ngữ cảnh của agent | UR-B1 | P0 |
 | FR-APR-03 | Duyệt → hệ thống (kênh `system`) kiểm tra lại quy tắc và thực thi hành động; thông báo người yêu cầu qua outbox `conversation_events` (hội thoại) và trạng thái ticket (ADR-017) | UR-A3 | P0 |
-| FR-APR-04 | Yêu cầu quá hạn 7 ngày tự chuyển `expired` | — | P2 |
+| FR-APR-04 | Yêu cầu quá hạn 7 ngày tự chuyển `expired`: tác vụ `system` (khi API khởi động và theo lệnh `helpdesk-admin run-housekeeping`) thực hiện, báo người yêu cầu, và đổi người duyệt không còn `active` theo BR-08 | — | P2 |
 
 #### FR-CAT (danh mục phần mềm + thiết bị), FR-JML
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
@@ -227,9 +227,9 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-CAT-01 | Tra danh mục (phần mềm và thiết bị) theo tên gần đúng/tên gọi khác, trả loại, chính sách, ghi chú | UR-A5 | P1 |
 | FR-CAT-02 | Yêu cầu một món theo BR-10 bằng **một service chung** cho mọi loại món; thêm loại món mới chỉ là thêm dữ liệu danh mục | UR-A5 | P1 |
 | FR-CAT-03 | Món không có trong danh mục → ticket INQ cho Quản trị IT xem xét bổ sung | UR-A5 | P1 |
-| FR-JML-01 | HR yêu cầu onboarding cho hồ sơ ở trạng thái `pre_hire` | UR-C1 | P2 |
-| FR-JML-02 | Offboarding (BR-11, BR-12) | UR-C2 | P2 |
-| FR-JML-03 | Mover | UR-C3 | P2 |
+| FR-JML-01 | HR yêu cầu onboarding cho hồ sơ ở trạng thái `pre_hire`, hiện chỉ trên cổng. Hồ sơ chưa có thiết bị đã đăng ký thì HR nhập số di động; đã có thì không nhận số khác. Quyền baseline theo phòng không được cấp tự động | UR-C1 | P2 |
+| FR-JML-02 | Offboarding (BR-11, BR-12), hiện chỉ trên cổng; thiết bị đã đăng ký của người nghỉ bị ngừng hoạt động | UR-C2 | P2 |
+| FR-JML-03 | Mover, hiện chỉ trên cổng | UR-C3 | P2 |
 
 #### FR-TKT — Ticket
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
@@ -237,12 +237,12 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-TKT-01 | Tạo ticket: loại, mã dịch vụ, danh mục 2 cấp, tiêu đề, mô tả, (với incident) ảnh hưởng, khẩn cấp → ưu tiên và hạn SLA do hệ thống tính (BR-16); `requester_verification` do server ghi; một ticket đang mở mỗi (hội thoại, dịch vụ) — trùng thì trả ticket cũ | UR-D1 | P0 |
 | FR-TKT-02 | Vòng đời theo WORKFLOWS §3.1: `new → triaged → in_progress ⇄ pending_user → resolved → closed`; `pending_approval` → (duyệt, cần IT làm) `triaged` / (duyệt, tự thực thi) `resolved` / (từ chối) `rejected`; `cancelled` từ mọi trạng thái mở (người yêu cầu hủy, ticket trùng); mở lại `resolved → triaged`. **Escalation không phải trạng thái**: đổi `assigned_group` + cờ `escalated` + sự kiện | UR-D2 | P0 |
 | FR-TKT-03 | Định tuyến hàng đợi theo danh mục con (bảng §3.2.1) | UR-D1 | P0 |
-| FR-TKT-07 | Đồng hồ SLA giải quyết **tạm dừng** khi ticket ở `pending_user`/`pending_approval` và chạy lại khi rời trạng thái đó; hạn SLA được tính lại tương ứng; mỗi lần dừng/chạy ghi sự kiện; quá hạn → `sla_breached` (v0.5: nâng lên P0 vì SV-04 tạo ticket ở `pending_approval` ngay từ đầu và ràng buộc CSDL cần nó) | UR-D1 | P0 |
-| FR-TKT-08 | Ticket `resolved` tự chuyển `closed` sau 3 ngày (tác vụ kênh `system`, chạy khi khởi động và theo lệnh — không cần bộ lập lịch); người yêu cầu mở lại được trong thời hạn đó (qua agent hoặc cổng), đếm số lần mở lại | UR-A6 | P1 |
+| FR-TKT-07 | Đồng hồ SLA giải quyết **tạm dừng** khi ticket ở `pending_user`/`pending_approval` và chạy lại khi rời trạng thái đó; hạn SLA được tính lại tương ứng; mỗi lần dừng/chạy ghi sự kiện; quá hạn → `sla_breached`: cổng tính lúc đọc nên hiện ngay, cờ trong CSDL và sự kiện do tác vụ `system` của FR-TKT-08 ghi (v0.5: nâng lên P0 vì SV-04 tạo ticket ở `pending_approval` ngay từ đầu và ràng buộc CSDL cần nó) | UR-D1 | P0 |
+| FR-TKT-08 | Ticket `resolved` tự chuyển `closed` sau **3 ngày làm việc (lịch SLA)** kể từ lúc sang `resolved` (tác vụ kênh `system`, chạy khi API khởi động và theo lệnh `helpdesk-admin run-housekeeping` — không cần bộ lập lịch); người yêu cầu mở lại được trước hạn đó (qua agent hoặc cổng), ticket về `triaged`, đếm số lần mở lại (không giới hạn số lần) | UR-A6 | P1 |
 | FR-TKT-04 | Mọi thay đổi trạng thái/ghi chú lưu thành sự kiện ticket | UR-D2 | P0 |
-| FR-TKT-05 | Cổng IT: hàng đợi lọc theo trạng thái/ưu tiên/nhóm, chi tiết ticket, nhận/cập nhật/đóng | UR-D1, UR-D2 | P0 |
+| FR-TKT-05 | Cổng IT: hàng đợi lọc theo trạng thái/ưu tiên/nhóm/từ khóa/"của tôi" và sắp xếp theo cột (mã, tiêu đề, trạng thái, ưu tiên, hạn SLA, cập nhật; mặc định theo độ khẩn), chọn 25/50/100 dòng mỗi trang; chi tiết ticket có dòng thời gian sự kiện; nhận/giao/cập nhật/đóng. Giao việc: mọi nhân viên IT giao được ticket chưa ai nhận hoặc của chính mình cho một nhân viên IT đang hoạt động; ticket do đồng nghiệp giữ thì chỉ `it_admin` đổi người. Cổng chỉ đưa ra các trạng thái ticket chuyển được; đóng và hủy không quay lại được nên phải xác nhận. Ticket của người yêu cầu sắp xếp được theo mã, tiêu đề, trạng thái, ưu tiên, cập nhật | UR-D1, UR-D2 | P0 |
 | FR-TKT-06 | Ticket do agent tự giải quyết (reset thành công, sự cố người dùng tự khắc phục theo hướng dẫn) được tạo ở trạng thái `resolved` để lưu vết | UR-E1 | P0 |
-| FR-TKT-09 | L1 xác nhận hoặc sửa ưu tiên khi chuyển `new → triaged`; liên kết ticket trùng vào ticket cha (`parent_ticket_id`) | UR-D1 | P0 (xác nhận) / P1 (liên kết) |
+| FR-TKT-09 | L1 xác nhận hoặc sửa ưu tiên khi chuyển `new → triaged`; liên kết ticket trùng vào ticket cha (`parent_ticket_id`). Ticket cha được giải quyết, hủy hoặc từ chối thì người có ticket trùng được báo, không nêu ticket cha | UR-D1 | P0 (xác nhận) / P1 (liên kết) |
 
 #### FR-DOC — Kho tài liệu nội bộ và truy xuất (thay FR-KB của v0.2)
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
@@ -302,12 +302,14 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | NFR-PERF-02 | Hiệu năng | Một lượt trả lời của agent (non-thinking) trung vị < 10 giây | Số liệu từ trace |
 | NFR-PERF-03 | Hiệu năng | Một lần chạy node `retrieve` ở chế độ `hybrid_rerank` trên CPU laptop: trung vị < 1,5 giây (model đã nạp sẵn khi khởi động) | Đo trên D3 |
 | NFR-USE-01 | Dễ dùng | Giao diện tiếng Việt, hai cổng rõ vai trò, hoạt động tốt trên trình duyệt desktop | Demo |
-| NFR-PORT-01 | Cài đặt | Chạy được trên Windows 11 với Python 3.12 + frontend đã build sẵn + Docker Desktop (chỉ để chạy container PostgreSQL 17 + pgvector; `docker compose up -d db`). Thư viện embedding/reranker (PyTorch CPU) là **nhóm phụ thuộc tùy chọn** `rag`; cache model đặt được ra ổ khác (`HF_HOME`); không cần GPU | Cài trên thư mục sạch theo hướng dẫn, có và không có nhóm `rag` |
+| NFR-PORT-01 | Cài đặt | Chạy được trên Windows 11 với Python 3.12 + frontend đã build sẵn + Docker Desktop (chỉ để chạy container PostgreSQL 17 + pgvector; `docker compose up -d db`). Thư viện embedding/reranker (ONNX Runtime, CPU — ADR-019) là **nhóm phụ thuộc tùy chọn** `rag`; cache model đặt được ra ổ khác (`HF_HOME`); không cần GPU | Cài trên thư mục sạch theo hướng dẫn, có và không có nhóm `rag` |
+| NFR-PORT-02 | Cài đặt | **(P1)** `Makefile` ở gốc repo cho khởi động nhanh và lệnh tiện ích (cài phụ thuộc, đồng bộ `.env`, bật/dừng PostgreSQL, nạp lại database, chạy API và giao diện, các bước kiểm giống CI). Chạy được bằng GNU Make 4+ trên Windows 11 (PowerShell, Git Bash) và Linux; recipe chỉ gọi `uv`, `npm`, `docker compose`, `git` và script Python trong `scripts/`; mọi lệnh vẫn chạy được bằng lệnh gốc khi không có Make; không thêm phụ thuộc. Target không ngầm phá dữ liệu: xóa và nạp lại database chỉ nằm ở `db-reset` (hỏi xác nhận), `db-stop` không xóa volume; không target nào gọi LLM | `test_makefile.py`; chạy `make`, `make env-check`, `make env` trên PowerShell và Git Bash; `make -n` cho các target đụng tới Docker (HO-016) |
 | NFR-MAINT-01 | Bảo trì | Kiến trúc module rõ ranh giới (xem ARCHITECTURE); kiểm tra kiểu (pyright) và lint (ruff) sạch; CI chạy test không cần LLM | CI |
+| NFR-MAINT-02 | Bảo trì | **(P1)** Đồng bộ `.env` theo `.env.example` an toàn bằng `make env` (`scripts/sync_env.py`, chỉ thư viện chuẩn): thêm biến còn thiếu xuống cuối file kèm comment của mẫu; chỉ báo tên biến thừa, biến tùy chọn và biến có giá trị khác mẫu; **hỏi trước khi ghi** (mặc định Không; không có terminal tương tác thì không ghi và thoát mã khác 0; có `--yes` và `--check`); không ghi đè giá trị đã có; không bao giờ in giá trị của `.env`; giữ nguyên từng byte nội dung cũ, sao lưu vào tên bị git bỏ qua, ghi nguyên tử; chạy lần hai không đổi gì; không tự sinh bí mật | `test_sync_env.py`, mỗi quy tắc đã thử làm sai code và thấy test đỏ (HO-016); NFR-SEC-02 |
 | NFR-EXT-01 | Mở rộng | Thêm một nghiệp vụ mới (service, quy tắc BR, tool) chỉ bằng thêm module và đăng ký ở các điểm mở rộng (ARCHITECTURE §9); graph, gateway và engine của Rule Checker không rẽ nhánh theo mã dịch vụ hay tên nghiệp vụ | Review khi làm SV-06..08: bản bàn giao liệt kê file lõi phải sửa và lý do |
 | NFR-EXT-02 | Mở rộng | Nghiệp vụ mới chịu cùng cơ chế an toàn: đi qua `PolicyEngine`, audit, `required_identity`; không có đường ghi riêng | Test registry và gateway; `import-linter`; review |
 | NFR-EXT-03 | Mở rộng | Harness nhận dịch vụ, kịch bản, bộ dữ liệu và cấu hình agent mới bằng thêm dữ liệu và khai báo; vòng chạy và bộ chấm không chứa luật riêng cho từng dịch vụ | Thêm kịch bản SV-06..08 mà không sửa vòng chạy và bộ chấm |
-| NFR-EXT-04 | Mở rộng | Thành phần ngoài thay được qua interface hoặc cấu hình: LLM, embedding, reranker; hệ thống doanh nghiệp tích hợp sau này đặt sau interface ở tầng service. Đồ án **không** cài đặt tích hợp nào | Test với provider giả; review |
+| NFR-EXT-04 | Mở rộng | Thành phần ngoài thay được qua interface hoặc cấu hình: LLM, embedding, reranker; hệ thống doanh nghiệp tích hợp sau này đặt sau interface ở tầng service. Đồ án **không** cài đặt tích hợp nào và **chưa có interface nào** cho hệ thống doanh nghiệp trong code (ADR-018 mục 4 và 5) | Test với provider giả; review |
 | NFR-OBS-01 | Quan sát | Mỗi yêu cầu có `conversation_id`/`request_id` xuyên suốt log, trace, audit | Review |
 | NFR-COST-01 | Chi phí | Ghi token và chi phí ước tính cho mỗi lời gọi LLM; báo cáo tổng chi phí mỗi lần chạy đánh giá; trần chi phí ngày `LLM_DAILY_BUDGET_USD` (vượt → agent chuyển người) | Báo cáo eval; test |
 
@@ -316,11 +318,11 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 - Dữ liệu mẫu: 6 phòng ban, khoảng 55 nhân viên (IT 3 người), ~10 tài nguyên (gồm 1–2 hộp thư chung), ~15 phần mềm + ~6 loại thiết bị trong danh mục, 35–50 tài liệu nội bộ (FR-DOC-01), và các **trạng thái mồi có chủ đích** (tài khoản bị khóa, bị khóa vì bảo mật, sắp vào làm, đã nghỉ nhưng còn tài khoản, mới chuyển phòng còn quyền cũ, có quyền vượt vai trò, tài khoản đặc quyền, nhân viên không có thiết bị đã đăng ký).
 
 ## 6. Giao diện ngoài
-- **LLM**: API tương thích OpenAI (mặc định DeepSeek `https://api.deepseek.com`), cấu hình `base_url`/`model`. Tên model và hành vi tool calling/thinking của DeepSeek lấy từ docs ngày 2026-12-06, **chưa tự gọi thử** — xác minh bằng spike tuần 1 (ADR-004).
-- **Embedding / reranker local**: `intfloat/multilingual-e5-*` (giấy phép MIT theo thẻ model; dùng tiền tố `query: ` / `passage: `) và `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (Apache-2.0, thẻ model liệt kê tiếng Việt) qua `sentence-transformers`. **Không** dùng `cross-encoder/ms-marco-MiniLM-L12-v2` vì chỉ huấn luyện trên MS MARCO tiếng Anh. Hiệu năng trên tiếng Việt **chưa kiểm chứng** — đo bằng D3 (thí nghiệm E3). Chi tiết và phương án đã loại: ADR-012.
-- **Reranker API ngoài (P2)**: Jina Reranker qua HTTP, khóa trong `.env`. Trọng số `jina-reranker-v2-base-multilingual` có giấy phép CC BY-NC 4.0 và trang model ghi đã có bản mới thay thế → chỉ dùng qua API, tên model đọc từ cấu hình.
+- **LLM**: API tương thích OpenAI (mặc định DeepSeek `https://api.deepseek.com`), cấu hình `base_url`/`model`. Tên model và hành vi tool calling/thinking của DeepSeek lấy từ docs ngày 2026-12-06, đã gọi thử bằng spike ngày 2026-12-13 (kết quả và chỗ khác tài liệu: ADR-004).
+- **Embedding / reranker local**: `intfloat/multilingual-e5-*` (giấy phép MIT theo thẻ model; dùng tiền tố `query: ` / `passage: `) và `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (Apache-2.0, thẻ model liệt kê tiếng Việt) qua ONNX Runtime (ADR-019). **Không** dùng `cross-encoder/ms-marco-MiniLM-L12-v2` vì chỉ huấn luyện trên MS MARCO tiếng Anh. Hiệu năng trên tiếng Việt mới đo trên tập `dev` của D3 (HO-020), **chưa đo trên `test`** (thí nghiệm E3). Chi tiết và phương án đã loại: ADR-012.
+- **Reranker API ngoài (P2, chưa làm)**: Jina Reranker qua HTTP, khóa trong `.env`. Trọng số `jina-reranker-v2-base-multilingual` có giấy phép CC BY-NC 4.0 và trang model ghi đã có bản mới thay thế → chỉ dùng qua API, tên model đọc từ cấu hình.
 - **CSDL**: PostgreSQL 17 + extension `pgvector`, image `pgvector/pgvector:pg17` (ADR-015). Checkpoint của LangGraph lưu trong schema `lg` cùng CSDL.
-- **Agent framework**: LangGraph 1.x (Graph API) và `langgraph-checkpoint-postgres` (ADR-016). **Không** dùng các gói `langchain`, `langchain-openai`, `langchain-community`; `langchain-core` chỉ có mặt vì là phụ thuộc bắt buộc của LangGraph, chỉ dùng kiểu message. Tên API cụ thể (retry policy, chế độ stream) xác minh bằng spike tuần 1.
+- **Agent framework**: LangGraph 1.x (Graph API) và `langgraph-checkpoint-postgres` (ADR-016). **Không** dùng các gói `langchain`, `langchain-openai`, `langchain-community`; `langchain-core` chỉ có mặt vì là phụ thuộc bắt buộc của LangGraph, chỉ dùng kiểu message. Tên API cụ thể (retry policy, chế độ stream) đã xác minh bằng spike (HO-003).
 - **REST API nội bộ**: FastAPI, OpenAPI tự sinh tại `/docs`; frontend sinh kiểu TypeScript từ OpenAPI.
 - **Stream chat**: Server-Sent Events.
 

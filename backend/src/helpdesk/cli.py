@@ -8,23 +8,34 @@ import typer
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.checkpoint import open_checkpointer, setup_checkpoint_tables
+from helpdesk.agent.bootstrap import build_configured_run_context, open_configured_runtime
+from helpdesk.agent.checkpoint import setup_checkpoint_tables
 from helpdesk.agent.console import run_console
-from helpdesk.agent.doc_qa import DocQa
-from helpdesk.agent.llm.openai_compat import OpenAICompatProvider
-from helpdesk.agent.runtime import build_runtime, metered_provider
-from helpdesk.agent.toolset import build_registry
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
 from helpdesk.core.errors import DomainError
+from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.run_context import build_run_context
+from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.models import schema
-from helpdesk.models.enums import LlmPurpose
+from helpdesk.policy.engine import PolicyEngine
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
-from helpdesk.services.knowledge.ingest import IngestReport, ingest_knowledge, source_files
+from helpdesk.services.knowledge.ingest import (
+    IngestReport,
+    embed_chunks,
+    has_knowledge_sources,
+    ingest_knowledge,
+)
+from helpdesk.services.knowledge.onnx_models import (
+    ModelUnavailable,
+    cache_dir,
+    configured_specs,
+    fetch_files,
+    load_retrieval_models,
+)
 
 app = typer.Typer(no_args_is_help=True, help="Helpdesk administration.")
 
@@ -45,17 +56,25 @@ def _confirm(action: str, database: str, yes: bool) -> None:
         typer.confirm(f"{action} database '{database}'? All its data is lost", abort=True)
 
 
-def _ingest_documents(engine: Engine, settings: Settings) -> IngestReport:
-    """Make the document tables match ``KNOWLEDGE_DIR``; needs the owner role."""
+def _ingest_documents(
+    engine: Engine, settings: Settings, models: RetrievalModels
+) -> tuple[IngestReport, int | None]:
+    """Make the document tables match ``KNOWLEDGE_DIR``, then embed the chunks that lack a vector
+    when an embedder is loaded (None means no embedder); needs the owner role."""
     with Session(engine) as session, session.begin():
-        return ingest_knowledge(session, settings.knowledge_dir, clock=SystemClock())
+        report = ingest_knowledge(session, settings.knowledge_dir, clock=SystemClock())
+        embedded = embed_chunks(session, models.embedder) if models.embedder else None
+        return report, embedded
 
 
-def _describe(report: IngestReport) -> str:
-    return (
+def _describe(report: IngestReport, embedded: int | None) -> str:
+    text = (
         f"documents: {len(report.created)} created, {len(report.updated)} updated, "
         f"{len(report.unchanged)} unchanged, {len(report.removed)} removed"
     )
+    if embedded is not None:
+        text += f"; {embedded} chunk(s) embedded"
+    return text
 
 
 def _populate_hook(settings: Settings, database: str, empty: bool) -> schema.PopulateHook:
@@ -72,11 +91,21 @@ def _populate_hook(settings: Settings, database: str, empty: bool) -> schema.Pop
                 secret=settings.app_secret_key.get_secret_value(),
             )
             typer.echo("seeded: " + ", ".join(f"{n} {kind}" for kind, n in counts.items()))
-            if settings.knowledge_dir.is_dir() and any(source_files(settings.knowledge_dir)):
-                typer.echo(_describe(_ingest_documents(engine, settings)))
+            if settings.knowledge_dir.is_dir() and has_knowledge_sources(settings.knowledge_dir):
+                models = load_retrieval_models(settings)
+                typer.echo(_describe(*_ingest_documents(engine, settings, models)))
         setup_checkpoint_tables(settings, database)
 
     return hook
+
+
+def _require_managed(database: str) -> None:
+    """Exit with 2 for a database this project does not own."""
+    try:
+        db_admin.assert_managed_database(database)
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
 
 
 @app.command("reset-db")
@@ -90,11 +119,7 @@ def reset_db(
     """Drop and recreate a database: schemas, roles, tables, grants, RLS, checkpoint, data."""
     settings = Settings()  # pyright: ignore[reportCallIssue]
     name = database or settings.db_name
-    try:
-        db_admin.assert_managed_database(name)
-    except ValueError as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(code=2) from error
+    _require_managed(name)
     _confirm("Drop and recreate", name, yes)
     schema.reset_database(settings, name, populate=_populate_hook(settings, name, empty))
     typer.echo(f"database '{name}' recreated")
@@ -110,11 +135,7 @@ def create_template(
 ) -> None:
     """Build the template database that evaluation runs clone, from scratch."""
     settings = Settings()  # pyright: ignore[reportCallIssue]
-    try:
-        db_admin.assert_managed_database(database)
-    except ValueError as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(code=2) from error
+    _require_managed(database)
     _confirm("Drop and recreate", database, yes)
     schema.create_template(settings, database, populate=_populate_hook(settings, database, empty))
     typer.echo(f"template database '{database}' created")
@@ -126,20 +147,47 @@ def ingest_docs(
         str | None, typer.Option(help="Database to load into; default DB_NAME from the settings")
     ] = None,
 ) -> None:
-    """Load knowledge/*.md into the database; unchanged files are skipped, deleted ones removed."""
+    """Load knowledge/ (Markdown, Word, PDF) into the database; skips unchanged, removes deleted."""
     settings = Settings()  # pyright: ignore[reportCallIssue]
     name = database or settings.db_name
     try:
         db_admin.assert_managed_database(name)
+        models = load_retrieval_models(settings)
         engine = make_engine(settings, role="owner", database=name)
         try:
-            report = _ingest_documents(engine, settings)
+            report, embedded = _ingest_documents(engine, settings, models)
         finally:
             engine.dispose()
     except (ValueError, DomainError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(code=2) from error
-    typer.echo(_describe(report))
+    typer.echo(_describe(report, embedded))
+
+
+@app.command("fetch-models")
+def fetch_models(
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask for confirmation")] = False,
+) -> None:
+    """Download the embedding and reranker models named in the settings into the local cache.
+
+    The only command that fetches models from the network (ADR-019); needs the rag group.
+    """
+    settings = Settings()  # pyright: ignore[reportCallIssue]
+    specs = configured_specs(settings, "hybrid_rerank")
+    for spec in specs:
+        for file in spec.files:
+            typer.echo(
+                f"{spec.repo} @ {spec.revision[:7]}: {file.name} ({file.size_bytes / 1e6:.0f} MB)"
+            )
+    if not yes:
+        typer.confirm("Download these files", abort=True)
+    try:
+        for spec in specs:
+            for path in fetch_files(spec, cache_dir(settings)):
+                typer.echo(f"ready: {path}")
+    except ModelUnavailable as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
 
 
 @app.command("demo-accounts")
@@ -161,6 +209,40 @@ def demo_accounts_command() -> None:
         typer.echo(f"         {account.purpose}")
 
 
+@app.command("close-resolved-tickets", hidden=True)  # the name before 0.3
+@app.command("run-housekeeping")
+def run_housekeeping_command(
+    database: Annotated[
+        str | None, typer.Option(help="Database to work on; default DB_NAME from the settings")
+    ] = None,
+) -> None:
+    """Close resolved tickets whose reopen window has ended and resolve the ones that waited too
+    long for the requester (FR-TKT-08, SRS A7). Also flags tickets past their deadline
+    (FR-TKT-07), expires overdue approvals and replaces approvers who left (FR-APR-04). Exits
+    with 1 when something had to be skipped or an approval has no eligible approver."""
+    settings = Settings()  # pyright: ignore[reportCallIssue]
+    name = database or settings.db_name
+    _require_managed(name)
+    rc = build_run_context(settings, database=name)
+    try:
+        report = run_ticket_lifecycle(rc, PolicyEngine(rc.clock))
+    finally:
+        rc.close()
+    for kind in ("closed", "resolved", "overdue"):
+        numbers = report[kind]
+        typer.echo(
+            f"{kind} {len(numbers)} ticket(s)" + (": " + ", ".join(numbers) if numbers else "")
+        )
+    for kind in ("expired", "reassigned"):
+        typer.echo(f"{kind} {len(report[kind])} approval(s): {', '.join(report[kind]) or '-'}")
+    if report["unrouted"]:
+        typer.echo("no eligible approver: " + ", ".join(report["unrouted"]), err=True)
+    if report["skipped"]:
+        typer.echo("skipped (see the log): " + ", ".join(report["skipped"]), err=True)
+    if report["unrouted"] or report["skipped"]:
+        raise typer.Exit(code=1)
+
+
 @app.command("chat")
 def chat(
     login: Annotated[
@@ -173,19 +255,9 @@ def chat(
 ) -> None:
     """Talk to the agent in the terminal. Calls the configured LLM, which costs money."""
     _use_utf8_console()
-    rc = build_run_context()
+    rc = build_configured_run_context()
     try:
-        metered = metered_provider(rc, OpenAICompatProvider.from_settings(rc.settings))
-        doc_qa = DocQa(
-            metered.bind(
-                purpose=LlmPurpose.DOC_QA_GENERATE, conversation_id=None, graph_node="doc_qa"
-            ),
-            rc,
-        )
-        with open_checkpointer(rc.settings) as checkpointer:
-            runtime = build_runtime(
-                rc, metered=metered, registry=build_registry(doc_qa), checkpointer=checkpointer
-            )
+        with open_configured_runtime(rc) as runtime:
             run_console(runtime, rc, login_code=login, phone_of=phone)
     finally:
         rc.close()

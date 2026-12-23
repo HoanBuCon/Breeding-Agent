@@ -10,7 +10,7 @@ from helpdesk.core.clock import FrozenClock
 from helpdesk.core.errors import DomainError
 from helpdesk.models.documents import Document, DocumentAcl, DocumentChunk
 from helpdesk.services.knowledge.ingest import KnowledgeIngestError, ingest_knowledge
-from helpdesk.services.knowledge.normalize import normalize
+from helpdesk.services.text_normalize import normalize
 
 pytestmark = pytest.mark.db
 
@@ -64,7 +64,9 @@ def test_ingest_stores_documents_acl_and_chunks(
         (1, "Lương > Thang bảng lương"),
         (2, "Lương > Thưởng"),
     ]
-    assert chunks[0].text_norm == normalize("Lương > Thang bảng lương Nội dung lương.")
+    assert chunks[0].text_norm == normalize(
+        "Tài liệu CS-001 Lương > Thang bảng lương Nội dung lương."
+    )
     assert all(c.embedding is None for c in chunks)
 
 

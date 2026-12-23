@@ -1,0 +1,106 @@
+"""Shapes of the people (joiner, mover, leaver) and my-access endpoints."""
+
+import re
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS, Body
+from helpdesk.models.enums import (
+    AccountStatus,
+    EmploymentStatus,
+    GrantedVia,
+    ResourceType,
+    Sensitivity,
+)
+
+PersonActionName = Literal["onboard", "transfer", "offboard"]
+
+# A Vietnamese mobile number, or the unassigned 000 range the demo data uses.
+_MOBILE = re.compile(r"(?:\+84|0)([35789]\d{8}|000\d{7})")
+
+
+class OnboardRequest(Body):
+    phone_number: str | None = Field(
+        default=None,
+        max_length=20,
+        description="Required for a profile without a registered device, refused otherwise",
+    )
+
+    @field_validator("phone_number")
+    @classmethod
+    def _stored_form(cls, value: str | None) -> str | None:
+        """``+84 xxx xxx xxx``, the form registered devices are stored in."""
+        if value is None:
+            return None
+        match = _MOBILE.fullmatch(value.replace(" ", ""))
+        if match is None:
+            raise ValueError("not a Vietnamese mobile number")
+        digits = match[1]
+        return f"+84 {digits[:3]} {digits[3:6]} {digits[6:]}"
+
+
+class PersonOut(BaseModel):
+    employee_code: str
+    full_name: str
+    title: str
+    department_code: str
+    department_name: str
+    employment_status: EmploymentStatus
+    account_status: AccountStatus | None
+    has_device: bool
+    actions: list[PersonActionName] = Field(description="Operations to offer for this person")
+
+
+class PeoplePage(BaseModel):
+    items: list[PersonOut]
+    total: int
+
+
+class DepartmentOut(BaseModel):
+    code: str
+    name: str
+
+
+class TransferRequest(Body):
+    department_code: str = Field(min_length=1, max_length=20, pattern=NO_CONTROL_CHARACTERS)
+
+
+class OnboardedOut(BaseModel):
+    employee_code: str
+    ticket_number: str
+    added_groups: list[str]
+    delivered_to: str = Field(description="Kind of device the temporary password went to")
+
+
+class TransferredOut(BaseModel):
+    employee_code: str
+    ticket_number: str
+    from_department: str
+    to_department: str
+    removed_groups: list[str]
+    added_groups: list[str]
+
+
+class OffboardedOut(BaseModel):
+    employee_code: str
+    ticket_number: str
+    removed_groups: list[str]
+
+
+class MyAccessOut(BaseModel):
+    group_code: str
+    group_name: str
+    resource_code: str | None
+    resource_name: str | None
+    resource_type: ResourceType | None
+    sensitivity: Sensitivity | None
+    granted_via: GrantedVia
+    granted_at: datetime
+    removable: bool = Field(description="False for department and company default groups")
+
+
+class AccessRevokedOut(BaseModel):
+    resource_code: str
+    ticket_number: str

@@ -15,8 +15,12 @@ from helpdesk.core.errors import DomainError
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.catalog import CatalogItem
 from helpdesk.models.conversations import ConversationEvent
+from helpdesk.models.enums import TicketStatus
+from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import approvals, catalog
+from helpdesk.services.desk import ticket_lifecycle
+from helpdesk.services.requests import approvals, catalog
+from helpdesk.services.tickets import transitions
 
 WHY = "Cần để làm việc với khách hàng."
 
@@ -45,7 +49,7 @@ def decide(session, clock, approval, who, *, approve=True):
         portal_ctx(who),
         approval.id,
         approve=approve,
-        note=None,
+        note=None if approve else "Không phù hợp.",
         policy=PolicyEngine(clock),
         clock=clock,
     )
@@ -291,3 +295,36 @@ def test_a_delivered_request_cannot_be_cancelled(setup, session, frozen_clock):
 
     assert error.value.code == "catalog_request_not_cancellable"
     assert only_request(session).status == "fulfilled"
+
+
+def test_a_queued_request_is_cancelled_when_its_ticket_resolves_for_no_reply(
+    setup, session, frozen_clock
+):
+    world, conversation = setup
+    ask(session, frozen_clock, world, conversation, "SW-FREE")
+    ticket = ticket_of(session, only_request(session))
+    staff = portal_ctx(world.carol)
+    for step in (TicketStatus.IN_PROGRESS, TicketStatus.PENDING_USER):
+        transitions.change_status(session, staff, ticket, step, clock=frozen_clock)
+    frozen_clock.advance(timedelta(days=14))
+
+    result = ticket_lifecycle.resolve_unanswered_tickets(
+        session,
+        ActionContext(channel="system"),
+        policy=PolicyEngine(frozen_clock),
+        clock=frozen_clock,
+    )
+
+    assert result.data["resolved"] == [ticket.number]
+    assert only_request(session).status == "cancelled"
+    assert_requests_in_sync(session)
+    ticket_lifecycle.reopen_ticket(
+        session,
+        agent_login_ctx(world.alice, conversation),
+        ticket.number,
+        "Tôi vẫn cần phần mềm này.",
+        policy=PolicyEngine(frozen_clock),
+        clock=frozen_clock,
+    )
+    assert ticket_of(session, only_request(session)).status == "triaged"
+    assert_requests_in_sync(session)

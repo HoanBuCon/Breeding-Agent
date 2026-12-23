@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.rng import SeededRng
 from helpdesk.core.security import hash_token
-from helpdesk.services.conversations import open_conversation, source_key
+from helpdesk.services.conversation.conversations import open_conversation, source_key
 
 SECRET = "s" * 40
 

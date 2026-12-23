@@ -37,8 +37,8 @@ Kiểm chứng: `uv run pytest` toàn repo `1860 passed, 1 skipped, 2 deselected
 
 ## 5. Chưa làm, hạn chế
 - ~~Một hội thoại chỉ mở được một yêu cầu SV-06 và một yêu cầu SV-07 cùng lúc~~. **Đã sửa 2026-12-16**, xem mục 7.
-- `record_intake` ghi SV-06 cho Photoshop (đúng là SV-07) vì agent phân loại trước khi đọc chính sách của món. Ảnh hưởng điểm tiếp nhận (D2); xem lại khi chỉnh prompt trên tập `dev`.
-- `cancel_request`, `complete_request` mới có service và test; chờ API và cổng IT gọi.
+- `record_intake` ghi SV-06 cho Photoshop (đúng là SV-07) vì agent phân loại trước khi đọc chính sách của món. Ảnh hưởng điểm tiếp nhận (D2); đã chỉnh ở prompt v2 (HO-017): trên `dev` cả 5 mẫu SV-07 đều ghi đúng.
+- `complete_request` mới có service và test. `cancel_request` được gọi khi người yêu cầu hủy ticket; cổng IT đổi trạng thái ticket thì yêu cầu đi theo (HO-027).
 - Chưa có kịch bản đánh giá cho SV-06..08.
 
 ## 6. Bước tiếp theo

@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from importlib import resources
 
-DEFAULT_VERSION = "v1"
+DEFAULT_VERSION = "v4"
 _VERSION = re.compile(r"v\d+")
 
 
@@ -12,6 +12,11 @@ _VERSION = re.compile(r"v\d+")
 class SystemPrompt:
     version: str
     text: str
+
+
+def load_prompt_file(name: str) -> str:
+    """The text of one prompt file in this folder, as it is."""
+    return resources.files(__package__).joinpath(name).read_text(encoding="utf-8")
 
 
 def load_system_prompt(version: str = DEFAULT_VERSION) -> SystemPrompt:

@@ -1,0 +1,104 @@
+import { ArrowUp, UserRound } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { COMPOSER, COMPOSER_TEXT, Textarea } from "@/components/ui/input";
+import { Tooltip } from "@/components/ui/tooltip";
+import { MESSAGE_MAX_CHARS } from "@/lib/limits";
+import { cn } from "@/lib/utils";
+import { COMPOSER_NOTICE } from "./composer";
+
+const SEND_LABEL = "Gửi tin nhắn";
+const EMPTY_MESSAGE_ERROR = "Hãy nhập nội dung tin nhắn.";
+const COMPOSER_ERROR_ID = "composer-error";
+const COMPOSER_NOTICE_ID = "composer-notice";
+
+interface MessageFormProps {
+  /** Kept by the page, which puts back a text that was not sent. */
+  draft: string;
+  onDraftChange: (draft: string) => void;
+  sending: boolean;
+  /** Nothing can be sent now: a message or a code is on its way. */
+  busy: boolean;
+  onSend: (text: string) => void;
+  handoffPending: boolean;
+  onHandoff: () => void;
+}
+
+/** Where the person writes to the assistant, or asks for a technician. */
+export function MessageForm({
+  draft,
+  onDraftChange,
+  sending,
+  busy,
+  onSend,
+  handoffPending,
+  onHandoff,
+}: MessageFormProps) {
+  const [emptyError, setEmptyError] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const text = draft.trim();
+    if (!text) {
+      setEmptyError(true);
+      field.current?.focus();
+      return;
+    }
+    if (!sending) onSend(text);
+  };
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-1">
+      <div className={COMPOSER}>
+        <Textarea
+          ref={field}
+          aria-label="Tin nhắn"
+          aria-invalid={emptyError}
+          aria-describedby={emptyError ? `${COMPOSER_ERROR_ID} ${COMPOSER_NOTICE_ID}` : COMPOSER_NOTICE_ID}
+          className={cn(COMPOSER_TEXT, "min-h-10 pt-2")}
+          rows={2}
+          value={draft}
+          maxLength={MESSAGE_MAX_CHARS}
+          placeholder="Nhập tin nhắn..."
+          onChange={(e) => {
+            onDraftChange(e.target.value);
+            setEmptyError(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+        <div className="flex items-center justify-between gap-2 px-2 pb-2">
+          <Button size="sm" variant="ghost" loading={handoffPending} disabled={busy} onClick={onHandoff}>
+            <UserRound className="size-4" aria-hidden /> Gặp kỹ thuật viên
+          </Button>
+          <Tooltip content={SEND_LABEL}>
+            <Button
+              type="submit"
+              size="icon"
+              className="rounded-full"
+              aria-label={SEND_LABEL}
+              loading={sending}
+              disabled={busy}
+            >
+              {!sending && <ArrowUp className="size-4" aria-hidden />}
+            </Button>
+          </Tooltip>
+        </div>
+      </div>
+      {emptyError && (
+        <p id={COMPOSER_ERROR_ID} role="alert" className="text-destructive">
+          {EMPTY_MESSAGE_ERROR}
+        </p>
+      )}
+      {/* Always there, so nothing moves while the person types. */}
+      <p id={COMPOSER_NOTICE_ID} className="text-xs text-muted-foreground">
+        {COMPOSER_NOTICE}
+      </p>
+    </form>
+  );
+}

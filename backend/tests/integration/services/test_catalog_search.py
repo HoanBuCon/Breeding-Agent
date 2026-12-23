@@ -3,7 +3,7 @@ from catalog_rows import build_catalog_world
 
 from helpdesk.core.errors import DomainError
 from helpdesk.models.enums import CatalogKind
-from helpdesk.services import catalog
+from helpdesk.services.requests import catalog
 
 
 @pytest.fixture
@@ -41,6 +41,11 @@ def test_a_result_carries_the_policy_and_its_note(world, session):
     (row,) = catalog.search_catalog(session, "torrent")
     assert (row["code"], row["policy"], row["kind"]) == ("SW-BANNED", "banned", "software")
     assert row["policy_note"] == "Ghi chú của SW-BANNED."
+
+
+def test_a_result_carries_the_classification_its_ticket_would_get(world, session):
+    row = catalog.search_catalog(session, "sw-paid-2")[0]
+    assert (row["category"], row["subcategory"]) == ("software", "license")
 
 
 def test_an_item_that_is_not_in_the_catalog_gives_an_empty_list(world, session):
