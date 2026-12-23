@@ -8,6 +8,7 @@
 | [design/UI_DESIGN.md](design/UI_DESIGN.md) | Chuẩn giao diện web của dự án |
 | [design/MEGA_PROMPT_UI_ENTERPRISE.md](design/MEGA_PROMPT_UI_ENTERPRISE.md) | Prompt thiết kế UI doanh nghiệp chống AI-slop, dùng lại cho dự án khác |
 | [design/TECH_STACK.md](design/TECH_STACK.md) | Công nghệ, phiên bản, vai trò, trạng thái (đang dùng / dự kiến / tùy chọn) |
+| [design/INTEGRATION.md](design/INTEGRATION.md) | Tích hợp hệ thống thực tế: quy ước bắt buộc, chỗ sửa khi có lỗi, các bước và danh sách phải thử |
 | [design/ERD.md](design/ERD.md) | Mô hình dữ liệu và từ điển dữ liệu |
 | [design/AGENT_AND_POLICY.md](design/AGENT_AND_POLICY.md) | Agent, Tool Gateway, Rule Checker, danh mục tool, lớp LLM provider |
 | [design/WORKFLOWS.md](design/WORKFLOWS.md) | Danh mục toàn bộ sơ đồ; use case, luồng nghiệp vụ (activity/swimlane), máy trạng thái, sequence RAG và eval, thành phần, triển khai |
@@ -16,9 +17,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.38** (2026-12-23).
+Trạng thái chung: **v0.5.39** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.39 — 2026-12-23
+- Thêm [design/INTEGRATION.md](design/INTEGRATION.md): quy ước TH-01..11 khi tích hợp hệ thống ngoài, trỏ tới từ `CLAUDE.md` và ARCHITECTURE §9. Chưa có code tích hợp.
 
 ### v0.5.38 — 2026-12-23
 - HO-036: trưởng phòng được báo yêu cầu quyền của phòng (SV-04, FR-APR-05), quản trị IT mở sớm khóa do nhập sai mật khẩu (FR-AUTH-02, BR-04), số phiên bản theo bản phát hành; SRS v0.5.7.

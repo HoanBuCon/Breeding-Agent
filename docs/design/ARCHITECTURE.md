@@ -266,7 +266,7 @@ Trạng thái tính đến 2026-12-23: **Có** = đã có trong code; **Dự ki�
 | Nhà cung cấp LLM | Cấu hình `base_url`/`model`, hoặc một lớp theo `ChatProvider` | Graph, tool | Có |
 | Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Có: `bm25`, `hybrid`, `hybrid_rerank` (mặc định `bm25`) |
 | Kênh giao tiếp (Teams, Slack, email) | Module mới ngang hàng với `api/` và `cli.py`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
-| Hệ thống doanh nghiệp (AD, ServiceNow) | Interface ở tầng service, bản cài đặt thay phần mô phỏng; `RunContext` là nơi truyền bản cài đặt vào. Chưa có interface nào trong code (ADR-018 mục 5) | Rule Checker, agent | Ngoài phạm vi đồ án |
+| Hệ thống doanh nghiệp (AD, ServiceNow) | Interface ở tầng service, bản cài đặt thay phần mô phỏng; `RunContext` là nơi truyền bản cài đặt vào. Chưa có interface nào trong code (ADR-018 mục 5). Quy ước: [INTEGRATION.md](INTEGRATION.md) | Rule Checker, agent | Ngoài phạm vi đồ án |
 | Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho D1, D2, D3 |
 
 ### 9.2. Các bước thêm một nghiệp vụ
