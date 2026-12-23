@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { beforeEach, describe, expect, it } from "vitest";
+import { identityLabel } from "@/features/trace/labels";
 import { breadcrumbFor } from "@/lib/breadcrumb";
 import { auditEntry, auditPage } from "./fixtures";
 import { employee, mockBackend, renderApp, staff, type Handler } from "./harness";
@@ -68,6 +69,17 @@ describe("the conversation trace list", () => {
     expect(within(line).getByText("Nguyễn An (NV0001)")).toBeInTheDocument();
     expect(within(line).getByText("0,0012 USD")).toBeInTheDocument();
     expect(within(line).getByRole("link")).toHaveAttribute("href", "/desk/trace/pub-1");
+  });
+
+  it.each([
+    ["authenticated", false],
+    ["verified", true],
+    ["claimed", true],
+  ])("marks a conversation whose identity is only as strong as %s: %s", async (level, marked) => {
+    backend(listOf(row({ identity: identity({ level }) })));
+    renderApp("/desk/trace");
+    const label = await within(await screen.findByRole("region", { name: LIST_REGION })).findByText(identityLabel(level));
+    expect(/\bbg-/.test(label.className)).toBe(marked);
   });
 
   it("never merges a verified person with a different claim, and says when a cost is incomplete", async () => {
@@ -201,13 +213,12 @@ describe("the ways into the trace", () => {
 
     const nav = await screen.findByRole("navigation", { name: "Chính" });
     await waitFor(() => expect(within(nav).getByRole("link", { name: "Trace hội thoại" })).toHaveAttribute("aria-current", "page"));
-    expect(within(nav).getByRole("link", { name: "Cổng IT" })).not.toHaveAttribute("aria-current");
+    expect(within(nav).getByRole("link", { name: "Hàng đợi" })).not.toHaveAttribute("aria-current");
   });
 
   it("builds the trail back to the list", () => {
-    expect(breadcrumbFor("/desk/trace")).toEqual([{ label: "Cổng IT" }, { label: "Trace hội thoại" }]);
+    expect(breadcrumbFor("/desk/trace")).toEqual([{ label: "Trace hội thoại" }]);
     expect(breadcrumbFor("/desk/trace/pub-1", { from: "/desk/trace?blocked=1" })).toEqual([
-      { label: "Cổng IT" },
       { label: "Trace hội thoại", to: "/desk/trace?blocked=1" },
       { label: "Chi tiết" },
     ]);

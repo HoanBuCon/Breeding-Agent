@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 /**
- * While `dirty`, the browser asks before the tab is closed or reloaded (UI_DESIGN 7.3). It does not
+ * While `dirty`, the browser asks before the tab is closed or reloaded (UI_DESIGN 5.4). It does not
  * cover navigation inside the app: blocking that needs a data router, and the app uses BrowserRouter.
  */
 export function useUnsavedWarning(dirty: boolean): void {

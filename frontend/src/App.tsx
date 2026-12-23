@@ -11,6 +11,7 @@ import { ChangePasswordPage } from "@/features/auth/ChangePasswordPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireIt, RequireItAdmin, RequireUser } from "@/features/auth/session";
 import { ChatPage } from "@/features/chat/ChatPage";
+import { HomePage } from "@/features/home/HomePage";
 import { MyTicketPage, MyTicketsPage } from "@/features/tickets/TicketsPages";
 
 // The IT portal and the phone simulator are loaded on first visit: most users never open them.
@@ -35,6 +36,7 @@ export function App() {
           <Route path="/phone/:token" element={<Suspense fallback={<PageLoading />}><PhonePage /></Suspense>} />
           <Route element={<Layout />}>
             <Route element={<BannerLayout />}>
+              <Route path="/" element={<HomePage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/chat/:publicId?" element={<ChatPage />} />
               <Route path="/change-password" element={<RequireUser><ChangePasswordPage /></RequireUser>} />
@@ -50,7 +52,7 @@ export function App() {
               <Route path="/desk/trace" element={<RequireUser><RequireItAdmin hint={TRACE_HINT}><TraceListPage /></RequireItAdmin></RequireUser>} />
               <Route path="/desk/trace/:publicId" element={<RequireUser><RequireItAdmin hint={TRACE_HINT}><TraceDetailPage /></RequireItAdmin></RequireUser>} />
               <Route path="/desk/security-holds" element={<RequireUser><RequireItAdmin hint="Chỉ quản trị IT mở khóa được tài khoản đang bị giữ vì lý do bảo mật."><SecurityHoldsPage /></RequireItAdmin></RequireUser>} />
-              <Route path="*" element={<Navigate to="/chat" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>
         </Routes>

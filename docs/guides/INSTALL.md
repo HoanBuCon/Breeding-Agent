@@ -70,7 +70,7 @@ Trong shell Linux, thay dòng tạo `.env` bằng `cp -n .env.example .env`.
 | `COMPOSE_PROJECT_NAME` | Mặc định `helpdesk-agent`. Máy đã có một bản clone khác đang dùng container này thì đặt tên khác (kèm `DB_PORT` khác) để có container và dữ liệu riêng |
 | `DEMO_MODE` | `true` để có nút đăng nhập nhanh và trang điện thoại mô phỏng. Không bật khi có người dùng thật |
 
-Muốn xem thử mà chưa có khóa: để `LLM_API_KEY` rỗng. Lúc khởi động log có một dòng cảnh báo `LLM_API_KEY is empty`. Cổng nhân viên, cổng IT, nhật ký và điện thoại mô phỏng vẫn dùng được; trò chuyện không được trợ lý trả lời: hệ thống xin lỗi và tạo ticket chuyển kỹ thuật viên, giống khi không gọi được LLM, và không gọi mạng. Các lệnh đánh giá (`helpdesk-eval`) cần gọi LLM thì vẫn dừng ngay với lỗi `LLM API key is empty`.
+Muốn xem thử mà chưa có khóa: để `LLM_API_KEY` rỗng. Lúc khởi động log có một dòng cảnh báo `LLM_API_KEY is empty`. Các trang của nhân viên và của IT, nhật ký và điện thoại mô phỏng vẫn dùng được; trò chuyện không được trợ lý trả lời: hệ thống xin lỗi và tạo ticket chuyển kỹ thuật viên, giống khi không gọi được LLM, và không gọi mạng. Các lệnh đánh giá (`helpdesk-eval`) cần gọi LLM thì vẫn dừng ngay với lỗi `LLM API key is empty`.
 
 ## 5. Phát triển giao diện
 
@@ -95,6 +95,6 @@ make models     # cài nhóm rag và tải model (hỏi trước)
 | Trợ lý chỉ xin lỗi và chuyển kỹ thuật viên | `LLM_API_KEY` rỗng (log khởi động có cảnh báo) hoặc không gọi được LLM. Sửa `.env` rồi khởi động lại |
 | Cuối log của Make có `make: *** [Makefile...: api] Error` | Make chỉ báo lệnh con thất bại; đọc các dòng lỗi phía trên |
 | Lệnh Docker từ một bản clone khác tác động lên container cũ, hoặc đăng nhập database thất bại | Mọi bản clone dùng tên dự án Compose `helpdesk-agent` nên chung container và dữ liệu; mật khẩu trong dữ liệu là của lần tạo đầu (suy ra từ cách Compose hoạt động, chưa tái hiện). Đặt `COMPOSE_PROJECT_NAME` và `DB_PORT` riêng, hoặc dùng chung mật khẩu và chỉ khác `DB_NAME` |
-| Trang đã mở báo lỗi khi vào Cổng IT sau khi build lại | Tên file của bản build đã đổi. Tải lại trang (F5). Suy ra từ cách hoạt động, chưa tái hiện |
+| Trang đã mở báo lỗi khi vào Hàng đợi sau khi build lại | Tên file của bản build đã đổi. Tải lại trang (F5). Suy ra từ cách hoạt động, chưa tái hiện |
 
 Các sự cố khác chưa được ghi nhận khi kiểm.

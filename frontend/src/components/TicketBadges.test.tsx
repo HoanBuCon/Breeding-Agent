@@ -20,27 +20,18 @@ describe("StatusBadge", () => {
   });
 
   it.each([
-    ["new", "bg-info-subtle"],
-    ["pending_approval", "bg-warning-subtle"],
-    ["pending_user", "bg-warning-subtle"],
-    ["resolved", "bg-success-subtle"],
-    ["rejected", "bg-destructive-subtle"],
-    ["closed", "bg-muted"],
-    ["cancelled", "bg-muted"],
-  ])("colors %s with %s", (status, background) => {
+    ["new", "text-info"],
+    ["pending_approval", "text-warning"],
+    ["pending_user", "text-warning"],
+    ["resolved", "text-success"],
+    ["rejected", "text-destructive"],
+    ["closed", "text-muted-foreground"],
+    ["cancelled", "text-muted-foreground"],
+  ])("puts the colour of %s on its icon and leaves the words unfilled", (status, colour) => {
     render(<StatusBadge status={status} />);
-    expect(screen.getByText(STATUS_LABEL[status as keyof typeof STATUS_LABEL]).closest("span")).toHaveClass(background);
-  });
-
-  it("marks in-progress with a stronger outline than the other info states", () => {
-    render(
-      <>
-        <StatusBadge status="in_progress" />
-        <StatusBadge status="new" />
-      </>,
-    );
-    expect(screen.getByText("Đang xử lý").closest("span")).toHaveClass("border-info");
-    expect(screen.getByText("Mới").closest("span")).not.toHaveClass("border-info");
+    const mark = screen.getByText(STATUS_LABEL[status as keyof typeof STATUS_LABEL]);
+    expect(mark.querySelector("svg")).toHaveClass(colour);
+    expect(mark.className).not.toMatch(/\bbg-/);
   });
 
   it("shows a neutral label, not the raw key, for an unknown status", () => {
@@ -52,16 +43,25 @@ describe("StatusBadge", () => {
 
 describe("PriorityBadge", () => {
   it.each([
-    ["P1", "Khẩn cấp", "bg-destructive-subtle"],
-    ["P2", "Cao", "bg-warning-subtle"],
-    ["P3", "Trung bình", "bg-muted"],
-    ["P4", "Thấp", "bg-muted"],
-  ])("%s shows its code, an icon and the level name for screen readers", (priority, name, background) => {
+    ["P1", "Khẩn cấp"],
+    ["P2", "Cao"],
+    ["P3", "Trung bình"],
+    ["P4", "Thấp"],
+  ])("%s shows its code, an icon and the level name for screen readers", (priority, name) => {
     const { container } = render(<PriorityBadge priority={priority} />);
-    const badge = screen.getByText(priority).closest("span")!;
-    expect(badge).toHaveClass(background);
-    expect(badge).toHaveTextContent(name);
+    expect(screen.getByText(priority).closest("span")).toHaveTextContent(name);
     expect(container.querySelector("svg[aria-hidden='true']")).not.toBeNull();
+  });
+
+  it("makes only P1 loud", () => {
+    render(
+      <>
+        <PriorityBadge priority="P1" />
+        <PriorityBadge priority="P2" />
+      </>,
+    );
+    expect(screen.getByText("P1").closest("span")).toHaveClass("text-destructive");
+    expect(screen.getByText("P2").closest("span")).not.toHaveClass("text-destructive");
   });
 
   it("gives each level its own icon so color is not the only signal", () => {
@@ -89,15 +89,15 @@ describe("ApprovalStatusBadge", () => {
   });
 
   it.each([
-    ["pending", "bg-warning-subtle"],
-    ["approved", "bg-info-subtle"],
-    ["executed", "bg-success-subtle"],
-    ["rejected", "bg-destructive-subtle"],
-    ["execution_failed", "bg-destructive-subtle"],
-    ["expired", "bg-muted"],
-  ])("colors %s with %s", (status, background) => {
+    ["pending", "text-warning"],
+    ["approved", "text-info"],
+    ["executed", "text-success"],
+    ["rejected", "text-destructive"],
+    ["execution_failed", "text-destructive"],
+    ["expired", "text-muted-foreground"],
+  ])("puts the colour of %s on its icon", (status, colour) => {
     render(<ApprovalStatusBadge status={status} />);
-    expect(screen.getByText(APPROVAL_STATUS_LABEL[status as keyof typeof APPROVAL_STATUS_LABEL]).closest("span")).toHaveClass(background);
+    expect(screen.getByText(APPROVAL_STATUS_LABEL[status as keyof typeof APPROVAL_STATUS_LABEL]).querySelector("svg")).toHaveClass(colour);
   });
 
   it("shows a neutral label, not the raw key, for an unknown status", () => {

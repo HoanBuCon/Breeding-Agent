@@ -1,7 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
 import { createContext, Suspense, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
-import { api } from "@/api/endpoints";
 import { PageLoading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 
@@ -27,14 +25,6 @@ export function useStreamLostBanner(reload: (() => void) | null) {
   }, [lost, setStreamLost]);
 }
 
-export type BannerKind = "stream_lost" | "demo";
-
-/** At most one system banner at a time (UI_DESIGN 7.5): a lost connection outranks demo mode. */
-export function pickBanner({ streamLost, demoMode }: { streamLost: boolean; demoMode: boolean }): BannerKind | null {
-  if (streamLost) return "stream_lost";
-  return demoMode ? "demo" : null;
-}
-
 const BANNER_HEIGHT_VAR = "--banner-height";
 
 /** Publishes the height of the banner, which wraps on narrow screens, so that the pages that fill
@@ -52,29 +42,22 @@ function publishHeight(element: HTMLElement | null) {
   };
 }
 
-/** Route layout between the shell and the pages: puts the banner at the top of the content area. */
+/** Route layout between the shell and the pages: a lost live stream is said at the top of the content area. */
 export function BannerLayout() {
   const [reload, setReload] = useState<{ run: () => void } | null>(null);
-  const health = useQuery({ queryKey: ["health"], queryFn: api.health, retry: false, staleTime: Infinity });
   const bannerApi = useMemo(
     () => ({ setStreamLost: (run: (() => void) | null) => setReload(run ? { run } : null) }),
     [],
   );
-  const kind = pickBanner({ streamLost: reload !== null, demoMode: health.data?.demo_mode === true });
 
   return (
     <BannerContext.Provider value={bannerApi}>
-      {kind === "stream_lost" && (
-        <div ref={publishHeight} role="alert" className="flex flex-wrap items-center gap-3 border-b border-border-strong bg-warning-subtle px-4 py-2 text-warning">
+      {reload && (
+        <div ref={publishHeight} role="alert" className="flex flex-wrap items-center gap-3 border-b border-border bg-warning-subtle px-(--page-gutter) py-1 text-warning">
           <span className="flex-1">Mất kết nối cập nhật trực tiếp. Câu trả lời mới có thể không tự hiện.</span>
-          <Button size="sm" variant="outline" onClick={() => reload?.run()}>
+          <Button size="sm" variant="secondary" onClick={() => reload.run()}>
             Tải lại tin nhắn
           </Button>
-        </div>
-      )}
-      {kind === "demo" && (
-        <div ref={publishHeight} role="status" className="border-b border-border-strong bg-info-subtle px-4 py-2 text-info">
-          Chế độ demo: dữ liệu và tài khoản đều là giả để thử nghiệm.
         </div>
       )}
       <Suspense fallback={<PageLoading />}>

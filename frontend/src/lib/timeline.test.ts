@@ -97,3 +97,16 @@ describe("describeEvent", () => {
     expect(event("approval_decided").sentence).toBe("Kết quả phê duyệt.");
   });
 });
+
+describe("a summary in the history", () => {
+  it.each([
+    ["agent", "Tóm tắt do AI tạo, chưa kiểm chứng"],
+    ["staff", "Tóm tắt"],
+    ["employee", "Tóm tắt"],
+    ["system", "Tóm tắt"],
+  ] as const)("written by %s is labelled %s", (actor, label) => {
+    expect(event("created", { summary: "Người dùng không vào được VPN." }, actor).notes).toEqual([
+      { kind: label, text: "Người dùng không vào được VPN." },
+    ]);
+  });
+});

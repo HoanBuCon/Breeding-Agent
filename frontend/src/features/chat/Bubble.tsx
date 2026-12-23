@@ -1,3 +1,4 @@
+import { Bot } from "lucide-react";
 import { memo } from "react";
 import type { Citation } from "@/api/types";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
@@ -18,15 +19,12 @@ export const Bubble = memo(function Bubble({ role, content, citations = NO_CITAT
   const mine = role === "user";
   return (
     <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
-      <div
-        data-message={role}
-        className={cn(
-          "max-w-prose min-h-10 rounded-md px-3 py-2",
-          mine ? "bg-muted text-foreground" : "border border-border bg-card",
-        )}
-      >
+      <div data-message={role} className={cn("min-h-10", mine ? "max-w-lg rounded-md bg-muted px-3 py-2" : "w-full min-w-0")}>
         {role === "assistant" ? (
           <>
+            <p className="flex items-center gap-1 text-xs font-semibold text-secondary-foreground">
+              <Bot className="size-3.5" aria-hidden /> Trợ lý AI
+            </p>
             <SafeMarkdown text={content} citations={citations} linkTickets={linkTickets} />
             <Sources citations={citations} />
           </>
@@ -46,7 +44,7 @@ function Sources({ citations }: { citations: readonly Citation[] }) {
       <ul className="flex flex-col gap-1">
         {citations.map((citation) => (
           <li key={citation.ref} className="flex flex-wrap items-baseline gap-x-2 text-xs">
-            <span className="rounded-sm border border-border bg-muted px-1 tabular-nums">
+            <span className="text-muted-foreground tabular-nums">
               {citation.document_code} · mục {citation.ord}
             </span>
             <span className="font-medium">{citation.document_title}</span>

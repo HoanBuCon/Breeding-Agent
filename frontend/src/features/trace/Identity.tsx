@@ -5,6 +5,8 @@ import { identityLabel, identityTone } from "./labels";
 const personText = (person: { code: string; name: string }) => `${person.name} (${person.code})`;
 
 export function IdentityBadge({ identity }: { identity: TraceIdentity }) {
+  // Signing in is the usual case, so only the weaker levels are marked.
+  if (identity.level === "authenticated") return <span>{identityLabel(identity.level)}</span>;
   return <Badge tone={identityTone(identity.level)}>{identityLabel(identity.level)}</Badge>;
 }
 

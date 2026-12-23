@@ -3,7 +3,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex h-5 items-center gap-1 rounded-sm border px-1.5 text-xs font-medium whitespace-nowrap",
+  "inline-flex h-5 items-center gap-1 rounded-sm border px-1 text-xs font-medium whitespace-nowrap",
   {
     variants: {
       tone: {
@@ -13,9 +13,8 @@ const badgeVariants = cva(
         warning: "border-transparent bg-warning-subtle text-warning",
         danger: "border-transparent bg-destructive-subtle text-destructive",
       },
-      emphasis: { normal: "", strong: "border-info" },
     },
-    defaultVariants: { tone: "neutral", emphasis: "normal" },
+    defaultVariants: { tone: "neutral" },
   },
 );
 
@@ -25,9 +24,9 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement>, VariantProps<typeo
   icon?: ReactNode;
 }
 
-export function Badge({ className, tone, emphasis, icon, children, ...props }: BadgeProps) {
+export function Badge({ className, tone, icon, children, ...props }: BadgeProps) {
   return (
-    <span className={cn(badgeVariants({ tone, emphasis }), className)} {...props}>
+    <span className={cn(badgeVariants({ tone }), className)} {...props}>
       {icon}
       {children}
     </span>

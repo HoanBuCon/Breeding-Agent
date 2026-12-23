@@ -5,6 +5,23 @@ const violationIds = (source, path = "components/Sample.tsx") => checkSource(pat
 
 const cases = [
   {
+    rule: "8-spacing-scale",
+    violating: [
+      '<div className="p-5" />',
+      '<div className="px-2.5" />',
+      '<div className="gap-1.5" />',
+      '<div className="md:pt-10" />',
+      '<div className="-mx-7" />',
+      '<div className="space-y-3.5" />',
+    ],
+    valid: ['<div className="p-0.5 px-1 py-2 gap-3 m-4 pr-8 -mb-px" />', '<div className="w-72 h-5 size-10 top-5 max-w-40" />'],
+  },
+  {
+    rule: "3-radius-scale",
+    violating: ['<div className="rounded" />', '<div className="border rounded-lg" />', 'cn("rounded-t", open)'],
+    valid: ['<div className="rounded-sm rounded-md rounded-full rounded-none" />', "// numbers are rounded down"],
+  },
+  {
     rule: "1-gradient",
     violating: [
       '<div className="bg-gradient-to-r" />',
@@ -63,6 +80,11 @@ const cases = [
     valid: ['<p className="bg-card" />', 'const mode = "dark";', 'root.classList.toggle("dark", on)', 'const THEME = { light: 1, dark: 2 };'],
   },
   {
+    rule: "10-caps",
+    violating: ['<h2 className="uppercase" />', '<p className="md:tracking-wide" />', '<p className="tracking-widest" />'],
+    valid: ['const text = value.toUpperCase();', '<p className="tracking-tight" />'],
+  },
+  {
     rule: "5-motion",
     violating: ['<div className="transition-all" />', '<div className="animate-bounce" />', '<div className="hover:scale-105" />', 'import { motion } from "framer-motion";', 'import "framer-motion/dom";'],
     valid: ['<div className="transition-opacity duration-150" />', '<Loader2 className="animate-spin" />'],
@@ -81,6 +103,16 @@ const cases = [
     rule: "8-arbitrary-value",
     violating: ['<div className="p-[13px]" />', '<div className="bg-[#fff]" />', '<div className="w-[22rem]" />'],
     valid: ['<div className="p-3 w-(--sidebar-width)" />', "const first = list[0];", '<div className="w-[85%]" />'],
+  },
+  {
+    rule: "11-scroll-area",
+    violating: ['<div className="overflow-auto" />', '<div className="md:overflow-y-auto" />', '<pre className="overflow-x-scroll" />', 'style={{ overflowY: "auto" }}'],
+    valid: ['<div className="overflow-hidden" />', '<ScrollArea orientation="both" />'],
+  },
+  {
+    rule: "12-side-stripe",
+    violating: ['<li className="border-l-2" />', '<a className="before:bg-brand" />', '<div className="lg:border-r-4" />'],
+    valid: ['<aside className="border-l border-border" />', '<div className="lg:border-r" />', '<button className="border-b-2" />'],
   },
   {
     rule: "9-text-opacity",
@@ -106,6 +138,15 @@ describe("hex colors", () => {
 
   it("are checked in .ts files outside the theme module too", () => {
     expect(violationIds('export const c = "#1F4FD8";', "lib/other.ts")).toContain("4-hex-color");
+  });
+});
+
+describe("files with an exemption", () => {
+  it.each([
+    ["components/ui/scroll-area.tsx", '<div className="overflow-auto" />', "11-scroll-area"],
+    ["components/ui/input.tsx", '<div className="rounded-lg" />', "3-radius-scale"],
+  ])("%s may hold %s", (path, source, rule) => {
+    expect(violationIds(source, path)).not.toContain(rule);
   });
 });
 

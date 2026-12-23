@@ -2,13 +2,14 @@ import { Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cleanSearchText, MAX_SEARCH_CHARS } from "@/lib/search";
 import { useFilterUpdate } from "@/lib/useSearchParam";
 
 const QUEUE_PATH = "/desk";
 
 /**
- * The one search box for tickets, on the header of the IT portal (UI_DESIGN 6). On the queue it changes
+ * The one search box for tickets, on the header of the IT portal (UI_DESIGN 4). On the queue it changes
  * `q` and keeps the other filters; anywhere else it opens the queue with that search. It shows the
  * search in force while the queue is open, so the queue page needs no box of its own.
  */
@@ -35,20 +36,22 @@ export function HeaderSearch() {
   };
 
   return (
-    <form role="search" aria-label="Tìm ticket" className="relative mx-2 min-w-0 flex-1 sm:max-w-md" onSubmit={submit}>
-      <button
-        type="submit"
-        aria-label="Tìm"
-        className="absolute top-1/2 left-1 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
-      >
-        <Search className="size-4" aria-hidden />
-      </button>
+    <form role="search" aria-label="Tìm ticket" className="relative min-w-0 flex-1 sm:max-w-md" onSubmit={submit}>
+      <Tooltip content="Tìm" side="bottom">
+        <button
+          type="submit"
+          aria-label="Tìm"
+          className="absolute top-1/2 left-0.5 inline-flex size-7 pointer-coarse:h-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+        >
+          <Search className="size-4" aria-hidden />
+        </button>
+      </Tooltip>
       <Input
         name="q"
         type="search"
         aria-label="Tìm theo mã hoặc tiêu đề"
-        placeholder="Tìm theo mã hoặc tiêu đề"
-        className="pl-9"
+        placeholder="Tìm mã, tiêu đề"
+        className="pl-8"
         maxLength={MAX_SEARCH_CHARS}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}

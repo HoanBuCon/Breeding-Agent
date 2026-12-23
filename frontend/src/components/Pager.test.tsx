@@ -1,11 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { Pager } from "./Pager";
 
 const show = (page: number, total: number, pageSize = 25, loading = false) => {
   const onPageChange = vi.fn();
-  render(<Pager page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} loading={loading} />);
+  render(<Pager page={page} pageSize={pageSize} total={total} onPageChange={onPageChange} loading={loading} />, { wrapper: TooltipProvider });
   return onPageChange;
 };
 
@@ -75,7 +76,7 @@ describe("Pager", () => {
 
   it("keeps focus on the button just pressed when it turns out to be the last page", async () => {
     const user = userEvent.setup();
-    const view = render(<Pager page={0} pageSize={25} total={50} onPageChange={() => undefined} />);
+    const view = render(<Pager page={0} pageSize={25} total={50} onPageChange={() => undefined} />, { wrapper: TooltipProvider });
     const next = screen.getByRole("button", { name: "Trang sau" });
     await user.click(next);
     expect(next).toHaveFocus();

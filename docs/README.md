@@ -5,6 +5,8 @@
 | [requirements/URD.md](requirements/URD.md) | Yêu cầu người dùng: bối cảnh, nhóm người dùng, nhu cầu, phạm vi |
 | [requirements/SRS.md](requirements/SRS.md) | Đặc tả yêu cầu phần mềm: dịch vụ SV-xx, quy tắc BR-xx, FR/NFR, ca sử dụng, truy vết |
 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) | Kiến trúc, phân tầng, cấu trúc thư mục, luồng chính, triển khai, đánh đổi |
+| [design/UI_DESIGN.md](design/UI_DESIGN.md) | Chuẩn giao diện web của dự án |
+| [design/MEGA_PROMPT_UI_ENTERPRISE.md](design/MEGA_PROMPT_UI_ENTERPRISE.md) | Prompt thiết kế UI doanh nghiệp chống AI-slop, dùng lại cho dự án khác |
 | [design/TECH_STACK.md](design/TECH_STACK.md) | Công nghệ, phiên bản, vai trò, trạng thái (đang dùng / dự kiến / tùy chọn) |
 | [design/ERD.md](design/ERD.md) | Mô hình dữ liệu và từ điển dữ liệu |
 | [design/AGENT_AND_POLICY.md](design/AGENT_AND_POLICY.md) | Agent, Tool Gateway, Rule Checker, danh mục tool, lớp LLM provider |
@@ -14,9 +16,13 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.26** (2026-12-22).
+Trạng thái chung: **v0.5.27** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.27 — 2026-12-23
+- [design/UI_DESIGN.md](design/UI_DESIGN.md) 1.3: viết lại chuẩn giao diện (xám trung tính, một màu nhấn, không thẻ, một bảng kích thước); tên hiển thị "Agent 67", thêm trang chủ (HO-034). Sửa DEMO, INSTALL, USER_GUIDE theo nhãn mới.
+- [design/MEGA_PROMPT_UI_ENTERPRISE.md](design/MEGA_PROMPT_UI_ENTERPRISE.md): prompt dùng lại được để thiết kế UI phần mềm doanh nghiệp, cô đọng từ các vòng góp ý; chưa chạy thử ở dự án khác.
 
 ### v0.5.26 — 2026-12-22
 - Vòng đời nhân viên (SV-09..11) và tự gỡ quyền (SV-05) có trên cổng web; BR-11, BR-12 đã cài đặt, tool cho agent chưa làm (HO-031). SRS 0.5.5, ERD, WORKFLOWS, AGENT_AND_POLICY, ARCHITECTURE.

@@ -9,9 +9,9 @@ const DESK_PAGES: Record<string, string> = { audit: "Nhật ký kiểm toán", "
 /** A conversation id is too long for the one-line bar on a phone; the page shows it itself. */
 const DESK_CHILD_LABEL = "Chi tiết";
 
-const SECTIONS: Record<string, { label: string; to: string; root?: string }> = {
-  desk: { label: "Hàng đợi", to: "/desk", root: "Cổng IT" },
-  tickets: { label: "Ticket của tôi", to: "/tickets" },
+const SECTIONS: Record<string, { label: string; to: string }> = {
+  desk: { label: "Hàng đợi", to: "/desk" },
+  tickets: { label: "Ticket", to: "/tickets" },
   approvals: { label: "Phê duyệt", to: "/approvals" },
 };
 
@@ -46,13 +46,12 @@ export function breadcrumbFor(pathname: string, state?: unknown): Crumb[] {
   if (deskPage && child) {
     const list = `/desk/${id}`;
     const listAddress = listReturnFrom(state, list) ?? list;
-    return [{ label: "Cổng IT" }, { label: deskPage, to: listAddress }, { label: DESK_CHILD_LABEL }];
+    return [{ label: deskPage, to: listAddress }, { label: DESK_CHILD_LABEL }];
   }
-  if (deskPage) return [{ label: "Cổng IT" }, { label: deskPage }];
+  if (deskPage) return [{ label: deskPage }];
   const known = section ? SECTIONS[section] : undefined;
   if (!known) return [];
-  const root: Crumb[] = known.root ? [{ label: known.root }] : [];
-  if (!id) return [...root, { label: known.label }];
+  if (!id) return [{ label: known.label }];
   const listAddress = listReturnFrom(state, known.to) ?? known.to;
-  return [...root, { label: known.label, to: listAddress }, { label: decodePathSegment(id) }];
+  return [{ label: known.label, to: listAddress }, { label: decodePathSegment(id) }];
 }

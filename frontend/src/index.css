@@ -2,96 +2,183 @@
 @import "@fontsource-variable/inter";
 
 :root {
-  --radius: 6px;
-  --header-height: 3rem;
+  --header-height: 2.75rem;
   --bottom-nav-height: 3.5rem;
-  --breadcrumb-height: 2.5rem;
   /* Set by SystemBanner while a banner is shown. */
   --banner-height: 0px;
-  --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--breadcrumb-height));
-  --control-height: 2.5rem;
-  --row-height: 3rem;
-  --cell-font-size: 0.875rem;
-  --cell-line-height: 1.25rem;
+  /* UI_DESIGN 4: the one side margin of the frame, from the search box to the last column of a table. */
+  --page-gutter: 1rem;
+  /* UI_DESIGN 5.3: the width of a scrollbar track; ScrollArea sets its own. */
+  --scrollbar-size: 12px;
+  --page-height: calc(100dvh - var(--header-height) - var(--banner-height));
+  /* UI_DESIGN 4: one control height for both portals; a touch screen gets 44 px instead. */
+  --control-height: 2rem;
+  --control-height-sm: 1.75rem;
+  --row-height: 2.25rem;
 
-  --background: #f6f7f9;
-  --foreground: #18202c;
+  --background: #ffffff;
+  --foreground: #171717;
   --card: #ffffff;
-  --card-foreground: #18202c;
+  --chrome: #f7f7f7;
   --surface-raised: #ffffff;
   --popover: #ffffff;
-  --popover-foreground: #18202c;
-  --muted: #edeff3;
-  --muted-foreground: #586577;
-  --secondary: #edeff3;
-  --secondary-foreground: #455163;
-  --accent: #edeff3;
-  --accent-foreground: #18202c;
-  --border: #d3d9e1;
-  --border-strong: #7d8898;
-  --input: #7d8898;
-  --ring: #1f4fd8;
-  --primary: #1f4fd8;
-  --primary-hover: #1a42b5;
+  --popover-foreground: #171717;
+  --muted: #efefef;
+  --muted-foreground: #5c5c5c;
+  --secondary: #e6e6e6;
+  --secondary-hover: #d9d9d9;
+  --field: #efefef;
+  --field-hover: #e8e8e8;
+  --field-on-chrome: #ffffff;
+  --secondary-foreground: #404040;
+  --accent: #efefef;
+  --accent-foreground: #171717;
+  --border: #e2e2e2;
+  --border-strong: #858585;
+  --input: #858585;
+  --ring: #171717;
+  --primary: #1f1f1f;
+  --primary-hover: #3d3d3d;
   --primary-foreground: #ffffff;
-  --selected: #e8f0fd;
-  --success: #17703f;
-  --success-subtle: #e6f4ec;
-  --warning: #7a4f00;
-  --warning-subtle: #fff3d1;
-  --destructive: #bd2130;
-  --destructive-hover: #a31b29;
+  --selected: #e8e8e8;
+  --success: #1e6b37;
+  --success-subtle: #e8f3ea;
+  --warning: #7d4a0b;
+  --warning-subtle: #fbf0e2;
+  --destructive: #b3261e;
+  --destructive-hover: #8f1d17;
   --destructive-foreground: #ffffff;
-  --destructive-subtle: #fdeaec;
-  --info: #1c57b8;
-  --info-subtle: #e8f0fd;
-  --overlay: rgb(24 32 44 / 0.5);
+  --destructive-subtle: #fbeae8;
+  --info: #404040;
+  --info-subtle: #efefef;
+  --brand: #f5b700;
+  --brand-foreground: #171717;
+  --scrollbar-thumb: #bdbdbd;
+  --scrollbar-thumb-hover: #858585;
+  /* A field is told by its fill; it gets a line only for people who ask for more contrast. */
+  --field-line: transparent;
+  --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --overlay: rgb(20 20 20 / 0.5);
 }
 
 .dark {
-  --background: #0e131a;
-  --foreground: #e7ebf1;
-  --card: #151b24;
-  --card-foreground: #e7ebf1;
-  --surface-raised: #1c2430;
-  --popover: #232d3b;
-  --popover-foreground: #e7ebf1;
-  --muted: #232d3b;
-  --muted-foreground: #93a0b1;
-  --secondary: #232d3b;
-  --secondary-foreground: #aeb8c6;
-  --accent: #232d3b;
-  --accent-foreground: #e7ebf1;
-  --border: #2b3544;
-  --border-strong: #7a8699;
-  --input: #7a8699;
-  --ring: #8ab5ff;
-  --primary: #6ba1ff;
-  --primary-hover: #8ab5ff;
-  --primary-foreground: #0b1220;
-  --selected: #14284a;
-  --success: #5fcb8e;
-  --success-subtle: #12301f;
-  --warning: #e8b84a;
-  --warning-subtle: #33270a;
-  --destructive: #ff8a8f;
-  --destructive-hover: #ffa3a7;
-  --destructive-foreground: #1a0b0d;
-  --destructive-subtle: #3a1519;
-  --info: #7fb0ff;
-  --info-subtle: #14284a;
+  --background: #1c1c1c;
+  --foreground: #ececec;
+  --card: #1c1c1c;
+  --chrome: #161616;
+  --surface-raised: #272727;
+  --popover: #272727;
+  --popover-foreground: #ececec;
+  --muted: #2b2b2b;
+  --muted-foreground: #a6a6a6;
+  --secondary: #353535;
+  --secondary-hover: #424242;
+  --field: #292929;
+  --field-hover: #303030;
+  --field-on-chrome: #292929;
+  --secondary-foreground: #c8c8c8;
+  --accent: #2b2b2b;
+  --accent-foreground: #ececec;
+  --border: #343434;
+  --border-strong: #7f7f7f;
+  --input: #7f7f7f;
+  --ring: #ececec;
+  --primary: #ececec;
+  --primary-hover: #ffffff;
+  --primary-foreground: #171717;
+  --selected: #333333;
+  --success: #72c98e;
+  --success-subtle: #16301f;
+  --warning: #d4a373;
+  --warning-subtle: #33261a;
+  --destructive: #ff938a;
+  --destructive-hover: #ffaaa3;
+  --destructive-foreground: #220a08;
+  --destructive-subtle: #3d1b18;
+  --info: #c8c8c8;
+  --info-subtle: #2b2b2b;
+  --brand: #f2b824;
+  --brand-foreground: #171717;
+  --scrollbar-thumb: #4d4d4d;
+  --scrollbar-thumb-hover: #7f7f7f;
+  --check-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   --overlay: rgb(0 0 0 / 0.65);
 }
 
-[data-bottom-nav] {
-  --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--breadcrumb-height) - var(--bottom-nav-height));
+@media (prefers-contrast: more) {
+  :root {
+    --field-line: var(--input);
+  }
 }
 
-[data-density="compact"] {
-  --control-height: 2rem;
-  --row-height: 2.25rem;
-  --cell-font-size: 0.8125rem;
-  --cell-line-height: 1.125rem;
+@media (min-width: 64rem) {
+  :root {
+    --page-gutter: 1.5rem;
+  }
+}
+
+[data-bottom-nav] {
+  --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--bottom-nav-height));
+}
+
+/* The chevron of a select sits 8 px from its edge; the text keeps the same 8 px on the left as an input. */
+@utility select-field {
+  appearance: none;
+  padding-inline: 0.5rem 2rem;
+}
+
+/* The one small control that keeps a line: an empty box has nothing else to show what it is. */
+@utility checkbox-field {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  appearance: none;
+  cursor: pointer;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--background) center / 0.75rem no-repeat;
+
+  &:checked {
+    border-color: var(--primary);
+    background-color: var(--primary);
+    background-image: var(--check-mark);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    background-color: var(--muted);
+  }
+
+  @media (forced-colors: active) {
+    appearance: auto;
+  }
+}
+
+/* The typing area has no outline of its own; the surface around it shows the focus. */
+@utility composer {
+  &:has(textarea:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: -1px;
+  }
+}
+
+/* A grey panel: its fields are lighter than it, not darker, so they do not sink into it. */
+@utility chrome-panel {
+  --field: var(--field-on-chrome);
+
+  background-color: var(--chrome);
+}
+
+/* Reading column of the chat: centred, never wider than a comfortable line, with a side gap on narrow screens. */
+@utility chat-column {
+  padding-inline: max(var(--page-gutter), calc((100% - 46rem) / 2));
+}
+
+/* UI_DESIGN 2: a link reads as the text around it and is told apart by a thin underline. */
+@utility link {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 
 @theme inline {
@@ -100,13 +187,17 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
+  --color-chrome: var(--chrome);
   --color-surface-raised: var(--surface-raised);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-field: var(--field);
+  --color-field-hover: var(--field-hover);
+  --color-field-line: var(--field-line);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
@@ -128,14 +219,17 @@
   --color-destructive-subtle: var(--destructive-subtle);
   --color-info: var(--info);
   --color-info-subtle: var(--info-subtle);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --color-overlay: var(--overlay);
 
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: var(--radius);
+  /* UI_DESIGN 4: small labels, controls and blocks, dialogs. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 12px;
 
-  --text-cell: var(--cell-font-size);
-  --text-cell--line-height: var(--cell-line-height);
+  --text-cell: 0.8125rem;
+  --text-cell--line-height: 1.25rem;
 }
 
 html {
@@ -155,9 +249,121 @@ body {
   line-height: 1.25rem;
 }
 
+/* A field or button brought into view by the keyboard stops above the phone's bottom bar. */
+html:has([data-bottom-nav]) {
+  scroll-padding-bottom: var(--bottom-nav-height);
+}
+
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* On a filled field the line sits on its edge, so fields side by side do not collide. */
+:is(input, select, textarea):not([type="checkbox"]):focus-visible {
+  outline-offset: -1px;
+}
+
+.composer textarea:focus-visible {
+  outline: none;
+}
+
+/*
+ * The open list of a select, where the browser lets it be styled. Still the native control: same
+ * keyboard, same form value. A touch screen keeps the picker of the phone, other browsers their own list.
+ */
+@media (pointer: fine) {
+  @supports (appearance: base-select) {
+    select,
+    ::picker(select) {
+      appearance: base-select;
+    }
+
+    select {
+      align-items: center;
+    }
+
+    select::picker-icon {
+      display: none;
+    }
+
+    ::picker(select) {
+      margin-block: 4px;
+      padding: 4px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface-raised);
+      color: var(--foreground);
+      box-shadow: var(--shadow-md);
+    }
+
+    option {
+      min-height: 2rem;
+      padding-inline: 0.5rem;
+      gap: 0.5rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.875rem;
+    }
+
+    option:is(:hover, :focus-visible) {
+      outline: none;
+      background: var(--accent);
+    }
+
+    option:checked {
+      background: var(--selected);
+      font-weight: 500;
+    }
+
+    option::checkmark {
+      display: none;
+    }
+  }
+}
+
+/* Icons share one stroke, whatever their size. */
+.lucide {
+  stroke-width: 1.75;
+}
+
+/*
+ * One scrollbar for the page, the text fields and every ScrollArea: a rounded thumb with a gap on
+ * both sides, no track and no arrow buttons.
+ */
+::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+  background: transparent;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 2rem;
+  border: calc(var(--scrollbar-size) / 4) solid transparent;
+  border-radius: 999px;
+  background-color: var(--scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+/* Chromium ignores the rules above once these properties are set, so only the others get them. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

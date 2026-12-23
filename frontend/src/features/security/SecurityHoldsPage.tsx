@@ -4,7 +4,7 @@ import { api, type SecurityHoldsFilter } from "@/api/endpoints";
 import type { SecurityHold, SecurityHoldPage } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
 import { Pager } from "@/components/Pager";
-import { PageShell } from "@/components/Shared";
+import { PageHeader, PageShell } from "@/components/Shared";
 import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +49,7 @@ function HoldsTable({ items, busy, onRelease }: { items: SecurityHold[]; busy: b
             <TableCell className={WIDE_ONLY}>{account.username}</TableCell>
             <TableCell className={WIDE_ONLY}>{account.is_privileged ? "Có" : "Không"}</TableCell>
             <TableCell>
-              <Button variant="outline" size="sm" aria-label={`Mở khóa tài khoản ${account.employee_code}`} onClick={() => onRelease(account)}>
+              <Button variant="ghost" size="row" aria-label={`Mở khóa tài khoản ${account.employee_code}`} onClick={() => onRelease(account)}>
                 Mở khóa
               </Button>
             </TableCell>
@@ -81,18 +81,17 @@ export function SecurityHoldsPage() {
   const noMatch = holds.isSuccess && total === 0 && Boolean(q);
 
   return (
-    <PageShell title="Tài khoản bị giữ" wide fill growOnNarrow>
-      <p className="mb-3 shrink-0 text-muted-foreground">
-        Các tài khoản đang bị khóa vì lý do bảo mật. Trợ lý AI không mở được; chỉ quản trị IT mở sau khi xác minh đúng người.
-      </p>
-      {!nothingHeld && (
-        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2">
+    <PageShell fill growOnNarrow>
+      <PageHeader title="Tài khoản bị giữ" description="Các tài khoản đang bị khóa vì lý do bảo mật. Trợ lý AI không mở được; chỉ quản trị IT mở sau khi xác minh đúng người.">
+        {!nothingHeld && (
+          <label className="flex items-center gap-2 text-cell">
             Tìm
             <Input ref={search} type="search" className="w-64 max-w-full" placeholder="Mã nhân viên hoặc họ tên" maxLength={SEARCH_MAX_CHARS} value={q} onChange={(event) => changeFilter({ q: event.target.value })} />
           </label>
-          <FilterChips chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []} onRemove={() => changeFilter({ q: "" })} onClear={clearFilters} fallbackFocus={search} hideClearAll={noMatch} />
-        </div>
+        )}
+      </PageHeader>
+      {!nothingHeld && (
+        <FilterChips chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []} onRemove={() => changeFilter({ q: "" })} onClear={clearFilters} fallbackFocus={search} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
       )}
       {holds.isPending && <TableSkeleton columns={7} />}
       {holds.isError && <ErrorState error={holds.error} onRetry={() => void holds.refetch()} backTo={BACK_TO_QUEUE} />}
@@ -100,7 +99,7 @@ export function SecurityHoldsPage() {
       {nothingHeld && <EmptyState title="Không có tài khoản nào đang bị giữ." hint="Khi một tài khoản bị khóa vì lý do bảo mật, nó sẽ hiện ở đây." />}
       {items.length > 0 && <HoldsTable items={items} busy={holds.isPlaceholderData} onRelease={setReleasing} />}
       {holds.isSuccess && (
-        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={holds.isPlaceholderData} />
+        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={holds.isPlaceholderData} className="mt-auto" />
       )}
       {releasing && (
         <ReleaseHoldDialog

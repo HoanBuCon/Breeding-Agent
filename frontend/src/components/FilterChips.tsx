@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 import { useRef, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 export interface FilterChip {
   /** The name of the filter in the address, such as "status". */
@@ -17,10 +19,11 @@ interface FilterChipsProps {
   fallbackFocus: RefObject<HTMLElement | null>;
   /** The empty-result block already has a clear button; two of them would only repeat each other. */
   hideClearAll?: boolean;
+  className?: string;
 }
 
 /** The filters in force, each with its own remove button, and one button to drop them all. */
-export function FilterChips({ chips, onRemove, onClear, fallbackFocus, hideClearAll }: FilterChipsProps) {
+export function FilterChips({ chips, onRemove, onClear, fallbackFocus, hideClearAll, className }: FilterChipsProps) {
   const list = useRef<HTMLUListElement>(null);
   if (chips.length === 0) return null;
 
@@ -37,19 +40,21 @@ export function FilterChips({ chips, onRemove, onClear, fallbackFocus, hideClear
   };
 
   return (
-    <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
+    <div className={cn("flex shrink-0 flex-wrap items-center gap-2", className)}>
       <ul ref={list} aria-label="Bộ lọc đang áp dụng" className="flex flex-wrap items-center gap-2">
         {chips.map((chip, index) => (
-          <li key={chip.id} className="flex items-center gap-1 rounded-sm border border-border-strong bg-muted py-0.5 pr-0.5 pl-2 text-xs">
+          <li key={chip.id} className="flex items-center gap-1 rounded-sm bg-secondary py-0.5 pr-0.5 pl-2 text-xs">
             {chip.label}
-            <button
-              type="button"
-              aria-label={`Xóa bộ lọc ${chip.label}`}
-              className="inline-flex size-5 items-center justify-center rounded-sm hover:bg-accent pointer-coarse:size-8"
-              onClick={() => remove(index, chip.id)}
-            >
-              <X className="size-3.5" aria-hidden />
-            </button>
+            <Tooltip content="Bỏ điều kiện này">
+              <button
+                type="button"
+                aria-label={`Xóa bộ lọc ${chip.label}`}
+                className="inline-flex size-5 cursor-pointer items-center justify-center rounded-sm hover:bg-secondary-hover pointer-coarse:size-8"
+                onClick={() => remove(index, chip.id)}
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            </Tooltip>
           </li>
         ))}
       </ul>

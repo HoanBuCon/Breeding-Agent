@@ -56,7 +56,7 @@ describe("an account held to a password change", () => {
     expect(backend.calls.some((call) => call.path === "/api/auth/logout")).toBe(true);
   });
 
-  it("is back in the chat after the change", async () => {
+  it("is back on the home page after the change", async () => {
     let current = held;
     mockBackend({
       ...chatHandlers(() => current),
@@ -68,7 +68,7 @@ describe("an account held to a password change", () => {
     await user.type(screen.getByLabelText("Mật khẩu mới"), "Mat-khau-moi-4567");
     await user.type(screen.getByLabelText("Nhập lại mật khẩu mới"), "Mat-khau-moi-4567");
     await user.click(screen.getByRole("button", { name: "Đổi mật khẩu" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Trò chuyện với trợ lý IT" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Bạn đang cần IT giúp việc gì?" })).toBeInTheDocument();
   });
 
   it("leaves a visitor in the chat", async () => {

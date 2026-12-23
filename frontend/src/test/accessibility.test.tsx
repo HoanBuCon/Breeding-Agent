@@ -40,6 +40,23 @@ interface PageCase {
 
 const pages: PageCase[] = [
   {
+    name: "home for IT staff with work waiting",
+    path: "/",
+    backend: {
+      "GET /api/auth/me": () => ({ ...staff, pending_approvals: 1 }),
+      "GET /api/tickets": () => ticketPage([myTicket({ status: "in_progress" })]),
+      "GET /api/approvals": () => approvalPage([approvalSummary], 1, 1),
+      "GET /api/desk/tickets": () => ticketPage([deskSummary({ number: "INC-000124" })]),
+    },
+    ready: "1 yêu cầu chờ duyệt",
+  },
+  {
+    name: "home for a visitor",
+    path: "/",
+    backend: { "GET /api/auth/me": () => apiError(401, "not_authenticated", "Cần đăng nhập") },
+    ready: /để xem ticket của bạn/,
+  },
+  {
     name: "login",
     path: "/login",
     backend: { "GET /api/auth/me": () => apiError(401, "not_authenticated", "Cần đăng nhập") },

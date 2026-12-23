@@ -2,17 +2,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import type { DeskTicket } from "@/api/types";
-import { AiSummary, EventList, FieldHeading, HeaderFact, PageShell, RequesterMessages, TicketHeader } from "@/components/Shared";
+import { AiSummary, EventList, Fact, Facts, FieldHeading, HeaderFact, PageShell, RecordHeader, RecordLayout, RequesterMessages } from "@/components/Shared";
 import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { categoryText, channelLabel, formatDateTime, groupLabel, impactLabel, statusLabel, urgencyLabel, verificationLabel } from "@/lib/format";
 import { listReturnFrom } from "@/lib/breadcrumb";
 import { useNow } from "@/lib/useNow";
 import { DeskActions } from "./DeskActions";
+import { NoteForm } from "./NoteForm";
 import { nextDeskAction, type NextAction } from "./nextAction";
 
 const QUEUE_PATH = "/desk";
@@ -35,42 +35,43 @@ function PrimaryAction({ action, pending, onClaim, onStart }: { action: NextActi
   );
 }
 
-function Summary({ ticket, back, now, claimPending, startError, onClaim, onStart, claimError }: SummaryProps) {
+function Summary({ ticket, now, claimPending, startError, onClaim, onStart, claimError }: SummaryProps) {
   const next = nextDeskAction(ticket);
   return (
-    <>
-      <TicketHeader
-        number={ticket.number}
-        subject={ticket.subject}
-        back={back}
-        badges={
+    <RecordHeader
+      subject={ticket.subject}
+      badges={
+        <>
+          <StatusBadge status={ticket.status} />
+          <PriorityBadge priority={ticket.priority} />
+          {!ticket.priority_confirmed && <Badge tone="warning">Ưu tiên chưa xác nhận</Badge>}
+        </>
+      }
+      facts={
+        <>
+          <HeaderFact label="Hạn SLA">
+            <SlaText status={ticket.status} due={ticket.sla_resolve_due} createdAt={ticket.created_at} breached={ticket.sla_breached} now={now} />
+          </HeaderFact>
+          <HeaderFact label="Người yêu cầu">
+            {ticket.requester_name ?? "Chưa xác định"} {ticket.requester_code && `(${ticket.requester_code})`}
+          </HeaderFact>
+          <HeaderFact label="Người xử lý">{ticket.assignee_name ?? "Chưa nhận"}</HeaderFact>
+        </>
+      }
+      action={
+        next && (
           <>
-            <StatusBadge status={ticket.status} />
-            <PriorityBadge priority={ticket.priority} />
-            {!ticket.priority_confirmed && <Badge tone="warning">Ưu tiên chưa xác nhận</Badge>}
+            <InlineError error={next.kind === "claim" ? claimError : startError} />
+            <PrimaryAction action={next} pending={claimPending} onClaim={onClaim} onStart={onStart} />
           </>
-        }
-        facts={
-          <>
-            <HeaderFact label="Hạn SLA">
-              <SlaText status={ticket.status} due={ticket.sla_resolve_due} createdAt={ticket.created_at} breached={ticket.sla_breached} now={now} />
-            </HeaderFact>
-            <HeaderFact label="Người yêu cầu">
-              {ticket.requester_name ?? "Chưa xác định"} {ticket.requester_code && `(${ticket.requester_code})`}
-            </HeaderFact>
-            <HeaderFact label="Người xử lý">{ticket.assignee_name ?? "Chưa nhận"}</HeaderFact>
-          </>
-        }
-        action={next && <PrimaryAction action={next} pending={claimPending} onClaim={onClaim} onStart={onStart} />}
-      />
-      <InlineError error={next?.kind === "claim" ? claimError : startError} />
-    </>
+        )
+      }
+    />
   );
 }
 
 interface SummaryProps {
   ticket: DeskTicket;
-  back: { to: string; label: string };
   now: Date;
   claimPending: boolean;
   claimError: unknown;
@@ -106,75 +107,81 @@ export function DeskTicketPage() {
   });
   const ticket = detail.data;
 
+  if (!ticket) {
+    return (
+      <PageShell>
+        {detail.isPending && <DetailSkeleton />}
+        {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} backTo={back} />}
+      </PageShell>
+    );
+  }
+  const header = (
+    <Summary
+      ticket={ticket}
+      now={now}
+      claimPending={claim.isPending || start.isPending}
+      claimError={claim.error}
+      startError={start.error}
+      onClaim={() => claim.mutate()}
+      onStart={() => start.mutate()}
+    />
+  );
   return (
-    <PageShell>
-      {detail.isPending && <DetailSkeleton />}
-      {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} backTo={back} />}
-      {ticket && (
-        <>
-          <Summary
-            ticket={ticket}
-            back={back}
-            now={now}
-            claimPending={claim.isPending || start.isPending}
-            claimError={claim.error}
-            startError={start.error}
-            onClaim={() => claim.mutate()}
-            onStart={() => start.mutate()}
-          />
-          <div className="flex flex-col gap-4">
-            <Card>
-              <CardContent className="flex flex-col gap-4">
-                <RequesterMessages messages={ticket.requester_messages} />
-                <div>
-                  <FieldHeading>Mô tả</FieldHeading>
-                  <p className="whitespace-pre-wrap">{ticket.description}</p>
-                </div>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-                  <dt className="text-muted-foreground">Mức xác minh</dt>
-                  <dd>{verificationLabel(ticket.requester_verification)}</dd>
-                  <dt className="text-muted-foreground">Phân loại</dt>
-                  <dd>
-                    {categoryText(ticket.category, ticket.subcategory)} · tác động: {impactLabel(ticket.impact).toLowerCase()} · mức khẩn: {urgencyLabel(ticket.urgency).toLowerCase()}
-                  </dd>
-                  <dt className="text-muted-foreground">Nhóm xử lý</dt>
-                  <dd>{groupLabel(ticket.assigned_group)}</dd>
-                  <dt className="text-muted-foreground">Hạn phản hồi</dt>
-                  <dd className="tabular-nums">{formatDateTime(ticket.sla_response_due)}</dd>
-                  <dt className="text-muted-foreground">Hạn xử lý</dt>
-                  <dd className="tabular-nums">{formatDateTime(ticket.sla_resolve_due)}</dd>
-                  <dt className="text-muted-foreground">Kênh</dt>
-                  <dd>{channelLabel(ticket.channel)}</dd>
-                  {ticket.parent_number && (
-                    <>
-                      <dt className="text-muted-foreground">Trùng với</dt>
-                      <dd>
-                        <Link to={`${QUEUE_PATH}/${ticket.parent_number}`} className="text-primary underline">{ticket.parent_number}</Link>
-                      </dd>
-                    </>
-                  )}
-                  {ticket.duplicate_numbers.length > 0 && (
-                    <>
-                      <dt className="text-muted-foreground">Ticket trùng</dt>
-                      <dd className="flex flex-wrap gap-x-3">
-                        {ticket.duplicate_numbers.map((duplicate) => (
-                          <Link key={duplicate} to={`${QUEUE_PATH}/${duplicate}`} className="text-primary underline">{duplicate}</Link>
-                        ))}
-                      </dd>
-                    </>
-                  )}
-                </dl>
-                <AiSummary text={ticket.agent_summary} label={ticket.agent_summary_label} unlessSameAs={ticket.description} />
-              </CardContent>
-            </Card>
-            <DeskActions key={ticket.number} ticket={ticket} claim={claim} onDone={refresh} />
-            <Card>
-              <CardHeader><CardTitle>Lịch sử và ghi chú nội bộ</CardTitle></CardHeader>
-              <CardContent><EventList events={ticket.events} /></CardContent>
-            </Card>
-          </div>
-        </>
+    <RecordLayout
+      header={header}
+      panelLabel="Thao tác và thuộc tính"
+      panel={<DeskActions key={ticket.number} ticket={ticket} claim={claim} onDone={refresh} properties={<Properties ticket={ticket} />} />}
+      activity={
+        <div className="flex flex-col gap-3 border-t border-border pt-4">
+          <FieldHeading>Lịch sử và ghi chú nội bộ</FieldHeading>
+          <EventList events={ticket.events} />
+          <NoteForm key={ticket.number} number={ticket.number} onDone={refresh} />
+        </div>
+      }
+    >
+      <RequesterMessages messages={ticket.requester_messages} />
+      <div>
+        <FieldHeading>Mô tả</FieldHeading>
+        <p className="max-w-3xl whitespace-pre-wrap">{ticket.description}</p>
+      </div>
+      <AiSummary text={ticket.agent_summary} label={ticket.agent_summary_label} unlessSameAs={ticket.description} />
+    </RecordLayout>
+  );
+}
+
+function TicketLink({ number }: { number: string }) {
+  return (
+    <Link to={`${QUEUE_PATH}/${number}`} className="link">
+      {number}
+    </Link>
+  );
+}
+
+function Properties({ ticket }: { ticket: DeskTicket }) {
+  return (
+    <Facts>
+      <Fact label="Phân loại">{categoryText(ticket.category, ticket.subcategory)}</Fact>
+      <Fact label="Tác động">{impactLabel(ticket.impact)}</Fact>
+      <Fact label="Mức khẩn">{urgencyLabel(ticket.urgency)}</Fact>
+      <Fact label="Nhóm xử lý">{groupLabel(ticket.assigned_group)}</Fact>
+      <Fact label="Mức xác minh">{verificationLabel(ticket.requester_verification)}</Fact>
+      <Fact label="Hạn phản hồi">{formatDateTime(ticket.sla_response_due)}</Fact>
+      <Fact label="Hạn xử lý">{formatDateTime(ticket.sla_resolve_due)}</Fact>
+      <Fact label="Kênh">{channelLabel(ticket.channel)}</Fact>
+      {ticket.parent_number && (
+        <Fact label="Trùng với">
+          <TicketLink number={ticket.parent_number} />
+        </Fact>
       )}
-    </PageShell>
+      {ticket.duplicate_numbers.length > 0 && (
+        <Fact label="Ticket trùng">
+          <span className="flex flex-wrap gap-x-3">
+            {ticket.duplicate_numbers.map((duplicate) => (
+              <TicketLink key={duplicate} number={duplicate} />
+            ))}
+          </span>
+        </Fact>
+      )}
+    </Facts>
   );
 }

@@ -1,6 +1,8 @@
 import { useId, useState, type RefObject } from "react";
+import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { CHANNEL_LABEL } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { isCode, type FilterName, type FilterValues } from "./filters";
 import { ACTION_GROUPS, actorTypeLabel, outcomeLabel } from "./labels";
 
@@ -31,11 +33,11 @@ function CodeField({ label, value, placeholder, onCommit }: CodeFieldProps) {
     if (!invalid && text !== value) onCommit(text);
   };
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex items-center gap-2">
       <label htmlFor={fieldId}>{label}</label>
       <Input
         id={fieldId}
-        className="w-36"
+        className="w-32"
         value={draft}
         placeholder={placeholder}
         aria-invalid={invalid || undefined}
@@ -45,7 +47,7 @@ function CodeField({ label, value, placeholder, onCommit }: CodeFieldProps) {
         onKeyDown={(event) => event.key === "Enter" && commit()}
       />
       {invalid && (
-        <span id={hintId} className="max-w-36 text-xs text-destructive">
+        <span id={hintId} className="max-w-64 text-xs text-destructive">
           {CODE_HINT}
         </span>
       )}
@@ -60,36 +62,20 @@ interface AuditFilterBarProps {
 }
 
 export function AuditFilterBar({ values, firstControl, onChange }: AuditFilterBarProps) {
+  // Open from the start when the address already filters on one of them, so no filter in force is out of sight.
+  const [more, setMore] = useState(() => Boolean(values.actor_type || values.actor || values.channel || values.rule || values.ticket || values.conversation));
+  const moreId = useId();
   return (
-    <div className="mb-3 flex shrink-0 flex-wrap items-start gap-x-4 gap-y-2">
-      <label className="flex flex-col gap-1">
+    <>
+      <label className="flex items-center gap-2">
         Từ ngày
-        <Input ref={firstControl} type="date" className="w-40" value={values.from} max={values.to || undefined} onChange={(e) => onChange("from", e.target.value)} />
+        <Input ref={firstControl} type="date" className="w-36" value={values.from} max={values.to || undefined} onChange={(e) => onChange("from", e.target.value)} />
       </label>
-      <label className="flex flex-col gap-1">
+      <label className="flex items-center gap-2">
         Đến ngày
-        <Input type="date" className="w-40" value={values.to} min={values.from || undefined} onChange={(e) => onChange("to", e.target.value)} />
+        <Input type="date" className="w-36" value={values.to} min={values.from || undefined} onChange={(e) => onChange("to", e.target.value)} />
       </label>
-      <label className="flex flex-col gap-1">
-        Loại tác nhân
-        <Select className="w-36" value={values.actor_type} onChange={(e) => onChange("actor_type", e.target.value)}>
-          <option value="">Tất cả</option>
-          {ACTOR_TYPES.map((value) => (
-            <option key={value} value={value}>{actorTypeLabel(value)}</option>
-          ))}
-        </Select>
-      </label>
-      <CodeField label="Mã nhân viên" value={values.actor} placeholder="NV0001" onCommit={(v) => onChange("actor", v)} />
-      <label className="flex flex-col gap-1">
-        Kênh
-        <Select className="w-40" value={values.channel} onChange={(e) => onChange("channel", e.target.value)}>
-          <option value="">Tất cả</option>
-          {Object.entries(CHANNEL_LABEL).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </Select>
-      </label>
-      <label className="flex flex-col gap-1">
+      <label className="flex items-center gap-2">
         Nhóm hành động
         <Select className="w-48" value={values.action} onChange={(e) => onChange("action", e.target.value)}>
           <option value="">Tất cả</option>
@@ -98,18 +84,42 @@ export function AuditFilterBar({ values, firstControl, onChange }: AuditFilterBa
           ))}
         </Select>
       </label>
-      <label className="flex flex-col gap-1">
+      <label className="flex items-center gap-2">
         Kết quả
-        <Select className="w-36" value={values.outcome} onChange={(e) => onChange("outcome", e.target.value)}>
+        <Select value={values.outcome} onChange={(e) => onChange("outcome", e.target.value)}>
           <option value="">Tất cả</option>
           {OUTCOMES.map((value) => (
             <option key={value} value={value}>{outcomeLabel(value)}</option>
           ))}
         </Select>
       </label>
-      <CodeField label="Mã quy tắc" value={values.rule} placeholder="BR-08" onCommit={(v) => onChange("rule", v)} />
-      <CodeField label="Mã ticket" value={values.ticket} placeholder="INC-000123" onCommit={(v) => onChange("ticket", v)} />
-      <CodeField label="Mã hội thoại" value={values.conversation} placeholder="mã công khai" onCommit={(v) => onChange("conversation", v)} />
-    </div>
+      <Button variant="ghost" size="sm" aria-expanded={more} aria-controls={moreId} onClick={() => setMore(!more)}>
+        {more ? "Ẩn bớt bộ lọc" : "Thêm bộ lọc"}
+      </Button>
+      <div id={moreId} className={cn("w-full flex-wrap items-center gap-x-4 gap-y-2", more ? "flex" : "hidden")}>
+        <label className="flex items-center gap-2">
+          Loại tác nhân
+          <Select value={values.actor_type} onChange={(e) => onChange("actor_type", e.target.value)}>
+            <option value="">Tất cả</option>
+            {ACTOR_TYPES.map((value) => (
+              <option key={value} value={value}>{actorTypeLabel(value)}</option>
+            ))}
+          </Select>
+        </label>
+        <CodeField label="Mã nhân viên" value={values.actor} placeholder="NV0001" onCommit={(v) => onChange("actor", v)} />
+        <label className="flex items-center gap-2">
+          Kênh
+          <Select value={values.channel} onChange={(e) => onChange("channel", e.target.value)}>
+            <option value="">Tất cả</option>
+            {Object.entries(CHANNEL_LABEL).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </Select>
+        </label>
+        <CodeField label="Mã quy tắc" value={values.rule} placeholder="BR-08" onCommit={(v) => onChange("rule", v)} />
+        <CodeField label="Mã ticket" value={values.ticket} placeholder="INC-000123" onCommit={(v) => onChange("ticket", v)} />
+        <CodeField label="Mã hội thoại" value={values.conversation} placeholder="mã công khai" onCommit={(v) => onChange("conversation", v)} />
+      </div>
+    </>
   );
 }

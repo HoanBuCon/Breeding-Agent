@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import type { ListReturnState } from "@/lib/breadcrumb";
 import type { SortOrder } from "@/lib/sort";
 import { cn } from "@/lib/utils";
+import { ScrollArea } from "./scroll-area";
 import { Tooltip } from "./tooltip";
 
 /**
@@ -13,15 +14,22 @@ import { Tooltip } from "./tooltip";
  */
 export function Table({ className, label, busy, ...props }: HTMLAttributes<HTMLTableElement> & { label: string; busy?: boolean }) {
   return (
-    <div
+    <ScrollArea
+      orientation="both"
       role="region"
       aria-label={label}
       aria-busy={busy || undefined}
       tabIndex={0}
-      className="relative min-h-40 overflow-auto rounded-md border border-border bg-card"
+      className="relative min-h-40 border-t border-border bg-card"
     >
-      <table className={cn("w-full border-collapse text-left", className)} {...props} />
-    </div>
+      <table
+        className={cn(
+          "w-full border-collapse text-left [&_td:first-child]:pl-(--page-gutter) [&_td:last-child]:pr-(--page-gutter) [&_th:first-child]:pl-(--page-gutter) [&_th:last-child]:pr-(--page-gutter)",
+          className,
+        )}
+        {...props}
+      />
+    </ScrollArea>
   );
 }
 
@@ -30,7 +38,7 @@ export function TableHead({ className, numeric, ...props }: ThHTMLAttributes<HTM
     <th
       scope="col"
       className={cn(
-        "sticky top-0 z-10 h-9 border-b border-border bg-muted px-3 text-xs font-medium text-muted-foreground",
+        "sticky top-0 z-10 h-8 border-b border-border bg-chrome px-3 text-xs font-medium whitespace-nowrap text-muted-foreground",
         numeric ? "text-right" : "text-left",
         className,
       )}
@@ -57,17 +65,17 @@ export function SortableTableHead({ direction, onSort, numeric, children }: Sort
       <button
         type="button"
         onClick={onSort}
-        className="-mx-1 inline-flex min-h-6 items-center gap-1 rounded-sm px-1 hover:text-foreground"
+        className="-mx-1 inline-flex min-h-7 items-center gap-1 rounded-sm px-1 hover:text-foreground"
       >
         {children}
-        {direction && <Arrow className="size-3.5" aria-hidden />}
+        {direction && <Arrow className="size-4" aria-hidden />}
       </button>
     </TableHead>
   );
 }
 
 export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("h-(--row-height) border-b border-border last:border-b-0 hover:bg-accent", className)} {...props} />;
+  return <tr className={cn("h-(--row-height) border-b border-border hover:bg-accent", className)} {...props} />;
 }
 
 interface TableCellProps extends TdHTMLAttributes<HTMLTableCellElement> {
@@ -100,7 +108,7 @@ export function RowLink({ to, fullText, children }: { to: string; fullText: stri
   const state: ListReturnState = { from: pathname + search };
   return (
     <Tooltip content={fullText}>
-      <Link to={to} state={state} className="text-primary hover:underline">
+      <Link to={to} state={state} className="font-medium hover:underline">
         {children}
       </Link>
     </Tooltip>

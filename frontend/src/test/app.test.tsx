@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { messagePage, ticketPage } from "./fixtures";
@@ -41,8 +41,8 @@ describe("IT desk visibility", () => {
     mockBackend({ "GET /api/auth/me": () => employee, "GET /api/conversations": () => [] });
     renderApp("/desk");
     expect(await screen.findByText(/chỉ dành cho nhân viên IT/i)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Cổng IT" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Ticket của tôi" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Hàng đợi" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Ticket" })).toBeInTheDocument();
   });
 
   it("shows the desk link and the queue to IT staff", async () => {
@@ -52,7 +52,7 @@ describe("IT desk visibility", () => {
     });
     renderApp("/desk");
     expect(await screen.findByText(/Hàng đợi trống/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cổng IT" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Hàng đợi" })).toBeInTheDocument();
   });
 });
 
@@ -90,7 +90,7 @@ describe("session", () => {
     });
     renderApp("/login");
     await screen.findByRole("heading", { name: "Đăng nhập" });
-    await waitFor(() => expect(screen.queryByText(/Chế độ demo/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Đăng nhập nhanh bằng tài khoản mẫu/)).toBeNull());
   });
 
   it("offers quick login by persona when the demo endpoint answers", async () => {
@@ -101,7 +101,7 @@ describe("session", () => {
       ],
     });
     renderApp("/login");
-    expect(await screen.findByText(/Chế độ demo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Đăng nhập nhanh bằng tài khoản mẫu/)).toBeInTheDocument();
     expect(screen.getByText("Người bị khóa")).toBeInTheDocument();
   });
 });
@@ -163,6 +163,18 @@ describe("chat", () => {
     await user.type(input, "xin chào{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent(/vẫn đang xử lý tin nhắn trước/);
     expect(screen.getByLabelText("Tin nhắn")).toHaveValue("xin chào");
+  });
+
+  it("does not send while an input method is still composing the word", async () => {
+    const send = vi.fn(() => ({ reply: "ok", ui_action: null }));
+    chatBackend({ "POST /api/conversations/c1/messages": send });
+    renderApp("/chat/c1");
+    const input = await screen.findByLabelText("Tin nhắn");
+    await userEvent.type(input, "xin chào");
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(send).toHaveBeenCalledOnce());
   });
 
   it("renders the reply as safe markdown, never as HTML", async () => {

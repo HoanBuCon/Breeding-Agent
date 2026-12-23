@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, ArrowUp, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { describeError } from "@/api/client";
 import type { StreamEvent } from "@/api/sse";
@@ -9,9 +9,14 @@ import type { Handoff, Message, MessagePage } from "@/api/types";
 import { ErrorState, InlineError, Loading } from "@/components/States";
 import { useStreamLostBanner } from "@/components/SystemBanner";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { COMPOSER, COMPOSER_TEXT, Textarea } from "@/components/ui/input";
+import { Tooltip } from "@/components/ui/tooltip";
 import { ME_KEY } from "@/features/auth/session";
+import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { Bubble } from "./Bubble";
+import { COMPOSER_NOTICE, MESSAGE_MAX_CHARS, type FirstMessageState } from "./composer";
 import { newestSeq } from "./chatErrors";
 import { allMessages, appendOlderPage, mergeNewestPage, nextOlderParam, olderPageParam, splitHistory, type History } from "./history";
 import { noticeFromEvent, streamStartAfter, wantsOtp, type Notice } from "./events";
@@ -25,13 +30,19 @@ import { useConversationStream } from "./useConversationStream";
 const messagesKey = (id: string) => ["conversation", id, "messages"] as const;
 const conversationKey = (id: string) => ["conversation", id] as const;
 const CONVERSATIONS_KEY = ["conversations"] as const;
+const SEND_LABEL = "Gửi tin nhắn";
 const EMPTY_MESSAGE_ERROR = "Hãy nhập nội dung tin nhắn.";
 const COMPOSER_ERROR_ID = "composer-error";
 const COMPOSER_NOTICE_ID = "composer-notice";
-const COMPOSER_NOTICE =
-  "Tin nhắn dẫn tới ticket hoặc yêu cầu phê duyệt có thể được IT và người duyệt đọc. Đừng gửi mật khẩu trong chat.";
 
-export function ConversationView({ publicId, loggedIn }: { publicId: string; loggedIn: boolean }) {
+interface ConversationViewProps {
+  publicId: string;
+  loggedIn: boolean;
+  /** How the conversation starts, known from the list of a signed-in user. */
+  title?: string;
+}
+
+export function ConversationView({ publicId, loggedIn, title }: ConversationViewProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const conversation = useQuery({
@@ -88,6 +99,22 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
     restoreText: useCallback((text: string) => setDraft((current) => current || text), []),
     consumeText: useCallback((text: string) => setDraft((current) => (current.trim() === text ? "" : current)), []),
   });
+
+  // A first message typed on the home page is sent here, once: the state is dropped from history
+  // before sending, so a reload or going back finds nothing to send, and a conversation that already
+  // has messages is never written to.
+  const location = useLocation();
+  const handedOver = useRef(false);
+  const firstMessage = (location.state as Partial<FirstMessageState> | null)?.firstMessage;
+  const historyReady = messages.isSuccess;
+  const { send } = turn;
+  const hasMessages = shown.length > 0;
+  useEffect(() => {
+    if (handedOver.current || typeof firstMessage !== "string" || !historyReady) return;
+    handedOver.current = true;
+    navigate(location.pathname, { replace: true, state: null });
+    if (!hasMessages) void send(firstMessage);
+  }, [firstMessage, historyReady, hasMessages, send, navigate, location.pathname]);
 
   const onStreamEvent = (event: StreamEvent) => {
     if (event.name === "progress") {
@@ -250,14 +277,18 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <div className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-border px-(--page-gutter) max-md:hidden">
+        <h2 className="truncate text-sm font-semibold">{title || "Hội thoại mới"}</h2>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">Bắt đầu {formatDateTime(conversation.data.started_at)}</span>
+      </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div
+        <ScrollArea
           ref={logRef}
           onScroll={onLogScroll}
           role="log"
           tabIndex={-1}
           aria-label="Nội dung hội thoại"
-          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 outline-none"
+          className="chat-column flex min-h-0 flex-1 flex-col gap-4 py-4 outline-none"
           aria-live="polite"
         >
           {loadError !== null && <ErrorState error={loadError} onRetry={retryLoad} />}
@@ -269,13 +300,13 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
                   Không tải được tin cũ hơn. {describeError(olderLoad.error)}
                 </span>
               )}
-              <Button size="sm" variant="outline" loading={loadingOlder} onClick={loadOlder}>
+              <Button size="sm" variant="secondary" loading={loadingOlder} onClick={loadOlder}>
                 {olderLoad.isError ? "Thử lại" : "Xem tin cũ hơn"}
               </Button>
             </div>
           )}
           {!messages.isPending && !messages.isError && shown.length === 0 && !optimisticText && (
-            <p className="p-6 text-center text-muted-foreground">
+            <p className="p-4 text-center text-muted-foreground">
               Hãy mô tả vấn đề hoặc yêu cầu của bạn. Trợ lý sẽ hỗ trợ hoặc chuyển cho kỹ thuật viên.
             </p>
           )}
@@ -293,9 +324,9 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
           ))}
           {/* The answer itself is stored by the server and shown with the history; this only adds the way to the ticket. */}
           {handoff?.ticket_number && (
-            <div role="status" className="rounded-md border border-border bg-card p-3">
+            <div role="status">
               {loggedIn ? (
-                <Link to={`/tickets/${handoff.ticket_number}`} className="text-primary underline">
+                <Link to={`/tickets/${handoff.ticket_number}`} className="link">
                   Xem ticket {handoff.ticket_number}
                 </Link>
               ) : (
@@ -303,15 +334,15 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
               )}
             </div>
           )}
-        </div>
+        </ScrollArea>
         {unseen && (
-          <Button size="sm" variant="outline" className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md" onClick={scrollToEnd}>
+          <Button size="sm" variant="secondary" className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md" onClick={scrollToEnd}>
             <ArrowDown className="size-4" aria-hidden /> Tin mới
           </Button>
         )}
       </div>
 
-      <div className="flex flex-col gap-2 border-t border-border p-3">
+      <div className="chat-column flex flex-col gap-2 pt-1 pb-3">
         {awaitingOtp && !closed && (
           <OtpBox
             pending={submitOtp.isPending}
@@ -334,43 +365,47 @@ export function ConversationView({ publicId, loggedIn }: { publicId: string; log
         {closed ? (
           <p className="text-muted-foreground">Hội thoại này đã kết thúc.</p>
         ) : (
-          <form onSubmit={submit} noValidate className="flex flex-wrap items-end gap-2">
-            <div className="flex min-w-0 flex-1 basis-full flex-col gap-1 md:basis-0">
+          <form onSubmit={submit} noValidate className="flex flex-col gap-1">
+            <div className={COMPOSER}>
               <Textarea
                 ref={composerRef}
                 aria-label="Tin nhắn"
                 aria-invalid={emptyError}
                 aria-describedby={emptyError ? `${COMPOSER_ERROR_ID} ${COMPOSER_NOTICE_ID}` : COMPOSER_NOTICE_ID}
-                className="min-h-10 resize-none"
+                className={cn(COMPOSER_TEXT, "min-h-10 pt-2")}
                 rows={2}
                 value={draft}
-                maxLength={4000}
+                maxLength={MESSAGE_MAX_CHARS}
                 placeholder="Nhập tin nhắn..."
                 onChange={(e) => {
                   setDraft(e.target.value);
                   setEmptyError(false);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     e.currentTarget.form?.requestSubmit();
                   }
                 }}
               />
-              {emptyError && (
-                <p id={COMPOSER_ERROR_ID} role="alert" className="text-destructive">
-                  {EMPTY_MESSAGE_ERROR}
-                </p>
-              )}
+              <div className="flex items-center justify-between gap-2 px-2 pb-2">
+                <Button size="sm" variant="ghost" loading={requestHuman.isPending} disabled={busy} onClick={() => requestHuman.mutate()}>
+                  <UserRound className="size-4" aria-hidden /> Gặp kỹ thuật viên
+                </Button>
+                <Tooltip content={SEND_LABEL}>
+                  <Button type="submit" size="icon" className="rounded-full" aria-label={SEND_LABEL} loading={sending} disabled={busy}>
+                    {!sending && <ArrowUp className="size-4" aria-hidden />}
+                  </Button>
+                </Tooltip>
+              </div>
             </div>
-            <Button type="submit" loading={sending} disabled={busy}>
-              Gửi tin nhắn
-            </Button>
-            <Button variant="outline" loading={requestHuman.isPending} disabled={busy} onClick={() => requestHuman.mutate()}>
-              Gặp kỹ thuật viên
-            </Button>
+            {emptyError && (
+              <p id={COMPOSER_ERROR_ID} role="alert" className="text-destructive">
+                {EMPTY_MESSAGE_ERROR}
+              </p>
+            )}
             {/* Always there, so nothing moves while the person types. */}
-            <p id={COMPOSER_NOTICE_ID} className="basis-full text-xs text-muted-foreground">
+            <p id={COMPOSER_NOTICE_ID} className="text-xs text-muted-foreground">
               {COMPOSER_NOTICE}
             </p>
           </form>

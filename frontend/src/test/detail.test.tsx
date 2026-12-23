@@ -21,8 +21,7 @@ describe("the way back to the list", () => {
     await screen.findByRole("heading", { level: 1, name: "Không vào được VPN từ nhà" });
     const address = "/desk?status=in_progress&page=2&sort=priority&order=desc&size=50";
     expect(crumbLink("Hàng đợi")).toHaveAttribute("href", address);
-    expect(screen.getByRole("link", { name: "Về hàng đợi" })).toHaveAttribute("href", address);
-    await user.click(screen.getByRole("link", { name: "Về hàng đợi" }));
+    await user.click(crumbLink("Hàng đợi"));
     expect(await screen.findByRole("region", { name: "Danh sách ticket trong hàng đợi" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Bộ lọc đang áp dụng" })).toHaveTextContent("Trạng thái: Đang xử lý");
     expect(within(screen.getByRole("columnheader", { name: "Ưu tiên" })).getByRole("button")).toBeInTheDocument();
@@ -34,7 +33,6 @@ describe("the way back to the list", () => {
     renderApp("/desk/INC-000123");
     await screen.findByRole("heading", { level: 1 });
     expect(crumbLink("Hàng đợi")).toHaveAttribute("href", "/desk");
-    expect(screen.getByRole("link", { name: "Về hàng đợi" })).toHaveAttribute("href", "/desk");
   });
 
   it("keeps the filter of my tickets", async () => {
@@ -47,8 +45,7 @@ describe("the way back to the list", () => {
     renderApp("/tickets?status=resolved&sort=subject");
     await user.click(await screen.findByRole("link", { name: "INC-000123" }));
     await screen.findByRole("heading", { level: 1 });
-    expect(crumbLink("Ticket của tôi")).toHaveAttribute("href", "/tickets?status=resolved&sort=subject");
-    expect(screen.getByRole("link", { name: "Về danh sách ticket" })).toHaveAttribute("href", "/tickets?status=resolved&sort=subject");
+    expect(crumbLink("Ticket")).toHaveAttribute("href", "/tickets?status=resolved&sort=subject");
   });
 
   it("keeps the filter when the list shows cards on a narrow screen", async () => {
@@ -67,7 +64,7 @@ describe("the way back to the list", () => {
     renderApp("/tickets?status=resolved&page=1");
     await user.click(await screen.findByRole("link", { name: /INC-000123/ }));
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.getByRole("link", { name: "Về danh sách ticket" })).toHaveAttribute("href", "/tickets?status=resolved&page=1");
+    expect(crumbLink("Ticket")).toHaveAttribute("href", "/tickets?status=resolved&page=1");
   });
 
   it("keeps the tab of the approvals in the breadcrumb", async () => {

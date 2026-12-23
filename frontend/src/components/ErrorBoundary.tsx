@@ -12,7 +12,7 @@ interface State {
   needsReload: boolean;
 }
 
-/** Last line of defence: a render error shows a block with a retry instead of a blank page (UI_DESIGN 7.6). */
+/** Last line of defence: a render error shows a block with a retry instead of a blank page (UI_DESIGN 7). */
 export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   state: State = { failed: false, needsReload: false };
 
@@ -33,14 +33,14 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div role="alert" className="mx-auto mt-12 flex max-w-md flex-col items-center gap-3 rounded-md border border-destructive bg-card p-8 text-center">
+      <div role="alert" className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-8 text-center">
         <h1 className="text-base font-semibold">Đã xảy ra lỗi</h1>
         <p className="text-muted-foreground">
           {this.state.needsReload
             ? "Không tải được trang, có thể do ứng dụng vừa được cập nhật. Bấm Thử lại để tải lại; nếu vẫn lỗi, báo cho bộ phận IT."
             : "Trang không hiển thị được. Hãy thử lại; nếu vẫn lỗi, báo cho bộ phận IT."}
         </p>
-        <Button variant="outline" onClick={this.retry}>
+        <Button variant="secondary" onClick={this.retry}>
           Thử lại
         </Button>
       </div>

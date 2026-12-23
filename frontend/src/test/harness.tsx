@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
-import { MemoryRouter } from "react-router-dom";
+import { StrictMode, useEffect } from "react";
+import { MemoryRouter, useLocation, useNavigate, type Location, type NavigateFunction, type To } from "react-router-dom";
 import { App } from "@/App";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SessionWatcher } from "@/features/auth/session";
@@ -75,17 +76,31 @@ export function controlledStream() {
   };
 }
 
-export function renderApp(path: string) {
+/** Where the app under test is now, and a way to move it as the browser buttons would. */
+export const router = {} as { location: Location; navigate: NavigateFunction };
+
+function RouterProbe() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    Object.assign(router, { location, navigate });
+  }, [location, navigate]);
+  return null;
+}
+
+export function renderApp(entry: string | (Exclude<To, string> & { state?: unknown }), { strict = false } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const app = (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter initialEntries={[entry]}>
           <SessionWatcher>
             <App />
           </SessionWatcher>
+          <RouterProbe />
         </MemoryRouter>
       </QueryClientProvider>
-    </ThemeProvider>,
+    </ThemeProvider>
   );
+  return render(strict ? <StrictMode>{app}</StrictMode> : app);
 }

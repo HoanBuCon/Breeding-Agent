@@ -7,7 +7,7 @@ interface ConfirmDialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description: string;
-  /** Names the action itself, not "OK" (UI_DESIGN 7.1). */
+  /** Names the action itself, not "OK" (UI_DESIGN 6). */
   confirmLabel: string;
   cancelLabel?: string;
   tone?: "primary" | "destructive";
@@ -50,7 +50,7 @@ export function ConfirmDialog({
         {children}
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline" disabled={pending}>
+            <Button variant="secondary" disabled={pending}>
               {cancelLabel}
             </Button>
           </DialogClose>

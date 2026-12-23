@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import type { TraceDetail } from "@/api/types";
 import { Pager } from "@/components/Pager";
-import { HeaderFact, PageShell } from "@/components/Shared";
+import { HeaderFact, PageHeader, PageShell } from "@/components/Shared";
 import { DetailSkeleton, ErrorState } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { listReturnFrom } from "@/lib/breadcrumb";
@@ -19,12 +19,12 @@ const LIST_PATH = "/desk/trace";
 function Summary({ trace }: { trace: TraceDetail }) {
   const { summary } = trace;
   return (
-    <section aria-label="Tổng hợp hội thoại" className="mb-4 flex flex-col gap-2 rounded-md border border-border bg-card p-4">
+    <section aria-label="Tổng hợp hội thoại" className="flex flex-col gap-1 border-b border-border px-(--page-gutter) pb-2 text-cell">
       <div className="flex flex-wrap items-center gap-2">
         <IdentityBadge identity={trace.identity} />
         <span className="break-words">{identityText(trace.identity)}</span>
       </div>
-      <dl className="flex flex-wrap gap-x-6 gap-y-1">
+      <dl className="flex flex-wrap gap-x-4 gap-y-1">
         <HeaderFact label="Bắt đầu">{formatDateTime(trace.started_at)}</HeaderFact>
         <HeaderFact label="Trạng thái">{conversationStatusLabel(trace.status)}</HeaderFact>
         <HeaderFact label="Cấu hình">{trace.agent_config}</HeaderFact>
@@ -41,7 +41,7 @@ function Summary({ trace }: { trace: TraceDetail }) {
         <ul aria-label="Ticket phát sinh" className="flex flex-col gap-1">
           {trace.tickets.map((ticket) => (
             <li key={ticket.number} className="flex flex-wrap gap-x-3">
-              <Link to={`/desk/${ticket.number}`} className="text-primary tabular-nums hover:underline">{ticket.number}</Link>
+              <Link to={`/desk/${ticket.number}`} className="font-medium tabular-nums hover:underline">{ticket.number}</Link>
               <span>{categoryLabel(ticket.category)}</span>
               <span>{statusLabel(ticket.status)}</span>
               {ticket.priority && <span>{priorityLabel(ticket.priority)}</span>}
@@ -68,39 +68,43 @@ export function TraceDetailPage() {
   const cut = trace && trace.total_turns > trace.turns.length;
 
   return (
-    <PageShell title="Trace hội thoại">
-      <Button asChild variant="ghost" size="sm" className="mb-3">
-        <Link to={back}>
-          <ArrowLeft className="size-4" aria-hidden />
-          Danh sách hội thoại
-        </Link>
-      </Button>
-      <p className="mb-3 break-all text-muted-foreground">Mã hội thoại: {publicId}</p>
+    <PageShell>
+      <PageHeader
+        title="Trace hội thoại"
+        actions={
+          <Button asChild variant="secondary">
+            <Link to={back}>
+              <ArrowLeft className="size-4" aria-hidden />
+              Danh sách hội thoại
+            </Link>
+          </Button>
+        }
+      >
+        <p className="break-all text-cell text-muted-foreground">Mã hội thoại: {publicId}</p>
+      </PageHeader>
       {query.isPending && <DetailSkeleton />}
       {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} backTo={{ to: back, label: "Về danh sách" }} />}
       {trace && (
         <>
           <Summary trace={trace} />
           {cut && (
-            <p role="status" className="mb-3 rounded-md border border-border bg-muted p-3">
+            <p role="status" className="bg-muted px-(--page-gutter) py-2">
               Hội thoại dài: trang này chỉ hiện {formatCount(trace.turns.length)} trong {formatCount(trace.total_turns)} lượt. Chuyển trang ở cuối để xem phần còn lại.
             </p>
           )}
-          {trace.total_turns === 0 && <p className="text-muted-foreground">Hội thoại chưa có nội dung.</p>}
-          <div className="flex flex-col gap-6">
-            {trace.turns.map((turn) => (
-              <section key={turn.number} aria-labelledby={`turn-${turn.number}`}>
-                <h2 id={`turn-${turn.number}`} className="mb-2 text-base font-semibold">
-                  {turn.number === 0 ? "Trước tin nhắn đầu tiên" : `Lượt ${turn.number}`}
-                </h2>
-                <ol className="flex flex-col gap-2">
-                  {turn.items.map((item, index) => (
-                    <TimelineEntry key={index} item={item} />
-                  ))}
-                </ol>
-              </section>
-            ))}
-          </div>
+          {trace.total_turns === 0 && <p className="px-(--page-gutter) py-2 text-muted-foreground">Hội thoại chưa có nội dung.</p>}
+          {trace.turns.map((turn) => (
+            <section key={turn.number} aria-labelledby={`turn-${turn.number}`}>
+              <h2 id={`turn-${turn.number}`} className="border-b border-border bg-chrome px-(--page-gutter) py-1 text-cell font-semibold">
+                {turn.number === 0 ? "Trước tin nhắn đầu tiên" : `Lượt ${turn.number}`}
+              </h2>
+              <ol className="px-(--page-gutter)">
+                {turn.items.map((item, index) => (
+                  <TimelineEntry key={index} item={item} />
+                ))}
+              </ol>
+            </section>
+          ))}
           <Pager page={page} pageSize={pageSize} total={trace.total_turns} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={query.isPlaceholderData} />
         </>
       )}

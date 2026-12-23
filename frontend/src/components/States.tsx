@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 export function Loading({ label = "Đang tải..." }: { label?: string }) {
   return (
-    <div role="status" className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+    <div role="status" className="flex items-center gap-2 px-(--page-gutter) py-4 text-sm text-muted-foreground">
       <Loader2 className="size-4 animate-spin" aria-hidden />
       {label}
     </div>
@@ -24,9 +24,9 @@ function SkeletonBar({ className }: { className?: string }) {
 
 export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; columns?: number }) {
   return (
-    <div role="status" aria-label="Đang tải danh sách" className="rounded-md border border-border bg-card">
+    <div role="status" aria-label="Đang tải danh sách" className="border-y border-border">
       {Array.from({ length: rows }, (_, row) => (
-        <div key={row} className="flex items-center gap-4 border-b border-border px-4 py-3 last:border-b-0">
+        <div key={row} className="flex items-center gap-4 border-b border-border px-(--page-gutter) py-2 last:border-b-0">
           {Array.from({ length: columns }, (_, column) => (
             <SkeletonBar key={column} className={column === 1 ? "flex-1" : "w-24"} />
           ))}
@@ -38,7 +38,7 @@ export function TableSkeleton({ rows = 6, columns = 4 }: { rows?: number; column
 
 export function DetailSkeleton() {
   return (
-    <div role="status" aria-label="Đang tải chi tiết" className="flex flex-col gap-4 rounded-md border border-border bg-card p-4">
+    <div role="status" aria-label="Đang tải chi tiết" className="flex flex-col gap-4 px-(--page-gutter) py-4">
       <SkeletonBar className="h-6 w-2/3" />
       <SkeletonBar className="w-full" />
       <SkeletonBar className="w-5/6" />
@@ -60,10 +60,7 @@ function StateBlock({ icon, title, hint, action, role, tone = "neutral" }: State
   return (
     <div
       role={role}
-      className={cn(
-        "flex flex-col items-center gap-2 rounded-md border bg-card p-8 text-center",
-        tone === "danger" ? "border-destructive" : "border-border",
-      )}
+      className="flex flex-col items-center gap-2 px-4 py-8 text-center"
     >
       <span className={tone === "danger" ? "text-destructive" : "text-muted-foreground"}>{icon}</span>
       <h2 className="text-base font-semibold">{title}</h2>
@@ -83,7 +80,7 @@ export function NoMatchState({ subject, onClear }: { subject: string; onClear: (
       title={`Không có ${subject} khớp bộ lọc.`}
       hint="Thử bỏ bớt điều kiện lọc."
       action={
-        <Button variant="outline" onClick={onClear}>
+        <Button variant="secondary" onClick={onClear}>
           Xóa bộ lọc
         </Button>
       }
@@ -125,7 +122,7 @@ export function ErrorState({ error, onRetry, backTo = DEFAULT_BACK, notFoundHint
       hint={describeError(error)}
       action={
         onRetry && (
-          <Button variant="outline" onClick={onRetry}>
+          <Button variant="secondary" onClick={onRetry}>
             Thử lại
           </Button>
         )
@@ -143,7 +140,7 @@ export function RestrictedState({ title, hint, backTo }: { title: string; hint?:
       title={title}
       hint={hint}
       action={
-        <Button asChild variant="outline">
+        <Button asChild variant="secondary">
           <Link to={backTo.to}>{backTo.label}</Link>
         </Button>
       }

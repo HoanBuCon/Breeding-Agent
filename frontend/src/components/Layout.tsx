@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, LogOut, KeyRound, ShieldCheck, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { Fragment, useState } from "react";
+import { ChevronDown, CircleUserRound, LogOut, KeyRound, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { HeaderSearch } from "@/components/HeaderSearch";
+import { HomeLink } from "@/components/BrandMark";
 import { BottomNav, Sidebar } from "@/components/Sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
@@ -15,14 +16,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { ME_KEY, useMe } from "@/features/auth/session";
-import { breadcrumbFor } from "@/lib/breadcrumb";
-import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
-import { cn } from "@/lib/utils";
+import { pageTitle } from "@/lib/pageTitle";
+import { COMPACT_QUERY, NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 
 const SIDEBAR_STORAGE_KEY = "sidebar-collapsed";
-const IT_PORTAL_PREFIX = "/desk";
 const LOGIN_PATH = "/login";
 
 function readCollapsed(): boolean {
@@ -31,34 +30,6 @@ function readCollapsed(): boolean {
   } catch {
     return false;
   }
-}
-
-function Breadcrumb({ pathname, state }: { pathname: string; state: unknown }) {
-  const crumbs = breadcrumbFor(pathname, state);
-  if (crumbs.length === 0) return null;
-  return (
-    <nav aria-label="Đường dẫn" className="flex h-(--breadcrumb-height) items-center border-b border-border bg-card px-4 text-sm">
-      <ol className="flex flex-wrap items-center gap-2 text-muted-foreground">
-        {crumbs.map((crumb, index) => {
-          const last = index === crumbs.length - 1;
-          return (
-            <Fragment key={crumb.label}>
-              {index > 0 && <li aria-hidden>/</li>}
-              <li className={last ? "font-medium text-foreground tabular-nums" : undefined} aria-current={last ? "page" : undefined}>
-                {crumb.to ? (
-                  <Link to={crumb.to} className="text-primary hover:underline">
-                    {crumb.label}
-                  </Link>
-                ) : (
-                  crumb.label
-                )}
-              </li>
-            </Fragment>
-          );
-        })}
-      </ol>
-    </nav>
-  );
 }
 
 function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean }) {
@@ -70,7 +41,7 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
   if (!me) {
     if (pathname === LOGIN_PATH) return null;
     return (
-      <Button asChild variant="outline" size="sm">
+      <Button asChild variant="ghost" size="sm">
         <Link to="/login">Đăng nhập</Link>
       </Button>
     );
@@ -79,7 +50,8 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" aria-label={`Tài khoản ${me.full_name}`}>
-          <span className="max-w-24 truncate sm:max-w-40">{me.full_name}</span>
+          <CircleUserRound className="size-4 sm:hidden" aria-hidden />
+          <span className="max-w-40 truncate max-sm:hidden">{me.full_name}</span>
           <ChevronDown className="size-4" aria-hidden />
         </Button>
       </DropdownMenuTrigger>
@@ -105,10 +77,15 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
 export function Layout() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { pathname, state } = useLocation();
+  const { pathname } = useLocation();
   const me = useMe();
   const narrow = useMediaQuery(NARROW_QUERY);
-  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const compact = useMediaQuery(COMPACT_QUERY);
+  const [collapsedWide, setCollapsedWide] = useState(readCollapsed);
+  // On a tablet the menu is opened for one choice: the page it leads to mounts a new frame (`App`
+  // keys it by address), with the menu closed again.
+  const [openOnTablet, setOpenOnTablet] = useState(false);
+  const collapsed = compact ? !openOnTablet : collapsedWide;
   const logout = useMutation({
     mutationFn: api.logout,
     onSettled: () => {
@@ -120,55 +97,54 @@ export function Layout() {
 
   const toggleSidebar = () => {
     const next = !collapsed;
-    setCollapsed(next);
+    if (compact) {
+      setOpenOnTablet(!next);
+      return;
+    }
+    setCollapsedWide(next);
     try {
       window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
     } catch {
       // Storage can be refused; the sidebar then resets on reload.
     }
   };
-  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
-  const toggleLabel = collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
-  const density = pathname.startsWith(IT_PORTAL_PREFIX) ? "compact" : "comfortable";
+  useEffect(() => {
+    document.title = pageTitle(pathname);
+  }, [pathname]);
   const visitorOnLogin = pathname === LOGIN_PATH && !me.data;
   const showSidebar = !narrow && !visitorOnLogin;
   const showBottomNav = narrow && !visitorOnLogin;
+  const searches = me.data?.is_it_staff === true;
+  // The search box starts on the page margin, so on a phone it takes the place of the mark; home is on the bottom bar.
+  const showHomeLink = !showSidebar && !(searches && showBottomNav);
 
   return (
     <TooltipProvider>
-      <div className="flex min-h-dvh flex-col">
+      <div className="flex min-h-dvh">
         <a
           href="#main-content"
           className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
         >
           Bỏ qua điều hướng
         </a>
-        <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-border bg-card px-3">
-          {showSidebar && (
-            <Tooltip content={toggleLabel}>
-              <Button variant="ghost" size="icon" aria-label={toggleLabel} aria-expanded={!collapsed} onClick={toggleSidebar}>
-                <ToggleIcon className="size-5" aria-hidden />
-              </Button>
-            </Tooltip>
-          )}
-          {/* IT has the search box in the header, which needs this room on a phone. */}
-          <span className={cn("font-semibold", me.data?.is_it_staff && "max-sm:sr-only")}>IT Helpdesk</span>
-          {me.data?.is_it_staff ? <HeaderSearch /> : null}
-          <div className="ml-auto flex items-center gap-1">
-            <ThemeToggle />
-            <AccountMenu onLogout={() => logout.mutate()} loggingOut={logout.isPending} />
-          </div>
-        </header>
-        <div className="flex flex-1">
-          {showSidebar && <Sidebar collapsed={collapsed} />}
-          <div className="min-w-0 flex-1" data-density={density} data-bottom-nav={showBottomNav ? "" : undefined}>
-            <Breadcrumb pathname={pathname} state={state} />
+        {showSidebar && <Sidebar collapsed={collapsed} onToggle={toggleSidebar} />}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-2 border-b border-border bg-background px-(--page-gutter)">
+            {/* Pulled back by its own padding, so the mark sits on the page margin. */}
+            {showHomeLink && <HomeLink className="-mx-1" />}
+            {searches ? <HeaderSearch /> : null}
+            <div className="ml-auto flex items-center gap-1">
+              <ThemeToggle />
+              <AccountMenu onLogout={() => logout.mutate()} loggingOut={logout.isPending} />
+            </div>
+          </header>
+          <div className="flex-1" data-bottom-nav={showBottomNav ? "" : undefined}>
             <main id="main-content" tabIndex={-1} className="outline-none">
               <Outlet />
             </main>
           </div>
+          {showBottomNav && <BottomNav />}
         </div>
-        {showBottomNav && <BottomNav />}
       </div>
     </TooltipProvider>
   );

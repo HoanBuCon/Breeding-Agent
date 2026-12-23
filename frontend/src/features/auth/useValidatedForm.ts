@@ -3,7 +3,7 @@ import { useState, type FocusEvent } from "react";
 type Rules<V> = { [K in keyof V & string]?: (values: V) => string | null };
 
 /**
- * Field rules for UI_DESIGN 7.3: check on blur and on submit, show the message under the field,
+ * Field rules for UI_DESIGN 5.4: check on blur and on submit, show the message under the field,
  * and focus the first invalid field. Fields are found by their `name` attribute.
  */
 export function useValidatedForm<V>(rules: Rules<V>) {

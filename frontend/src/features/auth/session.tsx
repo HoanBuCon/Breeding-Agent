@@ -73,7 +73,7 @@ function RoleGate({ allowed, title, hint, children }: RoleGateProps) {
   if (me.isPending) return <Loading />;
   if (!allowed(me.data)) {
     return (
-      <div className="mx-auto max-w-2xl p-4">
+      <div className="mx-auto max-w-2xl px-4">
         <RestrictedState title={title} hint={hint} backTo={{ to: "/chat", label: "Quay lại chat" }} />
       </div>
     );

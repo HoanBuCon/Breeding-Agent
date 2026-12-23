@@ -5,7 +5,7 @@ import type { SecurityHold } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { InlineError } from "@/components/States";
 import { FormField } from "@/components/ui/form-field";
-import { Textarea } from "@/components/ui/input";
+import { Checkbox, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { VERIFICATION_NOTE_MAX_CHARS } from "@/lib/limits";
 
@@ -83,9 +83,7 @@ export function ReleaseHoldDialog({ account, onClose, onReleased }: ReleaseHoldD
       </FormField>
       <div className="flex flex-col gap-1">
         <label className="flex items-center gap-2 font-medium">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
+          <Checkbox
             checked={reset}
             disabled={!account.has_device}
             aria-describedby={consequenceId}

@@ -43,14 +43,14 @@ export function DuplicateForm({ number, onDone }: { number: string; onDone: () =
 
   return (
     <form aria-labelledby="duplicate-heading" noValidate className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      <h3 id="duplicate-heading" className="font-semibold">Đánh dấu trùng</h3>
+      <h3 id="duplicate-heading" className="sr-only">Đánh dấu trùng</h3>
       <InlineError error={link.error} />
       <FormField label="Số ticket gốc" error={error}>
         {(control) => (
           <Input
             {...control}
             ref={field}
-            className="w-60"
+            className="w-full"
             value={parent}
             maxLength={NUMBER_MAX_CHARS}
             onChange={(event) => {
@@ -60,7 +60,7 @@ export function DuplicateForm({ number, onDone }: { number: string; onDone: () =
           />
         )}
       </FormField>
-      <div><Button type="submit" variant="outline" loading={link.isPending}>Đánh dấu trùng</Button></div>
+      <div><Button type="submit" variant="secondary" loading={link.isPending}>Đánh dấu trùng</Button></div>
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}

@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { auditEntry, auditPage } from "./fixtures";
 import { employee, mockBackend, renderApp, staff, type Handler } from "./harness";
+import { matchMediaAt } from "./viewport";
 
 const admin = { ...staff, employee_code: "NV0200", full_name: "Quản trị IT", role: "it_admin" };
 const LOG_REGION = "Nhật ký kiểm toán";
@@ -40,6 +41,31 @@ describe("the audit log page", () => {
     expect(within(row).getByText("Trợ lý AI cho Nhân viên IT (NV0100)")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: "INC-000123" })).toHaveAttribute("href", "/desk/INC-000123");
     expect(within(row).getByText("16/12/2026 15:00")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["/desk/audit", "false"],
+    ["/desk/audit?outcome=denied", "false"],
+    ["/desk/audit?rule=BR-08", "true"],
+  ])("at %s has the rarer filters unfolded: %s, so none in force is out of sight", async (address, unfolded) => {
+    backend(() => auditPage([auditEntry()]));
+    renderApp(address);
+    const toggle = await screen.findByRole("button", { name: /Thêm bộ lọc|Ẩn bớt bộ lọc/ });
+    expect(toggle).toHaveAttribute("aria-expanded", unfolded);
+  });
+
+  it("moves the channel and the rules into the opened row when the window is too narrow for nine columns", async () => {
+    vi.stubGlobal("matchMedia", matchMediaAt(1279));
+    backend(() => auditPage([auditEntry({ rule_ids: ["BR-08"] })]));
+    renderApp("/desk/audit");
+    const region = await screen.findByRole("region", { name: LOG_REGION });
+    expect(within(region).getAllByRole("columnheader")).toHaveLength(7);
+    expect(within(region).queryByText("BR-08")).toBeNull();
+
+    await userEvent.click(within(region).getByRole("button", { name: /Chi tiết bản ghi/ }));
+    const details = within(region).getByText("BR-08").closest("td");
+    expect(details).toHaveAttribute("colspan", "7");
+    expect(details).toHaveTextContent("Kênh:");
   });
 
   it("shows an action it does not know by its raw code", async () => {
@@ -256,7 +282,7 @@ describe("states of the audit log", () => {
   it("lists the audit log in the navigation for the IT admin only", async () => {
     backend(() => auditPage([auditEntry()]), staff);
     const first = renderApp("/desk");
-    await screen.findByRole("link", { name: "Cổng IT" });
+    await screen.findByRole("link", { name: "Hàng đợi" });
     expect(screen.queryByRole("link", { name: "Nhật ký kiểm toán" })).toBeNull();
     first.unmount();
 
@@ -264,14 +290,7 @@ describe("states of the audit log", () => {
     renderApp("/desk/audit");
     const audit = await screen.findByRole("link", { name: "Nhật ký kiểm toán" });
     expect(audit).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Cổng IT" })).not.toHaveAttribute("aria-current");
-  });
-
-  it("has a breadcrumb for the page", async () => {
-    backend(() => auditPage([auditEntry()]));
-    renderApp("/desk/audit");
-    const trail = await screen.findByRole("navigation", { name: "Đường dẫn" });
-    expect(trail).toHaveTextContent("Cổng IT/Nhật ký kiểm toán");
+    expect(screen.getByRole("link", { name: "Hàng đợi" })).not.toHaveAttribute("aria-current");
   });
 });
 

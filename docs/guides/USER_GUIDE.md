@@ -9,7 +9,7 @@
 | Chưa đăng nhập | Trò chuyện: hỏi tài liệu công khai, đặt lại mật khẩu hoặc mở khóa bằng mã OTP |
 | Nhân viên (`employee`, `hr`, `executive`) | Trò chuyện, xem, hủy và mở lại ticket của mình, đổi mật khẩu, trang **Phê duyệt** (yêu cầu được giao cho mình) |
 | Người duyệt (ví dụ trưởng phòng `dept_head`) | Quyết định yêu cầu ở trang **Phê duyệt** |
-| Kỹ thuật viên (`it_agent`) | Thêm **Cổng IT** |
+| Kỹ thuật viên (`it_agent`) | Thêm **Hàng đợi** |
 | Quản trị IT (`it_admin`) | Thêm **Nhật ký kiểm toán**, **Trace hội thoại** và **Tài khoản bị giữ**; đổi được người xử lý ticket của đồng nghiệp |
 
 Ai duyệt yêu cầu nào do quy tắc BR-08 quyết định, không chỉ do vai trò.
@@ -30,19 +30,21 @@ Một số nhân vật hay dùng:
 | NV0012 | hanhdt | employee | Báo sự cố |
 | NV0031 | phuocnh | employee | Xin quyền cần phê duyệt |
 | NV0010 | nganltk | dept_head | Duyệt yêu cầu của phòng Kế toán |
-| NV0005 | haint | it_agent | Cổng IT |
-| NV0004 | tuandv | it_admin | Cổng IT và nhật ký |
+| NV0005 | haint | it_agent | Hàng đợi |
+| NV0004 | tuandv | it_admin | Hàng đợi và nhật ký |
 | NV0007 | anhntl | hr | Tiếp nhận, chuyển phòng, cho nghỉ việc |
 
-## 3. Trò chuyện
+## 3. Trang chủ và trò chuyện
 
-Vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **Hội thoại mới**, mô tả vấn đề bằng tiếng Việt. Nút **Gặp kỹ thuật viên** tạo ticket chuyển người, không cần trợ lý trả lời. Khi bạn làm theo hướng dẫn và xác nhận đã hết lỗi, trợ lý ghi một ticket ở trạng thái **Đã giải quyết** để lưu vết; lỗi bị lại thì mở lại ticket đó hoặc nhắn tiếp. Người chưa đăng nhập bị giới hạn số lượt, số hội thoại và số ticket theo giờ.
+Ứng dụng (tên trên màn hình: **Agent 67**) mở ở **Trang chủ**; bấm tên ở góc trên bên trái để quay về. Ở đó có ô **Mô tả vấn đề hoặc yêu cầu**: bấm nút mũi tên **Gửi cho trợ lý** (hoặc Enter) để mở hội thoại mới và gửi ngay. Các gợi ý bên dưới chỉ điền sẵn câu vào ô, chưa gửi. Đã đăng nhập thì dưới các gợi ý có một dòng việc của bạn (yêu cầu chờ bạn duyệt, ticket đang mở và, với IT, số ticket chờ IT xử lý); bấm vào để mở danh sách tương ứng.
+
+Cũng có thể vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **Hội thoại mới**, mô tả vấn đề bằng tiếng Việt. Nút **Gặp kỹ thuật viên** tạo ticket chuyển người, không cần trợ lý trả lời. Khi bạn làm theo hướng dẫn và xác nhận đã hết lỗi, trợ lý ghi một ticket ở trạng thái **Đã giải quyết** để lưu vết; lỗi bị lại thì mở lại ticket đó hoặc nhắn tiếp. Người chưa đăng nhập bị giới hạn số lượt, số hội thoại và số ticket theo giờ.
 
 ## 4. Mã OTP và điện thoại mô phỏng
 
 Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Mở trang **Điện thoại mô phỏng** của đúng nhân vật (ở trang đăng nhập, nên mở ở tab khác), đọc mã rồi nhập vào ô đó và bấm **Xác minh**. Bạn vẫn nhắn tin được trong lúc chờ: mã còn dùng được trong 5 phút. Không gõ mã hay mật khẩu vào khung chat. Mật khẩu tạm cũng được gửi tới điện thoại này; đăng nhập bằng mật khẩu tạm thì phải đổi ngay (tối thiểu 12 ký tự).
 
-## 5. Ticket của tôi
+## 5. Ticket
 
 Xem trạng thái, hạn và lịch sử. Lý do từ chối phê duyệt hiện ở trang ticket. Ticket đã giải quyết được mở lại trong 3 ngày làm việc, sau đó tự đóng.
 
@@ -54,19 +56,19 @@ Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt y�
 
 Tin nhắn dẫn tới một ticket hoặc yêu cầu phê duyệt được hiện cho IT và cho người duyệt yêu cầu đó.
 
-## 7. Cổng IT
+## 7. Hàng đợi (nhân viên IT)
 
 - **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề.
 - **Ticket mới:** xác nhận hoặc sửa ưu tiên ở mục **Phân loại và xác nhận ưu tiên**. Không còn cần thì dùng **Hủy ticket** (lý do tùy chọn, có hộp xác nhận, không mở lại được).
 - **Ticket trùng:** ở mục **Đánh dấu trùng**, nhập số ticket gốc (ticket còn mở và bản thân không phải ticket trùng) rồi xác nhận. Ticket này chuyển sang Đã hủy, yêu cầu phần mềm, thiết bị đi kèm cũng bị hủy; không mở lại được. Trang ticket gốc liệt kê các ticket trùng. Người yêu cầu được biết ticket trùng, và chỉ thấy số ticket gốc khi ticket đó cũng của họ.
 - **Chuyển nhóm xử lý:** chọn nhóm mới (L1, L2, Quản trị IT) và ghi lý do. Sau khi chuyển, ticket chưa có người nhận. Ticket đồng nghiệp đang giữ thì chỉ quản trị IT chuyển được.
-- **Xử lý:** **Nhận ticket**, hoặc giao cho người khác; **Bắt đầu xử lý**; đổi trạng thái. Đóng và hủy phải xác nhận.
+- **Xử lý:** **Nhận ticket**, hoặc giao cho người khác; **Bắt đầu xử lý**; chọn trạng thái mới rồi **Cập nhật**. Đóng và hủy phải xác nhận.
 - **Ghi chú nội bộ:** người yêu cầu không thấy.
 - Ticket đang chờ phê duyệt chỉ đổi qua kết quả phê duyệt.
 
 ## 8. Nhật ký kiểm toán
 
-Chỉ `it_admin`. Lọc theo thời gian, tác nhân, kênh, hành động, kết quả, mã quy tắc, ticket, hội thoại; **Tải CSV** xuất theo bộ lọc hiện tại, có giới hạn số dòng. Nhật ký chỉ ghi thêm. Ở phần chi tiết của một dòng, mã hội thoại dẫn sang trang trace.
+Chỉ `it_admin`. Lọc theo thời gian, hành động và kết quả; **Thêm bộ lọc** mở loại tác nhân, mã tác nhân, kênh, mã quy tắc, ticket, hội thoại; **Tải CSV** xuất theo bộ lọc hiện tại, có giới hạn số dòng. Nhật ký chỉ ghi thêm. Ở phần chi tiết của một dòng, mã hội thoại dẫn sang trang trace.
 
 **Trace hội thoại** (chỉ `it_admin`): danh sách hội thoại, mới nhất trước, lọc theo mã ticket, mã nhân viên, mã hội thoại hoặc chỉ hội thoại có lời gọi bị chặn (mở thẳng được bằng `/desk/trace?ticket=INC-000001`). Trang của một hội thoại hiện theo từng lượt: tin nhắn, lời gọi công cụ (được phép hay bị chặn, theo quy tắc nào), lời gọi LLM và chi phí, sự kiện hệ thống, ticket phát sinh. Nội dung thuộc tài liệu bạn không có quyền đọc bị ẩn, kể cả câu trả lời của trợ lý sau lần tra cứu đó.
 
@@ -88,4 +90,4 @@ Mở menu tài khoản ở góc trên, chọn **Quyền của tôi** để xem n
 
 ## 12. Giao diện
 
-Nút ở góc trên đổi Sáng, Tối hoặc Theo hệ thống. Trên màn hình hẹp, thanh điều hướng nằm ở cuối trang.
+Nút ở góc trên đổi Sáng, Tối hoặc Theo hệ thống. Trên màn hình hẹp, thanh điều hướng nằm ở cuối trang, các mục không đủ chỗ nằm trong **Thêm**, và bộ lọc của danh sách nằm sau nút **Bộ lọc**.
