@@ -30,7 +30,6 @@ from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 MAX_EXPORT_ROWS = 10_000
 ActorType = Literal["agent", "employee", "system"]
 
-_LIKE_ESCAPE = "\\"
 _ADMIN_ONLY = "Chỉ quản trị IT mới xem được nhật ký kiểm toán."
 
 
@@ -56,14 +55,6 @@ def _aware(moment: datetime) -> datetime:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=VIETNAM_TIME)
 
 
-def _escape_like(text: str) -> str:
-    return (
-        text.replace(_LIKE_ESCAPE, _LIKE_ESCAPE * 2)
-        .replace("%", _LIKE_ESCAPE + "%")
-        .replace("_", _LIKE_ESCAPE + "_")
-    )
-
-
 def _id_by_code(session: Session, model: Any, column: Any, value: str) -> int | None:
     return session.execute(select(model.id).where(column == value)).scalar_one_or_none()
 
@@ -80,8 +71,7 @@ def _conditions(session: Session, flt: AuditFilter) -> list[ColumnElement[bool]]
     if flt.channel is not None:
         conditions.append(AuditLog.channel == flt.channel.value)
     if flt.action_prefix:
-        pattern = f"{_escape_like(flt.action_prefix)}%"
-        conditions.append(AuditLog.action.ilike(pattern, escape=_LIKE_ESCAPE))
+        conditions.append(AuditLog.action.istartswith(flt.action_prefix, autoescape=True))
     if flt.outcome is not None:
         conditions.append(AuditLog.outcome == flt.outcome.value)
     if flt.rule_id:

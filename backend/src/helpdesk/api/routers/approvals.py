@@ -5,7 +5,7 @@ The decision goes through ``approvals.decide``: it checks that the caller is the
 through the outbox.
 """
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
@@ -27,7 +27,7 @@ from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 
 
-def _with_details[Model: BaseModel](model: type[Model], data: dict) -> Model:
+def _with_details[Model: BaseModel](model: type[Model], data: dict[str, Any]) -> Model:
     """What the service reports beyond the fixed fields describes the request type (resource,
     catalogue item); it goes into ``details`` so a new type needs no change here."""
     fixed = {key: value for key, value in data.items() if key in model.model_fields}

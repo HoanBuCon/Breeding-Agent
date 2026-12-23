@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select, text, update
+from sqlalchemy import ColumnElement, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -418,8 +418,7 @@ def sweep_requests(
     action = Action(type=ActionType.SWEEP_APPROVALS)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        _deny(session, clock, ctx, action, decision, None)
-        return ServiceResult(decision)
+        return _deny(session, clock, ctx, action, decision, None)
     report: dict[str, list[str]] = {
         key: [] for key in ("expired", "reassigned", "unrouted", "skipped")
     }
@@ -771,7 +770,7 @@ def _approver_view(
     }
 
 
-def _pending_for_approver(approver_id: int):
+def _pending_for_approver(approver_id: int) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
     return (
         ApprovalRequest.approver_id == approver_id,
         ApprovalRequest.status == ApprovalStatus.PENDING.value,

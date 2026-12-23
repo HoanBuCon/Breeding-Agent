@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -41,9 +41,10 @@ from helpdesk.models.org import Account, Department, Employee, RegisteredDevice
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import audit
+from helpdesk.services import account_state, audit
 from helpdesk.services.access import COMPANY_WIDE_GROUP_CODE
 from helpdesk.services.accounts import issue_temporary_password
+from helpdesk.services.directory import person_matches
 from helpdesk.services.identity import active_device
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
@@ -463,13 +464,6 @@ def _membership_count(session: Session, account: Account) -> int:
     ).scalar_one()
 
 
-def _disable_account(account: Account, clock: Clock) -> None:
-    account.status = AccountStatus.DISABLED.value
-    account.disabled_at = clock.now()
-    account.lock_reason = None
-    account.locked_until = None
-
-
 def _deactivate_devices(session: Session, employee_id: int) -> int:
     """Codes and passwords must not reach the phone of somebody who left. Rows are kept."""
     deactivated = session.scalars(
@@ -533,7 +527,7 @@ def offboard(
     employee.end_date = employee.end_date or clock.now().astimezone(VIETNAM_TIME).date()
     removed: list[str] = []
     if account is not None:
-        _disable_account(account, clock)
+        account_state.disable(account, clock.now())
         removed = _leave_groups(session, account)
     deactivated = _deactivate_devices(session, employee.id)
     ticket = _file_case(
@@ -607,13 +601,7 @@ def list_people(
     is_hr = _is_hr(ctx)
     conditions = _people_of(session, ctx, requester)
     if text is not None and text.strip():
-        wanted = text.strip()
-        conditions.append(
-            or_(
-                Employee.code.icontains(wanted, autoescape=True),
-                Employee.full_name.icontains(wanted, autoescape=True),
-            )
-        )
+        conditions.append(person_matches(text))
     total = session.execute(
         select(func.count()).select_from(Employee).where(*conditions)
     ).scalar_one()
@@ -628,7 +616,7 @@ def list_people(
         .outerjoin(Account, Account.employee_id == Employee.id)
         .where(*conditions)
         .order_by(Employee.code)
-        .limit(limit)
+        .limit(min(limit, MAX_PAGE_SIZE))
         .offset(offset)
     ).all()
     return [

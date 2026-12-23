@@ -151,26 +151,28 @@ def optional_user(request: Request, core: Core) -> CurrentUser | None:
     return _load_user(core, request)
 
 
-def user_any_password_state(user: Annotated[CurrentUser | None, Depends(optional_user)]):
+def user_any_password_state(
+    user: Annotated[CurrentUser | None, Depends(optional_user)],
+) -> CurrentUser:
     if user is None:
         raise HTTPException(status_code=401, detail="not_authenticated")
     return user
 
 
-def current_user(user: Annotated[CurrentUser, Depends(user_any_password_state)]):
+def current_user(user: Annotated[CurrentUser, Depends(user_any_password_state)]) -> CurrentUser:
     """A logged-in person who has no password change pending (FR-AUTH-05)."""
     if user.must_change_password:
         raise HTTPException(status_code=403, detail=PASSWORD_CHANGE_REQUIRED)
     return user
 
 
-def staff_user(user: Annotated[CurrentUser, Depends(current_user)]):
+def staff_user(user: Annotated[CurrentUser, Depends(current_user)]) -> CurrentUser:
     if not user.is_it_staff:
         raise ForbiddenError("staff_only", "Chỉ nhân viên IT mới dùng được cổng IT.")
     return user
 
 
-def admin_user(user: Annotated[CurrentUser, Depends(staff_user)]):
+def admin_user(user: Annotated[CurrentUser, Depends(staff_user)]) -> CurrentUser:
     if user.role != EmployeeRole.IT_ADMIN.value:
         raise ForbiddenError("admin_only", "Chỉ quản trị IT mới dùng được chức năng này.")
     return user

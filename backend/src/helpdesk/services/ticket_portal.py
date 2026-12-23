@@ -13,7 +13,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import ColumnElement, SQLColumnExpression, case, func, or_, select
+from sqlalchemy import ColumnElement, Select, SQLColumnExpression, case, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from helpdesk.core.clock import Clock
@@ -265,11 +265,11 @@ def queue(
     if mine:
         conditions.append(Ticket.assignee_id == staff_id)
     if text is not None and text.strip():
-        pattern = f"%{_escape_like(text.strip())}%"
+        wanted = text.strip()
         conditions.append(
             or_(
-                Ticket.number.ilike(pattern, escape=_LIKE_ESCAPE),
-                Ticket.subject.ilike(pattern, escape=_LIKE_ESCAPE),
+                Ticket.number.icontains(wanted, autoescape=True),
+                Ticket.subject.icontains(wanted, autoescape=True),
             )
         )
     total = session.execute(
@@ -303,18 +303,6 @@ def queue(
         }
         for ticket, requester_code, requester_name, assignee_code, assignee_name in rows
     ], total
-
-
-_LIKE_ESCAPE = "\\"
-
-
-def _escape_like(text: str) -> str:
-    """``text`` as literal characters inside a LIKE pattern."""
-    return (
-        text.replace(_LIKE_ESCAPE, _LIKE_ESCAPE * 2)
-        .replace("%", _LIKE_ESCAPE + "%")
-        .replace("_", _LIKE_ESCAPE + "_")
-    )
 
 
 def _with_people(session: Session, ticket: Ticket, now: datetime) -> dict[str, Any]:
@@ -428,7 +416,7 @@ def claim_ticket(
     return _succeed(session, ctx, clock, ticket, action, decision, {"changed": changed})
 
 
-def _assignable_staff(*conditions: ColumnElement[bool]):
+def _assignable_staff(*conditions: ColumnElement[bool]) -> Select[Employee]:
     """IT staff who can log in: employed, with an active account that has a password."""
     return (
         select(Employee)

@@ -7,7 +7,7 @@ the directory cannot be listed by guessing short queries.
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.errors import DomainError
@@ -52,6 +52,15 @@ def get_profile(session: Session, ctx: ActionContext) -> dict[str, Any]:
 
 def _local_part(email: str) -> str:
     return email.split("@", 1)[0]
+
+
+def person_matches(text: str) -> ColumnElement[bool]:
+    """Part of the employee code or name, for the search boxes of the portal; never a pattern."""
+    wanted = text.strip()
+    return or_(
+        Employee.code.icontains(wanted, autoescape=True),
+        Employee.full_name.icontains(wanted, autoescape=True),
+    )
 
 
 def lookup_directory(session: Session, ctx: ActionContext, query: str) -> dict[str, Any]:

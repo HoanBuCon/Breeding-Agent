@@ -21,14 +21,13 @@ the agent hands the user to IT with ``create_ticket`` or ``escalate_to_human``.
 
 from typing import Any
 
-from sqlalchemy import ColumnElement, exists, func, or_, select
+from sqlalchemy import ColumnElement, exists, func, select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.db import lock_employee_quota
 from helpdesk.core.errors import DomainError, NotFoundError
 from helpdesk.core.rng import Rng
-from helpdesk.core.security import hash_password
 from helpdesk.models.enums import (
     AccountStatus,
     DeviceMessageKind,
@@ -41,8 +40,9 @@ from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account, Department, Employee, RegisteredDevice
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import audit
+from helpdesk.services import account_state, audit
 from helpdesk.services.context import require_admin
+from helpdesk.services.directory import person_matches
 from helpdesk.services.identity import active_device, send_device_message
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
@@ -99,13 +99,6 @@ def _require_account(target: int | None, account: Account | None) -> Account:
     return account
 
 
-def _release_lock(account: Account) -> None:
-    account.status = AccountStatus.ACTIVE.value
-    account.lock_reason = None
-    account.locked_until = None
-    account.failed_login_count = 0
-
-
 def _file_resolved_ticket(
     session: Session,
     ctx: ActionContext,
@@ -148,7 +141,7 @@ def unlock_account(
         raise DomainError(code, message)
 
     previous_reason = account.lock_reason
-    _release_lock(account)
+    account_state.release_lock(account)
     session.flush()
     ticket = _file_resolved_ticket(
         session,
@@ -203,7 +196,7 @@ def reset_password(
     unlocked = account.lock_reason == LockReason.FAILED_LOGINS.value
     issue_temporary_password(session, account, device, clock=clock, rng=rng)
     if unlocked:
-        _release_lock(account)
+        account_state.release_lock(account)
     account.failed_login_count = 0
     ticket = _file_resolved_ticket(
         session,
@@ -241,12 +234,9 @@ def reset_password(
 def issue_temporary_password(
     session: Session, account: Account, device: RegisteredDevice, *, clock: Clock, rng: Rng
 ) -> None:
-    """Replace the password with a temporary one that only the registered device learns. Setting
-    ``password_changed_at`` ends the sessions opened before."""
+    """Replace the password with a temporary one that only the registered device learns."""
     temporary = rng.token(TEMP_PASSWORD_LENGTH, _TEMP_PASSWORD_ALPHABET)
-    account.password_hash = hash_password(temporary)
-    account.must_change_password = True
-    account.password_changed_at = clock.now()
+    account_state.set_password(account, temporary, temporary=True, now=clock.now())
     body = (
         f"{TEMP_PASSWORD_PREFIX}{temporary}\n"
         "Bạn sẽ phải đổi mật khẩu ở lần đăng nhập đầu tiên. "
@@ -320,7 +310,7 @@ def release_security_hold(
         )
 
     previous_reason = account.lock_reason
-    _release_lock(account)
+    account_state.release_lock(account)
     if device is None:
         account.must_change_password = True
         account.password_changed_at = clock.now()
@@ -362,13 +352,7 @@ def list_security_holds(
         Account.lock_reason == LockReason.SECURITY_HOLD.value,
     ]
     if text is not None and text.strip():
-        wanted = text.strip()
-        conditions.append(
-            or_(
-                Employee.code.icontains(wanted, autoescape=True),
-                Employee.full_name.icontains(wanted, autoescape=True),
-            )
-        )
+        conditions.append(person_matches(text))
     total = session.execute(
         select(func.count())
         .select_from(Account)

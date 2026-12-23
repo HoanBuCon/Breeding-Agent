@@ -21,8 +21,7 @@ DEFAULT_TIMEOUT_S = 60.0
 
 
 def _thinking_extra_body(enabled: bool) -> dict[str, Any]:
-    # DeepSeek-specific and UNVERIFIED (ADR-004, to be checked by scripts/spikes/deepseek_spike.py).
-    # Kept in one place so a different syntax is a one-line change.
+    # DeepSeek-specific (ADR-004); scripts/spikes/deepseek_spike.py checks that it is accepted.
     return {"thinking": {"type": "enabled" if enabled else "disabled"}}
 
 
