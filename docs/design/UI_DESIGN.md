@@ -1,42 +1,43 @@
 # UI_DESIGN — Thiết kế giao diện web
 
-> Phiên bản 1.1, 2026-12-22. Thay toàn bộ bản 0.1. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
+> Phiên bản 1.2, 2026-12-23. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
 > **PHẢI** là điều kiện để PR giao diện được merge; **NÊN** là mặc định, lệch thì ghi lý do trong PR.
-> Bản 1.1 (góp ý của chủ dự án sau bốn màn hình mẫu) đã áp cho toàn bộ màn hình và thêm trang chủ.
+> Bản 1.2 theo góp ý của chủ dự án sau khi xem bản 1.1: bỏ tông xám ám xanh, làm lại nút trong hàng, thanh cuộn, khung ứng dụng và trang chủ.
 
 ## 1. Hướng thiết kế
 
-Công cụ làm việc hằng ngày của service desk, theo lối phần mềm quản trị doanh nghiệp: **các mặt phẳng liền nhau sát mép, phân vùng bằng đường kẻ và nền, không bằng thẻ**; thanh khung tối; nội dung trắng; một màu nhấn dùng rất ít. Thứ tự ưu tiên: đúng và rõ trạng thái, quét nhanh, hành động nằm cạnh thứ nó tác động, truy cập được (WCAG 2.2 AA ở cả hai chế độ).
+Công cụ làm việc hằng ngày của service desk, theo lối phần mềm quản trị doanh nghiệp: **các mặt phẳng liền nhau sát mép, phân vùng bằng đường kẻ và nền, không bằng thẻ**; giao diện vô sắc, một màu thương hiệu dùng rất ít. Thứ tự ưu tiên: đúng và rõ trạng thái, quét nhanh, hành động nằm cạnh thứ nó tác động, truy cập được (WCAG 2.2 AA ở cả hai chế độ).
 
-Bản 0.1 bị bác vì tông xám ám xanh và xanh ngả tím, mọi khối là hộp bo góc xếp dọc, thao tác rơi xuống dưới màn hình đầu, badge nền màu làm bảng loang lổ.
+Bản 0.1 bị bác vì tông xám ám xanh và xanh ngả tím, mọi khối là hộp bo góc. Bản 1.1 bị bác vì trắng cộng xám xanh mòng két, nút to chèn sát hàng, thanh cuộn mặc định, ô tìm lệch lề và trang chủ rối.
 
 ## 2. Màu
 
 ### 2.1 Quy tắc
 
-- **PHẢI** xám trung tính thật (R = G = B) cho nền, đường kẻ, chữ ở cả hai chế độ. Có test (`tokens.test.ts`).
-- **PHẢI** chỉ một màu nhấn **xanh mòng két đậm** (`primary`), dùng cho: hành động chính, liên kết, focus, mục đang chọn (bản rất nhạt), số đếm chờ duyệt. Không tô vùng lớn (ngoại lệ duy nhất: mảng `brand` ở trang chủ). Lý do: khác rõ với xanh dương, chàm, tím đã bị bác; tách được khỏi xanh lá "thành công" (khác sắc, và trạng thái luôn kèm chữ); đạt 4,5:1 làm chữ liên kết. Fluent 2 cũng khuyên không dùng màu thương hiệu trên mặt phẳng lớn (§10).
-- **PHẢI** màu ngữ nghĩa chỉ để báo ý nghĩa, không trang trí; không bao giờ là tín hiệu duy nhất.
+- **PHẢI** nền, đường kẻ, chữ, nút chính, focus và mục đang chọn là vô sắc (R = G = B) ở cả hai chế độ. Có test (`tokens.test.ts`): mọi token trừ `brand`, `success`, `warning`, `destructive` phải vô sắc.
+- **PHẢI** một màu thương hiệu **vàng nghệ** (`brand`), chỉ dùng ở: ô logo 67, vạch 2 px ở mục menu đang mở, số đếm chờ duyệt, một phần hạt ở trang chủ. Không làm chữ trên nền sáng, không làm nền mảng lớn.
+- **PHẢI** màu trạng thái chỉ còn `success`, `warning` (nâu hổ phách), `destructive`, chỉ ở icon hoặc chữ trạng thái, không bao giờ là tín hiệu duy nhất; `info` là xám trung tính.
+- **PHẢI** liên kết có màu chữ thường: trong câu thì gạch chân mảnh (lớp `link`), trong bảng và danh sách thì đậm vừa, gạch chân khi trỏ vào.
 - **PHẢI** mọi màu qua token; chỉ `index.css` định nghĩa giá trị cho `.dark`. Không dùng `dark:`, mã hex hay màu thô Tailwind trong component.
 
 ### 2.2 Token
 
 | Token | Sáng | Tối | Dùng cho |
 |---|---|---|---|
-| `background`, `card` | `#ffffff` | `#181818` | Nội dung |
-| `chrome` | `#f5f5f5` | `#202020` | Điều hướng, cột danh sách, panel phải, đầu bảng |
-| `muted`, `accent`, `secondary` | `#ededed` | `#2a2a2a` | Hover, tin của người dùng, khối AI tóm tắt |
-| `popover`, `surface-raised` | `#ffffff` | `#262626` | Lớp nổi |
-| `shell` / `shell-hover` | `#242424` / `#3a3a3a` | `#101010` / `#2b2b2b` | Thanh trên cùng (tối ở cả hai chế độ) |
-| `shell-foreground` / `shell-muted` | `#f2f2f2` / `#b8b8b8` | `#ededed` / `#ababab` | Chữ trên thanh trên |
-| `foreground` | `#1c1c1c` | `#e8e8e8` | Chữ chính |
-| `secondary-foreground` / `muted-foreground` | `#454545` / `#5f5f5f` | `#c4c4c4` / `#a3a3a3` | Chữ phụ, nhãn |
-| `border` | `#dcdcdc` | `#333333` | Đường chia |
-| `border-strong`, `input` | `#848484` | `#7c7c7c` | Viền bắt buộc thấy được (input) |
-| `primary`, `ring` | `#0b6e69` | `#62c4bb` | Màu nhấn |
-| `brand` / `brand-foreground` / `brand-muted` | `#0a4a46` / `#ffffff` / `#bcdcd8` | `#12302d` / `#ededed` / `#a9c9c5` | Chỉ mảng nền của trang chủ và dấu "67" (§5.5) |
-| `selected` | `#e0eeed` | `#1b302e` | Mục đang chọn |
-| `success` / `warning` / `destructive` / `info` | `#1e6b37` / `#7a4f00` / `#b3261e` / `#1d5c73` | `#72c98e` / `#e0ae4c` / `#ff938a` / `#80bdd6` | Ngữ nghĩa; mỗi màu có nền `-subtle` |
+| `background`, `card` | `#ffffff` | `#1c1c1c` | Nội dung, thanh trên |
+| `chrome` | `#f7f7f7` | `#161616` | Thanh bên, cột danh sách, panel phải, đầu bảng |
+| `muted`, `accent`, `secondary` | `#efefef` | `#2b2b2b` | Hover, tin của người dùng, khối AI tóm tắt |
+| `popover`, `surface-raised` | `#ffffff` | `#272727` | Lớp nổi |
+| `selected` | `#e8e8e8` | `#333333` | Mục đang chọn |
+| `foreground` | `#171717` | `#ececec` | Chữ chính |
+| `secondary-foreground` / `muted-foreground` | `#404040` / `#5c5c5c` | `#c8c8c8` / `#a6a6a6` | Chữ phụ, nhãn |
+| `border` | `#e2e2e2` | `#343434` | Đường chia |
+| `border-strong`, `input` | `#858585` | `#7f7f7f` | Viền bắt buộc thấy được (input) |
+| `primary` / `primary-hover` | `#1f1f1f` / `#3d3d3d` | `#ececec` / `#ffffff` | Nút chính |
+| `ring` | `#171717` | `#ececec` | Focus |
+| `brand` / `brand-foreground` | `#f5b700` / `#171717` | `#f2b824` / `#171717` | Thương hiệu (§2.1) |
+| `success` / `warning` / `destructive` / `info` | `#1e6b37` / `#7d4a0b` / `#b3261e` / `#404040` | `#72c98e` / `#d4a373` / `#ff938a` / `#c8c8c8` | Ngữ nghĩa; mỗi màu có nền `-subtle` |
+| `scrollbar-thumb` / `-hover` | `#bdbdbd` / `#858585` | `#4d4d4d` / `#7f7f7f` | Thanh cuộn |
 
 Tương phản được test tự động theo công thức WCAG: chữ ≥ 4,5:1, viền input và focus ≥ 3:1. `border` là trang trí, không được làm ranh giới duy nhất của ô nhập.
 
@@ -52,56 +53,63 @@ Tương phản được test tự động theo công thức WCAG: chữ ≥ 4,5:
 
 ## 4. Kích thước, khoảng cách, bo góc
 
-Một mật độ cho mọi trang (bỏ hai mức theo cổng). **PHẢI** chỉ dùng các số trong bảng.
+Một mật độ cho mọi trang. **PHẢI** chỉ dùng các số trong bảng.
 
-| Thứ | Số (px) | Đối chiếu nguồn và lý do lệch |
+| Thứ | Số (px) | Ghi chú |
 |---|---|---|
-| Chiều cao control (nút, input, select) | 32 (`--control-height`) | Carbon `md` 40, `sm` 32. Chọn 32 vì phần mềm làm việc dày thông tin |
-| Control nhỏ (trong bảng, phân trang, gợi ý) | 28 (`--control-height-sm`) | Lệch: nằm giữa Carbon `xs` 24 và `sm` 32; dễ bấm hơn mức tối thiểu 24 của WCAG 2.2 |
-| Đệm ngang nút / nút nhỏ | 12 / 8 | Carbon đệm 16; Atlassian dành 12 đến 24 cho đệm nút. Lấy mức thấp để bớt phình |
-| Đệm ngang input, select | 8 | Atlassian: 0 đến 8 cho đệm input. Select chừa 32 bên phải cho mũi tên đặt cách mép 8 |
-| Bo góc control và khối | 4 (`rounded-md`) | Fluent 2 mặc định 4 cho nút, dropdown; Atlassian 6 |
-| Bo góc nhãn nhỏ | 2 (`rounded-sm`) | Atlassian xsmall 2 |
-| Bo góc hộp thoại | 6 (`rounded-lg`, chỉ `dialog.tsx`) | Thấp hơn Fluent 8 và Atlassian 12, theo góp ý "bo ít" |
-| Hàng bảng / đầu bảng | 36 / 32 | Carbon có 24, 32, 40, 48; 36 giữ được control 28 trong hàng |
-| Đệm ngang ô bảng | 8 hoặc 12; ô đầu và cuối 16 | Carbon khoảng cách cột tối thiểu 16 (tổng hai ô 16 trở lên) |
+| Chiều cao control (nút, input, select) | 32 (`--control-height`) | Carbon `md` 40, `sm` 32; chọn 32 vì phần mềm làm việc dày thông tin |
+| Control nhỏ (phân trang, gợi ý, bộ lọc) | 28 (`--control-height-sm`) | Trên mức tối thiểu 24 của WCAG 2.2 |
+| Hành động trong hàng (`size="row"`) | 24 | Hàng 36 còn 6 trên dưới |
+| Đệm ngang nút / nút nhỏ / nút trong hàng | 12 / 8 / 8 với lề âm 8 | Lề âm để chữ thẳng cột |
+| Đệm ngang input, select | 8 | Select chừa 32 bên phải cho mũi tên |
+| Bo góc nút, ô nhập, khối | 6 (`rounded-md`) | |
+| Bo góc nhãn nhỏ | 4 (`rounded-sm`) | |
+| Bo góc hộp thoại và hai ô soạn | 12 (`rounded-lg`, chỉ `dialog.tsx`, `AskBox.tsx`, `ConversationView.tsx`) | |
+| Tròn hẳn | `rounded-full` | Nút gửi và gợi ý ở trang chủ |
+| Hàng bảng / đầu bảng | 36 / 32 | |
+| Lề trang `--page-gutter` | 16; 24 từ 1024 | Thanh trên, tiêu đề, bộ lọc, ô đầu và cuối của bảng, phân trang, bản ghi |
+| Đệm ngang ô bảng | 12; ô đầu và cuối bằng lề trang | |
 | Hàng menu | 32 | |
 | Khoảng cách (đệm, lề, gap) | 2, 4, 8, 12, 16, 24, 32 | Tập con của thang Atlassian và Carbon |
+| Thanh cuộn (bề rộng rãnh) | `sm` 8, `md` 12, `lg` 16; con trượt bằng một nửa | |
+| Icon trong nút | 16, nét 1,75 (mọi icon lucide) | Nút chỉ có icon phải có tooltip và `aria-label` |
 | Vùng bấm khi `pointer: coarse` | 44 | Chỉ trên thiết bị cảm ứng |
 
-Nguồn: [Carbon button](https://carbondesignsystem.com/components/button/style/), [Carbon data table](https://carbondesignsystem.com/components/data-table/style/), [Fluent 2 shapes](https://fluent2.microsoft.design/shapes), [Atlassian spacing](https://atlassian.design/foundations/spacing), [Atlassian radius](https://atlassian.design/foundations/radius). Trang cách dùng nút của Fluent 2 không nêu kích thước.
+Nguồn: [Carbon button](https://carbondesignsystem.com/components/button/style/), [Carbon data table](https://carbondesignsystem.com/components/data-table/style/), [Fluent 2 shapes](https://fluent2.microsoft.design/shapes), [Atlassian spacing](https://atlassian.design/foundations/spacing), [Atlassian radius](https://atlassian.design/foundations/radius).
 
 - `<select>` là thẻ gốc (giữ bàn phím), tắt giao diện mặc định (`select-field`) và đặt mũi tên lucide.
-- Ngoại lệ có chủ đích: thanh đáy điện thoại cao 56; cột đọc của chat căn giữa bằng đệm tính theo bề rộng; lề 160 của ghi chú lịch sử đã thay bằng lưới hai cột.
+- Ngoại lệ có chủ đích: thanh đáy điện thoại cao 56; cột đọc của chat căn giữa bằng đệm tính theo bề rộng.
 - `check-ui-rules.mjs` chặn khoảng cách ngoài thang và bo góc ngoài bảng. Số tính toán trên trang thật được đo bằng script riêng ngoài repo.
-- Bóng chỉ cho lớp nổi tạm thời.
+- Bóng chỉ cho lớp nổi tạm thời và ô soạn ở trang chủ.
 
 ### 4.1 Khung ứng dụng
 
 ```
-+--------------------------------------------------------------+
-| thanh khung tối 44px: thu gọn, dấu "67" + Agent 67, tìm ticket, giao diện, tài khoản
-+--------+-----------------------------------------------------+
-| điều   |  nội dung trắng, sát mép                            |
-| hướng  |                                                     |
-| 192px  |                                                     |
-+--------+-----------------------------------------------------+
++--------+------------------------------------------------------+
+| 67 tên | [tìm ticket]                    giao diện, tài khoản |  44px, nền trang
+|        +------------------------------------------------------+
+| điều   |  nội dung, sát mép, lề --page-gutter                 |
+| hướng  |                                                      |
+| 192px  |                                                      |
++--------+------------------------------------------------------+
 ```
 
-- **PHẢI** không có dải ngang nào giữa thanh khung và nội dung, trừ banner mất kết nối. Không có nhãn "Demo".
-- **PHẢI** dấu và tên "Agent 67" về trang chủ. Dấu là chữ "67" trong ô vuông (`BrandMark`, favicon cùng hình), không vẽ logo khác. Tiêu đề tab theo trang: "Hàng đợi · Agent 67" (`lib/pageTitle.ts`), không chứa chữ người dùng gõ.
-- Điều hướng: **Trang chủ**, rồi các nhóm *Việc của tôi* (Chat, Ticket của tôi, Phê duyệt), *Hỗ trợ IT* (Hàng đợi), *Quản trị* (Nhân sự, Nhật ký kiểm toán, Tài khoản bị giữ, Trace hội thoại). Tên nhóm chỉ hiện khi có từ hai nhóm.
-- Dưới 768 px: thanh đáy bốn mục và **Thêm**. Nhân viên IT có Hàng đợi trên thanh, "Ticket của tôi" vào Thêm.
-- Không có thanh breadcrumb riêng. Breadcrumb là dòng đầu của tiêu đề bản ghi và cũng là đường quay lại (giữ bộ lọc của danh sách); không thêm nút "Về danh sách".
+- **PHẢI** thanh bên cao hết màn hình; đầu thanh là logo, "Agent 67" và nút thu gọn (thu gọn còn logo và nút mở). Không có thanh tối chạy ngang.
+- **PHẢI** trái của ô tìm, của tiêu đề trang và của chữ cột đầu cùng một lề; phải của cụm tài khoản trùng lề phải nội dung. Không trang nào có lề riêng.
+- **PHẢI** không có dải ngang nào giữa thanh trên và nội dung, trừ banner mất kết nối. Không có nhãn "Demo".
+- **PHẢI** dấu và tên "Agent 67" về trang chủ. Dấu là chữ "67" trong ô vàng (`BrandMark`, favicon cùng hình). Tiêu đề tab theo trang: "Hàng đợi · Agent 67" (`lib/pageTitle.ts`), không chứa chữ người dùng gõ.
+- Điều hướng: **Trang chủ**, rồi các nhóm *Việc của tôi* (Chat, Ticket của tôi, Phê duyệt), *Hỗ trợ IT* (Hàng đợi), *Quản trị* (Nhân sự, Nhật ký kiểm toán, Tài khoản bị giữ, Trace hội thoại). Tên nhóm chỉ hiện khi có từ hai nhóm. Mục đang mở có nền `selected` và vạch 2 px `brand`.
+- Dưới 768 px: thanh đáy bốn mục và **Thêm**; dấu "67" nằm ở thanh trên, riêng nhân viên IT thì ô tìm chiếm chỗ đó.
+- Không có thanh breadcrumb riêng. Breadcrumb là dòng đầu của tiêu đề bản ghi và cũng là đường quay lại (giữ bộ lọc của danh sách).
 
 ## 5. Mẫu trang
 
 ### 5.1 Danh sách (`PageShell`, `PageHeader`, `FilterPanel`, `Pager`)
 
-Thứ tự cố định ở mọi trang: tiêu đề và hành động của trang (hành động ở góc phải), mô tả ngắn nếu cần, bộ lọc một hàng, bảng sát hai mép, phân trang dính đáy. Mép trái của tiêu đề, bộ lọc và chữ cột đầu thẳng nhau ở 16 px.
+Thứ tự cố định ở mọi trang: tiêu đề và hành động của trang (hành động ở góc phải), mô tả ngắn nếu cần, bộ lọc một hàng, bảng sát hai mép, phân trang dính đáy. Mép trái của tiêu đề, bộ lọc và chữ cột đầu thẳng nhau ở lề trang.
 
 - **PHẢI** đầu bảng dính, sắp xếp có `aria-sort`, chữ trái, số và ngày phải, tiêu đề dài cắt kèm tooltip, một liên kết mỗi hàng. Trạng thái và ưu tiên cùng đường chữ với ô khác.
-- **PHẢI** hành động trên một hàng nằm cạnh nhau trong một dòng, không xếp chồng.
+- **PHẢI** hành động trên một hàng là chữ không viền (`size="row"`), nằm trong một dòng, tối đa hai; từ ba gom vào menu ⋯. Hành động phá hủy chỉ đỏ khi trỏ vào hoặc focus.
 - Bộ lọc nhiều trường (nhật ký) hiện các trường hay dùng, phần còn lại sau **Thêm bộ lọc**.
 - Dưới 768 px: bảng nhiều cột thành danh sách hai dòng mỗi mục (`RowList`), bộ lọc sau nút **Bộ lọc (n)**. Không cuộn ngang trang.
 
@@ -134,19 +142,19 @@ Một cột, nhãn hiển thị phía trên, lỗi ngay dưới trường và fo
 
 ### 5.5 Trang chủ (`/`)
 
-Trang mặc định sau khi vào và đăng nhập (nếu trước đó đang mở trang khác thì quay lại trang đó).
+Trang mặc định sau khi vào và đăng nhập (nếu trước đó đang mở trang khác thì quay lại trang đó). Giữa màn hình, từ trên xuống:
 
-- Một điểm nhấn: mảng phẳng màu `brand` chứa câu hỏi cỡ lớn và ô mô tả vấn đề. Gửi thì tạo hội thoại và chuyển câu chữ qua state của router (không qua URL), chat gửi đúng một lần rồi xóa state. Gợi ý chỉ điền vào ô.
-- Từ 1280 px có danh sách ba bước "Yêu cầu của bạn đi như thế nào" (đúng là một chuỗi nên được đánh số).
-- Bên dưới là danh sách gọn: chờ bạn duyệt (khi có), hàng đợi sắp tới hạn (chỉ IT), ticket đang mở của tôi. Rỗng thì một câu.
-- Khách: ô chat vẫn dùng được, có nút đăng nhập, không gọi API cần phiên.
-- **PHẢI** không gradient, không thẻ KPI, không biểu đồ, không câu tiếp thị, không lời chào.
-- Đã thử bố cục chia đôi (mảng màu nửa trái, danh sách nửa phải) và loại: danh sách bị ép hẹp, nửa màn hình chỉ để tô màu.
+- Câu hỏi, ô soạn rộng tối đa 720 px bo 12, nút gửi tròn chỉ có icon mũi tên, giống ô soạn ở trang chat (tên truy cập "Gửi cho trợ lý"), câu lưu ý quyền riêng tư chữ nhỏ, hàng gợi ý.
+- Một dòng việc của người đó, mỗi phần là một liên kết: "N yêu cầu chờ duyệt", "N ticket chờ IT xử lý" (chỉ IT, đếm ticket IT đang phải xử lý), "N ticket đang mở" (tính trong 50 ticket cập nhật gần nhất). Phần bằng 0 không hiện.
+- Gửi thì tạo hội thoại và chuyển câu chữ qua state của router (không qua URL), chat gửi đúng một lần rồi xóa state. Gợi ý chỉ điền vào ô.
+- Khách: ô soạn vẫn dùng được, có liên kết đăng nhập, không gọi API cần phiên.
+- Nền (`ParticleField`): canvas 2D, vài trăm hạt hình que trong không gian 3D chiếu phối cảnh; quanh con trỏ xếp thành các vòng xoáy, bị đẩy khi quá gần, về chỗ cũ khi chuột rời; bấm vào nền có xung đẩy. Màu đọc từ token, nhạt đi sau tiêu đề và ô soạn. `aria-hidden`, không nhận sự kiện trỏ, dừng khi tab ẩn, `prefers-reduced-motion` vẽ một khung tĩnh.
 
 ## 6. Trạng thái, ưu tiên, nút
 
 - **Trạng thái:** icon riêng từng trạng thái, tô màu ngữ nghĩa, chữ màu thường, **không nền**. **Ưu tiên:** icon và mã; chỉ P1 in đậm màu `destructive`. **Quá hạn:** icon, chữ, màu `destructive`. Bảng phải yên, chỉ điều bất thường nổi lên. Nhãn có nền (`Badge`) chỉ cho ngoại lệ (nội bộ, ưu tiên chưa xác nhận).
 - Mỗi trang tối đa **một** nút `primary`: bước tiếp theo ở tiêu đề; khi không còn (ticket đang xử lý) thì là nút cập nhật trạng thái ở panel. Phá hủy đứng cạnh hành động chính dùng `destructive-outline`; nút xác nhận trong dialog dùng `destructive`.
+- Biến thể nút: `primary`, `outline`, `ghost`, `destructive`, `destructive-outline`; trong hàng dùng `ghost` hoặc `destructive` với `size="row"`.
 - Nhãn nút là động từ và đối tượng; nhãn rút gọn thì tên truy cập vẫn đầy đủ.
 
 ## 7. Yêu cầu chung
@@ -154,18 +162,19 @@ Trang mặc định sau khi vào và đăng nhập (nếu trước đó đang m�
 - **Bốn trạng thái** tải, rỗng, lỗi, không có quyền cho mọi màn lấy dữ liệu; phân biệt rỗng với không khớp bộ lọc. Không đặt trong hộp, không minh họa.
 - **Truy cập:** WCAG 2.2 AA, dùng được hoàn toàn bằng bàn phím, focus 2 px màu `ring`, phần tử ngữ nghĩa, header dính không che phần tử đang focus, `lang="vi"`, ngày giờ `vi-VN` múi `Asia/Ho_Chi_Minh`.
 - **Chữ:** tiếng Việt đủ dấu, ngắn, cụ thể.
-- **Chuyển động:** chỉ `opacity`/`transform`, 100–200 ms, tôn trọng `prefers-reduced-motion`.
+- **Chuyển động:** chỉ `opacity`/`transform`, 100–200 ms, tôn trọng `prefers-reduced-motion`. Ngoại lệ duy nhất là nền hạt ở trang chủ (§5.5).
 - **An toàn:** giữ lời nguyên văn, nhãn "AI tóm tắt, chưa kiểm chứng", mức xác minh, câu nhắc mật khẩu.
 
 ## 8. Mẫu bị cấm
 
-Script `scripts/check-ui-rules.mjs` chặn mục 1 đến 10, cùng khoảng cách và bo góc ngoài bảng §4, trong `npm run lint`:
+Script `scripts/check-ui-rules.mjs` chặn mục 1 đến 11, cùng khoảng cách và bo góc ngoài bảng §4, trong `npm run lint`:
 
-1. Gradient. 2. Kính mờ. 3. Bo góc từ `rounded-xl`, bóng từ `shadow-lg`. 4. Màu ngoài token, mã hex, `dark:`. 5. `transition-all`, `animate-bounce`, `hover:scale-`, thư viện animation. 6. Emoji. 7. Câu chữ quảng cáo. 8. Giá trị tùy ý. 9. Làm mờ chữ bằng opacity. 10. Viết hoa cả chữ, giãn chữ.
+1. Gradient. 2. Kính mờ. 3. Bo góc từ `rounded-xl`, bóng từ `shadow-lg`. 4. Màu ngoài token, mã hex, `dark:`. 5. `transition-all`, `animate-bounce`, `hover:scale-`, thư viện animation. 6. Emoji. 7. Câu chữ quảng cáo. 8. Giá trị tùy ý. 9. Làm mờ chữ bằng opacity. 10. Viết hoa cả chữ, giãn chữ. 11. `overflow-auto`/`scroll` ngoài `ui/scroll-area.tsx` (mọi vùng cuộn dùng `ScrollArea`).
 
 Kiểm khi review:
 
-- Xám ám xanh hoặc tím; thêm màu nhấn thứ hai.
+- Xám ám màu; thêm màu nhấn thứ hai.
+- Nút có viền trong hàng bảng.
 - Hộp viền bo góc bọc từng nhóm nội dung; hộp xám trong hộp trắng; chồng thẻ cho dòng sự kiện.
 - Dải banner thường trực; nhiều tầng điều hướng trước nội dung; breadcrumb trùng nút quay lại.
 - Badge nền màu trên mọi hàng.
@@ -198,4 +207,4 @@ Phần không ghi nguồn là quyết định của dự án.
 
 ## 11. Chưa kiểm chứng và hạn chế
 
-Chưa chạy axe trên trang thật (test axe trong jsdom bỏ luật tương phản); chưa thử trình đọc màn hình; chưa thử thiết bị cảm ứng thật; ở bề rộng 768 đến khoảng 1200 px các bảng nhiều cột (nhân sự, hàng đợi, phê duyệt, nhật ký) cuộn ngang trong khung bảng.
+Chưa chạy axe trên trang thật (test axe trong jsdom bỏ luật tương phản); chưa thử trình đọc màn hình; chưa thử thiết bị cảm ứng thật; ở bề rộng 768 đến khoảng 1200 px các bảng nhiều cột (nhân sự, hàng đợi, phê duyệt, nhật ký) cuộn ngang trong khung bảng. Khi một bảng có thanh cuộn dọc, cột cuối lùi vào đúng bề rộng rãnh cuộn (12 px) so với cụm tài khoản. Thanh cuộn mới chỉ xem trên Edge; nhánh dành cho trình duyệt không có `::-webkit-scrollbar` chưa thử.

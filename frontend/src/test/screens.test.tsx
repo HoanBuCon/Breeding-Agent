@@ -34,12 +34,12 @@ describe("sidebar active mark", () => {
     expect(within(nav).getByRole("link", { name: "Chat" })).not.toHaveAttribute("aria-current");
   });
 
-  it("colors the pending-approval count as information, not as an error", async () => {
+  it("colors the pending-approval count in the brand colour, not as an error", async () => {
     mockBackend({ "GET /api/auth/me": () => ({ ...employee, pending_approvals: 2 }), "GET /api/tickets": () => ticketPage([]) });
     renderApp("/tickets");
     const link = await screen.findByRole("link", { name: "Phê duyệt 2 yêu cầu chờ duyệt" });
     const count = within(link).getByText("2");
-    expect(count).toHaveClass("bg-primary");
+    expect(count).toHaveClass("bg-brand");
     expect(count).not.toHaveClass("bg-destructive");
   });
 

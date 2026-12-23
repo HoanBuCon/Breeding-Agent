@@ -24,7 +24,7 @@ export function ThemeToggle() {
     <DropdownMenu>
       <Tooltip content="Chế độ hiển thị">
         <DropdownMenuTrigger asChild>
-          <Button variant="shell" size="icon" aria-label="Chế độ hiển thị">
+          <Button variant="ghost" size="icon" aria-label="Chế độ hiển thị">
             <Icon className="size-4" aria-hidden />
           </Button>
         </DropdownMenuTrigger>

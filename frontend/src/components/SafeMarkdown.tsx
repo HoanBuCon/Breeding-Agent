@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Children, Fragment, useMemo, type ReactNode } from "react";
 import type { Citation as CitedSource } from "@/api/types";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { splitCitations } from "@/lib/citations";
 import { isAllowedLink } from "@/lib/safeLinks";
 import { rehypeTicketLinks } from "@/lib/ticketLinks";
@@ -57,7 +58,7 @@ function buildComponents(known: ReadonlyMap<string, CitedSource>): Components {
   const cited = (children: ReactNode) => withCitations(children, known);
   return {
     a({ href, children }) {
-      return isAllowedLink(href) ? <Link to={href} className="text-primary underline">{children}</Link> : <span>{children}</span>;
+      return isAllowedLink(href) ? <Link to={href} className="link">{children}</Link> : <span>{children}</span>;
     },
     img({ alt }) {
       return <span className="italic text-muted-foreground">{alt ? `[Hình: ${alt}]` : "[Hình]"}</span>;
@@ -72,7 +73,7 @@ function buildComponents(known: ReadonlyMap<string, CitedSource>): Components {
     ul: ({ children }) => <ul className="my-1 list-disc pl-6">{children}</ul>,
     ol: ({ children }) => <ol className="my-1 list-decimal pl-6">{children}</ol>,
     code: ({ children }) => <code className="rounded-sm bg-muted px-1 py-0.5 text-[0.85em]">{children}</code>,
-    pre: ({ children }) => <pre className="my-1 overflow-x-auto rounded-sm bg-muted p-2 text-xs">{children}</pre>,
+    pre: ({ children }) => <ScrollArea as="pre" orientation="horizontal" size="sm" className="my-1 rounded-sm bg-muted p-2 text-xs">{children}</ScrollArea>,
   };
 }
 

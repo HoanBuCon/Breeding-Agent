@@ -4,23 +4,26 @@
 
 ## 1. Mục tiêu và truy vết
 - Thay giao diện bị đánh giá là giống sản phẩm sinh tự động: màu xám trung tính và một màu nhấn, bỏ thẻ, một bảng kích thước duy nhất, bố cục thống nhất, tên "Agent 67", thêm trang chủ.
-- Truy vết: `docs/design/UI_DESIGN.md` bản 1.1. Không đổi API, backend, agent.
+- Truy vết: `docs/design/UI_DESIGN.md` bản 1.2. Không đổi API, backend, agent.
 
 ## 2. Đã làm
 | Thành phần | File / module chính | Ghi chú |
 |---|---|---|
-| Token, kích thước | `frontend/src/index.css`, `components/ui/*` | Control 32/28, bo 2/4/6, một mật độ; bỏ `ui/card.tsx` |
+| Token, kích thước | `frontend/src/index.css`, `components/ui/*` | Vô sắc cộng vàng thương hiệu; control 32/28, hàng 24; bo 4/6/12; bỏ `ui/card.tsx` |
+| Thanh cuộn | `components/ui/scroll-area.tsx` | Cuộn gốc của trình duyệt, chỉ đổi dáng |
 | Khung, điều hướng, tên | `components/Layout.tsx`, `Sidebar.tsx`, `BrandMark.tsx`, `lib/pageTitle.ts`, `public/favicon.svg` | Nhóm mục, tiêu đề tab, bỏ nhãn demo |
 | Trang danh sách | `components/Shared.tsx`, `Lists.tsx`, các `*Page.tsx` | Tiêu đề, bộ lọc, bảng, phân trang; 375 px thành danh sách |
 | Trang bản ghi | `features/desk/*`, `approvals/ApprovalPage.tsx` | Panel gọn, ghi chú dưới lịch sử, nhãn AI trong lịch sử |
-| Trang chủ | `features/home/*`, `features/chat/composer.ts`, `ConversationView.tsx` | Chuyển câu đầu qua router state, gửi một lần |
+| Trang chủ | `features/home/*` (`WorkSummary`, `ParticleField`, `particleMath`), `ConversationView.tsx` | Ô soạn giữa trang, một dòng việc, nền hạt; câu đầu qua router state, gửi một lần |
 | Luật tự động | `frontend/scripts/check-ui-rules.mjs` | Thêm luật khoảng cách và bo góc |
 
 ## 3. Quyết định trong lúc làm và chỗ lệch tài liệu
-- Số đo lệch Carbon/Fluent/Atlassian và lý do: bảng ở UI_DESIGN §4.
+- Bảng số đo: UI_DESIGN §4.
+- Toán của nền hạt tách khỏi canvas (`particleMath.ts`) để kiểm được; không thêm thư viện.
+- Số ticket chờ IT xử lý ở trang chủ lấy `total` của API với ba trạng thái IT đang phải xử lý; liên kết mở hàng đợi không lọc nên danh sách ở đó có thể nhiều hơn.
 - "Cổng IT" đổi thành "Hàng đợi"; breadcrumb bắt đầu từ tên danh sách.
 - Thanh đáy của nhân viên IT đưa Hàng đợi vào, chuyển "Ticket của tôi" vào "Thêm".
-- Danh sách "ticket đang mở" ở trang chủ lọc phía giao diện trong 50 ticket cập nhật gần nhất, vì API chỉ lọc một trạng thái mỗi lần.
+- Số "ticket đang mở" ở trang chủ lọc phía giao diện trong 50 ticket cập nhật gần nhất, vì API chỉ lọc một trạng thái mỗi lần.
 - Kịch bản demo và hướng dẫn sử dụng đã sửa theo nhãn mới.
 
 ## 4. Cách chạy và kiểm chứng
@@ -32,12 +35,12 @@ npm run typecheck
 npx vitest run --maxWorkers=2
 npm run build
 ```
-- Kết quả: lint (gồm `check-ui-rules`) và typecheck không lỗi; `Test Files 55 passed (55)`, `Tests 1088 passed (1088)`; `vite build` thành công, còn cảnh báo cỡ chunk.
-- Thử làm sai từng quy tắc rồi khôi phục, test đều đỏ: gửi hai lần (lúc đầu không bắt được, đã thêm test với lịch sử có sẵn), giữ lại state, gửi vào hội thoại đã có tin, gợi ý tự gửi, khách gọi API cần phiên, hàng đợi hiện cho mọi người, gọi phê duyệt khi không chờ gì, hiện ticket đã xong, mất đường quay lại sau đăng nhập, đổi trang mặc định, gửi ô rỗng, không đặt tiêu đề tab, nhãn AI cho mọi tác nhân, thứ tự thanh đáy.
-- Review thử thêm: bỏ nhãn mức xác minh yếu ở danh sách phê duyệt, bỏ xác nhận khi đóng ticket, bỏ cảnh báo ghi chú chưa gửi, ẩn bộ lọc nâng cao đang có hiệu lực, bỏ nhãn danh tính yếu ở trang trace. Hai mục cuối lúc đầu không bị bắt, đã thêm test.
-- Đo trên trang thật (Edge không đầu, script ngoài repo): chiều cao, đệm, gap, bo góc, lệch hàng, tràn ngang ở 1366 và 375 px: 0 phát hiện ngoài các ngoại lệ ở UI_DESIGN §4.
-- Ảnh mọi trang ở sáng, tối, 375 px đã xem bằng mắt.
-- **Chưa kiểm chứng:** axe trên trang thật, trình đọc màn hình, thiết bị cảm ứng thật, trình duyệt ngoài Edge, gửi từ trang chủ với LLM thật (máy chủ thử không có khóa), chạy lại toàn bộ kịch bản demo.
+- Kết quả (2026-12-23): lint (gồm `check-ui-rules`) và typecheck không lỗi; `Test Files 59 passed (59)`, `Tests 1121 passed (1121)`; `vite build` thành công, còn cảnh báo cỡ chunk.
+- Thử làm sai rồi khôi phục, mỗi mục đều đỏ: primary hoặc ring có màu, `overflow-y-auto` rời, `rounded-lg` ngoài chỗ cho phép, bề rộng thanh cuộn, nút phá hủy đỏ sẵn (lúc đầu test không bắt, đã sửa test), ngưỡng gom menu, dòng việc (phần bằng 0, ticket đã xong, hàng đợi cho người không phải IT, đếm theo trang, giấu lỗi), toán hạt (trần bước thời gian, lực đẩy, xoáy, lò xo, quán tính, xung, độ nhạt, tỉ lệ vàng, số hạt tối đa), giảm chuyển động, tab ẩn, dọn khi rời trang, `aria-hidden`, màu số đếm.
+- Đo trên trang thật (Edge không đầu, script ngoài repo) ở 1366 px (thanh bên mở và thu gọn) và 375 px: 0 phát hiện ngoài bảng số; ô tìm, tiêu đề, chữ cột đầu và cụm tài khoản lệch lề 0 px (đo khi ẩn thanh cuộn). Sửa thử lề tiêu đề thì script báo lệch 8 px.
+- Thời gian JavaScript mỗi khung hình của hạt ở 1366 px: trung vị 0,3 ms, phân vị 95 0,4 ms; khoảng cách khung hình 16,7 ms. Chạy không đầu, không GPU; thời gian vẽ điểm ảnh của trình duyệt không tách riêng.
+- Ảnh mọi trang ở sáng, tối, 375 px và trang chủ với chuột ở ba vị trí, sau khi bấm, đã xem bằng mắt.
+- **Chưa kiểm chứng:** axe trên trang thật, trình đọc màn hình, thiết bị cảm ứng thật (nền hạt khi chạm), trình duyệt ngoài Edge, gửi từ trang chủ với LLM thật, chạy lại kịch bản demo.
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - 768 đến khoảng 1200 px: bảng nhiều cột cuộn ngang trong khung.

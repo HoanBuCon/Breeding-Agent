@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import type { ListReturnState } from "@/lib/breadcrumb";
 import type { SortOrder } from "@/lib/sort";
 import { cn } from "@/lib/utils";
+import { ScrollArea } from "./scroll-area";
 import { Tooltip } from "./tooltip";
 
 /**
@@ -13,18 +14,19 @@ import { Tooltip } from "./tooltip";
  */
 export function Table({ className, label, busy, ...props }: HTMLAttributes<HTMLTableElement> & { label: string; busy?: boolean }) {
   return (
-    <div
+    <ScrollArea
+      orientation="both"
       role="region"
       aria-label={label}
       aria-busy={busy || undefined}
       tabIndex={0}
-      className="relative min-h-40 overflow-auto border-t border-border bg-card"
+      className="relative min-h-40 border-t border-border bg-card"
     >
       <table className={cn(
-          "w-full border-collapse text-left [&_td:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:first-child]:pl-4 [&_th:last-child]:pr-4",
+          "w-full border-collapse text-left [&_td:first-child]:pl-(--page-gutter) [&_td:last-child]:pr-(--page-gutter) [&_th:first-child]:pl-(--page-gutter) [&_th:last-child]:pr-(--page-gutter)",
           className,
         )} {...props} />
-    </div>
+    </ScrollArea>
   );
 }
 
@@ -63,7 +65,7 @@ export function SortableTableHead({ direction, onSort, numeric, children }: Sort
         className="-mx-1 inline-flex min-h-7 items-center gap-1 rounded-sm px-1 hover:text-foreground"
       >
         {children}
-        {direction && <Arrow className="size-3.5" aria-hidden />}
+        {direction && <Arrow className="size-4" aria-hidden />}
       </button>
     </TableHead>
   );
@@ -103,7 +105,7 @@ export function RowLink({ to, fullText, children }: { to: string; fullText: stri
   const state: ListReturnState = { from: pathname + search };
   return (
     <Tooltip content={fullText}>
-      <Link to={to} state={state} className="text-primary hover:underline">
+      <Link to={to} state={state} className="font-medium hover:underline">
         {children}
       </Link>
     </Tooltip>

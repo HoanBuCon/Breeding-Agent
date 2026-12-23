@@ -6,6 +6,7 @@ import type { ConversationListItem } from "@/api/types";
 import { ErrorState, InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDateTime } from "@/lib/format";
 import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
@@ -57,7 +58,7 @@ export function ChatPage() {
     <div className="flex h-(--page-height) flex-col md:flex-row">
       <h1 className="sr-only">Trò chuyện với trợ lý IT</h1>
       {loggedIn && narrow && (
-        <div className="flex items-center gap-2 border-b border-border bg-chrome px-3 py-2">
+        <div className="flex items-center gap-2 border-b border-border bg-chrome px-(--page-gutter) py-2">
           <label className="flex min-w-0 flex-1 items-center gap-2">
             <span className="sr-only">Hội thoại</span>
             <Select className="w-full" value={publicId ?? ""} onChange={(e) => e.target.value && navigate(`/chat/${e.target.value}`)}>
@@ -74,11 +75,11 @@ export function ChatPage() {
       )}
       {loggedIn && !narrow && (
         <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-chrome">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-(--page-gutter) py-2">
             <h2 className="text-sm font-semibold">Hội thoại</h2>
             {newConversationButton}
           </div>
-          <nav aria-label="Hội thoại của tôi" className="min-h-0 flex-1 overflow-y-auto">
+          <ScrollArea as="nav" aria-label="Hội thoại của tôi" className="min-h-0 flex-1">
             {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
             {list.data && conversations.length === 0 && (
               <p className="p-4 text-center text-muted-foreground">Chưa có hội thoại nào.</p>
@@ -89,7 +90,7 @@ export function ChatPage() {
                   <Link
                     to={`/chat/${item.public_id}`}
                     className={cn(
-                      "block border-b border-border px-3 py-1 text-cell hover:bg-accent",
+                      "block border-b border-border px-(--page-gutter) py-1 text-cell hover:bg-accent",
                       item.public_id === publicId && "bg-selected",
                     )}
                   >
@@ -101,7 +102,7 @@ export function ChatPage() {
                 </li>
               ))}
             </ul>
-          </nav>
+          </ScrollArea>
         </aside>
       )}
       <section className="min-h-0 min-w-0 flex-1" aria-label="Hội thoại">
@@ -121,7 +122,7 @@ export function ChatPage() {
             </Button>
             <InlineError error={open.error} />
             {!loggedIn && (
-              <Link to="/login" className="text-primary underline">
+              <Link to="/login" className="link">
                 Đăng nhập
               </Link>
             )}

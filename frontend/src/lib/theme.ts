@@ -3,7 +3,7 @@ export type ResolvedTheme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "theme-mode";
 
-export const THEME_COLOR: Record<ResolvedTheme, string> = { light: "#FFFFFF", dark: "#181818" };
+export const THEME_COLOR: Record<ResolvedTheme, string> = { light: "#FFFFFF", dark: "#1C1C1C" };
 
 export function isThemeMode(value: unknown): value is ThemeMode {
   return value === "light" || value === "dark" || value === "system";

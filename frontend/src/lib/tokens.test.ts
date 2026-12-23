@@ -41,12 +41,7 @@ const pairs: Pair[] = [
   ["primary", "background", TEXT],
   ["primary", "card", TEXT],
   ["primary", "chrome", TEXT],
-  ["shell-foreground", "shell", TEXT],
-  ["shell-foreground", "shell-hover", TEXT],
-  ["shell-muted", "shell", TEXT],
-  ["shell-muted", "shell-hover", TEXT],
   ["brand-foreground", "brand", TEXT],
-  ["brand-muted", "brand", TEXT],
   ["primary-foreground", "primary", TEXT],
   ["primary-foreground", "primary-hover", TEXT],
   ["destructive-foreground", "destructive", TEXT],
@@ -74,7 +69,10 @@ describe.each(Object.keys(modes) as (keyof typeof modes)[])("%s theme contrast",
   });
 
   it("uses neutral greys for surfaces, lines and text", () => {
-    const greys = ["background", "foreground", "card", "chrome", "muted", "muted-foreground", "secondary-foreground", "popover", "border", "border-strong", "shell", "shell-muted"];
+    // Everything but the brand yellow and the three status colours, primary, selection and focus included.
+    const coloured = /^(brand$|success|warning|destructive)/;
+    const greys = Object.keys(tokens).filter((name) => !coloured.test(name));
+    expect(greys).toEqual(expect.arrayContaining(["primary", "primary-hover", "selected", "ring", "info", "info-subtle"]));
     for (const name of greys) {
       const hex = tokens[name]!;
       expect(new Set([hex.slice(1, 3), hex.slice(3, 5), hex.slice(5, 7)]).size, `token ${name} ${hex}`).toBe(1);
@@ -82,7 +80,7 @@ describe.each(Object.keys(modes) as (keyof typeof modes)[])("%s theme contrast",
   });
 
   it("never uses pure black as a surface", () => {
-    for (const name of ["background", "card", "chrome", "muted", "popover", "surface-raised", "shell"]) {
+    for (const name of ["background", "card", "chrome", "muted", "popover", "surface-raised"]) {
       expect(tokens[name]).not.toBe("#000000");
     }
   });

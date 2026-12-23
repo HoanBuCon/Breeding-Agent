@@ -151,7 +151,7 @@ export function DeskTicketPage() {
 
 function TicketLink({ number }: { number: string }) {
   return (
-    <Link to={`${QUEUE_PATH}/${number}`} className="text-primary underline">
+    <Link to={`${QUEUE_PATH}/${number}`} className="link">
       {number}
     </Link>
   );

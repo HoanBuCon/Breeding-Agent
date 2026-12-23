@@ -48,13 +48,13 @@ const pages: PageCase[] = [
       "GET /api/approvals": () => approvalPage([approvalSummary], 1, 1),
       "GET /api/desk/tickets": () => ticketPage([deskSummary({ number: "INC-000124" })]),
     },
-    ready: "INC-000124",
+    ready: "1 yêu cầu chờ duyệt",
   },
   {
     name: "home for a visitor",
     path: "/",
     backend: { "GET /api/auth/me": () => apiError(401, "not_authenticated", "Cần đăng nhập") },
-    ready: /Đăng nhập để xem ticket/,
+    ready: /để xem ticket của bạn/,
   },
   {
     name: "login",

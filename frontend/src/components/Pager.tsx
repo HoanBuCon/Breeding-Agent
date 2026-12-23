@@ -1,10 +1,11 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
+import { Tooltip } from "@/components/ui/tooltip";
 import { PAGE_SIZES } from "@/lib/useSearchParam";
 import { cn } from "@/lib/utils";
 
-const BAR = "flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 border-t border-border px-4 py-1 text-cell";
+const BAR = "flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1 border-t border-border px-(--page-gutter) py-1 text-cell";
 
 interface PagerProps {
   /** Zero-based. */
@@ -57,12 +58,16 @@ export function Pager({ page, pageSize, total, onPageChange, onPageSizeChange, l
         {loading ? "Đang tải..." : `${first}–${last} trong tổng ${total}`}
       </span>
       <span className="flex gap-1">
-        <Button variant="ghost" size="icon-sm" aria-label="Trang trước" title="Trang trước" aria-disabled={page === 0} onClick={() => page > 0 && onPageChange(page - 1)}>
+        <Tooltip content="Trang trước">
+        <Button variant="ghost" size="icon-sm" aria-label="Trang trước" aria-disabled={page === 0} onClick={() => page > 0 && onPageChange(page - 1)}>
           <ChevronLeft className="size-4" aria-hidden />
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Trang sau" title="Trang sau" aria-disabled={page >= lastPage} onClick={() => page < lastPage && onPageChange(page + 1)}>
+        </Tooltip>
+        <Tooltip content="Trang sau">
+        <Button variant="ghost" size="icon-sm" aria-label="Trang sau" aria-disabled={page >= lastPage} onClick={() => page < lastPage && onPageChange(page + 1)}>
           <ChevronRight className="size-4" aria-hidden />
         </Button>
+        </Tooltip>
       </span>
     </nav>
   );

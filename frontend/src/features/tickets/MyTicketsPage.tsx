@@ -76,7 +76,7 @@ function TicketRows({ tickets }: { tickets: readonly TicketSummary[] }) {
       {tickets.map((ticket) => (
         <RowLinkEntry key={ticket.number} to={`/tickets/${ticket.number}`}>
           <span className="flex flex-wrap items-center gap-x-3 text-cell">
-            <span className="font-medium text-primary tabular-nums">{ticket.number}</span>
+            <span className="font-medium tabular-nums">{ticket.number}</span>
             <PriorityBadge priority={ticket.priority} />
             <StatusBadge status={ticket.status} />
             {ticket.sla_breached && <SlaBreachedBadge />}
@@ -138,7 +138,7 @@ export function MyTicketsPage() {
           onClear={clearFilters}
           fallbackFocus={statusSelect}
           hideClearAll={noMatch}
-          className="px-4 pb-2"
+          className="px-(--page-gutter) pb-2"
         />
       )}
       {tickets.isPending && <TableSkeleton columns={5} />}

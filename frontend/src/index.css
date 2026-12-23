@@ -6,6 +6,10 @@
   --bottom-nav-height: 3.5rem;
   /* Set by SystemBanner while a banner is shown. */
   --banner-height: 0px;
+  /* UI_DESIGN 4: the one side margin of the frame, from the search box to the last column of a table. */
+  --page-gutter: 1rem;
+  /* UI_DESIGN 5.3: the width of a scrollbar track; ScrollArea sets its own. */
+  --scrollbar-size: 12px;
   --page-height: calc(100dvh - var(--header-height) - var(--banner-height));
   /* UI_DESIGN 4: one control height for both portals; a touch screen gets 44 px instead. */
   --control-height: 2rem;
@@ -13,86 +17,86 @@
   --row-height: 2.25rem;
 
   --background: #ffffff;
-  --foreground: #1c1c1c;
+  --foreground: #171717;
   --card: #ffffff;
-  --chrome: #f5f5f5;
+  --chrome: #f7f7f7;
   --surface-raised: #ffffff;
   --popover: #ffffff;
-  --popover-foreground: #1c1c1c;
-  --muted: #ededed;
-  --muted-foreground: #5f5f5f;
-  --secondary: #ededed;
-  --secondary-foreground: #454545;
-  --accent: #ededed;
-  --accent-foreground: #1c1c1c;
-  --border: #dcdcdc;
-  --border-strong: #848484;
-  --input: #848484;
-  --ring: #0b6e69;
-  --primary: #0b6e69;
-  --primary-hover: #085752;
+  --popover-foreground: #171717;
+  --muted: #efefef;
+  --muted-foreground: #5c5c5c;
+  --secondary: #efefef;
+  --secondary-foreground: #404040;
+  --accent: #efefef;
+  --accent-foreground: #171717;
+  --border: #e2e2e2;
+  --border-strong: #858585;
+  --input: #858585;
+  --ring: #171717;
+  --primary: #1f1f1f;
+  --primary-hover: #3d3d3d;
   --primary-foreground: #ffffff;
-  --selected: #e0eeed;
+  --selected: #e8e8e8;
   --success: #1e6b37;
   --success-subtle: #e8f3ea;
-  --warning: #7a4f00;
-  --warning-subtle: #fbf0d5;
+  --warning: #7d4a0b;
+  --warning-subtle: #fbf0e2;
   --destructive: #b3261e;
   --destructive-hover: #8f1d17;
   --destructive-foreground: #ffffff;
   --destructive-subtle: #fbeae8;
-  --info: #1d5c73;
-  --info-subtle: #e7f1f4;
-  --shell: #242424;
-  --shell-foreground: #f2f2f2;
-  --shell-muted: #b8b8b8;
-  --shell-hover: #3a3a3a;
-  --brand: #0a4a46;
-  --brand-foreground: #ffffff;
-  --brand-muted: #bcdcd8;
+  --info: #404040;
+  --info-subtle: #efefef;
+  --brand: #f5b700;
+  --brand-foreground: #171717;
+  --scrollbar-thumb: #bdbdbd;
+  --scrollbar-thumb-hover: #858585;
   --overlay: rgb(20 20 20 / 0.5);
 }
 
 .dark {
-  --background: #181818;
-  --foreground: #e8e8e8;
-  --card: #181818;
-  --chrome: #202020;
-  --surface-raised: #262626;
-  --popover: #262626;
-  --popover-foreground: #e8e8e8;
-  --muted: #2a2a2a;
-  --muted-foreground: #a3a3a3;
-  --secondary: #2a2a2a;
-  --secondary-foreground: #c4c4c4;
-  --accent: #2a2a2a;
-  --accent-foreground: #e8e8e8;
-  --border: #333333;
-  --border-strong: #7c7c7c;
-  --input: #7c7c7c;
-  --ring: #62c4bb;
-  --primary: #62c4bb;
-  --primary-hover: #85d3cb;
-  --primary-foreground: #07201e;
-  --selected: #1b302e;
+  --background: #1c1c1c;
+  --foreground: #ececec;
+  --card: #1c1c1c;
+  --chrome: #161616;
+  --surface-raised: #272727;
+  --popover: #272727;
+  --popover-foreground: #ececec;
+  --muted: #2b2b2b;
+  --muted-foreground: #a6a6a6;
+  --secondary: #2b2b2b;
+  --secondary-foreground: #c8c8c8;
+  --accent: #2b2b2b;
+  --accent-foreground: #ececec;
+  --border: #343434;
+  --border-strong: #7f7f7f;
+  --input: #7f7f7f;
+  --ring: #ececec;
+  --primary: #ececec;
+  --primary-hover: #ffffff;
+  --primary-foreground: #171717;
+  --selected: #333333;
   --success: #72c98e;
   --success-subtle: #16301f;
-  --warning: #e0ae4c;
-  --warning-subtle: #342810;
+  --warning: #d4a373;
+  --warning-subtle: #33261a;
   --destructive: #ff938a;
   --destructive-hover: #ffaaa3;
   --destructive-foreground: #220a08;
   --destructive-subtle: #3d1b18;
-  --info: #80bdd6;
-  --info-subtle: #172f39;
-  --shell: #101010;
-  --shell-foreground: #ededed;
-  --shell-muted: #ababab;
-  --shell-hover: #2b2b2b;
-  --brand: #12302d;
-  --brand-foreground: #ededed;
-  --brand-muted: #a9c9c5;
+  --info: #c8c8c8;
+  --info-subtle: #2b2b2b;
+  --brand: #f2b824;
+  --brand-foreground: #171717;
+  --scrollbar-thumb: #4d4d4d;
+  --scrollbar-thumb-hover: #7f7f7f;
   --overlay: rgb(0 0 0 / 0.65);
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --page-gutter: 1.5rem;
+  }
 }
 
 [data-bottom-nav] {
@@ -107,7 +111,14 @@
 
 /* Reading column of the chat: centred, never wider than a comfortable line, with a side gap on narrow screens. */
 @utility chat-column {
-  padding-inline: max(1rem, calc((100% - 46rem) / 2));
+  padding-inline: max(var(--page-gutter), calc((100% - 46rem) / 2));
+}
+
+/* UI_DESIGN 2: a link reads as the text around it and is told apart by a thin underline. */
+@utility link {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 
 @theme inline {
@@ -117,10 +128,6 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-chrome: var(--chrome);
-  --color-shell: var(--shell);
-  --color-shell-foreground: var(--shell-foreground);
-  --color-shell-muted: var(--shell-muted);
-  --color-shell-hover: var(--shell-hover);
   --color-surface-raised: var(--surface-raised);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
@@ -150,13 +157,12 @@
   --color-info-subtle: var(--info-subtle);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
-  --color-brand-muted: var(--brand-muted);
   --color-overlay: var(--overlay);
 
   /* UI_DESIGN 4: small labels, controls and blocks, dialogs. */
-  --radius-sm: 2px;
-  --radius-md: 4px;
-  --radius-lg: 6px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 12px;
 
   --text-cell: 0.8125rem;
   --text-cell--line-height: 1.25rem;
@@ -184,15 +190,54 @@ html:has([data-bottom-nav]) {
   scroll-padding-bottom: var(--bottom-nav-height);
 }
 
-/* The shell bar is dark in both themes, so the focus ring on it needs the light shade. */
-header[data-shell] :focus-visible,
-[data-brand-band] :focus-visible:not(textarea, button[type="submit"]) {
-  outline-color: var(--shell-foreground);
-}
-
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* Icons share one stroke, whatever their size. */
+.lucide {
+  stroke-width: 1.75;
+}
+
+/*
+ * One scrollbar for the page, the text fields and every ScrollArea: a rounded thumb with a gap on
+ * both sides, no track and no arrow buttons.
+ */
+::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+  background: transparent;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 2rem;
+  border: calc(var(--scrollbar-size) / 4) solid transparent;
+  border-radius: 999px;
+  background-color: var(--scrollbar-thumb);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+/* Chromium ignores the rules above once these properties are set, so only the others get them. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

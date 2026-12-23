@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useRef, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export interface FilterChip {
@@ -44,14 +45,16 @@ export function FilterChips({ chips, onRemove, onClear, fallbackFocus, hideClear
         {chips.map((chip, index) => (
           <li key={chip.id} className="flex items-center gap-1 rounded-sm border border-border-strong bg-muted py-0.5 pr-0.5 pl-2 text-xs">
             {chip.label}
-            <button
-              type="button"
-              aria-label={`Xóa bộ lọc ${chip.label}`}
-              className="inline-flex size-5 items-center justify-center rounded-sm hover:bg-accent pointer-coarse:size-8"
-              onClick={() => remove(index, chip.id)}
-            >
-              <X className="size-3.5" aria-hidden />
-            </button>
+            <Tooltip content="Bỏ điều kiện này">
+              <button
+                type="button"
+                aria-label={`Xóa bộ lọc ${chip.label}`}
+                className="inline-flex size-5 cursor-pointer items-center justify-center rounded-sm hover:bg-selected pointer-coarse:size-8"
+                onClick={() => remove(index, chip.id)}
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            </Tooltip>
           </li>
         ))}
       </ul>

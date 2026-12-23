@@ -167,7 +167,7 @@ export function DeskQueuePage() {
           onClear={clearFilters}
           fallbackFocus={firstControl}
           hideClearAll={noMatch}
-          className="px-4 pb-2"
+          className="px-(--page-gutter) pb-2"
         />
       )}
       {queue.isPending && <TableSkeleton columns={SORT_KEYS.length + 3} />}
@@ -194,7 +194,7 @@ function QueueRows({ items, busy, now }: { items: readonly DeskTicketSummary[]; 
       {items.map((ticket) => (
         <RowLinkEntry key={ticket.number} to={`/desk/${ticket.number}`}>
           <span className="flex flex-wrap items-center gap-x-3 text-cell">
-            <span className="font-medium text-primary tabular-nums">{ticket.number}</span>
+            <span className="font-medium tabular-nums">{ticket.number}</span>
             <PriorityBadge priority={ticket.priority} />
             <StatusBadge status={ticket.status} />
             <span className="ml-auto tabular-nums">

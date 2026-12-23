@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, UserRound } from "lucide-react";
+import { ArrowDown, ArrowUp, UserRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
@@ -9,7 +9,9 @@ import type { Handoff, Message, MessagePage } from "@/api/types";
 import { ErrorState, InlineError, Loading } from "@/components/States";
 import { useStreamLostBanner } from "@/components/SystemBanner";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/input";
+import { Tooltip } from "@/components/ui/tooltip";
 import { ME_KEY } from "@/features/auth/session";
 import { formatDateTime } from "@/lib/format";
 import { Bubble } from "./Bubble";
@@ -27,6 +29,7 @@ import { useConversationStream } from "./useConversationStream";
 const messagesKey = (id: string) => ["conversation", id, "messages"] as const;
 const conversationKey = (id: string) => ["conversation", id] as const;
 const CONVERSATIONS_KEY = ["conversations"] as const;
+const SEND_LABEL = "Gửi tin nhắn";
 const EMPTY_MESSAGE_ERROR = "Hãy nhập nội dung tin nhắn.";
 const COMPOSER_ERROR_ID = "composer-error";
 const COMPOSER_NOTICE_ID = "composer-notice";
@@ -273,18 +276,18 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-border px-4 max-md:hidden">
+      <div className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-border px-(--page-gutter) max-md:hidden">
         <h2 className="truncate text-sm font-semibold">{title || "Hội thoại mới"}</h2>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">Bắt đầu {formatDateTime(conversation.data.started_at)}</span>
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <div
+        <ScrollArea
           ref={logRef}
           onScroll={onLogScroll}
           role="log"
           tabIndex={-1}
           aria-label="Nội dung hội thoại"
-          className="chat-column flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto py-4 outline-none"
+          className="chat-column flex min-h-0 flex-1 flex-col gap-4 py-4 outline-none"
           aria-live="polite"
         >
           {loadError !== null && <ErrorState error={loadError} onRetry={retryLoad} />}
@@ -322,7 +325,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
           {handoff?.ticket_number && (
             <div role="status" className="border-l-2 border-border-strong pl-3">
               {loggedIn ? (
-                <Link to={`/tickets/${handoff.ticket_number}`} className="text-primary underline">
+                <Link to={`/tickets/${handoff.ticket_number}`} className="link">
                   Xem ticket {handoff.ticket_number}
                 </Link>
               ) : (
@@ -330,7 +333,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
               )}
             </div>
           )}
-        </div>
+        </ScrollArea>
         {unseen && (
           <Button size="sm" variant="outline" className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md" onClick={scrollToEnd}>
             <ArrowDown className="size-4" aria-hidden /> Tin mới
@@ -362,13 +365,13 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
           <p className="text-muted-foreground">Hội thoại này đã kết thúc.</p>
         ) : (
           <form onSubmit={submit} noValidate className="flex flex-col gap-1">
-            <div className="flex flex-col rounded-md border border-input bg-card">
+            <div className="flex flex-col rounded-lg border border-input bg-card">
               <Textarea
                 ref={composerRef}
                 aria-label="Tin nhắn"
                 aria-invalid={emptyError}
                 aria-describedby={emptyError ? `${COMPOSER_ERROR_ID} ${COMPOSER_NOTICE_ID}` : COMPOSER_NOTICE_ID}
-                className="min-h-10 resize-none border-0 bg-transparent -outline-offset-2"
+                className="min-h-10 resize-none border-0 bg-transparent px-4 pt-2 -outline-offset-2"
                 rows={2}
                 value={draft}
                 maxLength={MESSAGE_MAX_CHARS}
@@ -378,19 +381,21 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
                   setEmptyError(false);
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     e.currentTarget.form?.requestSubmit();
                   }
                 }}
               />
-              <div className="flex items-center justify-between gap-2 px-1 pb-1">
+              <div className="flex items-center justify-between gap-2 px-2 pb-2">
                 <Button size="sm" variant="ghost" loading={requestHuman.isPending} disabled={busy} onClick={() => requestHuman.mutate()}>
                   <UserRound className="size-4" aria-hidden /> Gặp kỹ thuật viên
                 </Button>
-                <Button size="sm" type="submit" aria-label="Gửi tin nhắn" loading={sending} disabled={busy}>
-                  Gửi
-                </Button>
+                <Tooltip content={SEND_LABEL}>
+                  <Button type="submit" size="icon" className="rounded-full" aria-label={SEND_LABEL} loading={sending} disabled={busy}>
+                    {!sending && <ArrowUp className="size-4" aria-hidden />}
+                  </Button>
+                </Tooltip>
               </div>
             </div>
             {emptyError && (

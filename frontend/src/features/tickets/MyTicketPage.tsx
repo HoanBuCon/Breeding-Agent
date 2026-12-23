@@ -65,7 +65,7 @@ export function MyTicketPage() {
       <Facts>
         {data.duplicate_of && (
           <Fact label="Trùng với">
-            <Link to={`/tickets/${data.duplicate_of}`} className="text-primary underline">{data.duplicate_of}</Link>
+            <Link to={`/tickets/${data.duplicate_of}`} className="link">{data.duplicate_of}</Link>
           </Fact>
         )}
         <Fact label="Phân loại">{categoryText(data.category, data.subcategory)}</Fact>

@@ -13,7 +13,7 @@ const OUTCOME_LABEL = {
 export function NoticeCard({ notice }: { notice: Notice }) {
   if (notice.kind === "ticket_status") {
     const link = (
-      <Link to={`/tickets/${notice.ticketNumber}`} className="text-primary underline">
+      <Link to={`/tickets/${notice.ticketNumber}`} className="link">
         {notice.ticketNumber}
       </Link>
     );
@@ -47,7 +47,7 @@ export function NoticeCard({ notice }: { notice: Notice }) {
       {notice.ticketNumber && (
         <p className="mt-1">
           Ticket:{" "}
-          <Link to={`/tickets/${notice.ticketNumber}`} className="text-primary underline">
+          <Link to={`/tickets/${notice.ticketNumber}`} className="link">
             {notice.ticketNumber}
           </Link>
         </p>

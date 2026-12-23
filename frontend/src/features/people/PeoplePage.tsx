@@ -1,4 +1,4 @@
-import { CircleCheck, CircleMinus, Clock, type LucideIcon } from "lucide-react";
+import { CircleCheck, CircleMinus, Clock, MoreHorizontal, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api, type PeopleFilter } from "@/api/endpoints";
@@ -11,6 +11,8 @@ import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/component
 import { StatusMark } from "@/components/TicketBadges";
 import type { BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
@@ -34,15 +36,40 @@ function EmploymentBadge({ person }: { person: Person }) {
   return <StatusMark appearance={appearance}>{label}</StatusMark>;
 }
 
-/** The actions of one person, side by side so a row keeps the height of the others. */
-function PersonActions({ person, onChoose }: { person: Person; onChoose: (chosen: Chosen) => void }) {
+const DESTRUCTIVE: readonly PersonActionName[] = ["offboard"];
+/** More text actions than this do not sit well in one row; they move into a menu. */
+const ROW_ACTION_LIMIT = 2;
+
+/** The actions of one person, on one line so a row keeps the height of the others. */
+export function PersonActions({ person, onChoose }: { person: Person; onChoose: (chosen: Chosen) => void }) {
+  if (person.actions.length > ROW_ACTION_LIMIT) {
+    const label = `Thao tác cho ${person.employee_code}`;
+    return (
+      <DropdownMenu>
+        <Tooltip content={label}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="row" aria-label={label}>
+              <MoreHorizontal className="size-4" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+        </Tooltip>
+        <DropdownMenuContent>
+          {person.actions.map((action) => (
+            <DropdownMenuItem key={action} onSelect={() => onChoose({ action, person })}>
+              {ACTION_LABEL[action]}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
   return (
-    <div className="flex gap-2">
+    <div className="flex gap-4">
       {person.actions.map((action) => (
         <Button
           key={action}
-          variant="outline"
-          size="sm"
+          variant={DESTRUCTIVE.includes(action) ? "destructive" : "ghost"}
+          size="row"
           aria-label={`${ACTION_LABEL[action]} ${person.employee_code}`}
           onClick={() => onChoose({ action, person })}
         >
@@ -143,7 +170,7 @@ export function PeoplePage() {
         )}
       </PageHeader>
       {!nobody && (
-        <FilterChips chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []} onRemove={() => changeFilter({ q: "" })} onClear={clearFilters} fallbackFocus={search} hideClearAll={noMatch} className="px-4 pb-2" />
+        <FilterChips chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []} onRemove={() => changeFilter({ q: "" })} onClear={clearFilters} fallbackFocus={search} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
       )}
       {people.isPending && <TableSkeleton columns={6} />}
       {people.isError && <ErrorState error={people.error} onRetry={() => void people.refetch()} />}

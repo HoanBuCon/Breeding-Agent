@@ -2,6 +2,7 @@ import { Ban, ChevronDown, ChevronRight, CircleCheck, CircleX, type LucideIcon }
 import { Fragment, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { AuditEntry, AuditOutcome } from "@/api/types";
+import { Tooltip } from "@/components/ui/tooltip";
 import { StatusMark } from "@/components/TicketBadges";
 import type { BadgeTone } from "@/components/ui/badge";
 import { SortableTableHead, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
@@ -56,7 +57,7 @@ function DetailsPanel({ entry, id, columns }: { entry: AuditEntry; id: string; c
   const pairs = Object.entries(entry.details);
   return (
     <tr id={id}>
-      <td colSpan={columns} className="border-b border-border bg-muted px-4 py-2">
+      <td colSpan={columns} className="border-b border-border bg-muted px-(--page-gutter) py-2">
         <dl className="flex flex-col gap-1">
           <Detail label="Mã hành động">{entry.action}</Detail>
           <Detail label="Kênh">{channelLabel(entry.channel)}</Detail>
@@ -65,7 +66,7 @@ function DetailsPanel({ entry, id, columns }: { entry: AuditEntry; id: string; c
           <Detail label="Chế độ chính sách">{policyModeLabel(entry.policy_mode)}</Detail>
           {entry.conversation_public_id && (
             <Detail label="Hội thoại">
-              <Link to={`/desk/trace/${encodeURIComponent(entry.conversation_public_id)}`} className="text-primary hover:underline">
+              <Link to={`/desk/trace/${encodeURIComponent(entry.conversation_public_id)}`} className="font-medium hover:underline">
                 {entry.conversation_public_id}
               </Link>
             </Detail>
@@ -116,22 +117,24 @@ function AuditRow({ entry, narrow, open, onToggle }: AuditRowProps) {
             <TableCell className="whitespace-nowrap">{entry.rule_ids.join(", ")}</TableCell>
             <TableCell className="whitespace-nowrap tabular-nums">
               {entry.ticket_number && (
-                <Link to={`/desk/${entry.ticket_number}`} className="text-primary hover:underline">{entry.ticket_number}</Link>
+                <Link to={`/desk/${entry.ticket_number}`} className="font-medium hover:underline">{entry.ticket_number}</Link>
               )}
             </TableCell>
           </>
         )}
         <TableCell>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={open ? detailsId : undefined}
-            aria-label={`Chi tiết bản ghi ${entry.id}`}
-            onClick={onToggle}
-            className="inline-flex size-7 items-center justify-center rounded-sm hover:bg-accent pointer-coarse:size-11"
-          >
-            <Chevron className="size-4" aria-hidden />
-          </button>
+          <Tooltip content={open ? "Ẩn chi tiết" : "Xem chi tiết"}>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={open ? detailsId : undefined}
+              aria-label={`Chi tiết bản ghi ${entry.id}`}
+              onClick={onToggle}
+              className="inline-flex size-6 items-center justify-center rounded-sm hover:bg-selected pointer-coarse:size-11"
+            >
+              <Chevron className="size-4" aria-hidden />
+            </button>
+          </Tooltip>
         </TableCell>
       </TableRow>
       {open && <DetailsPanel entry={entry} id={detailsId} columns={narrow ? NARROW_COLUMN_COUNT : COLUMN_COUNT} />}

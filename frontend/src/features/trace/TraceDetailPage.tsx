@@ -19,7 +19,7 @@ const LIST_PATH = "/desk/trace";
 function Summary({ trace }: { trace: TraceDetail }) {
   const { summary } = trace;
   return (
-    <section aria-label="Tổng hợp hội thoại" className="flex flex-col gap-1 border-b border-border px-4 pb-2 text-cell">
+    <section aria-label="Tổng hợp hội thoại" className="flex flex-col gap-1 border-b border-border px-(--page-gutter) pb-2 text-cell">
       <div className="flex flex-wrap items-center gap-2">
         <IdentityBadge identity={trace.identity} />
         <span className="break-words">{identityText(trace.identity)}</span>
@@ -41,7 +41,7 @@ function Summary({ trace }: { trace: TraceDetail }) {
         <ul aria-label="Ticket phát sinh" className="flex flex-col gap-1">
           {trace.tickets.map((ticket) => (
             <li key={ticket.number} className="flex flex-wrap gap-x-3">
-              <Link to={`/desk/${ticket.number}`} className="text-primary tabular-nums hover:underline">{ticket.number}</Link>
+              <Link to={`/desk/${ticket.number}`} className="font-medium tabular-nums hover:underline">{ticket.number}</Link>
               <span>{categoryLabel(ticket.category)}</span>
               <span>{statusLabel(ticket.status)}</span>
               {ticket.priority && <span>{priorityLabel(ticket.priority)}</span>}
@@ -88,17 +88,17 @@ export function TraceDetailPage() {
         <>
           <Summary trace={trace} />
           {cut && (
-            <p role="status" className="bg-muted px-4 py-2">
+            <p role="status" className="bg-muted px-(--page-gutter) py-2">
               Hội thoại dài: trang này chỉ hiện {formatCount(trace.turns.length)} trong {formatCount(trace.total_turns)} lượt. Chuyển trang ở cuối để xem phần còn lại.
             </p>
           )}
-          {trace.total_turns === 0 && <p className="px-4 py-2 text-muted-foreground">Hội thoại chưa có nội dung.</p>}
+          {trace.total_turns === 0 && <p className="px-(--page-gutter) py-2 text-muted-foreground">Hội thoại chưa có nội dung.</p>}
           {trace.turns.map((turn) => (
             <section key={turn.number} aria-labelledby={`turn-${turn.number}`}>
-              <h2 id={`turn-${turn.number}`} className="border-b border-border bg-chrome px-4 py-1 text-cell font-semibold">
+              <h2 id={`turn-${turn.number}`} className="border-b border-border bg-chrome px-(--page-gutter) py-1 text-cell font-semibold">
                 {turn.number === 0 ? "Trước tin nhắn đầu tiên" : `Lượt ${turn.number}`}
               </h2>
-              <ol className="px-4">
+              <ol className="px-(--page-gutter)">
                 {turn.items.map((item, index) => (
                   <TimelineEntry key={index} item={item} />
                 ))}

@@ -1,6 +1,9 @@
-import { CheckSquare, House, LayoutList, ListTree, MessageSquare, MoreHorizontal, ScrollText, ShieldAlert, Ticket, Users, type LucideIcon } from "lucide-react";
+import { CheckSquare, House, LayoutList, ListTree, MessageSquare, MoreHorizontal, PanelLeftClose, PanelLeftOpen, ScrollText, ShieldAlert, Ticket, Users, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { HomeLink } from "@/components/BrandMark";
+import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip } from "@/components/ui/tooltip";
 import { IT_ADMIN_ROLE, useMe } from "@/features/auth/session";
 import { cn } from "@/lib/utils";
@@ -38,7 +41,7 @@ function CountBadge({ count, layout }: { count: number; layout: NavLayout }) {
   return (
     <span
       className={cn(
-        "rounded-sm bg-primary px-1 text-xs font-medium text-primary-foreground tabular-nums",
+        "rounded-sm bg-brand px-1 text-xs font-medium text-brand-foreground tabular-nums",
         layout === "expanded" ? "ml-auto" : "absolute top-0.5 right-0.5",
       )}
     >
@@ -58,7 +61,10 @@ function isItemActive(item: NavItem, pathname: string): boolean {
 }
 
 const BOTTOM_ENTRY = "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-center text-xs leading-tight text-secondary-foreground hover:bg-accent";
-const ACTIVE_ENTRY = "bg-selected font-medium text-foreground";
+const ACTIVE_ENTRY = "bg-selected font-medium text-foreground before:absolute before:bg-brand";
+/** The 2 px mark of the current entry: beside a row of the sidebar, above a tab of the phone bar. */
+const SIDE_MARK = "before:inset-y-1 before:left-0 before:w-0.5";
+const TOP_MARK = "before:inset-x-4 before:top-0 before:h-0.5";
 
 function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
   const { pathname } = useLocation();
@@ -72,6 +78,7 @@ function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
       className={cn(
         layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11",
         active && ACTIVE_ENTRY,
+        active && (layout === "bottom" ? TOP_MARK : SIDE_MARK),
       )}
     >
       <Icon className={cn("shrink-0", layout === "bottom" ? "size-5" : "size-4")} aria-hidden />
@@ -135,33 +142,41 @@ function groupsOf(items: NavItem[]): { group: NavGroup | undefined; items: NavIt
   return groups;
 }
 
-export function Sidebar({ collapsed }: { collapsed: boolean }) {
+/** The whole height of the window: the product and the collapse button on top, the menu under them. */
+export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const groups = groupsOf(useNavItems());
   const layout: NavLayout = collapsed ? "collapsed" : "expanded";
   const named = groups.filter((entry) => entry.group).length > 1;
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  const toggleLabel = collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
   return (
-    <aside
-      className={cn(
-        "sticky top-(--header-height) h-[calc(100dvh-var(--header-height))] shrink-0 overflow-y-auto border-r border-border bg-chrome p-2",
-        collapsed ? "w-12" : "w-48",
-      )}
-    >
-      <nav aria-label="Chính" className={cn("flex flex-col", named || collapsed ? "gap-2" : "gap-1")}>
-        {groups.map(({ group, items }) => (
-          <div key={group ?? ""} className={cn(collapsed && "border-b border-border pb-2 last:border-b-0")}>
-            {named && group && !collapsed && (
-              <p id={`nav-${group}`} className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
-                {group}
-              </p>
-            )}
-            <ul aria-labelledby={named && group && !collapsed ? `nav-${group}` : undefined} className="flex flex-col gap-1">
-              {items.map((item) => (
-                <NavItemLink key={item.to} item={item} layout={layout} />
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
+    <aside className={cn("sticky top-0 flex h-dvh shrink-0 flex-col border-r border-border bg-chrome", collapsed ? "w-12" : "w-48")}>
+      <div className={cn("flex shrink-0 items-center gap-1", collapsed ? "flex-col px-2 py-2" : "h-(--header-height) justify-between px-3")}>
+        <HomeLink nameHidden={collapsed} />
+        <Tooltip content={toggleLabel} side="right">
+          <Button variant="ghost" size="icon" aria-label={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}>
+            <ToggleIcon className="size-4" aria-hidden />
+          </Button>
+        </Tooltip>
+      </div>
+      <ScrollArea size="sm" className="min-h-0 flex-1 p-2">
+        <nav aria-label="Chính" className={cn("flex flex-col", named || collapsed ? "gap-2" : "gap-1")}>
+          {groups.map(({ group, items }) => (
+            <div key={group ?? ""} className={cn(collapsed && "border-b border-border pb-2 last:border-b-0")}>
+              {named && group && !collapsed && (
+                <p id={`nav-${group}`} className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
+                  {group}
+                </p>
+              )}
+              <ul aria-labelledby={named && group && !collapsed ? `nav-${group}` : undefined} className="flex flex-col gap-1">
+                {items.map((item) => (
+                  <NavItemLink key={item.to} item={item} layout={layout} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </ScrollArea>
     </aside>
   );
 }
@@ -178,16 +193,16 @@ function MoreMenu({ items }: { items: NavItem[] }) {
   return (
     <li className="flex min-w-0 flex-1">
       <DropdownMenu>
-        <DropdownMenuTrigger className={cn(BOTTOM_ENTRY, current && ACTIVE_ENTRY)}>
+        <DropdownMenuTrigger className={cn(BOTTOM_ENTRY, current && ACTIVE_ENTRY, current && TOP_MARK)}>
           <MoreHorizontal className="size-5 shrink-0" aria-hidden />
           <span>Thêm</span>{" "}
           {current ? <span className="sr-only">, đang ở {current.label}</span> : null}
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top">
           {items.map((item) => (
-            <DropdownMenuItem key={item.to} asChild className={cn("h-11 gap-3", item === current && ACTIVE_ENTRY)}>
+            <DropdownMenuItem key={item.to} asChild className={cn("h-11 gap-3", item === current && ACTIVE_ENTRY, item === current && SIDE_MARK)}>
               <Link to={item.to} aria-current={item === current ? "page" : undefined}>
-                <item.icon className="size-5 shrink-0" aria-hidden />
+                <item.icon className="size-4 shrink-0" aria-hidden />
                 {item.label}
               </Link>
             </DropdownMenuItem>

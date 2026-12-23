@@ -2,6 +2,7 @@ import { Search } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
+import { Tooltip } from "@/components/ui/tooltip";
 import { cleanSearchText, MAX_SEARCH_CHARS } from "@/lib/search";
 import { useFilterUpdate } from "@/lib/useSearchParam";
 
@@ -35,20 +36,22 @@ export function HeaderSearch() {
   };
 
   return (
-    <form role="search" aria-label="Tìm ticket" className="relative mx-2 min-w-0 flex-1 sm:max-w-md" onSubmit={submit}>
-      <button
-        type="submit"
-        aria-label="Tìm"
-        className="absolute top-1/2 left-0.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-sm text-shell-muted hover:text-shell-foreground"
-      >
-        <Search className="size-4" aria-hidden />
-      </button>
+    <form role="search" aria-label="Tìm ticket" className="relative min-w-0 flex-1 sm:max-w-md" onSubmit={submit}>
+      <Tooltip content="Tìm" side="bottom">
+        <button
+          type="submit"
+          aria-label="Tìm"
+          className="absolute top-1/2 left-0.5 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+        >
+          <Search className="size-4" aria-hidden />
+        </button>
+      </Tooltip>
       <Input
         name="q"
         type="search"
         aria-label="Tìm theo mã hoặc tiêu đề"
         placeholder="Tìm mã, tiêu đề"
-        className="border-transparent bg-shell-hover pl-8 text-shell-foreground placeholder:text-shell-muted"
+        className="pl-8"
         maxLength={MAX_SEARCH_CHARS}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}

@@ -1,6 +1,7 @@
 import { Bell, Bot, Cpu, EyeOff, User, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import type { TraceEventItem, TraceItem, TraceLlmItem, TraceMessageItem, TraceToolItem } from "@/api/types";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/format";
 import { decisionLabel, decisionTone, eventLabel, formatCost, formatCount, purposeLabel } from "./labels";
@@ -41,9 +42,9 @@ function Collapsed({ label, value }: { label: string; value: unknown }) {
   return (
     <details>
       <summary className="cursor-pointer text-muted-foreground">{label}</summary>
-      <pre className="mt-1 max-h-80 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap break-words" tabIndex={0}>
+      <ScrollArea as="pre" size="sm" className="mt-1 max-h-80 rounded-md bg-muted p-2 text-xs whitespace-pre-wrap break-words" tabIndex={0}>
         {asText(value)}
-      </pre>
+      </ScrollArea>
     </details>
   );
 }

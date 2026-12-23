@@ -4,6 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import type { TicketEvent } from "@/api/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { breadcrumbFor } from "@/lib/breadcrumb";
 import { formatDateTime } from "@/lib/format";
 import { useStickyScrollPadding } from "@/lib/stickyOffset";
@@ -39,7 +40,7 @@ interface PageHeaderProps {
 /** The top of every page: title and page actions, then the filters, all on the same left edge as the content. */
 export function PageHeader({ title, description, actions, children }: PageHeaderProps) {
   return (
-    <div className="flex shrink-0 flex-col gap-2 px-4 py-2">
+    <div className="flex shrink-0 flex-col gap-2 px-(--page-gutter) py-2">
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="text-lg font-semibold">{title}</h1>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -80,13 +81,13 @@ export function RequesterMessages({ messages }: { messages: readonly string[] })
   return (
     <section aria-label="Lời người yêu cầu">
       <FieldHeading>Lời người yêu cầu trong hội thoại (nguyên văn)</FieldHeading>
-      <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto" tabIndex={0} aria-label="Tin nhắn của người yêu cầu">
+      <ScrollArea as="ul" size="sm" className="flex max-h-80 flex-col gap-2" tabIndex={0} aria-label="Tin nhắn của người yêu cầu">
         {messages.map((message, index) => (
           <li key={index} className="border-l-2 border-border-strong pl-3 whitespace-pre-wrap break-words">
             {message}
           </li>
         ))}
-      </ul>
+      </ScrollArea>
     </section>
   );
 }
@@ -172,7 +173,7 @@ function Breadcrumb() {
               {index > 0 && <li aria-hidden>/</li>}
               <li aria-current={current ? "page" : undefined} className={current ? "font-medium text-foreground tabular-nums" : undefined}>
                 {crumb.to ? (
-                  <Link to={crumb.to} className="inline-flex min-h-6 items-center text-primary hover:underline">
+                  <Link to={crumb.to} className="link inline-flex min-h-6 items-center">
                     {crumb.label}
                   </Link>
                 ) : (
@@ -196,7 +197,7 @@ export function RecordHeader({ subject, badges, facts, action }: RecordHeaderPro
   const header = useRef<HTMLElement>(null);
   useStickyScrollPadding(header);
   return (
-    <header ref={header} className="z-10 flex flex-col gap-1 border-b border-border bg-background px-4 py-2 md:sticky md:top-(--header-height)">
+    <header ref={header} className="z-10 flex flex-col gap-1 border-b border-border bg-background px-(--page-gutter) py-2 md:sticky md:top-(--header-height)">
       <Breadcrumb />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="line-clamp-2 min-w-0 flex-1 basis-80 text-lg font-semibold" title={subject}>
@@ -221,7 +222,7 @@ interface RecordLayoutProps {
   children: ReactNode;
 }
 
-const MAIN_COLUMN = "flex min-w-0 flex-col gap-4 px-4 py-4 lg:col-start-1";
+const MAIN_COLUMN = "flex min-w-0 flex-col gap-4 px-(--page-gutter) py-4 lg:col-start-1";
 
 /**
  * A record page: the header, then the work content next to a panel that runs to the bottom of the
@@ -243,7 +244,7 @@ export function RecordLayout({ header, panel, panelLabel, activity, children }: 
 }
 
 /** One block of the side panel; the blocks are told apart by a rule, not by boxes. */
-export const PANEL_SECTION = "flex flex-col gap-2 border-b border-border px-4 py-3 last:border-b-0";
+export const PANEL_SECTION = "flex flex-col gap-2 border-b border-border px-(--page-gutter) py-3 last:border-b-0";
 
 /** The properties of a record: names in one narrow column, values in the other. */
 export function Facts({ children }: { children: ReactNode }) {

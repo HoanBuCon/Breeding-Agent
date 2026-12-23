@@ -10,11 +10,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
         outline: "border border-border bg-card text-foreground hover:bg-accent",
         ghost: "text-foreground hover:bg-accent",
-        /** On the dark shell bar. */
-        shell: "text-shell-foreground hover:bg-shell-hover",
         /** A destructive choice next to the primary one: said in red, without competing with it. */
         "destructive-outline": "border border-destructive bg-card text-destructive hover:bg-destructive-subtle",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive-hover",
@@ -24,8 +21,19 @@ const buttonVariants = cva(
         sm: "h-(--control-height-sm) px-2 text-cell pointer-coarse:min-h-11",
         icon: "size-(--control-height) pointer-coarse:size-11",
         "icon-sm": "size-(--control-height-sm) pointer-coarse:size-11",
+        /** An action inside a table row or list entry: words only, on the line of the other cells. */
+        row: "-mx-2 h-6 px-2 text-cell disabled:border-0 disabled:bg-transparent pointer-coarse:min-h-11",
       },
     },
+    compoundVariants: [
+      { variant: "ghost", size: "row", class: "hover:bg-selected" },
+      {
+        // Red only once pointed at or focused: a column of red words would shout on every row.
+        variant: "destructive",
+        size: "row",
+        class: "bg-transparent text-foreground hover:bg-destructive-subtle hover:text-destructive focus-visible:text-destructive",
+      },
+    ],
     defaultVariants: { variant: "primary", size: "default" },
   },
 );

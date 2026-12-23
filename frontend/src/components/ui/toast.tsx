@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 
 export const MAX_TOASTS = 3;
 export const TOAST_DURATION_MS = 6000;
@@ -46,9 +47,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-live="polite"
         className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 max-md:bottom-[calc(var(--bottom-nav-height)+1rem)]"
       >
-        {toasts.map((toast) => (
-          <ToastCard key={toast.id} toast={toast} onDismiss={() => dismiss(toast.id)} />
-        ))}
+        {/* The toasts live outside the frame, so they cannot use the tooltip provider of the frame. */}
+        <TooltipProvider>
+          {toasts.map((toast) => (
+            <ToastCard key={toast.id} toast={toast} onDismiss={() => dismiss(toast.id)} />
+          ))}
+        </TooltipProvider>
       </div>
     </ToastContext.Provider>
   );
@@ -90,9 +94,11 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
           {toast.action.label}
         </Button>
       )}
-      <Button size="icon" variant="ghost" aria-label="Đóng thông báo" onClick={onDismiss}>
-        <X className="size-4" aria-hidden />
-      </Button>
+      <Tooltip content="Đóng thông báo">
+        <Button size="icon-sm" variant="ghost" aria-label="Đóng thông báo" onClick={onDismiss}>
+          <X className="size-4" aria-hidden />
+        </Button>
+      </Tooltip>
     </div>
   );
 }

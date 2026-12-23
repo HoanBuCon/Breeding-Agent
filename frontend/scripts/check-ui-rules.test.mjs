@@ -105,6 +105,11 @@ const cases = [
     valid: ['<div className="p-3 w-(--sidebar-width)" />', "const first = list[0];", '<div className="w-[85%]" />'],
   },
   {
+    rule: "11-scroll-area",
+    violating: ['<div className="overflow-auto" />', '<div className="md:overflow-y-auto" />', '<pre className="overflow-x-scroll" />', 'style={{ overflowY: "auto" }}'],
+    valid: ['<div className="overflow-hidden" />', '<ScrollArea orientation="both" />'],
+  },
+  {
     rule: "9-text-opacity",
     violating: ['<p className="opacity-50" />', '<p className="text-muted-foreground/70" />', '<p className="text-foreground/80" />', '<p className="text-sm text-primary/50" />'],
     valid: ['<p className="text-muted-foreground" />', '<p className="bg-card" />', "const opacityLabel = 1;"],
@@ -128,6 +133,15 @@ describe("hex colors", () => {
 
   it("are checked in .ts files outside the theme module too", () => {
     expect(violationIds('export const c = "#1F4FD8";', "lib/other.ts")).toContain("4-hex-color");
+  });
+});
+
+describe("files with an exemption", () => {
+  it.each([
+    ["components/ui/scroll-area.tsx", '<div className="overflow-auto" />', "11-scroll-area"],
+    ["features/home/AskBox.tsx", '<div className="rounded-lg" />', "3-radius-scale"],
+  ])("%s may hold %s", (path, source, rule) => {
+    expect(violationIds(source, path)).not.toContain(rule);
   });
 });
 

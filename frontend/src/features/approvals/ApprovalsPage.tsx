@@ -35,7 +35,7 @@ function ApprovalTabs({ active, onChange }: { active: TabId; onChange: (tab: Tab
     document.getElementById(`approvals-tab-${next.id}`)?.focus();
   };
   return (
-    <div role="tablist" aria-label="Trạng thái yêu cầu" className="flex shrink-0 gap-1 border-b border-border px-4">
+    <div role="tablist" aria-label="Trạng thái yêu cầu" className="flex shrink-0 gap-4 border-b border-border px-(--page-gutter)">
       {TABS.map((tab, index) => {
         const selected = tab.id === active;
         return (
@@ -49,8 +49,8 @@ function ApprovalTabs({ active, onChange }: { active: TabId; onChange: (tab: Tab
             tabIndex={selected ? 0 : -1}
             className={
               selected
-                ? "-mb-px border-b-2 border-primary h-8 px-3 font-medium text-foreground pointer-coarse:min-h-11"
-                : "-mb-px border-b-2 border-transparent h-8 px-3 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
+                ? "-mb-px border-b-2 border-primary h-8 font-medium text-foreground pointer-coarse:min-h-11"
+                : "-mb-px border-b-2 border-transparent h-8 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
             }
             onClick={() => onChange(tab.id)}
             onKeyDown={(event) => move(event, index)}
@@ -90,7 +90,7 @@ export function ApprovalsPage() {
             {items.map((item) => (
               <RowLinkEntry key={item.approval_number} to={`/approvals/${item.approval_number}`}>
                 <span className="flex flex-wrap items-center gap-x-3 text-cell">
-                  <span className="font-medium text-primary tabular-nums">{item.approval_number}</span>
+                  <span className="font-medium tabular-nums">{item.approval_number}</span>
                   <ApprovalStatusBadge status={item.status} />
                   <span>{approvalActionLabel(item.action_type)}</span>
                 </span>

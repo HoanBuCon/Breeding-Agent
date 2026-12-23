@@ -71,7 +71,7 @@ function LoginForm({ target }: { target: string }) {
 
   return (
     <div className="flex min-h-(--page-height) flex-col lg:flex-row">
-      <section className={cn("flex flex-col gap-3 px-4 py-4 lg:px-8", demo.isSuccess ? "lg:w-96 lg:shrink-0 lg:border-r lg:border-border" : "mx-auto w-full max-w-sm")}>
+      <section className={cn("flex flex-col gap-3 px-(--page-gutter) py-4", demo.isSuccess ? "lg:w-96 lg:shrink-0 lg:border-r lg:border-border" : "mx-auto w-full max-w-sm")}>
         <h1 className="text-lg font-semibold">Đăng nhập</h1>
         <form onSubmit={submit} noValidate className="flex flex-col gap-3">
           <InlineError error={login.error} />
@@ -115,7 +115,7 @@ function LoginForm({ target }: { target: string }) {
         </form>
         <p className="text-cell text-muted-foreground">
           Quên mật khẩu hoặc bị khóa?{" "}
-          <Link to="/chat" className="text-primary underline">
+          <Link to="/chat" className="link">
             Chat với IT
           </Link>
         </p>
@@ -123,13 +123,13 @@ function LoginForm({ target }: { target: string }) {
 
       {demo.isSuccess && (
         <section aria-labelledby="demo-heading" className="min-w-0 flex-1 border-t border-border lg:border-t-0">
-          <h2 id="demo-heading" className="px-4 py-4 text-sm font-semibold">Đăng nhập nhanh bằng tài khoản mẫu</h2>
+          <h2 id="demo-heading" className="px-(--page-gutter) py-4 text-sm font-semibold">Đăng nhập nhanh bằng tài khoản mẫu</h2>
           <InlineError error={demoLogin.error} />
           <ul className="border-t border-border">
             {demo.data.map((account) => {
               const { headline, detail } = splitPurpose(account.purpose);
               return (
-                <li key={account.employee_code} className="flex items-start justify-between gap-3 border-b border-border px-4 py-2">
+                <li key={account.employee_code} className="flex items-start justify-between gap-3 border-b border-border px-(--page-gutter) py-2">
                   <div className="min-w-0 text-cell">
                     <p>
                       <span className="font-semibold tabular-nums">{account.employee_code}</span>{" "}
@@ -138,12 +138,12 @@ function LoginForm({ target }: { target: string }) {
                     <p>{headline}</p>
                     {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
                     {account.phone_token && (
-                      <Link to={`/phone/${account.phone_token}`} className="text-primary underline" target="_blank">
+                      <Link to={`/phone/${account.phone_token}`} className="link" target="_blank">
                         Điện thoại mô phỏng
                       </Link>
                     )}
                   </div>
-                  <Button size="sm" variant="outline" disabled={demoLogin.isPending} onClick={() => demoLogin.mutate(account.employee_code)}>
+                  <Button size="row" variant="ghost" disabled={demoLogin.isPending} onClick={() => demoLogin.mutate(account.employee_code)}>
                     Dùng <span className="max-sm:sr-only">tài khoản này</span>{" "}
                     <span className="sr-only">{account.employee_code}</span>
                   </Button>

@@ -49,7 +49,7 @@ function HoldsTable({ items, busy, onRelease }: { items: SecurityHold[]; busy: b
             <TableCell className={WIDE_ONLY}>{account.username}</TableCell>
             <TableCell className={WIDE_ONLY}>{account.is_privileged ? "Có" : "Không"}</TableCell>
             <TableCell>
-              <Button variant="outline" size="sm" aria-label={`Mở khóa tài khoản ${account.employee_code}`} onClick={() => onRelease(account)}>
+              <Button variant="ghost" size="row" aria-label={`Mở khóa tài khoản ${account.employee_code}`} onClick={() => onRelease(account)}>
                 Mở khóa
               </Button>
             </TableCell>
@@ -91,7 +91,7 @@ export function SecurityHoldsPage() {
         )}
       </PageHeader>
       {!nothingHeld && (
-        <FilterChips chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []} onRemove={() => changeFilter({ q: "" })} onClear={clearFilters} fallbackFocus={search} hideClearAll={noMatch} className="px-4 pb-2" />
+        <FilterChips chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []} onRemove={() => changeFilter({ q: "" })} onClear={clearFilters} fallbackFocus={search} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
       )}
       {holds.isPending && <TableSkeleton columns={7} />}
       {holds.isError && <ErrorState error={holds.error} onRetry={() => void holds.refetch()} backTo={BACK_TO_QUEUE} />}

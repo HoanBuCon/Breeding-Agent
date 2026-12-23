@@ -94,8 +94,15 @@ export const RULES = [
   {
     id: "3-radius-scale",
     message: "radius outside the scale",
-    exemptPaths: ["components/ui/dialog.tsx"],
+    // Only the large surfaces take the 12 px corner: dialogs and the two composers.
+    exemptPaths: ["components/ui/dialog.tsx", "features/home/AskBox.tsx", "features/chat/ConversationView.tsx"],
     pattern: /(?<=(?:className=|cn\(|:\s|\s)["'`][^"'`]*)(?<![\w-])rounded(?:-[trbl]{1,2})?(?:-lg)?(?![\w-])/,
+  },
+  {
+    id: "11-scroll-area",
+    message: "scrolling outside components/ui/scroll-area.tsx",
+    exemptPaths: ["components/ui/scroll-area.tsx"],
+    pattern: new RegExp(`${START_OF_CLASS}overflow-(?:[xy]-)?(?:auto|scroll)${AFTER_CLASS}|overflow[XY]?:\\s*["'](?:auto|scroll)`),
   },
   {
     id: "9-text-opacity",

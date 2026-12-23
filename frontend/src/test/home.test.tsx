@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { approvalPage, approvalSummary, deskSummary, messagePage, myTicket, ticketPage } from "./fixtures";
+import { deskSummary, messagePage, myTicket, ticketPage } from "./fixtures";
 import { apiError, employee, mockBackend, renderApp, router, staff, type Handler } from "./harness";
 
 const ASK = "Mô tả vấn đề hoặc yêu cầu";
@@ -132,18 +132,24 @@ describe("asking from the home page", () => {
 });
 
 describe("what the home page shows to whom", () => {
+  const summary = () => screen.queryByRole("list", { name: "Việc đang chờ" });
+  const links = () =>
+    within(summary()!)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]);
+
   it("asks nothing that needs a session for a visitor", async () => {
     const { calls } = backend({ "GET /api/auth/me": () => apiError(401, "not_authenticated", "Cần đăng nhập") });
     renderApp("/");
-    expect(await screen.findByText(/Đăng nhập để xem ticket của bạn/)).toBeInTheDocument();
-    expect(within(screen.getByRole("main")).getByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
+    expect(await within(await screen.findByRole("main")).findByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("textbox", { name: ASK })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Xin quyền thư mục" })).toBeNull();
+    expect(summary()).toBeNull();
     expect(paths(calls)).toEqual(["/api/auth/me"]);
     expect(document.title).toBe("Trang chủ · Agent 67");
   });
 
-  it("shows open tickets only to an employee, and asks neither for the queue nor for approvals", async () => {
+  it("counts only unfinished tickets for an employee, and does not ask for the queue", async () => {
     const { calls } = backend({
       "GET /api/tickets": () =>
         ticketPage([
@@ -153,26 +159,36 @@ describe("what the home page shows to whom", () => {
         ]),
     });
     renderApp("/");
-    const mine = await screen.findByRole("region", { name: "Ticket đang mở của tôi" });
-    expect(await within(mine).findByRole("link", { name: /INC-000201/ })).toHaveAttribute("href", "/tickets/INC-000201");
-    expect(within(mine).getAllByRole("link", { name: /INC-/ })).toHaveLength(1);
-    expect(screen.queryByRole("region", { name: "Hàng đợi sắp tới hạn" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Chờ bạn duyệt" })).toBeNull();
+    await screen.findByRole("list", { name: "Việc đang chờ" });
+    expect(links()).toEqual([["1 ticket đang mở", "/tickets"]]);
     expect(paths(calls)).toEqual(["/api/auth/me", "/api/tickets"]);
   });
 
-  it("adds the queue for IT staff and the waiting decisions for an approver", async () => {
+  it("adds the whole queue for IT staff and the waiting decisions for an approver", async () => {
     backend({
-      "GET /api/auth/me": () => ({ ...staff, pending_approvals: 1 }),
-      "GET /api/desk/tickets": () => ticketPage([deskSummary({ number: "INC-000124" })]),
-      "GET /api/approvals": () => approvalPage([approvalSummary], 1, 1),
+      "GET /api/auth/me": () => ({ ...staff, pending_approvals: 2 }),
+      "GET /api/desk/tickets": () => ({ items: [deskSummary()], total: 4 }),
     });
     renderApp("/");
-    const queue = await screen.findByRole("region", { name: "Hàng đợi sắp tới hạn" });
-    expect(await within(queue).findByRole("link", { name: /INC-000124/ })).toHaveAttribute("href", "/desk/INC-000124");
-    const waiting = screen.getByRole("region", { name: "Chờ bạn duyệt" });
-    expect(await within(waiting).findByRole("link", { name: new RegExp(approvalSummary.approval_number) })).toBeInTheDocument();
-    expect(screen.getByText("Bạn không có ticket nào đang mở.")).toBeInTheDocument();
+    await screen.findByRole("link", { name: "4 ticket chờ IT xử lý" });
+    expect(links()).toEqual([
+      ["2 yêu cầu chờ duyệt", "/approvals"],
+      ["4 ticket chờ IT xử lý", "/desk"],
+    ]);
+  });
+
+  it("says nothing when nothing waits", async () => {
+    const { calls } = backend();
+    renderApp("/");
+    await screen.findByRole("textbox", { name: ASK });
+    await waitFor(() => expect(paths(calls)).toContain("/api/tickets"));
+    expect(summary()).toBeNull();
+  });
+
+  it("shows why a count is missing", async () => {
+    backend({ "GET /api/tickets": () => apiError(500, "internal", "lỗi máy chủ") });
+    renderApp("/");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
   it("sends an account that must change its password there first", async () => {

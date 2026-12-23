@@ -72,7 +72,7 @@ export function TraceListPage() {
         )}
       </PageHeader>
       {!hasNothingYet && (
-        <FilterChips chips={chips} onRemove={(id) => changeFilter({ [id]: "" })} onClear={clearFilters} fallbackFocus={firstControl} hideClearAll={noMatch} className="px-4 pb-2" />
+        <FilterChips chips={chips} onRemove={(id) => changeFilter({ [id]: "" })} onClear={clearFilters} fallbackFocus={firstControl} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
       )}
       {list.isPending && <TableSkeleton columns={7} />}
       {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} backTo={BACK_TO_QUEUE} />}
@@ -83,7 +83,7 @@ export function TraceListPage() {
           {items.map((item) => (
             <RowLinkEntry key={item.public_id} to={`/desk/trace/${encodeURIComponent(item.public_id)}`}>
               <span className="flex flex-wrap items-center gap-x-3 text-cell">
-                <time dateTime={item.started_at} className="font-medium text-primary tabular-nums">{formatDateTime(item.started_at)}</time>
+                <time dateTime={item.started_at} className="font-medium tabular-nums">{formatDateTime(item.started_at)}</time>
                 <IdentityBadge identity={item.identity} />
               </span>
               <span>{identityText(item.identity)}</span>

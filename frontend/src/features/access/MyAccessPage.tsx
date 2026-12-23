@@ -77,7 +77,7 @@ function AccessTable({ items, onRevoke }: { items: MyAccess[]; onRevoke: (access
             <TableCell className={`${WIDE_ONLY} tabular-nums`}>{formatDateTime(access.granted_at)}</TableCell>
             <TableCell>
               {access.removable ? (
-                <Button variant="outline" size="sm" aria-label={`Gỡ quyền ${access.resource_code}`} onClick={() => onRevoke(access)}>
+                <Button variant="destructive" size="row" aria-label={`Gỡ quyền ${access.resource_code}`} onClick={() => onRevoke(access)}>
                   Gỡ quyền
                 </Button>
               ) : (

@@ -36,7 +36,7 @@ Một số nhân vật hay dùng:
 
 ## 3. Trang chủ và trò chuyện
 
-Ứng dụng (tên trên màn hình: **Agent 67**) mở ở **Trang chủ**; bấm tên ở góc trên để quay về. Ở đó có ô **Mô tả vấn đề hoặc yêu cầu**: bấm **Gửi cho trợ lý** (hoặc Enter) để mở hội thoại mới và gửi ngay. Các gợi ý bên dưới chỉ điền sẵn câu vào ô, chưa gửi. Đã đăng nhập thì trang chủ còn hiện ticket đang mở của bạn, yêu cầu chờ bạn duyệt và, với IT, các ticket sắp tới hạn trong hàng đợi.
+Ứng dụng (tên trên màn hình: **Agent 67**) mở ở **Trang chủ**; bấm tên ở góc trên bên trái để quay về. Ở đó có ô **Mô tả vấn đề hoặc yêu cầu**: bấm nút mũi tên **Gửi cho trợ lý** (hoặc Enter) để mở hội thoại mới và gửi ngay. Các gợi ý bên dưới chỉ điền sẵn câu vào ô, chưa gửi. Đã đăng nhập thì dưới các gợi ý có một dòng việc của bạn (yêu cầu chờ bạn duyệt, ticket đang mở và, với IT, số ticket chờ IT xử lý); bấm vào để mở danh sách tương ứng.
 
 Cũng có thể vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **Hội thoại mới**, mô tả vấn đề bằng tiếng Việt. Nút **Gặp kỹ thuật viên** tạo ticket chuyển người, không cần trợ lý trả lời. Khi bạn làm theo hướng dẫn và xác nhận đã hết lỗi, trợ lý ghi một ticket ở trạng thái **Đã giải quyết** để lưu vết; lỗi bị lại thì mở lại ticket đó hoặc nhắn tiếp. Người chưa đăng nhập bị giới hạn số lượt, số hội thoại và số ticket theo giờ.
 

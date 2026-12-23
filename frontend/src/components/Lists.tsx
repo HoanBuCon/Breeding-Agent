@@ -1,18 +1,19 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { ListReturnState } from "@/lib/breadcrumb";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 /** The phone form of a table: one ruled entry per record, so nothing has to scroll sideways. */
 export function RowList({ label, busy, children }: { label: string; busy?: boolean; children: ReactNode }) {
   return (
-    <ul aria-label={label} aria-busy={busy || undefined} className="relative flex min-h-0 flex-col overflow-y-auto border-t border-border">
+    <ScrollArea as="ul" aria-label={label} aria-busy={busy || undefined} className="relative flex min-h-0 flex-col border-t border-border">
       {children}
-    </ul>
+    </ScrollArea>
   );
 }
 
-export const ROW_ENTRY = "flex flex-col gap-1 border-b border-border px-4 py-2";
+export const ROW_ENTRY = "flex flex-col gap-1 border-b border-border px-(--page-gutter) py-2";
 
 /** An entry that opens a record; the list it was in travels with the link, as from a table row. */
 export function RowLinkEntry({ to, className, children }: { to: string; className?: string; children: ReactNode }) {

@@ -82,7 +82,7 @@ export function ChangePasswordPage() {
   return (
     <PageShell>
       <PageHeader title="Đổi mật khẩu" />
-      <div className="max-w-sm px-4 pb-4">
+      <div className="max-w-sm px-(--page-gutter) pb-4">
         {me.data?.must_change_password && (
           <p role="status" className="mb-3 rounded-md bg-warning-subtle px-3 py-2 text-warning">
             Bạn đang dùng mật khẩu tạm. Hãy đặt mật khẩu mới trước khi tiếp tục.

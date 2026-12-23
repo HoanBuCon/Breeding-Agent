@@ -71,7 +71,7 @@ export function AuditLogPage() {
         )}
       </PageHeader>
       {!hasNothingYet && (
-        <FilterChips chips={chips} onRemove={(id) => changeFilter({ [id]: "" })} onClear={clearFilters} fallbackFocus={firstControl} hideClearAll={noMatch} className="px-4 pb-2" />
+        <FilterChips chips={chips} onRemove={(id) => changeFilter({ [id]: "" })} onClear={clearFilters} fallbackFocus={firstControl} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
       )}
       {log.isPending && <TableSkeleton columns={9} />}
       {log.isError && <ErrorState error={log.error} onRetry={() => void log.refetch()} backTo={BACK_TO_QUEUE} />}

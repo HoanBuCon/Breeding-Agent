@@ -214,11 +214,11 @@ export function DeskActions({ ticket, claim, onDone, properties }: DeskActionsPr
 function Disclosure({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="group border-b border-border last:border-b-0">
-      <summary className="flex min-h-8 cursor-pointer items-center justify-between gap-2 px-4 text-cell font-medium hover:bg-accent pointer-coarse:min-h-11">
+      <summary className="flex min-h-8 cursor-pointer items-center justify-between gap-2 px-(--page-gutter) text-cell font-medium hover:bg-accent pointer-coarse:min-h-11">
         {title}
         <ChevronRight className="size-4 shrink-0 text-muted-foreground group-open:rotate-90" aria-hidden />
       </summary>
-      <div className="px-4 pt-1 pb-3">{children}</div>
+      <div className="px-(--page-gutter) pt-1 pb-3">{children}</div>
     </details>
   );
 }

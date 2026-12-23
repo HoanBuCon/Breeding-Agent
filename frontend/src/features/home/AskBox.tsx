@@ -1,12 +1,15 @@
 import { useMutation } from "@tanstack/react-query";
+import { ArrowUp } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
+import { Tooltip } from "@/components/ui/tooltip";
 import { COMPOSER_NOTICE, MESSAGE_MAX_CHARS, type FirstMessageState } from "@/features/chat/composer";
 
+const SEND_LABEL = "Gửi cho trợ lý";
 const EMPTY_ERROR = "Hãy mô tả vấn đề trước khi gửi.";
 
 interface Suggestion {
@@ -51,14 +54,14 @@ export function AskBox({ suggestions }: { suggestions: readonly Suggestion[] }) 
 
   return (
     <div className="flex flex-col gap-3">
-      <form aria-label="Gửi yêu cầu cho trợ lý" onSubmit={submit} noValidate className="flex flex-col rounded-md border border-input bg-card text-foreground">
+      <form aria-label="Gửi yêu cầu cho trợ lý" onSubmit={submit} noValidate className="flex flex-col rounded-lg border border-input bg-card shadow-sm">
         <Textarea
           ref={field}
           aria-label="Mô tả vấn đề hoặc yêu cầu"
           aria-invalid={empty || undefined}
           aria-describedby={empty ? `${errorId} ${noticeId}` : noticeId}
-          className="resize-none border-0 bg-transparent px-3 py-2 text-base -outline-offset-2"
-          rows={3}
+          className="resize-none border-0 bg-transparent px-4 pt-3 text-base -outline-offset-2"
+          rows={2}
           value={draft}
           maxLength={MESSAGE_MAX_CHARS}
           placeholder="Ví dụ: máy in tầng 3 không in được từ sáng nay"
@@ -73,35 +76,33 @@ export function AskBox({ suggestions }: { suggestions: readonly Suggestion[] }) 
             }
           }}
         />
-        <div className="flex items-end justify-between gap-3 px-3 pb-2">
-          <p id={noticeId} className="text-xs text-muted-foreground">
-            {COMPOSER_NOTICE}
-          </p>
-          <Button type="submit" loading={busy}>
-            Gửi cho trợ lý
-          </Button>
+        <div className="flex justify-end px-2 pb-2">
+          <Tooltip content={SEND_LABEL}>
+            <Button type="submit" size="icon" className="rounded-full" aria-label={SEND_LABEL} loading={busy}>
+              {!busy && <ArrowUp className="size-4" aria-hidden />}
+            </Button>
+          </Tooltip>
         </div>
       </form>
+      <p id={noticeId} className="text-center text-xs text-muted-foreground">
+        {COMPOSER_NOTICE}
+      </p>
       {empty && (
-        <p id={errorId} role="alert" className="rounded-md bg-card px-2 py-1 text-destructive">
+        <p id={errorId} role="alert" className="text-center text-destructive">
           {EMPTY_ERROR}
         </p>
       )}
       {open.isError && (
-        <div className="rounded-md bg-card px-2 py-1">
+        <div className="text-center">
           <InlineError error={open.error} />
         </div>
       )}
-      <ul aria-label="Gợi ý" className="flex flex-wrap gap-2">
+      <ul aria-label="Gợi ý" className="flex flex-wrap justify-center gap-2 self-center xl:w-max">
         {suggestions.map((item) => (
           <li key={item.label}>
-            <button
-              type="button"
-              className="inline-flex h-(--control-height-sm) cursor-pointer items-center rounded-md border border-brand-muted px-2 text-cell hover:underline pointer-coarse:min-h-11"
-              onClick={() => fill(item.text)}
-            >
+            <Button variant="outline" size="sm" className="rounded-full px-3" onClick={() => fill(item.text)}>
               {item.label}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
