@@ -24,6 +24,7 @@ Trạng thái chung: **v0.5.43** (2026-12-24).
 
 ### v0.5.43 — 2026-12-24
 - Thực thi hai bước cho mở khóa, đặt lại mật khẩu, cấp quyền và thực thi phê duyệt cấp quyền (FR-EXE-01..07), mới chạy với bản giả của hệ thống danh tính: interface `DirectoryAdapter`, bảng `external_operations` (migration 0005), trạng thái `waiting` của `tool_invocations`, `granted_via=directory`. Cập nhật ERD, ADR-017, AGENT_AND_POLICY, FR-EXE-05. Bàn giao HO-039.
+- Đặc tả tích hợp mục 4, 11: sửa theo kết quả thử thật trên Keycloak 26.8.4 (quy tắc khóa mặc định đóng, ghép người bằng `sub`, vô hiệu hóa kèm ngắt phiên). Tài khoản chỉ đọc còn chờ duyệt.
 
 ### v0.5.42 — 2026-12-24
 - HO-038: đồng bộ ticket hai chiều với GLPI (FR-INT-01..14, FR-PLT-06): adapter, worker, trang tình trạng đồng bộ, trả lời trên ticket, cổng IT chỉ xem, `switch-desk`. Đặc tả tích hợp mục 6 thêm `--accept-conflicts`. Cập nhật ERD, ARCHITECTURE, INTEGRATION, INSTALL, USER_GUIDE.
