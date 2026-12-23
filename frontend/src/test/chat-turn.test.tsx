@@ -291,6 +291,39 @@ describe("sending", () => {
     await user.click(screen.getByRole("button", { name: "Dừng chờ" }));
     expect(screen.getByRole("button", { name: "Gửi tin nhắn" })).toBeEnabled();
   });
+
+  it("takes no second message by Enter while the first is on its way, and keeps its text", async () => {
+    const backend = chatBackend();
+    hangSends(backend.fetchMock);
+    const user = userEvent.setup();
+    renderApp("/chat/c1");
+    await typeAndSend(user, "tin một");
+    await screen.findByRole("button", { name: "Dừng chờ" });
+    await typeAndSend(user, "tin hai");
+    expect(sendSignals).toHaveLength(1);
+    expect(screen.getByLabelText("Tin nhắn")).toHaveValue("tin hai");
+  });
+});
+
+describe("a refresh that fails", () => {
+  it("says so above the messages it keeps, and a retry clears it", async () => {
+    const stream = controlledStream();
+    let down = false;
+    chatBackend({
+      "GET /api/conversations/c1/events": () => stream.response(),
+      "GET /api/conversations/c1/messages": () => (down ? apiError(500, "internal_error", "Lỗi máy chủ") : messagePage([userMessage(1, "chào")])),
+    });
+    renderApp("/chat/c1");
+    await screen.findByText("chào");
+    down = true;
+    stream.send('event: reply\ndata: {"type":"reply","reply":"x","ui_action":null}\n\n');
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Không tải được dữ liệu");
+    expect(screen.getByText("chào")).toBeInTheDocument();
+    down = false;
+    await userEvent.setup().click(within(alert).getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
 });
 
 describe("scrolling", () => {
@@ -344,6 +377,19 @@ describe("scrolling", () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Tin nhắn"), "tin của tôi{Enter}");
     await waitFor(() => expect(log.scrollTop).toBe(1000));
+  });
+
+  it("does so when the message leaves, not when the answer comes", async () => {
+    const backend = chatBackend({ "GET /api/conversations/c1/messages": () => messagePage([userMessage(1, "chào")]) });
+    hangSends(backend.fetchMock);
+    renderApp("/chat/c1");
+    const log = await screen.findByRole("log");
+    await screen.findByText("chào");
+    fakeLayout(log, 0);
+    fireEvent.scroll(log);
+    await typeAndSend(userEvent.setup(), "tin của tôi");
+    await screen.findByRole("button", { name: "Dừng chờ" });
+    expect(log.scrollTop).toBe(1000);
   });
 });
 
