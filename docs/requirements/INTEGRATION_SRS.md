@@ -79,7 +79,7 @@ Bốn tổ hợp đều phải chạy được. Bộ đánh giá luôn dùng c�
 | FR-INT-03 | Đẩy các trường trong danh sách được phép ở mục 3.5, chỉ gửi trường đã đổi, đọc lại sau khi tạo để so từng trường | P1 | So khớp toàn bộ ticket mẫu |
 | FR-INT-04 | Chưa có người yêu cầu tương ứng ở GLPI thì vẫn tạo ticket, ghi mã nhân viên trong nội dung và bổ sung sau | P1 | Tạo người dùng muộn: lần chạy sau gắn đúng |
 | FR-INT-05 | Đọc thay đổi từ GLPI theo `date_mod`, mỗi 30 giây, có múi giờ, lùi mốc 2 phút, phân trang theo thứ tự ổn định | P1 | Thay đổi xuất hiện ở Core trong 60 giây; tắt worker một giờ rồi bật: không sót |
-| FR-INT-06 | Áp trạng thái nhận về theo mục 3.3, đi qua `change_status` để có SLA, sự kiện và thông báo như khi làm ở Core | P1 | Bảng chuyển trạng thái đủ mọi cặp |
+| FR-INT-06 | Áp trạng thái nhận về theo mục 3.3, đi qua `change_status` để có SLA, sự kiện và thông báo như khi làm ở Core. Các bước đi kèm của cổng IT (yêu cầu danh mục theo ticket, khôi phục khi mở lại) gom vào một hàm dùng chung cho cổng IT và worker | P1 | Bảng chuyển trạng thái đủ mọi cặp; ticket SV-06, SV-08 được Solved ở GLPI thì yêu cầu danh mục thành `fulfilled` |
 | FR-INT-07 | Không nhận lại thay đổi do chính Core vừa đẩy (so với ảnh chụp lần đồng bộ trước) | P1 | Chạy 10 chu kỳ không có thay đổi: 0 lệnh ghi ở cả hai bên |
 | FR-INT-08 | Người yêu cầu trả lời được trên trang ticket. Đang `pending_user` thì chuyển về `in_progress`. Nội dung được đẩy thành bình luận công khai | P1 | Hỏi từ GLPI, trả lời ở cổng, thấy lại ở GLPI |
 | FR-INT-09 | Bình luận công khai của kỹ thuật viên hiện trên trang ticket của người yêu cầu dưới dạng văn bản thuần. **Không đưa vào ngữ cảnh của agent** | P1 | Bình luận chứa HTML, script hoặc câu lệnh cho AI: hiện nguyên chữ, không có trong tin gửi LLM |
@@ -167,6 +167,7 @@ Bảng `accounts` và `group_memberships` của Core trở thành bản sao có 
 | FR-IDP-11 | Tắt đăng nhập nhanh của bản demo và tắt "Forgot password" của Keycloak ở chế độ này | P1 | Hai lối này không dùng được |
 | FR-IDP-12 | Đối soát định kỳ: báo người có quyền ở Keycloak mà Core không có căn cứ. **Chỉ báo, không tự gỡ** | P1 | Thêm nhóm tay ở Keycloak: có cảnh báo |
 | FR-IDP-13 | Lệnh `switch-identity` theo mục 6 | P1 | Chuyển sang Keycloak rồi đối chiếu 100% người và nhóm |
+| FR-IDP-14 | Thao tác lên tài khoản đặc quyền (cấp, gỡ quyền đã duyệt; mở khóa trên cổng IT) không gọi Keycloak, vì tài khoản dịch vụ bị từ chối. Core tạo việc làm tay cho IT_ADMIN và báo ngay; chỉ ghi hoàn thành khi đọc lại Keycloak thấy đúng. Tài khoản dịch vụ không đọc được người đặc quyền, nên việc đọc lại này cần một tài khoản chỉ đọc riêng **[Chưa thử]** | P1 | Duyệt quyền cho người đặc quyền: có việc làm tay, không thử lại 5 lần, chưa `executed` |
 
 ### 4.3. Tài khoản dịch vụ và quyền
 
@@ -239,7 +240,7 @@ Chỉ bắt đầu sau khi GLPI và Keycloak đạt nghiệm thu.
 | FR-SVC-03 | Mỗi lượt chat, Core cấp mã lượt có chữ ký, hết hạn ngắn, gắn với hội thoại và tin nhắn. Core lấy danh tính từ mã này, bỏ qua mọi danh tính trong nội dung | Mã sai, hết hạn, của hội thoại khác: bị từ chối |
 | FR-SVC-04 | Core lọc OTP và mật khẩu **trước khi** chuyển tin sang Agent 67 | Quét CSDL và log của Agent 67: không có |
 | FR-SVC-05 | Phạm vi tài liệu được xem do Core ký trong mã lượt; Agent 67 áp bằng RLS như hiện nay (BR-19) | Bảng persona × tài liệu: rò rỉ bằng 0 |
-| FR-SVC-06 | Hai CSDL tách rời: Agent 67 có tin nhắn, checkpoint, lời gọi LLM, tài liệu; Core có phần còn lại, gồm danh tính của hội thoại | Tài khoản CSDL của bên này không vào được bên kia |
+| FR-SVC-06 | Hai CSDL tách rời: Agent 67 có tin nhắn, checkpoint, lời gọi LLM, tài liệu; Core có phần còn lại, gồm danh tính của hội thoại và bản sao tin nhắn người dùng đã lọc bí mật, để trang duyệt và trang ticket IT hiện lời gốc (FR-APR-02). Trang trace lấy phần còn lại qua API của Agent 67 | Tài khoản CSDL của bên này không vào được bên kia; tắt Agent 67 thì trang duyệt vẫn hiện lời gốc |
 | FR-SVC-07 | Trình duyệt chỉ nói chuyện với Core; Core chuyển tiếp chat và SSE | Cổng của Agent 67 không mở ra ngoài |
 | FR-SVC-08 | Agent 67 tắt thì cổng web, phê duyệt và đồng bộ vẫn chạy; khung chat báo tạm ngừng | Tắt Agent 67 rồi duyệt một yêu cầu |
 | FR-SVC-09 | API nội bộ có phiên bản và OpenAPI; CI kiểm lệch hợp đồng | Đổi trường ở một bên: CI đỏ |
@@ -282,7 +283,7 @@ Mỗi giai đoạn một hoặc hai PR vào `develop`, tắt mặc định, có 
 | **1. GLPI, chiều đi** | Interface và bản giả → bảng `ticket_sync` → adapter → đẩy ticket và bình luận → trang tình trạng | FR-INT-01..04, 10, 13; FR-PLT-06; chạy thật với toàn bộ ticket mẫu | 3 đến 4 |
 | **2. GLPI, chiều về** | Đọc thay đổi → ánh xạ và xung đột → trả lời trên ticket → cổng IT chỉ xem → `switch-desk` | FR-INT-05..09, 11, 12, 14; kịch bản một ticket đi trọn vòng | 3,5 đến 4,5 |
 | **3a. Thực thi hai bước** | `external_operations` → gateway → thực thi phê duyệt → làm tiếp khi hỏng | FR-EXE-01..07; hồi quy trùng bản cũ ở chế độ mô phỏng | 2 đến 3 |
-| **3b. Keycloak** | Thử `svc-lifecycle` và OIDC → adapter → SV-01, 02 → nhóm và phê duyệt → vòng đời → đăng nhập OIDC → đối soát, `switch-identity` | FR-IDP-01..13; UC-01, UC-02, UC-03 chạy thật với LLM | 4 đến 5 |
+| **3b. Keycloak** | Thử `svc-lifecycle` và OIDC → adapter → SV-01, 02 → nhóm và phê duyệt → vòng đời → đăng nhập OIDC → đối soát, `switch-identity` | FR-IDP-01..14; UC-01, UC-02, UC-03 chạy thật với LLM | 4 đến 5 |
 | **3c. Đăng nhập chung GLPI** | Thử samlSSO tối đa nửa ngày | FR-INT-15, không đạt thì bỏ | 0,5 |
 | **4. Tách service** | `CoreClient` trong tiến trình → chuyển gateway về Core → tách bảng → bản HTTP và mã lượt → Docker Compose bốn service | FR-SVC-01..10; bộ test chạy với cả hai bản `CoreClient` | 6 đến 9 |
 | **Tổng** | | | **21 đến 28,5** |
@@ -304,6 +305,7 @@ Prompt, tool và cấu hình mặc định không đổi, nên số liệu tập
 | Việc | Khi nào | Nếu không đạt |
 |---|---|---|
 | Quyền của `svc-lifecycle` | Đầu 3b | Vòng đời nhân viên làm bằng tay ở Keycloak, chỉ đối soát |
+| Tài khoản chỉ đọc thấy được người đặc quyền (FR-IDP-14) | Đầu 3b | IT_ADMIN tự xác nhận đã làm, ghi audit |
 | Đăng nhập OIDC với cổng, giới hạn 5 phút của phiên | Đầu 3b | Rút ngắn phiên của cổng |
 | samlSSO với GLPI 12.0.3 và Keycloak 26.8.4 | 3c | Đăng nhập riêng ở GLPI |
 | Cơ chế tự đóng ticket của GLPI có đụng cơ chế của Core không | Đầu giai đoạn 2 | Tắt phía GLPI bằng cấu hình |
