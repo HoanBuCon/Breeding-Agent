@@ -6,12 +6,14 @@ deadlock two services that share a source and an employee.
 """
 
 import hashlib
+import logging
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any, Literal
 
 from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from helpdesk.core.config import Settings
@@ -21,8 +23,13 @@ from helpdesk.core.errors import DomainError
 LOCK_NS_CONVERSATION = 1
 LOCK_NS_EMPLOYEE_QUOTA = 2
 LOCK_NS_SOURCE_QUOTA = 3
+LOCK_NS_WORKER = 4
 
 _INT4_MAX = 2**31 - 1
+# There is one worker per database (FR-PLT-05).
+_WORKER_KEY = {"ns": LOCK_NS_WORKER, "id": 1}
+
+logger = logging.getLogger(__name__)
 
 
 class LockTimeoutError(DomainError):
@@ -130,6 +137,61 @@ def conversation_lock(
             # Never hand a connection that may still hold the lock back to the pool.
             conn.invalidate()
         conn.close()
+
+
+class WorkerLock:
+    """Session-level advisory lock of the worker, on a connection of its own."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+        self._connection: Connection | None = None
+
+    def try_acquire(self) -> bool:
+        """Take the lock without waiting; False when another session holds it."""
+        self.release()
+        connection = self._engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+        self._connection = connection
+        taken = connection.execute(
+            text("SELECT pg_try_advisory_lock(:ns, :id)"), _WORKER_KEY
+        ).scalar()
+        if not taken:
+            self.release()
+        return bool(taken)
+
+    def is_held(self) -> bool:
+        """Ask the server. A connection that reconnected by itself answers no."""
+        if self._connection is None:
+            return False
+        try:
+            return (
+                self._connection.execute(
+                    text(
+                        "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted "
+                        "AND pid = pg_backend_pid() AND classid = :ns AND objid = :id "
+                        "AND objsubid = 2"
+                    ),
+                    _WORKER_KEY,
+                ).first()
+                is not None
+            )
+        except SQLAlchemyError:
+            logger.warning("could not confirm the worker lock", exc_info=True)
+            return False
+
+    def release(self) -> None:
+        """Give up the lock and its connection; safe to call when nothing is held."""
+        connection, self._connection = self._connection, None
+        if connection is None:
+            return
+        try:
+            connection.execute(text("SELECT pg_advisory_unlock(:ns, :id)"), _WORKER_KEY)
+        except SQLAlchemyError:
+            # Closing the session below releases the lock on the server.
+            logger.warning("could not unlock the worker lock", exc_info=True)
+        finally:
+            # Never hand a connection that may still hold the lock back to the pool.
+            connection.invalidate()
+            connection.close()
 
 
 def lock_employee_quota(session: Session, employee_id: int) -> None:

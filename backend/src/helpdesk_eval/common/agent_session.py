@@ -28,7 +28,7 @@ from helpdesk.agent.runtime import (
 )
 from helpdesk.agent.toolset import build_registry
 from helpdesk.core.clock import FrozenClock
-from helpdesk.core.config import Settings
+from helpdesk.core.config import IdentityProvider, Settings, TicketDesk
 from helpdesk.core.db import make_engine
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.rng import SeededRng
@@ -86,6 +86,10 @@ def run_settings(
         eval_run_id=harness_run_id,
         demo_mode=False,
         llm_daily_budget_usd=budget_usd,
+        # Published numbers describe the built-in systems, whatever .env selects (INTEGRATION_SRS
+        # 10.2).
+        ticket_desk=TicketDesk.CORE,
+        identity_provider=IdentityProvider.SIMULATED,
     )
     return Settings.model_validate(values)
 

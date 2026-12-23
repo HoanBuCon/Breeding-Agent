@@ -56,3 +56,5 @@ def configure_logging(level: int | str = logging.INFO) -> None:
     # One line per call to the model; ``llm_calls`` already records them.
     for name in ("httpx", "httpx2"):  # the LLM client logs under the second name
         logging.getLogger(name).setLevel(logging.WARNING)
+    # Two lines every time the schema revision is read.
+    logging.getLogger("alembic.runtime.migration").setLevel(logging.WARNING)

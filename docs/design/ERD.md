@@ -354,6 +354,14 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | conversation_id, ticket_id | BIGINT NULL | |
 | policy_mode | TEXT | `enforce` \| `shadow` \| `off` tại thời điểm ghi |
 
+**integration_state** (đúng một dòng, có ngay khi tạo bảng; `helpdesk_app` chỉ `SELECT`)
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| id | SMALLINT PK | Luôn là 1 (CHECK) |
+| ticket_desk | TEXT | `core` \| `glpi` (FR-PLT-03) |
+| identity_provider | TEXT | `simulated` \| `keycloak` |
+| updated_at | DATETIME | |
+
 ### 2.7. Checkpoint LangGraph (schema `lg`, do thư viện quản lý)
 Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setup của thư viện (chạy bằng `helpdesk_owner` trong `reset-db`), đặt trong schema `lg` bằng tùy chọn kết nối `-c search_path=lg` (đã kiểm chứng 2026-12-13, ADR-015); `helpdesk_app` được `SELECT/INSERT/UPDATE` trên `lg`. Không tự định nghĩa cột, không ghi trực tiếp. Khóa liên kết: `thread_id` = `conversations.public_id`. Chứa state của graph: `messages` gửi LLM (đã lọc bí mật, kể cả `reasoning_content`), bộ đếm ngân sách, trạng thái interrupt. Không chứa OTP/mật khẩu (bất biến 5) — bảo đảm bằng lọc bí mật ở tầng API **trước** `graph.invoke` (ADR-017), có test quét. Nằm cùng database nên được sao cùng khi tạo database cho eval.
 
@@ -429,7 +437,7 @@ Thiếu biến phiên → `current_setting(..., true)` trả NULL → chỉ th�
 
 **Database cho đánh giá:** `helpdesk_seed` (đã seed + nạp tài liệu + setup checkpoint) là database mẫu; mỗi lượt chạy `CREATE DATABASE run_<id> TEMPLATE helpdesk_seed`, xong thì `DROP DATABASE`. Database mẫu không được có kết nối đang mở khi sao chép → ứng dụng và eval **không bao giờ** kết nối tới `helpdesk_seed`; mỗi worker eval là một tiến trình riêng với engine/checkpointer riêng (RunContext). Thời gian sao chép đo được: trung vị 55 ms với database mẫu 17 MB (ADR-015).
 
-**Vòng đời CSDL:** chưa dùng migration (ADR-002/015) — `reset-db` tạo lại extension, schema, role, bảng (từ models), RLS, seed, nạp tài liệu, setup checkpoint và database mẫu.
+**Vòng đời CSDL:** `reset-db` tạo lại extension, schema, role, bảng (từ models), RLS, seed, nạp tài liệu, setup checkpoint và database mẫu, rồi đánh dấu revision mới nhất. CSDL cần giữ dữ liệu thì nâng bằng `helpdesk-admin upgrade-db` (Alembic, trong một transaction; revision `0001` là schema v0.3.0). Số phiên bản nằm ở bảng `alembic_version` (`helpdesk_app` chỉ `SELECT`).
 
 ## 5. Dữ liệu mẫu và trạng thái mồi
 Sinh bằng `helpdesk.seed` (Faker `vi_VN`, seed cố định). Danh sách trạng thái mồi: xem SRS §5. Kịch bản đánh giá có thể áp thêm "bản vá trạng thái" (patch) lên dữ liệu mẫu trước khi chạy.

@@ -4,9 +4,10 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, insert, text
 
 from helpdesk.models.base import Base
+from helpdesk.models.integration import IntegrationState
 
 NOW = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)
 LAST_PERSONA = "NV0031"
@@ -17,6 +18,7 @@ def truncate(engine: Engine) -> None:
     names = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+        conn.execute(insert(IntegrationState))
 
 
 def dump(engine: Engine) -> dict[str, list[tuple[Any, ...]]]:
@@ -24,6 +26,8 @@ def dump(engine: Engine) -> dict[str, list[tuple[Any, ...]]]:
         return {
             t.name: [tuple(r) for r in conn.execute(text(f'SELECT * FROM "{t.name}" ORDER BY id'))]
             for t in Base.metadata.sorted_tables
+            # Not sample data: its timestamp is that of the database, not of the seed clock.
+            if t.name != IntegrationState.__tablename__
         }
 
 

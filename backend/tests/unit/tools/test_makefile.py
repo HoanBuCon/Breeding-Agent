@@ -85,3 +85,10 @@ def test_help_lists_every_target() -> None:
 @pytest.mark.parametrize("name", ["env", "env-check"])
 def test_env_targets_use_the_sync_script(name: str) -> None:
     assert "scripts/sync_env.py" in " ".join(_recipes()[name])
+
+
+@pytest.mark.parametrize(
+    ("name", "command"), [("db-upgrade", "upgrade-db"), ("worker", "run-worker")]
+)
+def test_admin_targets_call_their_command(name: str, command: str) -> None:
+    assert _recipes()[name] == [f"$(BACKEND) helpdesk-admin {command}"]

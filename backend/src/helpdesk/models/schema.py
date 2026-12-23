@@ -1,4 +1,5 @@
-"""Build and rebuild whole databases from the models (no migrations yet: ADR-015 item 9)."""
+"""Build and rebuild whole databases from the models. A database that keeps its data is changed
+by the migrations instead (``helpdesk.models.upgrade``)."""
 
 from collections.abc import Callable
 
@@ -10,6 +11,7 @@ from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
 from helpdesk.core.db_admin import Privilege
 from helpdesk.models.base import Base
+from helpdesk.models.upgrade import stamp_head
 
 _DEFAULT: tuple[Privilege, ...] = ("SELECT", "INSERT", "UPDATE")
 # Everything not listed here gets _DEFAULT. Append-only tables never see UPDATE; documents are
@@ -23,6 +25,7 @@ _OVERRIDES: dict[str, tuple[Privilege, ...]] = {
     "document_acl": ("SELECT",),
     "document_chunks": ("SELECT",),
     "group_memberships": ("SELECT", "INSERT", "UPDATE", "DELETE"),
+    "integration_state": ("SELECT",),
 }
 
 # One number sequence per ticket prefix and one for approvals (ERD 2.4). A sequence never blocks
@@ -62,6 +65,8 @@ def reset_database(
     try:
         Base.metadata.create_all(owner_engine)
         db_admin.apply_privileges(settings, database, app_table_privileges())
+        with owner_engine.begin() as connection:
+            stamp_head(connection)
         if populate is not None:
             populate(owner_engine)
     finally:

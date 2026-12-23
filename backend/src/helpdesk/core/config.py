@@ -1,7 +1,9 @@
 """Application settings, read from the environment and ``.env``."""
 
+from enum import StrEnum
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -18,9 +20,54 @@ EVAL_DB_PREFIX = "run_"
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
+class TicketDesk(StrEnum):
+    """Where IT works on tickets (INTEGRATION_SRS 1.2)."""
+
+    CORE = "core"
+    GLPI = "glpi"
+
+
+class IdentityProvider(StrEnum):
+    """What holds sign-in, lock state and groups (INTEGRATION_SRS 1.2)."""
+
+    SIMULATED = "simulated"
+    KEYCLOAK = "keycloak"
+
+
+# Settings that must be filled in once the integration is selected (FR-PLT-02). The names ending
+# in _URL must also be http or https addresses.
+_GLPI_SETTINGS = (
+    "glpi_base_url",
+    "glpi_client_id",
+    "glpi_client_secret",
+    "glpi_username",
+    "glpi_password",
+)
+_KEYCLOAK_SETTINGS = (
+    "keycloak_base_url",
+    "keycloak_realm",
+    "keycloak_recovery_client_id",
+    "keycloak_recovery_client_secret",
+    "keycloak_lifecycle_client_id",
+    "keycloak_lifecycle_client_secret",
+)
+
+
+def _is_web_address(value: str) -> bool:
+    try:
+        parts = urlsplit(value)
+        return parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:
+        return False
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=_REPO_ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=_REPO_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        # A validation error must never repeat what was in .env (FR-PLT-02).
+        hide_input_in_errors=True,
     )
 
     db_host: str = "127.0.0.1"
@@ -52,6 +99,22 @@ class Settings(BaseSettings):
     # Folder of the Hugging Face cache; None keeps the library default (its own HF_HOME rules)
     hf_home: Path | None = None
 
+    ticket_desk: TicketDesk = TicketDesk.CORE
+    identity_provider: IdentityProvider = IdentityProvider.SIMULATED
+
+    glpi_base_url: str = ""
+    glpi_client_id: str = ""
+    glpi_client_secret: SecretStr = SecretStr("")
+    glpi_username: str = ""
+    glpi_password: SecretStr = SecretStr("")
+
+    keycloak_base_url: str = ""
+    keycloak_realm: str = ""
+    keycloak_recovery_client_id: str = ""
+    keycloak_recovery_client_secret: SecretStr = SecretStr("")
+    keycloak_lifecycle_client_id: str = ""
+    keycloak_lifecycle_client_secret: SecretStr = SecretStr("")
+
     @model_validator(mode="after")
     def _policy_can_only_be_relaxed_for_evaluation(self) -> Self:
         # ADR-017 item 11: a demo must never run with the rule checker off by accident.
@@ -62,6 +125,34 @@ class Settings(BaseSettings):
                 "database or with EVAL_RUN_ID set"
             )
         return self
+
+    @model_validator(mode="after")
+    def _selected_integrations_are_configured(self) -> Self:
+        required: tuple[str, ...] = ()
+        if self.ticket_desk is TicketDesk.GLPI:
+            required += _GLPI_SETTINGS
+        if self.identity_provider is IdentityProvider.KEYCLOAK:
+            required += _KEYCLOAK_SETTINGS
+        missing = [name.upper() for name in required if not self._text_of(name)]
+        invalid = [
+            name.upper()
+            for name in required
+            if name.endswith("_url")
+            and self._text_of(name)
+            and not _is_web_address(self._text_of(name))
+        ]
+        problems = []
+        if missing:
+            problems.append("missing " + ", ".join(missing))
+        if invalid:
+            problems.append("not an http or https address: " + ", ".join(invalid))
+        if problems:
+            raise ValueError("integration settings: " + "; ".join(problems))
+        return self
+
+    def _text_of(self, name: str) -> str:
+        value = getattr(self, name)
+        return (value.get_secret_value() if isinstance(value, SecretStr) else value).strip()
 
     def db_url(self, role: Literal["admin", "owner", "app"], database: str | None = None) -> URL:
         """Connection URL. The application itself must only ever use the ``app`` role."""

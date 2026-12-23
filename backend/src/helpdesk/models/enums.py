@@ -2,6 +2,10 @@
 
 from enum import StrEnum
 
+# Defined in core because the settings validate the same values.
+from helpdesk.core.config import IdentityProvider as IdentityProvider
+from helpdesk.core.config import TicketDesk as TicketDesk
+
 
 class EmployeeRole(StrEnum):
     EMPLOYEE = "employee"

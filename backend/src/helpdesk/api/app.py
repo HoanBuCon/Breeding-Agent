@@ -40,6 +40,7 @@ from helpdesk.api.web import FRONTEND_DIST, serve_frontend
 from helpdesk.core.logging import configure_logging
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.policy.engine import PolicyEngine
+from helpdesk.preflight import require_ready
 
 logger = logging.getLogger(__name__)
 
@@ -66,9 +67,10 @@ def _production_core_lifespan(api: ApiSettings):
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging()
         rc = build_configured_run_context()
-        check_configured_model(rc.settings)
         async with AsyncExitStack() as stack:
             stack.callback(rc.close)
+            require_ready(rc.engine, rc.settings)
+            check_configured_model(rc.settings)
             runtime = stack.enter_context(open_configured_runtime(rc))
             runtime.lock_timeout = api.conversation_lock_timeout_seconds
             core = AppCore(

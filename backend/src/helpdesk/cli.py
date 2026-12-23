@@ -1,11 +1,13 @@
-"""``helpdesk-admin``: database administration and the terminal chat."""
+"""``helpdesk-admin``: database administration, the worker and the terminal chat."""
 
 import io
 import sys
 from typing import Annotated
 
 import typer
+from pydantic import ValidationError
 from sqlalchemy import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from helpdesk.agent.bootstrap import build_configured_run_context, open_configured_runtime
@@ -16,11 +18,14 @@ from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
 from helpdesk.core.errors import DomainError
+from helpdesk.core.logging import configure_logging
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.run_context import build_run_context
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.models import schema
+from helpdesk.models.upgrade import upgrade_database
 from helpdesk.policy.engine import PolicyEngine
+from helpdesk.preflight import DATABASE_CHECKS, require_ready
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
 from helpdesk.services.knowledge.ingest import (
@@ -36,6 +41,7 @@ from helpdesk.services.knowledge.onnx_models import (
     fetch_files,
     load_retrieval_models,
 )
+from helpdesk.worker import Worker, configured_jobs
 
 app = typer.Typer(no_args_is_help=True, help="Helpdesk administration.")
 
@@ -46,9 +52,24 @@ _EmptyOption = Annotated[
 
 def _use_utf8_console() -> None:
     """Vietnamese text on legacy Windows consoles."""
-    for stream in (sys.stdin, sys.stdout):
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(encoding="utf-8")
+
+
+def _load_settings() -> Settings:
+    """Exit with 2 and the names of the wrong variables; their values are never printed."""
+    try:
+        return Settings()  # pyright: ignore[reportCallIssue]
+    except ValidationError as error:
+        _use_utf8_console()
+        typer.echo(f"Cấu hình không hợp lệ: {error}", err=True)
+        raise typer.Exit(code=2) from error
+
+
+def _describe_database_error(error: SQLAlchemyError) -> str:
+    # The message of the driver names the server and the role, never the password.
+    return f"không dùng được CSDL: {str(getattr(error, 'orig', None) or error).strip()}"
 
 
 def _confirm(action: str, database: str, yes: bool) -> None:
@@ -117,7 +138,7 @@ def reset_db(
     empty: _EmptyOption = False,
 ) -> None:
     """Drop and recreate a database: schemas, roles, tables, grants, RLS, checkpoint, data."""
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     name = database or settings.db_name
     _require_managed(name)
     _confirm("Drop and recreate", name, yes)
@@ -134,11 +155,106 @@ def create_template(
     empty: _EmptyOption = False,
 ) -> None:
     """Build the template database that evaluation runs clone, from scratch."""
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     _require_managed(database)
     _confirm("Drop and recreate", database, yes)
     schema.create_template(settings, database, populate=_populate_hook(settings, database, empty))
     typer.echo(f"template database '{database}' created")
+
+
+@app.command("upgrade-db")
+def upgrade_db(
+    database: Annotated[
+        str | None, typer.Option(help="Database to upgrade; default DB_NAME from the settings")
+    ] = None,
+) -> None:
+    """Bring the schema of a database to this version and keep its data (FR-PLT-01)."""
+    settings = _load_settings()
+    name = database or settings.db_name
+    _require_managed(name)
+    _use_utf8_console()
+    try:
+        result = upgrade_database(settings, name)
+    except DomainError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=1) from error
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    if result.previous == result.current:
+        typer.echo(f"database '{name}' is already at revision {result.current}")
+    else:
+        before = result.previous or "v0.3.0"
+        typer.echo(f"database '{name}' upgraded from {before} to revision {result.current}")
+
+
+@app.command("integration-check")
+def integration_check() -> None:
+    """Report whether the settings and the database allow the system to start; changes nothing.
+    Exits with 1 when an item fails (FR-PLT-04)."""
+    _use_utf8_console()
+    failed = False
+
+    def report(item: str, problem: str | None) -> None:
+        nonlocal failed
+        failed = failed or problem is not None
+        typer.echo(f"đạt   {item}" if problem is None else f"hỏng  {item}: {problem}")
+
+    try:
+        settings = Settings()  # pyright: ignore[reportCallIssue]
+    except ValidationError as error:
+        report("cấu hình", str(error))
+        raise typer.Exit(code=1) from error
+    report("cấu hình", None)
+
+    engine = make_engine(settings)
+    try:
+        with engine.connect() as connection:
+            report("kết nối CSDL", None)
+            for item, check in DATABASE_CHECKS:
+                problem = check(connection, settings)
+                report(item, problem)
+                if problem:
+                    # The later checks read what this one found missing.
+                    break
+    except SQLAlchemyError as error:
+        report("kết nối CSDL", _describe_database_error(error))
+    finally:
+        engine.dispose()
+    if failed:
+        raise typer.Exit(code=1)
+
+
+@app.command("run-worker")
+def run_worker(
+    once: Annotated[bool, typer.Option("--once", help="Run one cycle and exit")] = False,
+) -> None:
+    """Run the background worker until Ctrl+C. A second worker waits for the first to stop."""
+    settings = _load_settings()
+    _use_utf8_console()
+    configure_logging()
+    engine = make_engine(settings)
+    worker = Worker(
+        engine, configured_jobs(settings), check_ready=lambda: require_ready(engine, settings)
+    )
+    try:
+        if once:
+            failed = worker.run_once()
+            if failed:
+                typer.echo("việc bị lỗi (xem log): " + ", ".join(failed), err=True)
+                raise typer.Exit(code=1)
+        else:
+            worker.run_forever()
+    except DomainError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=1) from error
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    except KeyboardInterrupt:
+        typer.echo("worker đã dừng")
+    finally:
+        engine.dispose()
 
 
 @app.command("ingest-docs")
@@ -148,7 +264,7 @@ def ingest_docs(
     ] = None,
 ) -> None:
     """Load knowledge/ (Markdown, Word, PDF) into the database; skips unchanged, removes deleted."""
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     name = database or settings.db_name
     try:
         db_admin.assert_managed_database(name)
@@ -172,7 +288,7 @@ def fetch_models(
 
     The only command that fetches models from the network (ADR-019); needs the rag group.
     """
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     specs = configured_specs(settings, "hybrid_rerank")
     for spec in specs:
         for file in spec.files:
@@ -193,7 +309,7 @@ def fetch_models(
 @app.command("demo-accounts")
 def demo_accounts_command() -> None:
     """List the persona accounts with their phone-page tokens (demo mode only)."""
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     if not settings.demo_mode:
         typer.echo("demo-accounts needs DEMO_MODE=true: it prints phone-page tokens", err=True)
         raise typer.Exit(code=2)
@@ -220,7 +336,7 @@ def run_housekeeping_command(
     long for the requester (FR-TKT-08, SRS A7). Also flags tickets past their deadline
     (FR-TKT-07), expires overdue approvals and replaces approvers who left (FR-APR-04). Exits
     with 1 when something had to be skipped or an approval has no eligible approver."""
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     name = database or settings.db_name
     _require_managed(name)
     rc = build_run_context(settings, database=name)
@@ -255,8 +371,13 @@ def chat(
 ) -> None:
     """Talk to the agent in the terminal. Calls the configured LLM, which costs money."""
     _use_utf8_console()
-    rc = build_configured_run_context()
+    rc = build_configured_run_context(_load_settings())
     try:
+        try:
+            require_ready(rc.engine, rc.settings)
+        except DomainError as error:
+            typer.echo(error.message, err=True)
+            raise typer.Exit(code=1) from error
         with open_configured_runtime(rc) as runtime:
             run_console(runtime, rc, login_code=login, phone_of=phone)
     finally:

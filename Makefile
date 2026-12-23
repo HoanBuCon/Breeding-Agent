@@ -12,7 +12,7 @@ BACKEND := uv run --directory backend
 PORT ?= 8000
 
 .PHONY: help quickstart setup env env-check db-up db-stop db-reset db-docs models demo-accounts api web build demo \
-	check check-backend check-web test test-web format openapi requirements
+	check check-backend check-web test test-web format openapi requirements db-upgrade worker
 
 help: ## Hiện danh sách lệnh này
 	@$(PY) scripts/make_help.py
@@ -44,6 +44,9 @@ db-stop: ## Dừng container PostgreSQL của dự án (không xóa container, k
 db-reset: ## XÓA và tạo lại database DB_NAME rồi nạp dữ liệu mẫu (hỏi xác nhận)
 	$(BACKEND) helpdesk-admin reset-db
 
+db-upgrade: ## Nâng schema của database DB_NAME lên bản mã hiện tại, giữ dữ liệu
+	$(BACKEND) helpdesk-admin upgrade-db
+
 db-docs: ## Nạp lại knowledge/*.md vào database (không xóa dữ liệu khác)
 	$(BACKEND) helpdesk-admin ingest-docs
 
@@ -60,6 +63,9 @@ api: ## API tại http://127.0.0.1:8000 (PORT=... để đổi cổng)
 
 web: ## Giao diện tại http://localhost:5173 (proxy /api sang 127.0.0.1:8000)
 	npm run dev --prefix frontend
+
+worker: ## Tiến trình nền cho tích hợp (chỉ một worker hoạt động, Ctrl+C để dừng)
+	$(BACKEND) helpdesk-admin run-worker
 
 build: ## Build giao diện vào frontend/dist (API sẽ phục vụ bản này tại /)
 	npm run build --prefix frontend
