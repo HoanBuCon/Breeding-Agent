@@ -1,6 +1,6 @@
 # ERD — Mô hình dữ liệu
 
-> Phiên bản 0.5.1 · 2026-12-13 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: sửa sau rà soát đối kháng — ADR-017; vòng đời ticket bỏ `escalated` khỏi trạng thái, thêm `cancelled`; ưu tiên theo loại ticket; hạn mức OTP theo nguồn; `conversation_events`; idempotency hai lớp. v0.4: PostgreSQL 17 + pgvector — ADR-015; checkpoint LangGraph — ADR-016. v0.3: `catalog_*`, `document_*`, ticket có danh mục con/tạm dừng SLA/mở lại)
+> Phiên bản 0.5.2 · 2026-12-23 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.2: cập nhật trạng thái. v0.5: sửa sau rà soát đối kháng — ADR-017; vòng đời ticket bỏ `escalated` khỏi trạng thái, thêm `cancelled`; ưu tiên theo loại ticket; hạn mức OTP theo nguồn; `conversation_events`; idempotency hai lớp. v0.4: PostgreSQL 17 + pgvector — ADR-015; checkpoint LangGraph — ADR-016. v0.3: `catalog_*`, `document_*`, ticket có danh mục con/tạm dừng SLA/mở lại)
 > CSDL: PostgreSQL 17 + pgvector (SQLAlchemy 2, psycopg 3). Tên bảng/cột tiếng Anh. Mọi bảng có `id BIGINT GENERATED ALWAYS AS IDENTITY PK`. Ánh xạ kiểu trong từ điển dưới đây: `TEXT` (enum = `TEXT` + `CHECK`), `INT`, `BOOL` → `BOOLEAN`, `DATE`, `DATETIME` → `TIMESTAMPTZ` (UTC), `JSON` → `JSONB`, `FK` → `BIGINT REFERENCES`.
 > Tên trạng thái/ưu tiên ticket tham khảo thông lệ công khai của GLPI, Zammad và ITIL 4 (incident, service request, ma trận impact × urgency).
 

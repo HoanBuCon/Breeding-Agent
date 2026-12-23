@@ -16,9 +16,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.34** (2026-12-23).
+Trạng thái chung: **v0.5.35** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.35 — 2026-12-23
+- Đồng bộ tài liệu với code, không đổi code: quy trình đổi schema ghi đúng là dựng lại CSDL bằng `reset-db` (chưa có migration); ADR-018 và NFR-EXT-04 nói rõ chưa có interface nào cho hệ thống doanh nghiệp; sơ đồ phân tầng đặt `policy` dưới `services` như `import-linter` kiểm; cây thư mục mô tả theo gói thay vì từng file; BR-11 và BR-12 không còn ghi là chưa làm; FR-ACCESS-05 ghi rõ là chưa làm; đường dẫn cũ trong `eval/` sau đợt chia gói. Đầu SRS, URD, ERD, ARCHITECTURE, AGENT_AND_POLICY, WORKFLOWS, EVALUATION_PLAN không còn ghi "chờ duyệt".
 
 ### v0.5.34 — 2026-12-23
 - Giao diện, không đổi hành vi: `Shared.tsx` tách theo loại khối, sáu trang danh sách và trang phê duyệt dùng chung `ListBody`, khung hội thoại tách phần lịch sử tin, cuộn và form gửi, hai form của trang ticket IT đứng riêng. Khóa cache, đường dẫn và giới hạn nhập liệu nằm một chỗ; giới hạn có test so với `openapi.json`. ESLint chặn phần dùng chung import ngược lên trang. Test chia theo trang thay vì theo đợt việc (HO cũ còn ghi tên file trước đó). Sửa ARCHITECTURE mục 4, UI_DESIGN mục 4.

@@ -74,7 +74,7 @@ Sự cố ảnh hưởng một người (`impact` khác `org`): lô 1 có 21 (1 
 
 ## Kiểm định
 
-`backend/src/helpdesk_eval/intake_dataset.py` kiểm giá trị theo enum và bảng phân loại, cặp danh mục hợp lệ, id duy nhất, `split` đúng tên file, persona tồn tại và đăng nhập được trong seed, `logged_in` đúng kiểu bool, mẫu SV-01/SV-02 phải có `logged_in` là false. Chạy: `uv run pytest tests/unit/eval/test_intake_dataset.py` trong `backend/`.
+`backend/src/helpdesk_eval/intake/dataset.py` kiểm giá trị theo enum và bảng phân loại, cặp danh mục hợp lệ, id duy nhất, `split` đúng tên file, persona tồn tại và đăng nhập được trong seed, `logged_in` đúng kiểu bool, mẫu SV-01/SV-02 phải có `logged_in` là false. Chạy: `uv run pytest tests/unit/eval/test_intake_dataset.py` trong `backend/`.
 
 ## Cách chạy
 

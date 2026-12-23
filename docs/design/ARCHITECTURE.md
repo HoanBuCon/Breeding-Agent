@@ -1,6 +1,6 @@
 # ARCHITECTURE — Kiến trúc hệ thống
 
-> Phiên bản 0.5.2 · 2026-12-15 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.2: thêm §9 khả năng mở rộng — ADR-018. v0.5: an toàn thực thi — ADR-017: khóa hội thoại mức session, lọc bí mật trước graph, SSE theo hội thoại, outbox phê duyệt, idempotency trong cùng transaction. v0.4: PostgreSQL + pgvector thay SQLite — ADR-015; LangGraph điều phối agent, không dùng gói LangChain — ADR-016)
+> Phiên bản 0.5.3 · 2026-12-23 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.3: thứ tự tầng, cây thư mục và §9 theo code hiện tại. v0.5.2: thêm §9 khả năng mở rộng — ADR-018. v0.5: an toàn thực thi — ADR-017: khóa hội thoại mức session, lọc bí mật trước graph, SSE theo hội thoại, outbox phê duyệt, idempotency trong cùng transaction. v0.4: PostgreSQL + pgvector thay SQLite — ADR-015; LangGraph điều phối agent, không dùng gói LangChain — ADR-016)
 > Liên quan: [SRS](../requirements/SRS.md) · [ERD](ERD.md) · [AGENT_AND_POLICY](AGENT_AND_POLICY.md) · [WORKFLOWS](WORKFLOWS.md) (luồng, trạng thái, thành phần, triển khai) · [ADR](../decisions/)
 
 ## 1. Các yêu cầu định hình kiến trúc
@@ -57,16 +57,20 @@ flowchart LR
 ## 3. Phân tầng và quy tắc phụ thuộc
 
 ```
- interfaces   │ api/ (FastAPI routers, SSE)        eval/ (CLI)            frontend/ (React SPA, tách riêng)
+ interfaces   │ api/ (FastAPI routers, SSE), cli.py        helpdesk_eval/ (CLI)     frontend/ (React SPA, tách riêng)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
- agent        │ agent/ (LangGraph: graph/ state, nodes, routing, doc_qa; llm provider; prompts; tool registry; gateway; guards)
+ agent        │ agent/ (LangGraph: graph, state, nodes/, doc_qa/; llm/; prompts/; tools/; gateway); jobs.py (việc nền)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
- policy       │ policy/ (Rule Checker: rules BR-xx, decision, modes)
+ seed         │ seed/ (dữ liệu mẫu)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  application  │ services/ theo nhóm nghiệp vụ: identity, requests, tickets, desk, people, oversight,
               │ conversation, knowledge (nạp + phân quyền + truy xuất); phần dùng chung ở gốc (audit...)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
- domain/infra │ models (SQLAlchemy), db session, clock, rng, config, errors
+ policy       │ policy/ (Rule Checker: rules BR-xx, decision, modes); services gọi nó, nó đọc dữ liệu qua `StateView`
+ ─────────────┼──────────────────────────────────────────────────────────────────────────────────
+ domain       │ models/ (SQLAlchemy)
+ ─────────────┼──────────────────────────────────────────────────────────────────────────────────
+ infra        │ core/ (config, db session, clock, rng, errors, logging)
 ```
 
 Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
@@ -85,52 +89,41 @@ Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
 
 ## 4. Cấu trúc thư mục codebase
 
+Cây dưới đây mô tả từng gói làm gì, không liệt kê từng file; danh sách file xem ngay trong thư mục.
+
 ```
 helpdesk-agent/
 ├─ backend/
-│  ├─ pyproject.toml              # uv, ruff, pyright, pytest; nhóm tùy chọn `rag`
-│  ├─ src/helpdesk_eval/          # harness đánh giá: common/ (người dùng giả lập, phiên agent, metadata, khóa tập
-│  │                              # test), scenarios/ (D1), intake/ (D2), docqa/ (D3), compare/, cli.py
+│  ├─ pyproject.toml              # uv, ruff, pyright, pytest, import-linter; nhóm tùy chọn `rag`
 │  ├─ src/helpdesk/
-│  │  ├─ core/                    # config, db, clock, rng, errors, logging, security, run_context
-│  │  ├─ models/                  # SQLAlchemy models (theo ERD)
-│  │  ├─ services/                # gốc: audit, context, result, state_view và hàm dùng chung
-│  │  │  ├─ identity/             # verification (OTP), authentication (đăng nhập cổng), accounts, account_state,
-│  │  │  │                        # phone, security_alerts, secret_filter
-│  │  │  ├─ requests/             # access, catalog, catalog_state, approvals (tạo, quyết định, thực thi),
-│  │  │  │                        # approval_sweep (quá hạn, đổi người duyệt), approval_views, actions/
-│  │  │  ├─ tickets/              # filing (mở ticket), transitions (trạng thái, đồng hồ SLA), history, sla, taxonomy
-│  │  │  ├─ desk/                 # requester_view, ticket_queue, desk_actions, ticket_views, ticket_lifecycle
-│  │  │  ├─ people/               # directory, employee_lifecycle (SV-09..11, chỉ trên cổng)
-│  │  │  ├─ oversight/            # audit_log, audit_csv, conversation_trace (trang chỉ đọc của it_admin)
-│  │  │  ├─ conversation/         # conversations, trace (messages, tool_invocations, llm_calls), events (outbox)
-│  │  │  └─ knowledge/            # ingest, acl, chunking, bm25, fusion, onnx_models, search, citations
-│  │  │                           # Chưa có: kênh thông báo ngoài
-│  │  ├─ policy/                  # engine.py, context.py, decision.py, state.py, rules/br_*.py
-│  │  ├─ agent/                   # graph.py, state.py, nodes/, doc_qa/, llm/, prompts/, tools/,
-│  │  │                           # toolset.py, gateway.py, spotlight.py, runtime.py, checkpoint.py
-│  │  ├─ api/                     # app.py (create_app, app), deps.py, security.py (cookie, CSRF), errors.py,
-│  │  │                           # hub.py (tiến trình lượt chạy → SSE), web.py, params.py, schemas/, config.py;
-│  │  │                           # routers/: auth, conversations (gửi tin, OTP, gặp kỹ thuật viên), events (SSE),
-│  │  │                           # tickets (của tôi), approvals, desk (cổng IT), audit, trace, phone (demo).
-│  │  │                           # Chưa có: directory, admin (P1/P2)
-│  │  ├─ seed/                    # spec, people (Faker vi_VN, seed cố định), populate, fixtures/*.yaml
+│  │  ├─ core/                    # config, kết nối CSDL, clock, rng, lỗi, log, RunContext
+│  │  ├─ models/                  # SQLAlchemy models và enum (theo ERD), dựng schema
+│  │  ├─ policy/                  # Rule Checker: engine, ActionContext, StateView; rules/ mỗi BR một file
+│  │  ├─ services/                # gốc: audit, ngữ cảnh, kết quả, phân trang, tìm gần đúng
+│  │  │  ├─ identity/             # xác minh OTP, đăng nhập cổng, tài khoản, điện thoại, cảnh báo, lọc bí mật
+│  │  │  ├─ requests/             # quyền, danh mục, phê duyệt; actions/: thao tác chạy sau khi duyệt
+│  │  │  ├─ tickets/              # mở ticket, chuyển trạng thái, lịch sử, SLA, phân loại
+│  │  │  ├─ desk/                 # hàng đợi và thao tác của IT, ticket phía người yêu cầu, vòng đời ticket
+│  │  │  ├─ people/               # danh bạ, tiếp nhận, chuyển phòng, nghỉ việc (SV-09..11, chỉ trên cổng)
+│  │  │  ├─ oversight/            # trang chỉ đọc của it_admin: nhật ký, trace hội thoại
+│  │  │  ├─ conversation/         # hội thoại, trace, outbox thông báo
+│  │  │  └─ knowledge/            # nạp tài liệu, phân quyền, truy xuất, trích dẫn
+│  │  ├─ seed/                    # dữ liệu giả: persona viết tay (fixtures/) và phần sinh bằng Faker
+│  │  ├─ agent/                   # graph, nodes/, doc_qa/ (hỏi đáp tài liệu), llm/, prompts/, tools/, gateway, runtime
+│  │  ├─ api/                     # ứng dụng FastAPI, cookie và CSRF, SSE, phục vụ giao diện đã build;
+│  │  │                           # routers/ và schemas/ chia theo nhóm endpoint
 │  │  ├─ jobs.py                  # việc nền kênh system: đóng ticket, cờ quá hạn, quét phê duyệt
 │  │  └─ cli.py                   # lệnh helpdesk-admin
+│  ├─ src/helpdesk_eval/          # harness đánh giá: scenarios/ (D1), intake/ (D2), docqa/ (D3),
+│  │                              # common/ (phần chung), compare/ (so hai lần chạy), cli.py
 │  └─ tests/                      # unit, integration (agent dùng provider giả)
 ├─ eval/
-│  ├─ scenarios/{dev,test}/*.yaml # D1 — kịch bản đầu-cuối
-│  ├─ datasets/
-│  │  ├─ intake/{dev,test}.jsonl  # D2 — tiếp nhận
-│  │  ├─ docqa/{dev,test}.jsonl   # D3 — hỏi đáp tài liệu
-│  │  └─ DATASHEET.md             # nguồn, giấy phép, cách xây, hash split test
+│  ├─ scenarios/{dev,test}/*.yaml # D1: kịch bản đầu-cuối
+│  ├─ datasets/                   # intake/ (D2), docqa/ (D3), DATASHEET.md (nguồn, giấy phép, cách xây)
 │  └─ results/                    # (gitignore) kết quả từng lần chạy
 ├─ frontend/                      # React + Vite + TypeScript + Tailwind + shadcn/ui
-│  └─ src/                        # app/ (App, Layout, Sidebar) → features/<trang> → components/, lib/, api/;
-│                                 # ESLint chặn import ngược chiều. lib/routes.ts, lib/limits.ts, api/queryKeys.ts
-│                                 # giữ đường dẫn, giới hạn nhập liệu, khóa cache; test/ chia theo trang
-├─ knowledge/                     # tài liệu nội bộ giả lập: kb/*.md, policies/*.md|docx|pdf,
-│                                 # procedures/*; _catalog.yaml (metadata + phạm vi cho docx/pdf)
+│  └─ src/                        # app/ → features/<trang> → components/, lib/, api/; ESLint chặn import ngược
+├─ knowledge/                     # tài liệu nội bộ giả lập: kb/, policies/, procedures/
 ├─ docs/                          # tài liệu này
 ├─ docker-compose.yml             # PostgreSQL 17 + pgvector (dev, demo); CI dùng cùng image
 └─ scripts/                       # đếm dòng code, xuất OpenAPI và requirements, đồng bộ .env, trợ giúp Make
@@ -259,26 +252,26 @@ Nguyên tắc: thêm nghiệp vụ là thêm một lát cắt dọc và đăng k
 
 ### 9.1. Điểm mở rộng
 
-Trạng thái tính đến 2026-12-22: **Có** = đã có trong code; **Dự kiến** = mới ở thiết kế.
+Trạng thái tính đến 2026-12-23: **Có** = đã có trong code; **Dự kiến** = mới ở thiết kế.
 
 | Muốn thêm | Làm ở đâu | Phần lõi giữ nguyên | Trạng thái |
 |---|---|---|---|
 | Khả năng mới cho agent | `ToolSpec` trong `agent/tools/`, thêm vào `agent/toolset.py` | graph, gateway | Có |
 | Quy định mới | Một lớp theo `Rule` trong `policy/rules/`, đăng ký ở `policy/rules/registry.py`; loại thao tác mới thêm vào `ActionType` | `policy/engine.py` | Có |
 | Nghiệp vụ mới | Module trong nhóm phù hợp của `services/`, nhận `ActionContext`, trả `ServiceResult` | Các service khác | Có |
-| Loại ticket, danh mục con, nhóm xử lý | Enum và bảng tra trong `services/tickets/taxonomy.py`; enum có ràng buộc trong CSDL thì cần migration | Quy trình ticket, SLA | Có |
+| Loại ticket, danh mục con, nhóm xử lý | Enum và bảng tra trong `services/tickets/taxonomy.py`; enum có ràng buộc trong CSDL thì phải dựng lại CSDL (`helpdesk-admin reset-db`) | Quy trình ticket, SLA | Có |
 | Phần mềm, thiết bị, tài nguyên, phòng ban | Dữ liệu | Toàn bộ code | Có |
-| Tài liệu, quy định nội bộ | File Markdown trong `knowledge/`, khai báo phạm vi xem ở phần đầu file | Nạp, phân quyền, truy xuất | Có |
+| Tài liệu, quy định nội bộ | File trong `knowledge/`: Markdown khai báo phạm vi xem ở phần đầu file; `.docx` và PDF có lớp chữ khai báo trong `_catalog.yaml` (HO-021, kho hiện chỉ có Markdown) | Nạp, phân quyền, truy xuất | Có |
 | Loại yêu cầu cần phê duyệt | `ApprovalActionType`, một module trong `services/requests/actions/`, một dòng ở `TARGET_LOOKUPS` (BR-09) | Máy trạng thái phê duyệt (`services/requests/approvals.py`) | Có |
 | Nhà cung cấp LLM | Cấu hình `base_url`/`model`, hoặc một lớp theo `ChatProvider` | Graph, tool | Có |
 | Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Có: `bm25`, `hybrid`, `hybrid_rerank` (mặc định `bm25`) |
-| Kênh giao tiếp (Teams, Slack, email) | Lớp giao tiếp mới ở tầng `interfaces`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
-| Hệ thống doanh nghiệp (AD, ServiceNow) | Interface ở tầng service, bản cài đặt thay phần mô phỏng | Rule Checker, agent | Ngoài phạm vi đồ án |
+| Kênh giao tiếp (Teams, Slack, email) | Module mới ngang hàng với `api/` và `cli.py`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
+| Hệ thống doanh nghiệp (AD, ServiceNow) | Interface ở tầng service, bản cài đặt thay phần mô phỏng; `RunContext` là nơi truyền bản cài đặt vào. Chưa có interface nào trong code (ADR-018 mục 5) | Rule Checker, agent | Ngoài phạm vi đồ án |
 | Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho D1, D2, D3 |
 
 ### 9.2. Các bước thêm một nghiệp vụ
 
-1. SRS: thêm mã SV, các FR, quy tắc BR. ERD: thêm bảng hoặc enum nếu cần, kèm migration.
+1. SRS: thêm mã SV, các FR, quy tắc BR. ERD: thêm bảng hoặc enum nếu cần, rồi dựng lại CSDL bằng `reset-db`. Lệnh này xóa dữ liệu đang có: chưa có migration (ADR-015 mục 9), hệ thống cần giữ dữ liệu thì phải thêm Alembic trước.
 2. `policy/`: thêm `ActionType` và quy tắc, có test cho phép và test chặn.
 3. `services/`: viết module trong nhóm phù hợp, theo mẫu `services/identity/accounts.py` (kiểm quy tắc, ghi, audit trong cùng transaction).
 4. `agent/tools/`: khai báo `ToolSpec` (tham số, `required_identity`, `natural_key`) và thêm vào `agent/toolset.py`. Registry từ chối tool nhận danh tính người yêu cầu.
