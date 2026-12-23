@@ -11,6 +11,12 @@ Hệ thống helpdesk IT nội bộ mô phỏng + AI Agent (LLM qua API tương 
 6. `docs/design/TECH_STACK.md` — công nghệ, phiên bản, vai trò; thêm thư viện phải cập nhật tại đây.
 7. `docs/design/WORKFLOWS.md` — use case, luồng nghiệp vụ, máy trạng thái, sơ đồ thành phần/triển khai.
 8. `docs/handover/README.md` — danh sách tài liệu bàn giao; **đọc bản bàn giao gần nhất của module sắp sửa** trước khi code.
+9. `docs/design/INTEGRATION.md` — **bắt buộc đọc trước mọi việc liên quan đến tích hợp** hệ thống ngoài.
+
+## Tích hợp hệ thống ngoài (bắt buộc, chủ dự án yêu cầu 2026-12-23)
+- Hệ thống ngoài được coi là cố định: lỗi khi tích hợp thì **sửa phía Agent 67, trong adapter**; không sửa, vá hay fork mã nguồn của họ. Phía họ chỉ đổi bằng cấu hình hoặc plugin chính thức.
+- Không đổi graph, prompt, Rule Checker hay nới quy tắc an toàn để chiều một hệ thống cụ thể.
+- Quy ước đầy đủ TH-01..11, bảng "lỗi ở đâu sửa ở đó" và danh sách phải thử: `docs/design/INTEGRATION.md`. Ngoại lệ cần chủ dự án đồng ý và một ADR.
 
 ## Định nghĩa "xong" một tính năng (bắt buộc)
 Một tính năng = một mục trong ROADMAP hoặc một nhóm FR/BR/tool/trang hoàn chỉnh (ví dụ "Rule Checker + BR-01..08", "OTP + SV-01/02", "truy xuất hybrid"). Chỉ được báo "xong" khi đủ cả:
