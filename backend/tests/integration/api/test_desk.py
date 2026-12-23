@@ -214,6 +214,16 @@ def test_an_empty_or_oversized_note_is_refused(api, world, rc):
     assert dave.post(f"/desk/tickets/{number}/notes", {"text": "x" * 1001}).status_code == 422
 
 
+def test_a_ticket_is_not_a_duplicate_of_itself(api, world, rc):
+    dave = api.browser_of(world.dave)
+    number = add_ticket(rc, world.alice)
+
+    refused = dave.post(f"/desk/tickets/{number}/duplicate", {"parent_number": number})
+
+    assert refused.status_code == 422
+    assert refused.json()["error"]["code"] == "invalid_parent_ticket"
+
+
 def test_an_unknown_ticket_is_not_found(api, world):
     dave = api.browser_of(world.dave)
 

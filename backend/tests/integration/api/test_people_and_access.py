@@ -75,6 +75,18 @@ def test_a_refused_operation_is_403_and_changes_nothing(api, pw, owner_session):
     assert api.browser().post("/people/NV0001/offboard").status_code == 401
 
 
+@pytest.mark.parametrize("text", ["%00", "a%09b", "x" * 101])
+def test_a_search_text_the_database_cannot_take_is_refused(api, pw, text):
+    assert api.browser_of(pw.hr).get(f"/people?q={text}").status_code == 422
+
+
+@pytest.mark.parametrize("code", ["NV%000001", "N" * 21])
+def test_an_employee_code_in_the_path_is_checked(api, pw, code):
+    refused = api.browser_of(pw.hr).post(f"/people/{code}/offboard")
+
+    assert (refused.status_code, refused.json()["error"]["code"]) == (422, "invalid_request")
+
+
 def test_a_transfer_needs_a_department(api, pw):
     hr = api.browser_of(pw.hr)
     assert hr.post("/people/NV0001/transfer", {}).status_code == 422
