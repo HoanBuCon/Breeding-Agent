@@ -92,12 +92,25 @@ make models     # cài nhóm rag và tải model (hỏi trước)
 
 Đặt `RETRIEVAL_MODE=hybrid_rerank` (và `HF_HOME` nếu muốn lưu model ở ổ khác) rồi chạy `make db-docs`. `make setup` gỡ nhóm `rag`, khi đó chạy lại `make models`. Phần này **không được chạy lại** khi viết tài liệu; chi tiết ở [HO-020](../handover/HO-020-truy-xuat-lai-va-reranker.md).
 
-## 7. Sự cố thường gặp
+## 7. Dùng GLPI làm nơi xử lý ticket (tùy chọn)
+
+Mặc định không cần phần này. Đã thử với GLPI 12.0.3; bản khác chưa thử. Sao lưu CSDL trước.
+
+1. Trong GLPI: bật API v2, tạo OAuth client kiểu mật khẩu và một tài khoản dịch vụ riêng, không phải quản trị. Quyền cần có: xem mọi ticket, tạo, sửa, đổi ưu tiên, thêm bình luận trên mọi ticket, đọc bình luận nội bộ, đọc người dùng và danh mục. Không cấp quyền xóa, duyệt hay quản lý người dùng. Tắt tự đóng ticket của GLPI.
+2. Tên đăng nhập ở GLPI phải trùng với tên đăng nhập ở đây thì người yêu cầu và người xử lý mới được gắn đúng.
+3. Điền các biến `GLPI_*` trong `.env`, giữ `TICKET_DESK=core`, rồi dừng API và worker.
+4. Trong `backend/`: `uv run helpdesk-admin switch-desk --to glpi`. Lệnh kiểm kết nối, đẩy các ticket đang mở, đối chiếu rồi mới chuyển. Có ticket lệch thì giữ nguyên chế độ cũ và liệt kê ticket đó. `--include-closed` đẩy cả ticket đã đóng.
+5. Đặt `TICKET_DESK=glpi`, kiểm bằng `uv run helpdesk-admin integration-check`, chạy lại API và mở thêm cửa sổ cho `make worker`. Worker dừng thì hai bên ngừng đồng bộ, phần còn lại vẫn chạy.
+
+Quay về: dừng API và worker, `uv run helpdesk-admin switch-desk --to core`, đặt lại `TICKET_DESK=core`. Bình luận nội bộ ở GLPI không mang về. Không sửa `TICKET_DESK` bằng tay mà bỏ qua lệnh: ứng dụng sẽ không khởi động.
+
+## 8. Sự cố thường gặp
 
 | Hiện tượng | Nguyên nhân và cách xử lý |
 |---|---|
 | Trợ lý chỉ xin lỗi và chuyển kỹ thuật viên | `LLM_API_KEY` rỗng (log khởi động có cảnh báo) hoặc không gọi được LLM. Sửa `.env` rồi khởi động lại |
 | Không khởi động được, báo `not_ready`, "chưa ghi số phiên bản schema" hoặc "schema đã cũ" | Chạy `make db-upgrade`. Xem mọi điều kiện bằng `uv run --directory backend helpdesk-admin integration-check` |
+| Ticket không sang GLPI hoặc không cập nhật | Quản trị IT mở trang **Đồng bộ**: xem lần chạy cuối và lỗi từng ticket. Lần chạy cuối quá cũ thì worker đã dừng |
 | Trang báo lỗi, cần tìm nguyên nhân | Lấy `X-Request-ID` trong phản hồi (DevTools, tab Network) rồi tìm giá trị đó ở trường `request_id` trong log của API; mỗi dòng log là một JSON |
 | Cuối log của Make có `make: *** [Makefile...: api] Error` | Make chỉ báo lệnh con thất bại; đọc các dòng lỗi phía trên |
 | Lệnh Docker từ một bản clone khác tác động lên container cũ, hoặc đăng nhập database thất bại | Mọi bản clone dùng tên dự án Compose `helpdesk-agent` nên chung container và dữ liệu; mật khẩu trong dữ liệu là của lần tạo đầu (suy ra từ cách Compose hoạt động, chưa tái hiện). Đặt `COMPOSE_PROJECT_NAME` và `DB_PORT` riêng, hoặc dùng chung mật khẩu và chỉ khác `DB_NAME` |

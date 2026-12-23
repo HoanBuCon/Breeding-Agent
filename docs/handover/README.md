@@ -46,3 +46,4 @@ Quy ước:
 | [HO-035](HO-035-log-va-qua-han-sla.md) | Log có mã yêu cầu, đánh dấu ticket quá hạn SLA, hai test chặn (quy tắc, prompt và schema tool) | 2026-12-23 | M6 | Xong |
 | [HO-036](HO-036-khoa-dang-nhap-va-yeu-cau-cua-phong.md) | Mở sớm khóa đăng nhập, trưởng phòng theo dõi yêu cầu quyền của phòng, số phiên bản | 2026-12-23 | M6 | Xong |
 | [HO-037](HO-037-nen-tich-hop.md) | Nền tích hợp: Alembic và `upgrade-db`, chọn hệ thống bằng cấu hình, worker, `integration-check` | 2026-12-23 | M6 | Xong |
+| [HO-038](HO-038-dong-bo-glpi.md) | Đồng bộ ticket hai chiều với GLPI, trả lời trên ticket, cổng IT chỉ xem, `switch-desk` | 2026-12-24 | M6 | Xong |

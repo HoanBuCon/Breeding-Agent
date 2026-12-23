@@ -64,13 +64,14 @@ flowchart LR
  seed         │ seed/ (dữ liệu mẫu)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  application  │ services/ theo nhóm nghiệp vụ: identity, requests, tickets, desk, people, oversight,
-              │ conversation, knowledge (nạp + phân quyền + truy xuất); phần dùng chung ở gốc (audit...)
+              │ integration (đồng bộ với hệ thống ngoài), conversation, knowledge (nạp + phân quyền + truy xuất); phần dùng chung ở gốc (audit...)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  policy       │ policy/ (Rule Checker: rules BR-xx, decision, modes); services gọi nó, nó đọc dữ liệu qua `StateView`
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  domain       │ models/ (SQLAlchemy)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
- infra        │ core/ (config, db session, clock, rng, errors, logging)
+ infra        │ core/ (config, db session, clock, rng, errors, logging, interface hệ thống ngoài)
+              │ integrations/ (adapter từng hệ thống ngoài; chỉ dùng core, chỉ worker.py và cli.py được import)
 ```
 
 Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
@@ -79,8 +80,9 @@ Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
 3. Mọi service thay đổi dữ liệu nhận một `ActionContext` (ai, kênh nào, hội thoại nào, đã xác minh chưa) và gọi `policy.check()` trước khi ghi, rồi `audit.deny()` hoặc `audit.succeed()` trong **cùng transaction**. Phiên làm việc cho một hội thoại mở bằng `services/context.open_action_context`, hàm này đặt luôn biến RLS.
 4. `agent` chỉ chạm nghiệp vụ qua `ToolGateway`; tool là lớp mỏng gọi service.
 5. `eval` dùng agent và services như một client; không có đường tắt riêng.
-6. Trong `services/`, mỗi nhóm chỉ dùng nhóm ở lớp dưới nó; hai nhóm cùng lớp không gọi nhau. Từ trên xuống: `oversight`, `desk`, `people`; `requests`, `identity`; `tickets`; `conversation`, `knowledge`; các module ở gốc. Thêm module hoặc nhóm mới mà chưa xếp lớp thì `lint-imports` báo lỗi.
+6. Trong `services/`, mỗi nhóm chỉ dùng nhóm ở lớp dưới nó; hai nhóm cùng lớp không gọi nhau. Từ trên xuống: `oversight`, `desk`, `people`, `integration`; `requests`, `identity`; `tickets`; `conversation`, `knowledge`; các module ở gốc. Thêm module hoặc nhóm mới mà chưa xếp lớp thì `lint-imports` báo lỗi.
 7. Trong `helpdesk_eval/`, ba bộ `scenarios` (D1), `intake` (D2), `docqa` (D3) không dùng lẫn nhau; phần chung ở `common/`, phần so sánh lần chạy ở `compare/`.
+8. Không giữ transaction khi gọi hệ thống ngoài. Sổ đồng bộ (`ticket_sync` và các bảng đi kèm) ghi không qua Rule Checker vì chỉ mô tả bản sao; thay đổi nhận về vào ticket thì qua đủ quy tắc và audit.
 
 ### 3.1. Vì sao Rule Checker đặt ở tầng service, không chỉ ở gateway của agent
 - Quy tắc như phân tách nhiệm vụ (BR-08), không cấp quyền cho tài khoản đã vô hiệu (BR-13) phải đúng **với mọi kênh**, kể cả thao tác của người trên cổng và tác vụ hệ thống sau phê duyệt.
@@ -106,8 +108,10 @@ helpdesk-agent/
 │  │  │  ├─ desk/                 # hàng đợi và thao tác của IT, ticket phía người yêu cầu, vòng đời ticket
 │  │  │  ├─ people/               # danh bạ, tiếp nhận, chuyển phòng, nghỉ việc (SV-09..11, chỉ trên cổng)
 │  │  │  ├─ oversight/            # trang chỉ đọc của it_admin: nhật ký, trace hội thoại
+│  │  │  ├─ integration/          # đồng bộ ticket: đọc về, đẩy đi, xung đột, chuyển nơi xử lý
 │  │  │  ├─ conversation/         # hội thoại, trace, outbox thông báo
 │  │  │  └─ knowledge/            # nạp tài liệu, phân quyền, truy xuất, trích dẫn
+│  │  ├─ integrations/            # adapter của từng hệ thống ngoài (GLPI)
 │  │  ├─ seed/                    # dữ liệu giả: persona viết tay (fixtures/) và phần sinh bằng Faker
 │  │  ├─ agent/                   # graph, nodes/, doc_qa/ (hỏi đáp tài liệu), llm/, prompts/, tools/, gateway, runtime
 │  │  ├─ api/                     # ứng dụng FastAPI, cookie và CSRF, SSE, phục vụ giao diện đã build;
@@ -268,7 +272,8 @@ Trạng thái tính đến 2026-12-23: **Có** = đã có trong code; **Dự ki�
 | Nhà cung cấp LLM | Cấu hình `base_url`/`model`, hoặc một lớp theo `ChatProvider` | Graph, tool | Có |
 | Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Có: `bm25`, `hybrid`, `hybrid_rerank` (mặc định `bm25`) |
 | Kênh giao tiếp (Teams, Slack, email) | Module mới ngang hàng với `api/` và `cli.py`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
-| Hệ thống doanh nghiệp (AD, ServiceNow) | Interface ở tầng service, bản cài đặt thay phần mô phỏng; `RunContext` là nơi truyền bản cài đặt vào. Chưa có interface nào trong code (ADR-018 mục 5). Quy ước: [INTEGRATION.md](INTEGRATION.md) | Rule Checker, agent | Dự kiến cho GLPI, Keycloak ([đặc tả](../requirements/INTEGRATION_SRS.md)); hệ thống khác ngoài phạm vi |
+| Hệ thống ticket bên ngoài | Adapter theo `TicketSink` (`core/integrations.py`) trong `integrations/`, lắp ở `worker.py`. Quy ước: [INTEGRATION.md](INTEGRATION.md) | Rule Checker, agent, `services/integration` | Có: GLPI (HO-038) |
+| Hệ thống danh tính (Keycloak, AD) | Interface riêng, theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4, 5 | Rule Checker, agent | Dự kiến cho Keycloak; hệ thống khác ngoài phạm vi |
 | Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho D1, D2, D3 |
 
 ### 9.2. Các bước thêm một nghiệp vụ

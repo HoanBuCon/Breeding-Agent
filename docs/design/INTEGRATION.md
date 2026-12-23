@@ -2,7 +2,7 @@
 
 > Phiên bản 1.1, 2026-12-23 (v1.1: hai ngoại lệ TH-08 đang chờ duyệt chi tiết, thêm Keycloak, thêm mục phải thử). Quy ước ở mục 2 và 3 **bắt buộc** với mọi việc liên quan đến tích hợp: khảo sát, thiết kế, viết code, sửa lỗi, review.
 > Nguồn: TH-01 đến TH-03 theo quyết định của chủ dự án (2026-12-23); TH-04 đến TH-11 cụ thể hóa từ bất biến kiến trúc, ADR-018 và lần thử API thật, chủ dự án duyệt qua PR của tài liệu này.
-> Trạng thái: code **chưa có** adapter nào. Phần ghi "dự kiến" mới ở mức thiết kế.
+> Trạng thái (2026-12-24): đã có adapter GLPI, đồng bộ hai chiều ([HO-038](../handover/HO-038-dong-bo-glpi.md)). Keycloak chưa có adapter.
 
 ## 1. Phạm vi
 "Hệ thống ngoài" là phần mềm doanh nghiệp đã có sẵn mà Agent 67 nối vào: helpdesk hoặc ITSM (GLPI, Zammad, Jira Service Management...), kênh chat, thư mục người dùng, email. Nhà cung cấp LLM, embedding và reranker không thuộc tài liệu này (xem TECH_STACK).
@@ -47,13 +47,14 @@ Xác định loại lỗi trước khi sửa.
 | K2. Thêm kênh | Agent trả lời ngay trong hệ thống ngoài hoặc kênh chat | Làm sau. Người gửi mặc định là ẩn danh, OTP nhập ở trang riêng. Nếu phải đổi prompt thì đo lại |
 | K3. Hệ thống ngoài giữ dữ liệu gốc | Ticket, phê duyệt nằm bên ngoài | Không làm (TH-08): mất tính chất phê duyệt chỉ thực thi một lần và ghi thao tác cùng audit trong một transaction |
 
-## 5. Thiết kế cho K1 (dự kiến)
-Đây là phần chiều đi. Đồng bộ hai chiều với GLPI là K1 cộng chiều về, theo INTEGRATION_SRS mục 3.
+## 5. Thiết kế đang dùng cho hệ thống ticket
+K1 cộng chiều về, theo INTEGRATION_SRS mục 3.
 
-- `core/integrations.py`: interface `TicketSink` (tìm theo số ticket, tạo, cập nhật) và dữ liệu được phép gửi ra ngoài.
+- `core/integrations.py`: interface `TicketSink` (tìm theo số ticket, tạo, cập nhật, bình luận, đọc thay đổi) và dữ liệu được phép gửi ra ngoài.
 - `helpdesk/integrations/<tên>.py`: adapter. Chỉ phụ thuộc `core`; `services`, `policy`, `models` không import gói này (`import-linter` kiểm).
-- Bảng `ticket_sync`: mã bên ngoài, sự kiện đã đẩy, số lần thử, lỗi gần nhất. Cần Alembic trước vì đang giữ liên kết ra bên ngoài.
-- Worker riêng đọc `ticket_events`, đẩy, thử lại với thời gian chờ tăng dần. Một thời điểm chỉ một worker được tạo ticket.
+- Bảng `ticket_sync`: mã bên ngoài, giá trị hai bên ở lần khớp gần nhất, sự kiện đã đẩy, số lần thử, lỗi gần nhất.
+- Worker riêng (`helpdesk-admin run-worker`): mỗi chu kỳ đọc thay đổi về trước, đẩy sau, thử lại với thời gian chờ tăng dần. Một thời điểm chỉ một worker hoạt động.
+- Chỉ `worker.py` và `cli.py` được lắp adapter cụ thể; service nhận nó qua interface.
 - Số ticket của ta là khóa đối chiếu. Luôn tìm trước khi tạo.
 
 ## 6. Các bước nối một hệ thống mới
@@ -82,7 +83,7 @@ Xác định loại lỗi trước khi sửa.
 ## 8. Tình trạng từng hệ thống
 | Hệ thống | Kiểu | Đã làm | Chưa làm |
 |---|---|---|---|
-| GLPI 12.0.3 | K1 và chiều về | Thử API thật cả hai chiều bằng script với dữ liệu giả lập (2026-12-23), khả thi | Adapter, worker; đăng nhập chung qua samlSSO chưa thử |
+| GLPI 12.0.3 | K1 và chiều về | Adapter, worker, `switch-desk`; chạy thật với dữ liệu giả lập (HO-038 mục 4) | Đăng nhập chung qua samlSSO; tải lớn |
 | Keycloak 26.8.4 | Thực thi danh tính | Thử API thật: khóa, mật khẩu, nhóm, phân quyền, dừng giữa chừng (2026-12-23), khả thi | Adapter, đăng nhập OIDC, tài khoản dịch vụ cho vòng đời nhân viên |
 
 Hệ thống khác chưa được thử bằng API thật.

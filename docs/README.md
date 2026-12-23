@@ -18,9 +18,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..022: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.41** (2026-12-23).
+Trạng thái chung: **v0.5.42** (2026-12-24).
 
 ## Nhật ký thay đổi
+
+### v0.5.42 — 2026-12-24
+- HO-038: đồng bộ ticket hai chiều với GLPI (FR-INT-01..14, FR-PLT-06): adapter, worker, trang tình trạng đồng bộ, trả lời trên ticket, cổng IT chỉ xem, `switch-desk`. Đặc tả tích hợp mục 6 thêm `--accept-conflicts`. Cập nhật ERD, ARCHITECTURE, INTEGRATION, INSTALL, USER_GUIDE.
 
 ### v0.5.41 — 2026-12-23
 - HO-037: nền tích hợp (FR-PLT-01..05): Alembic và `upgrade-db`, chọn hệ thống bằng cấu hình, worker, `integration-check`. ADR-020..022 chuyển sang Accepted.
