@@ -1,4 +1,4 @@
-"""The only entry point to the agent for the CLI and the future API (AGENT_AND_POLICY section 6).
+"""The only entry point to the agent for the CLI and the API (AGENT_AND_POLICY section 6).
 
 Everything that must happen around the graph is here: the conversation lock for the whole turn,
 the secret filter before the text reaches the graph or the database, the check for a pending OTP
@@ -20,7 +20,6 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.errors import GraphRecursionError
 from langgraph.types import Command, RetryPolicy, StreamMode
-from sqlalchemy import select
 
 from helpdesk.agent.gateway import ToolGateway
 from helpdesk.agent.graph import GraphApp, build_graph
@@ -43,16 +42,15 @@ from helpdesk.agent.nodes.handoff import (
 from helpdesk.agent.prompts import load_system_prompt
 from helpdesk.agent.state import GRAPH_RECURSION_LIMIT, OTP_INPUT
 from helpdesk.agent.tools.registry import ToolRegistry
-from helpdesk.core.db import conversation_lock, set_rls_context
+from helpdesk.core.db import conversation_lock
 from helpdesk.core.errors import DomainError
 from helpdesk.core.logging import conversation_id_var
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation
-from helpdesk.models.enums import MessageRole, OtpStatus
-from helpdesk.models.org import OtpChallenge
+from helpdesk.models.enums import MessageRole
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import identity, tickets, trace
-from helpdesk.services.context import build_action_context
+from helpdesk.services import identity, trace
+from helpdesk.services.context import open_action_context
 from helpdesk.services.secret_filter import redact_secrets
 
 logger = logging.getLogger(__name__)
@@ -203,8 +201,13 @@ class AgentRuntime:
             thread_id = self._thread_id(conversation_id)
             config = self._config(thread_id)
             messages = self._graph.get_state(config).values.get("messages", [])
-            ticket = self._handoff_ticket(
-                conversation_id, summarize_for_handoff(messages, REASON_USER_REQUESTED)
+            ticket = escalate_conversation(
+                self._rc,
+                self._policy,
+                conversation_id,
+                summary=summarize_for_handoff(messages, REASON_USER_REQUESTED),
+                reason=REASON_USER_REQUESTED,
+                channel=_PORTAL,
             )
             text = requested_handoff_text(ticket)
             with self._rc.session_factory() as session:
@@ -223,33 +226,6 @@ class AgentRuntime:
                 )
             number = ticket.get("ticket_number") if ticket is not None else None
             return HumanHandoff(text, number)
-
-    def _handoff_ticket(self, conversation_id: int, summary: str) -> dict[str, Any] | None:
-        rc = self._rc
-        with rc.session_factory() as session:
-            ctx = build_action_context(
-                session,
-                conversation_id,
-                channel=_PORTAL,
-                policy_mode=rc.settings.policy_mode,
-                request_id=f"{conversation_id}:handoff",
-            )
-            set_rls_context(
-                session,
-                authenticated=ctx.identity_level == "authenticated",
-                department=ctx.department_code,
-                role=ctx.role,
-            )
-            result = tickets.escalate_to_human(
-                session,
-                ctx,
-                summary=summary,
-                reason=REASON_USER_REQUESTED,
-                policy=self._policy,
-                clock=rc.clock,
-            )
-            session.commit()
-        return result.data if result.ok else None
 
     def _config(self, thread_id: str) -> Any:
         # Only the thread id is configurable: other keys are copied into checkpoint metadata.
@@ -299,15 +275,7 @@ class AgentRuntime:
 
     def _pending_code_expiry(self, conversation_id: int) -> datetime | None:
         with self._rc.session_factory() as session:
-            return session.scalar(
-                select(OtpChallenge.expires_at)
-                .where(
-                    OtpChallenge.conversation_id == conversation_id,
-                    OtpChallenge.status == OtpStatus.PENDING.value,
-                )
-                .order_by(OtpChallenge.id.desc())
-                .limit(1)
-            )
+            return identity.pending_code_expiry(session, conversation_id)
 
     def _code_is_live(self, conversation_id: int) -> bool:
         expires_at = self._pending_code_expiry(conversation_id)
@@ -319,18 +287,12 @@ class AgentRuntime:
     def _verify(self, conversation_id: int, code: str) -> identity.VerifyResult:
         rc = self._rc
         with rc.session_factory() as session:
-            ctx = build_action_context(
+            ctx = open_action_context(
                 session,
                 conversation_id,
                 channel=_PORTAL,
                 policy_mode=rc.settings.policy_mode,
                 request_id=f"{conversation_id}:otp",
-            )
-            set_rls_context(
-                session,
-                authenticated=ctx.identity_level == "authenticated",
-                department=ctx.department_code,
-                role=ctx.role,
             )
             outcome = identity.verify_otp(
                 session,

@@ -1,12 +1,11 @@
 """BR-13: nobody gets access through a disabled account or while not an active employee."""
 
+from helpdesk.models.enums import AccountStatus, EmploymentStatus
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block
 from helpdesk.policy.rules.base import RuleInput, RuleKind
 
-ACTIVE = "active"
-DISABLED = "disabled"
 # ERD 2.4: grant_access names the beneficiary by account, fulfil_catalog_item by employee.
 BENEFICIARY_ACCOUNT_PARAM = "beneficiary_account_id"
 BENEFICIARY_EMPLOYEE_PARAM = "beneficiary_employee_id"
@@ -56,7 +55,7 @@ class BeneficiaryActiveRule:
 
     def _check_beneficiary(self, inp: RuleInput, employee_id: int) -> Decision:
         employee = inp.state.employee(employee_id)
-        if employee is None or employee.employment_status != ACTIVE:
+        if employee is None or employee.employment_status != EmploymentStatus.ACTIVE.value:
             return block(
                 self.id,
                 "denied",
@@ -72,7 +71,7 @@ class BeneficiaryActiveRule:
                 "account_missing",
                 "Chưa có tài khoản để cấp quyền. Vui lòng liên hệ bộ phận IT.",
             )
-        if account.status == DISABLED:
+        if account.status == AccountStatus.DISABLED.value:
             return block(
                 self.id,
                 "denied",

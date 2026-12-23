@@ -10,9 +10,10 @@ from pydantic import Field
 
 from helpdesk.models.enums import Impact, TicketCategory, TicketType, Urgency
 from helpdesk.services import ticket_taxonomy as taxonomy
+from helpdesk.services import tickets
 from helpdesk.services.ticket_taxonomy import ServiceCode, Subcategory
 
-MAX_SUBJECT = 200
+MAX_SUBJECT = tickets.MAX_SUBJECT_CHARS
 MAX_DESCRIPTION = 4000
 MAX_STEPS = 2000
 MAX_REASON = 300

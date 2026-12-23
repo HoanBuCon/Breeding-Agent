@@ -30,7 +30,7 @@ from helpdesk.models.org import Account, Employee
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import audit
+from helpdesk.services import account_state, audit
 from helpdesk.services.state_view import SqlStateView
 
 MAX_FAILED_LOGINS = 5  # FR-AUTH-02
@@ -105,10 +105,7 @@ def _release_expired_lock(account: Account, now: datetime) -> None:
         and account.locked_until is not None
         and account.locked_until <= now
     ):
-        account.status = AccountStatus.ACTIVE.value
-        account.lock_reason = None
-        account.locked_until = None
-        account.failed_login_count = 0
+        account_state.release_lock(account)
 
 
 def _record(
@@ -337,9 +334,7 @@ def change_own_password(
         _record(session, clock, ctx, action, AuditOutcome.DENIED, decision=decision, reason=reason)
         status: PasswordChangeStatus = "locked" if locked else "wrong_current_password"
         return PasswordChangeResult(status, locked_until=account.locked_until, decision=decision)
-    account.password_hash = hash_password(new_password)
-    account.must_change_password = False
-    account.password_changed_at = now
+    account_state.set_password(account, new_password, temporary=False, now=now)
     account.failed_login_count = 0
     session.flush()
     _record(session, clock, ctx, action, AuditOutcome.SUCCESS, decision=decision, reason="ok")

@@ -13,16 +13,17 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import ColumnElement, SQLColumnExpression, case, func, or_, select
+from sqlalchemy import ColumnElement, Select, SQLColumnExpression, case, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.models.enums import (
+    FINAL_TICKET_STATUSES,
+    STAFF_ROLES,
     TERMINAL_TICKET_STATUSES,
     AccountStatus,
     AssignedGroup,
-    AuditOutcome,
     EmployeeRole,
     EmploymentStatus,
     Priority,
@@ -34,7 +35,6 @@ from helpdesk.models.org import Account, Employee
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
 from helpdesk.services import audit, catalog, catalog_state, sla, ticket_lifecycle, tickets, trace
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 from helpdesk.services.result import ServiceResult
@@ -44,7 +44,6 @@ MAX_NOTE_CHARS = tickets.MAX_TEXT_CHARS
 # Read by the requester, so it never names the other ticket.
 DUPLICATE_NOTE = "Ticket được đóng vì trùng với một yêu cầu khác đã được ghi nhận."
 
-_CLOSED_FOR_DESK = (TicketStatus.CLOSED, TicketStatus.REJECTED, TicketStatus.CANCELLED)
 # Events a requester may read; notes and handoff summaries are for IT.
 _REQUESTER_EVENTS = (
     TicketEventType.CREATED,
@@ -257,7 +256,7 @@ def queue(
     ``text`` matches part of the number or the subject, ignoring case, and is never a pattern;
     ``mine`` keeps the tickets assigned to the caller."""
     staff_id = _require_staff(ctx)
-    wanted = statuses or tuple(s for s in TicketStatus if s not in _CLOSED_FOR_DESK)
+    wanted = statuses or tuple(s for s in TicketStatus if s not in FINAL_TICKET_STATUSES)
     conditions: list[ColumnElement[bool]] = [Ticket.status.in_([s.value for s in wanted])]
     if priority is not None:
         conditions.append(Ticket.priority == priority.value)
@@ -266,11 +265,11 @@ def queue(
     if mine:
         conditions.append(Ticket.assignee_id == staff_id)
     if text is not None and text.strip():
-        pattern = f"%{_escape_like(text.strip())}%"
+        part = text.strip()
         conditions.append(
             or_(
-                Ticket.number.ilike(pattern, escape=_LIKE_ESCAPE),
-                Ticket.subject.ilike(pattern, escape=_LIKE_ESCAPE),
+                Ticket.number.icontains(part, autoescape=True),
+                Ticket.subject.icontains(part, autoescape=True),
             )
         )
     total = session.execute(
@@ -304,18 +303,6 @@ def queue(
         }
         for ticket, requester_code, requester_name, assignee_code, assignee_name in rows
     ], total
-
-
-_LIKE_ESCAPE = "\\"
-
-
-def _escape_like(text: str) -> str:
-    """``text`` as literal characters inside a LIKE pattern."""
-    return (
-        text.replace(_LIKE_ESCAPE, _LIKE_ESCAPE * 2)
-        .replace("%", _LIKE_ESCAPE + "%")
-        .replace("_", _LIKE_ESCAPE + "_")
-    )
 
 
 def _with_people(session: Session, ticket: Ticket, now: datetime) -> dict[str, Any]:
@@ -360,28 +347,6 @@ def ticket_detail(
     }
 
 
-def _deny(
-    session: Session,
-    ctx: ActionContext,
-    clock: Clock,
-    action: Action,
-    decision: Decision,
-    ticket: Ticket | None,
-) -> ServiceResult:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=ticket.id if ticket is not None else None,
-        outcome=AuditOutcome.DENIED,
-        decision=decision,
-        ticket_id=ticket.id if ticket is not None else None,
-    )
-    return ServiceResult(decision)
-
-
 def _open_for_desk(
     session: Session,
     ctx: ActionContext,
@@ -396,7 +361,7 @@ def _open_for_desk(
     action = Action(type=action_type, ticket_id=ticket.id if ticket is not None else None)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny(session, ctx, clock, action, decision, ticket)
+        return audit.deny(session, clock, ctx, action.type, decision, audit.on_ticket(ticket))
     if ticket is None:
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
     return ticket, action, decision
@@ -411,17 +376,14 @@ def _succeed(
     decision: Decision,
     details: dict[str, Any],
 ) -> ServiceResult:
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=ticket.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.on_ticket(ticket),
         details={"ticket_number": ticket.number, **details},
-        ticket_id=ticket.id,
     )
     return ServiceResult(decision, tickets.ticket_data(ticket))
 
@@ -454,7 +416,7 @@ def claim_ticket(
     return _succeed(session, ctx, clock, ticket, action, decision, {"changed": changed})
 
 
-def _assignable_staff(*conditions: ColumnElement[bool]):
+def _assignable_staff(*conditions: ColumnElement[bool]) -> Select[Employee]:
     """IT staff who can log in: employed, with an active account that has a password."""
     return (
         select(Employee)
@@ -700,7 +662,7 @@ def link_duplicate(
     )
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny(session, ctx, clock, action, decision, ticket)
+        return audit.deny(session, clock, ctx, action.type, decision, audit.on_ticket(ticket))
     if ticket is None:
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
     parent = found.get(wanted)

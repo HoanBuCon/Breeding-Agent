@@ -20,7 +20,7 @@ from typing import Any, cast
 from sqlalchemy import ColumnElement, exists, false, func, or_, select
 from sqlalchemy.orm import Session
 
-from helpdesk.core.errors import ForbiddenError, NotFoundError
+from helpdesk.core.errors import NotFoundError
 from helpdesk.models.conversations import (
     Conversation,
     ConversationEvent,
@@ -29,11 +29,13 @@ from helpdesk.models.conversations import (
     ToolInvocation,
 )
 from helpdesk.models.documents import Document
-from helpdesk.models.enums import EmployeeRole, InvocationDecision, MessageRole
+from helpdesk.models.enums import InvocationDecision, MessageRole
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Employee
 from helpdesk.policy.context import ActionContext
 from helpdesk.services import events
+from helpdesk.services.audit import public_json
+from helpdesk.services.context import require_admin
 from helpdesk.services.knowledge import acl
 from helpdesk.services.knowledge.citations import split_ref
 from helpdesk.services.paging import MAX_PAGE_SIZE
@@ -44,10 +46,10 @@ BLOCKED_DECISIONS = (
     InvocationDecision.NEEDS_VERIFICATION.value,
 )
 DEFAULT_TURNS_PER_PAGE = 20
-_HIDDEN_KEY_SUFFIX = "_id"
 _HIDDEN_KEY_PARTS = ("reasoning",)
 # Order of rows written in the same instant: the request, then the model call that answers it.
 _RANK_USER, _RANK_LLM, _RANK_ASSISTANT, _RANK_TOOL, _RANK_EVENT = range(5)
+_ADMIN_ONLY = "Chỉ quản trị IT mới xem được trace hội thoại."
 
 
 @dataclass(frozen=True)
@@ -58,11 +60,6 @@ class TraceFilter:
     employee_code: str | None = None
     conversation_public_id: str | None = None
     blocked_only: bool = False
-
-
-def _require_admin(ctx: ActionContext) -> None:
-    if ctx.actor_employee_id is None or ctx.role != EmployeeRole.IT_ADMIN.value:
-        raise ForbiddenError("admin_only", "Chỉ quản trị IT mới xem được trace hội thoại.")
 
 
 def _conditions(session: Session, flt: TraceFilter) -> list[ColumnElement[bool]]:
@@ -183,7 +180,7 @@ def list_conversations(
     offset: int = 0,
 ) -> tuple[list[dict[str, Any]], int]:
     """One page of conversations, newest first, and how many match ``flt`` in all."""
-    _require_admin(ctx)
+    require_admin(ctx, _ADMIN_ONLY)
     conditions = _conditions(session, flt)
     total = session.execute(
         select(func.count()).select_from(Conversation).where(*conditions)
@@ -200,20 +197,6 @@ def list_conversations(
     people = _people(session, conversations)
     counts = _counts(session, [c.id for c in conversations])
     return [{**_header(c, people), **counts[c.id]} for c in conversations], total
-
-
-def _public(value: Any) -> Any:
-    """Stored JSON without internal row ids and without anything called reasoning."""
-    if isinstance(value, dict):
-        return {
-            key: _public(item)
-            for key, item in value.items()
-            if not key.endswith(_HIDDEN_KEY_SUFFIX)
-            and not any(part in key.lower() for part in _HIDDEN_KEY_PARTS)
-        }
-    if isinstance(value, list):
-        return [_public(item) for item in value]
-    return value
 
 
 def _mapping(value: Any) -> dict[str, Any]:
@@ -360,9 +343,13 @@ class _Timeline:
         if after_hidden:
             arguments, result = {}, None
         else:
-            arguments = _mapping(_public(row.arguments))
+            arguments = _mapping(public_json(row.arguments, hidden_parts=_HIDDEN_KEY_PARTS))
             stored = _result_without(row.result, hidden) if hidden else row.result
-            result = _public(stored) if isinstance(stored, dict) else None
+            result = (
+                public_json(stored, hidden_parts=_HIDDEN_KEY_PARTS)
+                if isinstance(stored, dict)
+                else None
+            )
         return {
             "kind": "tool",
             "at": row.created_at,
@@ -426,7 +413,7 @@ def _event_item(event: ConversationEvent) -> dict[str, Any]:
         "at": event.created_at,
         "event": event.kind,
         "delivered_at": event.delivered_at,
-        "payload": _mapping(_public(payload)),
+        "payload": _mapping(public_json(payload, hidden_parts=_HIDDEN_KEY_PARTS)),
     }
 
 
@@ -483,7 +470,7 @@ def get_trace(
     """The conversation as turns, ``limit`` of them from the ``offset``-th, oldest first. The
     summary counts the whole conversation, whatever page is asked for. Turn 0 holds what
     happened before the first message of the user, and is only listed when something did."""
-    _require_admin(ctx)
+    require_admin(ctx, _ADMIN_ONLY)
     conversation = session.scalar(select(Conversation).where(Conversation.public_id == public_id))
     if conversation is None:
         raise NotFoundError("conversation_not_found", "Không tìm thấy hội thoại.")

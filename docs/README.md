@@ -16,9 +16,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.29** (2026-12-23).
+Trạng thái chung: **v0.5.30** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.30 — 2026-12-23
+- Gom khung dùng chung ở service và agent, không đổi hành vi: ngữ cảnh có RLS mở ở một chỗ (`services/context.open_action_context`), kết quả của quy tắc ghi audit qua `audit.deny` và `audit.succeed`, trạng thái tài khoản đổi ở `services/account_state.py`. Sửa ARCHITECTURE mục 3.
 
 ### v0.5.29 — 2026-12-23
 - [guides/DEMO.md](guides/DEMO.md): chạy lại trọn kịch bản với LLM thật trên giao diện hiện tại; sửa các lỗi lộ ra (nhập sai OTP không có phản hồi, thứ tự lịch sử ticket, bảng nhật ký tràn ngang, log của thư viện HTTP).

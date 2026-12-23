@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
 from helpdesk.agent.llm.provider import ToolSchema
@@ -27,6 +27,11 @@ _IDENTITY_PARAM = re.compile(
     r"|acting_as|impersonat|claimed|login",
     re.IGNORECASE,
 )
+
+
+# No docstring on purpose: it would go into the schema the model reads.
+class NoArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
 
 @dataclass(frozen=True, slots=True)

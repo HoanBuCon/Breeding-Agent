@@ -12,7 +12,7 @@ from helpdesk.core.clock import FrozenClock
 from helpdesk.core.errors import DomainError
 from helpdesk.models.documents import Document, DocumentChunk
 from helpdesk.services.knowledge import ingest
-from helpdesk.services.knowledge.ingest import EMBEDDING_BATCH_SIZE, embed_chunks, ingest_knowledge
+from helpdesk.services.knowledge.ingest import CHUNKS_PER_EMBED_CALL, embed_chunks, ingest_knowledge
 from helpdesk.services.knowledge.normalize import normalize
 
 pytestmark = pytest.mark.db
@@ -95,14 +95,14 @@ def test_only_the_chunks_of_a_changed_document_are_embedded_after_a_reingest(
 def test_chunks_are_embedded_in_batches_of_a_fixed_size(
     owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock
 ) -> None:
-    sections = "".join(f"## Mục {n}\n\nNội dung {n}.\n\n" for n in range(EMBEDDING_BATCH_SIZE + 3))
+    sections = "".join(f"## Mục {n}\n\nNội dung {n}.\n\n" for n in range(CHUNKS_PER_EMBED_CALL + 3))
     write_doc(tmp_path, "KB-001", f"# Lớn\n\n{sections}", visibility="public")
     ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
     embedder = FakeEmbedder(["vpn"])
 
     embed_chunks(owner_session, embedder)
 
-    assert [len(batch) for batch in embedder.passage_calls] == [EMBEDDING_BATCH_SIZE, 3]
+    assert [len(batch) for batch in embedder.passage_calls] == [CHUNKS_PER_EMBED_CALL, 3]
 
 
 def test_an_embedder_that_returns_the_wrong_number_of_vectors_is_an_error(

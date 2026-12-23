@@ -185,6 +185,21 @@ def test_a_queue_page_costs_the_same_number_of_statements_for_two_rows_or_twelve
     assert many == few
 
 
+def test_the_queue_leaves_out_ended_tickets_but_keeps_resolved_ones(
+    session, people, rc, ctx_of, frozen_clock
+):
+    shown = []
+    for status in set(TicketStatus) - set(SLA_PAUSED_STATUSES):
+        number = number_of(rc, people)
+        session.execute(update(Ticket).where(Ticket.number == number).values(status=status.value))
+        if status not in (TicketStatus.CLOSED, TicketStatus.REJECTED, TicketStatus.CANCELLED):
+            shown.append(number)
+
+    rows, total = ticket_portal.queue(session, ctx_of(people.dave), clock=frozen_clock)
+
+    assert ({row["number"] for row in rows}, total) == (set(shown), len(shown))
+
+
 def test_a_queue_row_without_a_requester_has_null_requester_fields(
     session, people, rc, ctx_of, frozen_clock
 ):

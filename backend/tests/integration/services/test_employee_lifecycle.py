@@ -17,7 +17,7 @@ from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account, Department, DeviceMessage, Employee, RegisteredDevice
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.seed.spec import COMMON_GROUP
-from helpdesk.services import access, auth, employee_lifecycle
+from helpdesk.services import access, account_state, auth, employee_lifecycle
 from helpdesk.services.accounts import TEMP_PASSWORD_PREFIX
 
 
@@ -305,7 +305,7 @@ def test_br_12_rolls_everything_back_when_a_group_stays(pw, run, owner_session, 
 
 
 def test_br_12_rolls_back_when_the_account_stays_enabled(pw, run, owner_session, monkeypatch):
-    monkeypatch.setattr(employee_lifecycle, "_disable_account", lambda *args: None)
+    monkeypatch.setattr(account_state, "disable", lambda *args: None)
 
     with pytest.raises(DomainError) as raised:
         run(employee_lifecycle.offboard, pw.hr, "NV0001")
@@ -395,11 +395,13 @@ def test_privileged_accounts_are_not_listed(pw, app_engine, owner_session):
     assert "NV0001" not in listed(app_engine, pw.hr)[0]
 
 
-def test_the_list_is_searched_and_paged(pw, app_engine):
+def test_the_list_is_searched_and_paged(pw, app_engine, monkeypatch):
     assert listed(app_engine, pw.hr, text="0302") == ({"NV0302": ["onboard"]}, 1)
     assert listed(app_engine, pw.hr, text="%")[1] == 0
     people, total = listed(app_engine, pw.hr, limit=1, offset=1)
     assert (list(people), total > 1) == (["NV0002"], True)
+    monkeypatch.setattr(employee_lifecycle, "MAX_PAGE_SIZE", 1)
+    assert len(listed(app_engine, pw.hr, limit=50)[0]) == 1
 
 
 def test_others_cannot_list(pw, app_engine):

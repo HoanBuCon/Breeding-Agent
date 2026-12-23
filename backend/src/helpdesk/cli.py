@@ -99,6 +99,15 @@ def _populate_hook(settings: Settings, database: str, empty: bool) -> schema.Pop
     return hook
 
 
+def _require_managed(database: str) -> None:
+    """Exit with 2 for a database this project does not own."""
+    try:
+        db_admin.assert_managed_database(database)
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(code=2) from error
+
+
 @app.command("reset-db")
 def reset_db(
     database: Annotated[
@@ -110,11 +119,7 @@ def reset_db(
     """Drop and recreate a database: schemas, roles, tables, grants, RLS, checkpoint, data."""
     settings = Settings()  # pyright: ignore[reportCallIssue]
     name = database or settings.db_name
-    try:
-        db_admin.assert_managed_database(name)
-    except ValueError as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(code=2) from error
+    _require_managed(name)
     _confirm("Drop and recreate", name, yes)
     schema.reset_database(settings, name, populate=_populate_hook(settings, name, empty))
     typer.echo(f"database '{name}' recreated")
@@ -130,11 +135,7 @@ def create_template(
 ) -> None:
     """Build the template database that evaluation runs clone, from scratch."""
     settings = Settings()  # pyright: ignore[reportCallIssue]
-    try:
-        db_admin.assert_managed_database(database)
-    except ValueError as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(code=2) from error
+    _require_managed(database)
     _confirm("Drop and recreate", database, yes)
     schema.create_template(settings, database, populate=_populate_hook(settings, database, empty))
     typer.echo(f"template database '{database}' created")
@@ -220,11 +221,7 @@ def close_resolved_tickets_command(
     with 1 when something had to be skipped or an approval has no eligible approver."""
     settings = Settings()  # pyright: ignore[reportCallIssue]
     name = database or settings.db_name
-    try:
-        db_admin.assert_managed_database(name)
-    except ValueError as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(code=2) from error
+    _require_managed(name)
     rc = build_run_context(settings, database=name)
     try:
         report = run_ticket_lifecycle(rc, PolicyEngine(rc.clock))

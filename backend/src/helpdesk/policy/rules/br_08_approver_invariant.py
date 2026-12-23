@@ -4,6 +4,7 @@ Checked twice: when the approver decides, and again right before the approved ac
 the approver may have left in between.
 """
 
+from helpdesk.models.enums import EmploymentStatus
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block
@@ -11,7 +12,6 @@ from helpdesk.policy.rules.base import RuleInput, RuleKind
 from helpdesk.policy.state import ApprovalView
 
 PENDING = "pending"  # BR-08
-ACTIVE = "active"
 
 
 class ApproverInvariantRule:
@@ -71,7 +71,7 @@ class ApproverInvariantRule:
                 "Người duyệt không được trùng với người yêu cầu.",
             )
         approver = inp.state.employee(approval.approver_id)
-        if approver is None or approver.employment_status != ACTIVE:
+        if approver is None or approver.employment_status != EmploymentStatus.ACTIVE.value:
             return block(
                 self.id,
                 "denied",

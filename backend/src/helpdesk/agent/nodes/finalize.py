@@ -57,6 +57,7 @@ def finalize(state: AgentState, runtime: Runtime[RunContext]) -> dict[str, Any]:
     with rc.session_factory() as session:
         if wrong:
             text = f"{strip_refs(text, set(wrong))}\n\n{UNVERIFIED_SOURCE_NOTE}"
+            # Only names who the audit row is about; nothing here reads a document, so no RLS.
             ctx = build_action_context(
                 session,
                 conversation_id,

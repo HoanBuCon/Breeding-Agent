@@ -26,11 +26,11 @@ from helpdesk.models.enums import (
     TicketType,
     Urgency,
 )
+from helpdesk.services.accounts import MAX_VERIFICATION_NOTE_CHARS
+from helpdesk.services.tickets import MAX_REASON_CHARS
 
 MAX_MESSAGE_CHARS = 4000
 MAX_NOTE_CHARS = 1000
-MAX_REOPEN_REASON_CHARS = 300  # services.tickets.MAX_REASON_CHARS
-MAX_VERIFICATION_NOTE_CHARS = 500  # services.accounts.MAX_VERIFICATION_NOTE_CHARS
 OTP_PATTERN = r"^[0-9]{6}$"
 AGENT_SUMMARY_LABEL = "AI tóm tắt, chưa kiểm chứng"
 
@@ -303,7 +303,7 @@ class AddNoteRequest(Body):
 
 
 class ReopenRequest(Body):
-    reason: str = Field(min_length=1, max_length=MAX_REOPEN_REASON_CHARS)
+    reason: str = Field(min_length=1, max_length=MAX_REASON_CHARS)
 
 
 class TicketActionOut(BaseModel):
@@ -323,7 +323,7 @@ class LinkDuplicateRequest(Body):
 
 class ChangeGroupRequest(Body):
     group: AssignedGroup
-    reason: str = Field(min_length=1, max_length=MAX_REOPEN_REASON_CHARS)
+    reason: str = Field(min_length=1, max_length=MAX_REASON_CHARS)
 
 
 class StaffMemberOut(BaseModel):

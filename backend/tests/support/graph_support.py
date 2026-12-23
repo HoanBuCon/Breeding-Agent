@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.gateway import OTP_INPUT, ToolGateway
+from helpdesk.agent.gateway import ToolGateway
 from helpdesk.agent.graph import GraphApp, build_graph
 from helpdesk.agent.llm.fake import FAKE_MODEL, FakeProvider, Step
 from helpdesk.agent.llm.metering import MeteredProvider
@@ -19,7 +19,7 @@ from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.agent.nodes.common import AgentDeps
 from helpdesk.agent.prompts import load_system_prompt
 from helpdesk.agent.runtime import AgentRuntime, build_runtime, metered_provider
-from helpdesk.agent.state import GRAPH_RECURSION_LIMIT
+from helpdesk.agent.state import GRAPH_RECURSION_LIMIT, OTP_INPUT
 from helpdesk.agent.tools.registry import Access, ToolEnv, ToolOutcome, ToolRegistry, ToolSpec
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation, LlmCall, Message

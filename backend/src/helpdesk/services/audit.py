@@ -1,7 +1,12 @@
-"""Audit log writer. Every data-changing service calls ``record`` in its own transaction."""
+"""Audit log writer. Every data-changing service writes one row in its own transaction.
+
+An action the rules decided on ends in ``deny`` or ``succeed``. ``record`` is the layer below, for
+the few rows that no single rule decision explains (a login attempt, a redaction, an OTP check).
+"""
 
 import math
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -9,13 +14,29 @@ from sqlalchemy.orm import Session
 from helpdesk.core.clock import Clock
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import AuditOutcome
-from helpdesk.policy.context import ActionContext
+from helpdesk.models.itsm import Ticket
+from helpdesk.policy.context import ActionContext, ActionType
 from helpdesk.policy.decision import Decision
+from helpdesk.services.result import ServiceResult
 
 _ACTOR_TYPES = {"agent": "agent", "portal": "employee", "system": "system"}
 _SECRET_PARTS = ("password", "passwd", "secret", "token", "code_hash", "api_key", "apikey")
 _SECRET_WORD = re.compile(r"(^|[^a-z0-9])otp([^a-z0-9]|$)|^otp|otp$")
 _MAX_DEPTH = 20
+
+
+@dataclass(frozen=True, slots=True)
+class AuditTarget:
+    """What an action was about. ``ticket_id`` also files the row under a ticket."""
+
+    type: str
+    id: int | None
+    ticket_id: int | None = None
+
+
+def on_ticket(ticket: Ticket | None) -> AuditTarget:
+    ticket_id = ticket.id if ticket is not None else None
+    return AuditTarget("ticket", ticket_id, ticket_id)
 
 
 def assert_safe_json(value: Any, what: str = "details", *, _depth: int = 0) -> None:
@@ -90,3 +111,68 @@ def record(
     session.add(row)
     session.flush()
     return row
+
+
+def deny(
+    session: Session,
+    clock: Clock,
+    ctx: ActionContext,
+    action: ActionType,
+    decision: Decision,
+    target: AuditTarget,
+    *,
+    details: dict[str, Any] | None = None,
+) -> ServiceResult:
+    """Audit a refusal of the rules and return it, so that the caller commits the row."""
+    record(
+        session,
+        clock,
+        ctx,
+        action=action.value,
+        target_type=target.type,
+        target_id=target.id,
+        outcome=AuditOutcome.DENIED,
+        decision=decision,
+        details=details,
+        ticket_id=target.ticket_id,
+    )
+    return ServiceResult(decision)
+
+
+def succeed(
+    session: Session,
+    clock: Clock,
+    ctx: ActionContext,
+    action: ActionType,
+    decision: Decision,
+    target: AuditTarget,
+    *,
+    details: dict[str, Any],
+) -> None:
+    """Audit an action that was carried out, in the transaction that carries it out."""
+    record(
+        session,
+        clock,
+        ctx,
+        action=action.value,
+        target_type=target.type,
+        target_id=target.id,
+        outcome=AuditOutcome.SUCCESS,
+        decision=decision,
+        details=details,
+        ticket_id=target.ticket_id,
+    )
+
+
+def public_json(value: Any, *, hidden_parts: tuple[str, ...] = ()) -> Any:
+    """Stored JSON for a reader of the portal: without row ids, which mean nothing outside this
+    database, and without keys that contain one of ``hidden_parts``."""
+    if isinstance(value, dict):
+        return {
+            key: public_json(item, hidden_parts=hidden_parts)
+            for key, item in value.items()
+            if not key.endswith("_id") and not any(part in key.lower() for part in hidden_parts)
+        }
+    if isinstance(value, list):
+        return [public_json(item, hidden_parts=hidden_parts) for item in value]
+    return value

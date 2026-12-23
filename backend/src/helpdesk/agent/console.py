@@ -1,6 +1,6 @@
 """Terminal chat for demos without the web interface.
 
-It is a client of ``AgentRuntime`` like the future API: it opens a conversation, sends messages,
+It is a client of ``AgentRuntime`` like the API: it opens a conversation, sends messages,
 shows progress events, and when the turn asks for an OTP it reads the code from a separate
 prompt and hands it to ``submit_otp``; the code never travels as a chat message.
 

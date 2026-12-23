@@ -32,7 +32,7 @@ PAD_TOKEN = "<pad>"  # noqa: S105 - a vocabulary entry, not a secret
 PAD_TOKEN_ID = 1  # XLM-RoBERTa vocabulary, shared by every model below
 QUERY_PREFIX = "query: "  # required by the e5 models
 PASSAGE_PREFIX = "passage: "
-EMBEDDING_BATCH_SIZE = 8
+EMBED_BATCH_SIZE = 8
 # Dynamic int8 quantisation makes a score depend on the other items of the batch, so the
 # reranker scores one pair at a time.
 RERANK_BATCH_SIZE = 1
@@ -268,8 +268,8 @@ class OnnxEmbedder(_OnnxModel):
 
     def embed_passages(self, texts: Sequence[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
-        for start in range(0, len(texts), EMBEDDING_BATCH_SIZE):
-            batch = [PASSAGE_PREFIX + text for text in texts[start : start + EMBEDDING_BATCH_SIZE]]
+        for start in range(0, len(texts), EMBED_BATCH_SIZE):
+            batch = [PASSAGE_PREFIX + text for text in texts[start : start + EMBED_BATCH_SIZE]]
             vectors.extend(self._embed(batch))
         return vectors
 

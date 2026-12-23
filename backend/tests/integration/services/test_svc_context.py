@@ -2,12 +2,13 @@ from datetime import timedelta
 
 import pytest
 from company_rows import START, add_conversation, build_world
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from helpdesk.core.config import PolicyMode
 from helpdesk.core.errors import DomainError
 from helpdesk.policy.context import ActionContext, Channel
-from helpdesk.services.context import build_action_context
+from helpdesk.services.context import build_action_context, open_action_context
 
 
 def build(
@@ -59,6 +60,26 @@ def test_authenticated_conversation_and_portal_actor(owner_session, session):
     assert agent_ctx.actor_employee_id is None
     assert portal_ctx.actor_employee_id == world.alice.id
     assert (portal_ctx.department_code, portal_ctx.role) == ("KT", "employee")
+
+
+def rls_variables(session: Session, conv_id: int) -> tuple[str, ...]:
+    open_action_context(
+        session, conv_id, channel="agent", policy_mode="enforce", request_id="req-1"
+    )
+    names = ("authenticated", "department", "role")
+    return tuple(
+        session.execute(text("SELECT current_setting(:n, true)"), {"n": f"app.{name}"}).scalar_one()
+        for name in names
+    )
+
+
+def test_opening_a_context_sets_the_row_level_security_of_the_transaction(owner_session, session):
+    world = build_world(owner_session)
+    logged_in = add_conversation(owner_session, authenticated=world.alice)
+    only_otp = add_conversation(owner_session, "c-2", verified=world.alice)
+
+    assert rls_variables(session, logged_in.id) == ("true", "KT", "employee")
+    assert rls_variables(session, only_otp.id)[0] == "false"  # BR-19: an OTP is not a login
 
 
 def test_a_claim_never_changes_level_department_or_role(owner_session, session):

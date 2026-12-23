@@ -33,7 +33,7 @@ from helpdesk.services.knowledge.passages import passage_text, search_text
 # stored chunks are rebuilt. 2: the document title is part of ``text_norm``. Also bump it when the
 # Word or PDF text extraction changes: it is not visible in the Markdown hashes.
 CHUNKING_VERSION = 2
-EMBEDDING_BATCH_SIZE = 16
+CHUNKS_PER_EMBED_CALL = 16
 _SKIPPED_STEMS = {"readme"}
 _SKIPPED_PREFIXES = ("_", "~$")  # "~$" is the lock file Word leaves next to an open document
 
@@ -100,8 +100,8 @@ def embed_chunks(session: Session, embedder: Embedder) -> int:
             .order_by(Document.code, DocumentChunk.ord)
         )
     )
-    for start in range(0, len(stale), EMBEDDING_BATCH_SIZE):
-        batch = stale[start : start + EMBEDDING_BATCH_SIZE]
+    for start in range(0, len(stale), CHUNKS_PER_EMBED_CALL):
+        batch = stale[start : start + CHUNKS_PER_EMBED_CALL]
         vectors = embedder.embed_passages(
             [passage_text(title, chunk.heading_path, chunk.text) for chunk, title in batch]
         )

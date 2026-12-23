@@ -10,7 +10,7 @@ request is recognised by the state instead: already a member, or a live request 
 ``action_hash``.
 """
 
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -21,9 +21,8 @@ from helpdesk.core.db import lock_employee_quota
 from helpdesk.core.errors import DomainError, NotFoundError
 from helpdesk.models.access import Group, GroupMembership, Resource
 from helpdesk.models.enums import (
-    AccountStatus,
+    USABLE_ACCOUNT_STATUSES,
     ApprovalActionType,
-    AuditOutcome,
     GrantedVia,
     GroupKind,
     TicketCategory,
@@ -39,18 +38,17 @@ from helpdesk.services.fuzzy_match import matching_rows
 from helpdesk.services.knowledge.normalize import normalize, tokenize
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
-from helpdesk.services.tickets import TicketDraft, open_own_ticket
+from helpdesk.services.ticket_taxonomy import ServiceCode
+from helpdesk.services.tickets import MAX_SUBJECT_CHARS, TicketDraft, open_own_ticket
 
 MAX_SEARCH_RESULTS = 10
 MAX_QUERY_CHARS = 100
 MAX_LISTED_ACCESS = 50
-SELF_SERVICE_SERVICE = "SV-03"
-APPROVAL_SERVICE = "SV-04"
-REVOKE_SERVICE = "SV-05"
+SELF_SERVICE_SERVICE: Final[ServiceCode] = "SV-03"
+APPROVAL_SERVICE: Final[ServiceCode] = "SV-04"
+REVOKE_SERVICE: Final[ServiceCode] = "SV-05"
 # Everyone holds it, like the department group; the schema has no flag for that (seed COMMON_GROUP).
 COMPANY_WIDE_GROUP_CODE = "GRP-RES-CHUNG"
-
-_USABLE_ACCOUNT = (AccountStatus.ACTIVE.value, AccountStatus.LOCKED.value)  # BR-12
 
 
 def _resource_data(resource: Resource, department_name: str | None) -> dict[str, Any]:
@@ -159,18 +157,15 @@ def revoke_own_access(
     action = Action(type=ActionType.REVOKE_ACCESS, resource_code=code, target_employee_id=requester)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow" or requester is None:
-        audit.record(
+        return audit.deny(
             session,
             clock,
             ctx,
-            action=action.type.value,
-            target_type="resource",
-            target_id=None,
-            outcome=AuditOutcome.DENIED,
-            decision=decision,
+            action.type,
+            decision,
+            audit.AuditTarget("resource", None),
             details={"resource_code": code},
         )
-        return ServiceResult(decision)
     resource = session.scalars(select(Resource).where(Resource.code == code)).first()
     if resource is None:
         raise NotFoundError("resource_not_found", "Không tìm thấy tài nguyên.")
@@ -198,57 +193,29 @@ def revoke_own_access(
             service_code=REVOKE_SERVICE,
             category=TicketCategory.ACCESS,
             subcategory=resource.type,
-            subject=f"Gỡ quyền truy cập {resource.name}"[:200],
+            subject=f"Gỡ quyền truy cập {resource.name}"[:MAX_SUBJECT_CHARS],
             description=f"Người dùng tự gỡ quyền truy cập tài nguyên {resource.code} trên cổng.",
         ),
         clock=clock,
         status=TicketStatus.RESOLVED,
     )
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="resource",
-        target_id=resource.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.AuditTarget("resource", resource.id, ticket.id),
         details={"resource_code": resource.code, "ticket_number": ticket.number},
-        ticket_id=ticket.id,
     )
     return ServiceResult(decision, {"resource_code": resource.code, "ticket_number": ticket.number})
-
-
-def _record(
-    session: Session,
-    clock: Clock,
-    ctx: ActionContext,
-    outcome: AuditOutcome,
-    decision: Decision,
-    *,
-    details: dict[str, Any],
-    ticket_id: int | None = None,
-    resource: Resource | None = None,
-) -> None:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=ActionType.REQUEST_ACCESS.value,
-        target_type="resource",
-        target_id=resource.id if resource is not None else None,
-        outcome=outcome,
-        decision=decision,
-        details=details,
-        ticket_id=ticket_id,
-    )
 
 
 def _usable_account(session: Session, employee_id: int) -> Account:
     account = session.execute(
         select(Account).where(Account.employee_id == employee_id)
     ).scalar_one_or_none()
-    if account is None or account.status not in _USABLE_ACCOUNT:
+    if account is None or account.status not in USABLE_ACCOUNT_STATUSES:
         raise DomainError(
             "account_not_usable", "Tài khoản chưa được cấp phát nên chưa thể cấp quyền truy cập."
         )
@@ -267,13 +234,13 @@ def _is_member(session: Session, account: Account, resource: Resource) -> bool:
     )
 
 
-def _ticket_draft(resource: Resource, justification: str, service_code: str) -> TicketDraft:
+def _ticket_draft(resource: Resource, justification: str, service_code: ServiceCode) -> TicketDraft:
     return TicketDraft(
         type=TicketType.ACCESS_REQUEST,
         service_code=service_code,
         category=TicketCategory.ACCESS,
         subcategory=resource.type,
-        subject=f"Xin quyền truy cập {resource.name}"[:200],
+        subject=f"Xin quyền truy cập {resource.name}"[:MAX_SUBJECT_CHARS],
         description=(
             f"Yêu cầu quyền truy cập tài nguyên {resource.code}. "
             f"Lý do người yêu cầu nêu: {justification}"
@@ -289,14 +256,14 @@ def _already_a_member(
     resource: Resource,
 ) -> ServiceResult:
     unchanged = Decision(outcome="allow", rule_ids=decision.rule_ids, reason="already_has_access")
-    _record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        AuditOutcome.SUCCESS,
+        ActionType.REQUEST_ACCESS,
         unchanged,
+        audit.AuditTarget("resource", resource.id),
         details={"resource_code": resource.code},
-        resource=resource,
     )
     return ServiceResult(
         unchanged,
@@ -333,15 +300,14 @@ def _grant_now(
             source_ticket_id=ticket.id,
         )
     )
-    _record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        AuditOutcome.SUCCESS,
+        ActionType.REQUEST_ACCESS,
         decision,
+        audit.AuditTarget("resource", resource.id, ticket.id),
         details={"resource_code": resource.code, "ticket_number": ticket.number},
-        ticket_id=ticket.id,
-        resource=resource,
     )
     return ServiceResult(
         decision,
@@ -373,20 +339,19 @@ def _ask_approver(
         decision=decision,
         clock=clock,
     )
-    _record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        AuditOutcome.SUCCESS,
+        ActionType.REQUEST_ACCESS,
         decision,
+        audit.AuditTarget("resource", resource.id, pending.ticket.id),
         details={
             "resource_code": resource.code,
             "approval_number": pending.approval.number,
             "ticket_number": pending.ticket.number,
             "already_pending": not pending.created,
         },
-        ticket_id=pending.ticket.id,
-        resource=resource,
     )
     return ServiceResult(
         decision,
@@ -424,8 +389,15 @@ def request_access(
     action = Action(type=ActionType.REQUEST_ACCESS, resource_code=code)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome not in ("allow", "needs_approval") or requester is None:
-        _record(session, clock, ctx, AuditOutcome.DENIED, decision, details={"resource_code": code})
-        return ServiceResult(decision)
+        return audit.deny(
+            session,
+            clock,
+            ctx,
+            action.type,
+            decision,
+            audit.AuditTarget("resource", None),
+            details={"resource_code": code},
+        )
     resource = session.execute(select(Resource).where(Resource.code == code)).scalar_one_or_none()
     if resource is None:
         raise DomainError("resource_not_found", "Không tìm thấy tài nguyên bạn yêu cầu.")

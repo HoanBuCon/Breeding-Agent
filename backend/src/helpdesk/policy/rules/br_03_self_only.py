@@ -1,6 +1,6 @@
 """BR-03: an account action may only target the employee who was verified."""
 
-from helpdesk.policy.context import Action, ActionType, Channel
+from helpdesk.policy.context import SELF_SERVICE_ACCOUNT_ACTIONS, Action, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block
 from helpdesk.policy.rules.base import RuleInput, RuleKind
@@ -12,7 +12,7 @@ class SelfOnlyRule:
     channels: frozenset[Channel] = frozenset({"agent"})
 
     def applies_to(self, action: Action) -> bool:
-        return action.type in (ActionType.RESET_PASSWORD, ActionType.UNLOCK_ACCOUNT)
+        return action.type in SELF_SERVICE_ACCOUNT_ACTIONS
 
     def evaluate(self, inp: RuleInput) -> Decision | None:
         target = inp.action.target_employee_id

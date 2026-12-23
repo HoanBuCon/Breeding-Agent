@@ -78,6 +78,11 @@ class ActionType(StrEnum):
     REASSIGN_APPROVER = "approval.reassign"
 
 
+# What people do to their own account through the agent. The guards of BR-01, 03, 04, 05 and 06
+# all protect this same set, so a new action listed here gets every one of them.
+SELF_SERVICE_ACCOUNT_ACTIONS = (ActionType.RESET_PASSWORD, ActionType.UNLOCK_ACCOUNT)
+
+
 class Action(BaseModel):
     """One intended change. Only the fields relevant to ``type`` are set."""
 

@@ -141,22 +141,6 @@ def _resolve_target(session: Session, ctx: ActionContext, employee_code: str | N
     return _Target(employee, device, None if device else "no_device")
 
 
-def _deny(
-    session: Session, clock: Clock, ctx: ActionContext, decision: Decision, target_id: int | None
-) -> ServiceResult:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=ActionType.START_VERIFICATION.value,
-        target_type="employee",
-        target_id=target_id,
-        outcome=AuditOutcome.DENIED,
-        decision=decision,
-    )
-    return ServiceResult(decision)
-
-
 def _decide(
     session: Session, ctx: ActionContext, policy: PolicyEngine, target: _Target
 ) -> tuple[Decision, _Target]:
@@ -285,19 +269,25 @@ def start_verification(
     if target.employee is not None and blocked_by in _ALERT_REASONS:
         raise_otp_alert(session, clock, target.employee, blocked_by)
     if decision.outcome != "allow":
-        return _deny(session, clock, ctx, decision, target.employee.id if target.employee else None)
+        claimed_id = target.employee.id if target.employee else None
+        return audit.deny(
+            session,
+            clock,
+            ctx,
+            ActionType.START_VERIFICATION,
+            decision,
+            audit.AuditTarget("employee", claimed_id),
+        )
 
     _remember_claim(session, ctx, target)
     challenge = _issue_challenge(session, ctx, target, clock=clock, rng=rng, secret=secret)
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=ActionType.START_VERIFICATION.value,
-        target_type="employee",
-        target_id=challenge.employee_id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        ActionType.START_VERIFICATION,
+        decision,
+        audit.AuditTarget("employee", challenge.employee_id),
         details={
             "challenge_id": challenge.id,
             "delivery": "sent" if challenge.employee_id else "decoy",
@@ -372,9 +362,20 @@ def _pending_challenge(session: Session, conversation_id: int) -> OtpChallenge |
     ).scalar_one_or_none()
 
 
-def _record_verified(
-    session: Session, ctx: ActionContext, challenge: OtpChallenge, now: datetime
-) -> str | None:
+def pending_code_expiry(session: Session, conversation_id: int) -> datetime | None:
+    """When the code the conversation waits for runs out, None when it waits for none."""
+    return session.scalar(
+        select(OtpChallenge.expires_at)
+        .where(
+            OtpChallenge.conversation_id == conversation_id,
+            OtpChallenge.status == OtpStatus.PENDING.value,
+        )
+        .order_by(OtpChallenge.id.desc())
+        .limit(1)
+    )
+
+
+def _record_verified(session: Session, challenge: OtpChallenge, now: datetime) -> str | None:
     """Write the verified identity once per conversation. Returns a reason when the code must
     be refused: it belongs to someone other than who the conversation is already bound to."""
     conversation = session.execute(
@@ -420,7 +421,7 @@ def verify_otp(
     if not (hash_matches and challenge.employee_id is not None):
         return _register_wrong_code(session, clock, ctx, challenge, secret)
 
-    refusal = _record_verified(session, ctx, challenge, now)
+    refusal = _record_verified(session, challenge, now)
     if refusal is not None:
         _close(session, secret, challenge, OtpStatus.FAILED)
         return _finish(session, clock, ctx, "failed", challenge=challenge, reason=refusal)

@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select, text, update
+from sqlalchemy import ColumnElement, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -34,7 +34,6 @@ from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.models.enums import (
     ApprovalActionType,
     ApprovalStatus,
-    AuditOutcome,
     ConversationEventKind,
     EmploymentStatus,
     TicketEventType,
@@ -53,6 +52,7 @@ from helpdesk.policy.rules.br_13_beneficiary_active import (
 )
 from helpdesk.services import audit, events, tickets, trace
 from helpdesk.services.approval_actions import action_for, describe_approvals
+from helpdesk.services.context import system_context
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
@@ -74,7 +74,6 @@ REASSIGNED_NOTE = (
 
 _LIVE_STATUSES = (ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value)
 _LIVE_INDEX_PREDICATE = "status IN ('pending', 'approved')"
-_STAFF_ROLES = ("it_agent", "it_admin")
 
 logger = logging.getLogger(__name__)
 
@@ -101,11 +100,6 @@ def clean_justification(justification: str) -> str:
             "invalid_justification", f"Lý do dài quá {MAX_JUSTIFICATION_CHARS} ký tự."
         )
     return cleaned
-
-
-def system_context(ctx: ActionContext) -> ActionContext:
-    """The context for what the system does by itself after a human decision."""
-    return ActionContext(channel="system", policy_mode=ctx.policy_mode, request_id=ctx.request_id)
 
 
 def _employee_name(session: Session, employee_id: int) -> str:
@@ -328,17 +322,14 @@ def _record_sweep(
     approval: ApprovalRequest,
     decision: Decision,
 ) -> None:
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action_type.value,
-        target_type="approval",
-        target_id=approval.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action_type,
+        decision,
+        audit.AuditTarget("approval", approval.id, approval.ticket_id),
         details={"approval_number": approval.number, "approver_id": approval.approver_id},
-        ticket_id=approval.ticket_id,
     )
 
 
@@ -427,8 +418,7 @@ def sweep_requests(
     action = Action(type=ActionType.SWEEP_APPROVALS)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        _record_denial(session, clock, ctx, action, decision, None)
-        return ServiceResult(decision)
+        return _deny(session, clock, ctx, action, decision, None)
     report: dict[str, list[str]] = {
         key: [] for key in ("expired", "reassigned", "unrouted", "skipped")
     }
@@ -491,24 +481,25 @@ def pending_request_id(session: Session, ticket_id: int) -> int | None:
     ).first()
 
 
-def _record_denial(
+def _deny(
     session: Session,
     clock: Clock,
     ctx: ActionContext,
     action: Action,
     decision: Decision,
     approval: ApprovalRequest | None,
-) -> None:
-    audit.record(
+) -> ServiceResult:
+    return audit.deny(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="approval",
-        target_id=approval.id if approval is not None else action.approval_id,
-        outcome=AuditOutcome.DENIED,
-        decision=decision,
-        ticket_id=approval.ticket_id if approval is not None else None,
+        action.type,
+        decision,
+        audit.AuditTarget(
+            "approval",
+            approval.id if approval is not None else action.approval_id,
+            approval.ticket_id if approval is not None else None,
+        ),
     )
 
 
@@ -573,8 +564,7 @@ def decide(
     action = Action(type=ActionType.DECIDE_APPROVAL, approval_id=approval_id)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow" or approval is None:
-        _record_denial(session, clock, ctx, action, decision, approval)
-        return ServiceResult(decision)
+        return _deny(session, clock, ctx, action, decision, approval)
     now = clock.now()
     if now >= approval.expires_at:
         raise DomainError("approval_expired", "Yêu cầu phê duyệt đã quá hạn, không thể xử lý.")
@@ -589,17 +579,14 @@ def decide(
     approval.decided_at = now
     approval.decision_note = cleaned_note
     session.flush()
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="approval",
-        target_id=approval.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.AuditTarget("approval", approval.id, ticket.id),
         details={"approval_number": approval.number, "approve": approve},
-        ticket_id=ticket.id,
     )
     if approve:
         return _approve(session, ctx, approval, ticket, decision, policy=policy, clock=clock)
@@ -680,8 +667,7 @@ def execute(
     action = Action(type=ActionType.EXECUTE_APPROVAL, approval_id=approval_id)
     decision = policy.check(action, ctx, SqlStateView(session))
     if approval is None:
-        _record_denial(session, clock, ctx, action, decision, approval)
-        return ServiceResult(decision)
+        return _deny(session, clock, ctx, action, decision, approval)
     ticket = session.get_one(Ticket, approval.ticket_id)
     if decision.outcome != "allow":
         return _fail_execution(session, ctx, approval, ticket, action, decision, clock)
@@ -701,17 +687,14 @@ def execute(
         announce=False,
     )
     _announce_outcome(session, ctx, clock, approval, ticket, "executed")
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="approval",
-        target_id=approval.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.AuditTarget("approval", approval.id, ticket.id),
         details={"approval_number": approval.number, **details},
-        ticket_id=ticket.id,
     )
     return ServiceResult(decision, {**_decision_data(approval, ticket), **details})
 
@@ -743,7 +726,7 @@ def _fail_execution(
     decision: Decision,
     clock: Clock,
 ) -> ServiceResult:
-    _record_denial(session, clock, ctx, action, decision, approval)
+    _deny(session, clock, ctx, action, decision, approval)
     # Only the system may fail a request: a refused attempt from elsewhere changes nothing.
     if ctx.channel == "system" and approval.status == ApprovalStatus.APPROVED.value:
         approval.status = ApprovalStatus.EXECUTION_FAILED.value
@@ -787,7 +770,7 @@ def _approver_view(
     }
 
 
-def _pending_for_approver(approver_id: int):
+def _pending_for_approver(approver_id: int) -> tuple[ColumnElement[bool], ColumnElement[bool]]:
     return (
         ApprovalRequest.approver_id == approver_id,
         ApprovalRequest.status == ApprovalStatus.PENDING.value,

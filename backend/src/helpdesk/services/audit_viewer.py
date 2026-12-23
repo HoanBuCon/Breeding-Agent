@@ -15,24 +15,22 @@ from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import VIETNAM_TIME
-from helpdesk.core.errors import ForbiddenError
 from helpdesk.models.access import Resource
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.catalog import CatalogItem, CatalogRequest
 from helpdesk.models.conversations import Conversation
-from helpdesk.models.enums import AuditOutcome, Channel, EmployeeRole
+from helpdesk.models.enums import AuditOutcome, Channel
 from helpdesk.models.itsm import ApprovalRequest, Ticket
 from helpdesk.models.org import Employee
 from helpdesk.policy.context import ActionContext
+from helpdesk.services.audit import public_json
+from helpdesk.services.context import require_admin
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 
 MAX_EXPORT_ROWS = 10_000
 ActorType = Literal["agent", "employee", "system"]
 
-_LIKE_ESCAPE = "\\"
-# Keys of ``details`` that hold a row id of this database; the entry already names its objects
-# by public code, and an internal id means nothing to the reader.
-_INTERNAL_ID_SUFFIX = "_id"
+_ADMIN_ONLY = "Chỉ quản trị IT mới xem được nhật ký kiểm toán."
 
 
 @dataclass(frozen=True)
@@ -52,22 +50,9 @@ class AuditFilter:
     conversation_public_id: str | None = None
 
 
-def _require_admin(ctx: ActionContext) -> None:
-    if ctx.actor_employee_id is None or ctx.role != EmployeeRole.IT_ADMIN.value:
-        raise ForbiddenError("admin_only", "Chỉ quản trị IT mới xem được nhật ký kiểm toán.")
-
-
 def _aware(moment: datetime) -> datetime:
     """A time without a zone is read as Vietnam time, as every screen of the portal shows it."""
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=VIETNAM_TIME)
-
-
-def _escape_like(text: str) -> str:
-    return (
-        text.replace(_LIKE_ESCAPE, _LIKE_ESCAPE * 2)
-        .replace("%", _LIKE_ESCAPE + "%")
-        .replace("_", _LIKE_ESCAPE + "_")
-    )
 
 
 def _id_by_code(session: Session, model: Any, column: Any, value: str) -> int | None:
@@ -86,8 +71,7 @@ def _conditions(session: Session, flt: AuditFilter) -> list[ColumnElement[bool]]
     if flt.channel is not None:
         conditions.append(AuditLog.channel == flt.channel.value)
     if flt.action_prefix:
-        pattern = f"{_escape_like(flt.action_prefix)}%"
-        conditions.append(AuditLog.action.ilike(pattern, escape=_LIKE_ESCAPE))
+        conditions.append(AuditLog.action.istartswith(flt.action_prefix, autoescape=True))
     if flt.outcome is not None:
         conditions.append(AuditLog.outcome == flt.outcome.value)
     if flt.rule_id:
@@ -126,18 +110,6 @@ def _lookup(session: Session, key: Any, value: Any, ids: Iterable[int | None]) -
         return {}
     rows = session.execute(select(key, value).where(key.in_(wanted)))
     return {row[0]: row[1] for row in rows}
-
-
-def _public_details(value: Any) -> Any:
-    if isinstance(value, dict):
-        return {
-            key: _public_details(item)
-            for key, item in value.items()
-            if not key.endswith(_INTERNAL_ID_SUFFIX)
-        }
-    if isinstance(value, list):
-        return [_public_details(item) for item in value]
-    return value
 
 
 class _Names:
@@ -220,7 +192,7 @@ def _entry(row: AuditLog, names: _Names) -> dict[str, Any]:
             if row.conversation_id is not None
             else None
         ),
-        "details": _public_details(row.details),
+        "details": public_json(row.details),
     }
 
 
@@ -240,7 +212,7 @@ def list_entries(
 ) -> tuple[list[dict[str, Any]], int]:
     """One page of the log, newest first unless ``order`` says otherwise, and how many entries
     match ``flt`` in all."""
-    _require_admin(ctx)
+    require_admin(ctx, _ADMIN_ONLY)
     conditions = _conditions(session, flt)
     if conditions is None:
         return [], 0
@@ -259,7 +231,7 @@ def export_entries(
     order: SortOrder = SortOrder.DESC,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Up to ``MAX_EXPORT_ROWS`` entries that match ``flt`` and whether more were left out."""
-    _require_admin(ctx)
+    require_admin(ctx, _ADMIN_ONLY)
     conditions = _conditions(session, flt)
     if conditions is None:
         return [], False

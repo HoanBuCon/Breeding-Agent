@@ -58,7 +58,7 @@ def _network_of(ip: str) -> str:
         address = ipaddress.ip_address(ip.strip())
     except ValueError:
         return _UNKNOWN_NETWORK
-    prefix = _IPV4_PREFIX if address.version == 4 else _IPV6_PREFIX
+    prefix = _IPV4_PREFIX if isinstance(address, ipaddress.IPv4Address) else _IPV6_PREFIX
     return str(ipaddress.ip_network(f"{address}/{prefix}", strict=False))
 
 

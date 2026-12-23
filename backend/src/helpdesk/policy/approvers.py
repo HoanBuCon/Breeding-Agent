@@ -1,5 +1,6 @@
 """Approver selection for BR-08: primary -> direct manager -> head of BGD -> head of IT."""
 
+from helpdesk.models.enums import EmploymentStatus
 from helpdesk.policy.state import StateView
 
 DIRECTOR_DEPARTMENT = "BGD"  # BR-08: the Director is the head of this department
@@ -10,7 +11,7 @@ def _eligible(candidate_id: int | None, requester_id: int, state: StateView) -> 
     if candidate_id is None or candidate_id == requester_id:
         return False
     employee = state.employee(candidate_id)
-    return employee is not None and employee.employment_status == "active"
+    return employee is not None and employee.employment_status == EmploymentStatus.ACTIVE.value
 
 
 def select_approver(primary_id: int | None, requester_id: int, state: StateView) -> int | None:

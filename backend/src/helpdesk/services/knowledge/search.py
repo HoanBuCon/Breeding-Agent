@@ -20,8 +20,8 @@ from helpdesk.core.config import RetrievalModeName
 from helpdesk.core.retrieval import Embedder, Reranker, RetrievalModels
 from helpdesk.models.documents import Document, DocumentChunk
 from helpdesk.policy.context import ActionContext
+from helpdesk.services.context import apply_rls_context
 from helpdesk.services.knowledge import bm25
-from helpdesk.services.knowledge.acl import apply_rls_context
 from helpdesk.services.knowledge.fusion import reciprocal_rank_fusion
 from helpdesk.services.knowledge.normalize import tokenize
 from helpdesk.services.knowledge.passages import passage_text

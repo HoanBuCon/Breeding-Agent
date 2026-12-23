@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -22,8 +22,9 @@ from helpdesk.core.security import Secret, demo_phone_token, hash_token
 from helpdesk.models.access import Group, GroupMembership, Resource
 from helpdesk.models.catalog import CatalogItem, JmlRequest
 from helpdesk.models.enums import (
+    STAFF_ROLES,
+    USABLE_ACCOUNT_STATUSES,
     AccountStatus,
-    AuditOutcome,
     DeviceKind,
     EmployeeRole,
     EmploymentStatus,
@@ -40,17 +41,16 @@ from helpdesk.models.org import Account, Department, Employee, RegisteredDevice
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
-from helpdesk.services import audit
+from helpdesk.services import account_state, audit
 from helpdesk.services.access import COMPANY_WIDE_GROUP_CODE
 from helpdesk.services.accounts import issue_temporary_password
+from helpdesk.services.directory import person_matches
 from helpdesk.services.identity import active_device
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
-from helpdesk.services.tickets import TicketDraft, open_own_ticket
-
-_USABLE_ACCOUNT = (AccountStatus.ACTIVE.value, AccountStatus.LOCKED.value)
+from helpdesk.services.ticket_taxonomy import ServiceCode
+from helpdesk.services.tickets import MAX_SUBJECT_CHARS, TicketDraft, open_own_ticket
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,15 +99,8 @@ def _check(
     action = Action(type=action_type, target_employee_id=target_id)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        audit.record(
-            session,
-            clock,
-            ctx,
-            action=action_type.value,
-            target_type="employee",
-            target_id=target_id,
-            outcome=AuditOutcome.DENIED,
-            decision=decision,
+        audit.deny(
+            session, clock, ctx, action_type, decision, audit.AuditTarget("employee", target_id)
         )
     elif subject is None:
         raise NotFoundError("employee_not_found", "Không tìm thấy nhân viên.")
@@ -188,7 +181,7 @@ def _file_case(
     kind: JmlKind,
     subject: _Subject,
     *,
-    service_code: str,
+    service_code: ServiceCode,
     title: str,
     target_department_id: int | None = None,
 ) -> Ticket:
@@ -202,7 +195,7 @@ def _file_case(
             service_code=service_code,
             category=TicketCategory.OTHER,
             subcategory="other",
-            subject=f"{title} {employee.code} {employee.full_name}"[:200],
+            subject=f"{title} {employee.code} {employee.full_name}"[:MAX_SUBJECT_CHARS],
             description=f"{title} nhân viên {employee.code}, thực hiện trên cổng.",
         ),
         clock=clock,
@@ -235,17 +228,14 @@ def _finish(
     details: dict[str, Any],
 ) -> ServiceResult:
     session.flush()
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action_type.value,
-        target_type="employee",
-        target_id=subject.employee.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action_type,
+        decision,
+        audit.AuditTarget("employee", subject.employee.id, ticket.id),
         details={**details, "ticket_number": ticket.number},
-        ticket_id=ticket.id,
     )
     return ServiceResult(
         decision,
@@ -399,7 +389,7 @@ def transfer(
             "is_department_head",
             "Người này đang là trưởng phòng. Cần đổi trưởng phòng trước khi chuyển.",
         )
-    if account is None or account.status not in _USABLE_ACCOUNT:
+    if account is None or account.status not in USABLE_ACCOUNT_STATUSES:
         raise DomainError("account_not_usable", "Tài khoản của người này không còn sử dụng được.")
 
     old_department_id = employee.department_id
@@ -474,13 +464,6 @@ def _membership_count(session: Session, account: Account) -> int:
     ).scalar_one()
 
 
-def _disable_account(account: Account, clock: Clock) -> None:
-    account.status = AccountStatus.DISABLED.value
-    account.disabled_at = clock.now()
-    account.lock_reason = None
-    account.locked_until = None
-
-
 def _deactivate_devices(session: Session, employee_id: int) -> int:
     """Codes and passwords must not reach the phone of somebody who left. Rows are kept."""
     deactivated = session.scalars(
@@ -544,7 +527,7 @@ def offboard(
     employee.end_date = employee.end_date or clock.now().astimezone(VIETNAM_TIME).date()
     removed: list[str] = []
     if account is not None:
-        _disable_account(account, clock)
+        account_state.disable(account, clock.now())
         removed = _leave_groups(session, account)
     deactivated = _deactivate_devices(session, employee.id)
     ticket = _file_case(
@@ -618,13 +601,7 @@ def list_people(
     is_hr = _is_hr(ctx)
     conditions = _people_of(session, ctx, requester)
     if text is not None and text.strip():
-        wanted = text.strip()
-        conditions.append(
-            or_(
-                Employee.code.icontains(wanted, autoescape=True),
-                Employee.full_name.icontains(wanted, autoescape=True),
-            )
-        )
+        conditions.append(person_matches(text))
     total = session.execute(
         select(func.count()).select_from(Employee).where(*conditions)
     ).scalar_one()
@@ -639,7 +616,7 @@ def list_people(
         .outerjoin(Account, Account.employee_id == Employee.id)
         .where(*conditions)
         .order_by(Employee.code)
-        .limit(limit)
+        .limit(min(limit, MAX_PAGE_SIZE))
         .offset(offset)
     ).all()
     return [

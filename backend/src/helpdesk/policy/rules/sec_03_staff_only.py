@@ -4,13 +4,12 @@ The API checks the role of every endpoint too; this rule keeps the service itsel
 caller that forgot to.
 """
 
-from helpdesk.models.enums import EmployeeRole
+from helpdesk.models.enums import STAFF_ROLES
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block
 from helpdesk.policy.rules.base import RuleInput, RuleKind
 
-STAFF_ROLES = frozenset({EmployeeRole.IT_AGENT.value, EmployeeRole.IT_ADMIN.value})
 _DESK_ACTIONS = (
     ActionType.CLAIM_TICKET,
     ActionType.ASSIGN_TICKET,
