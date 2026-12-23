@@ -2,7 +2,7 @@ from typing import get_args
 
 from helpdesk.agent.tools import ticket_arguments
 from helpdesk.models.enums import AssignedGroup, TicketCategory
-from helpdesk.services import ticket_taxonomy as taxonomy
+from helpdesk.services.tickets import taxonomy
 
 
 def test_the_tools_use_the_one_declaration_of_service_codes():

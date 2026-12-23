@@ -8,9 +8,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from helpdesk_eval.catalog import FrozenSplitError, ScenarioFilter, load_scenarios
 from helpdesk_eval.cli import REPOSITORY, app
-from helpdesk_eval.test_lock import (
+from helpdesk_eval.common.split_lock import (
     LockError,
     check_lock,
     hash_directory,
@@ -19,6 +18,7 @@ from helpdesk_eval.test_lock import (
     load_lock,
     relock,
 )
+from helpdesk_eval.scenarios.catalog import FrozenSplitError, ScenarioFilter, load_scenarios
 
 DAY = date(2026, 12, 16)
 LATER = date(2026, 12, 20)
@@ -354,7 +354,7 @@ def test_the_retrieval_report_names_the_dataset_it_ran_on(tmp_path) -> None:
 
     from helpdesk.core.config import Settings
     from helpdesk.core.retrieval import RetrievalModels
-    from helpdesk_eval.docqa_retrieval import DEFAULT_DATASET_DIR, run_retrieval
+    from helpdesk_eval.docqa.retrieval import DEFAULT_DATASET_DIR, run_retrieval
 
     # A mode whose models are missing is skipped before any database access
     report = run_retrieval(

@@ -26,8 +26,8 @@ from helpdesk.models.enums import (
     Urgency,
 )
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import tickets
-from helpdesk.services.tickets import TicketDraft
+from helpdesk.services.tickets import filing, history, transitions
+from helpdesk.services.tickets.filing import TicketDraft
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def setup(owner_session):
 def test_requester_comes_from_the_context_never_from_the_draft(setup, session, frozen_clock):
     world, conversation = setup
 
-    ticket, created = tickets.open_ticket(
+    ticket, created = filing.open_ticket(
         session, verified_ctx(world.alice.id, conversation.id), incident_draft(), clock=frozen_clock
     )
 
@@ -64,7 +64,7 @@ def test_verification_is_derived_by_the_server(
 ):
     world, conversation = setup
 
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session, make_ctx(world, conversation.id), incident_draft(), clock=frozen_clock
     )
 
@@ -77,7 +77,7 @@ def test_unverified_reporter_cannot_obtain_p2_by_claiming_high_urgency(
 ):
     _, conversation = setup
 
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session, agent_ctx(conversation.id), incident_draft(), clock=frozen_clock
     )
 
@@ -87,7 +87,7 @@ def test_unverified_reporter_cannot_obtain_p2_by_claiming_high_urgency(
 def test_verified_reporter_gets_the_matrix_priority(setup, session, frozen_clock):
     world, conversation = setup
 
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session, verified_ctx(world.alice.id, conversation.id), incident_draft(), clock=frozen_clock
     )
 
@@ -119,7 +119,7 @@ def test_account_tickets_of_protected_accounts_go_to_it_admin(
         setattr(world.alice_account, field, value)
     owner_session.commit()
 
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session, verified_ctx(world.alice.id, conversation.id), account_draft(), clock=frozen_clock
     )
 
@@ -133,7 +133,7 @@ def test_other_tickets_of_a_privileged_employee_keep_their_queue(
     world.alice_account.is_privileged = True
     owner_session.commit()
 
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session, verified_ctx(world.alice.id, conversation.id), incident_draft(), clock=frozen_clock
     )
 
@@ -147,7 +147,7 @@ def test_a_claimed_identity_does_not_reveal_that_the_account_is_protected(
     world.alice_account.is_privileged = True
     owner_session.commit()
 
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session,
         agent_ctx(conversation.id, claimed_employee_id=world.alice.id),
         account_draft(),
@@ -168,7 +168,7 @@ def test_server_set_priority_is_not_capped_so_security_alerts_stay_p2(setup, ses
         urgency=Urgency.LOW,
     )
 
-    ticket, _ = tickets.open_ticket(session, agent_ctx(conversation.id), alert, clock=frozen_clock)
+    ticket, _ = filing.open_ticket(session, agent_ctx(conversation.id), alert, clock=frozen_clock)
 
     assert (ticket.priority, ticket.assigned_group, ticket.urgency) == ("P2", "IT_ADMIN", "high")
 
@@ -182,7 +182,7 @@ def test_phishing_report_from_an_unverified_user_is_p3_to_it_admin(setup, sessio
         urgency=Urgency.LOW,
     )
 
-    ticket, _ = tickets.open_ticket(session, agent_ctx(conversation.id), report, clock=frozen_clock)
+    ticket, _ = filing.open_ticket(session, agent_ctx(conversation.id), report, clock=frozen_clock)
 
     assert (ticket.priority, ticket.assigned_group, ticket.urgency) == ("P3", "IT_ADMIN", "high")
 
@@ -201,7 +201,7 @@ def test_non_incident_priority_is_the_service_default(
 ):
     _, conversation = setup
 
-    ticket, _ = tickets.open_ticket(session, agent_ctx(conversation.id), draft, clock=frozen_clock)
+    ticket, _ = filing.open_ticket(session, agent_ctx(conversation.id), draft, clock=frozen_clock)
 
     assert ticket.priority == priority
 
@@ -220,7 +220,7 @@ def test_numbers_use_the_prefix_of_the_type_and_six_digits(
     _, conversation = setup
     draft = incident_draft(type=ticket_type, service_code="SV-99")
 
-    ticket, _ = tickets.open_ticket(session, agent_ctx(conversation.id), draft, clock=frozen_clock)
+    ticket, _ = filing.open_ticket(session, agent_ctx(conversation.id), draft, clock=frozen_clock)
 
     assert ticket.number.startswith(prefix)
     assert len(ticket.number) == len(prefix) + 6
@@ -231,9 +231,9 @@ def test_each_prefix_counts_on_its_own(setup, session, frozen_clock):
     _, conversation = setup
     ctx = agent_ctx(conversation.id)
 
-    first = tickets.open_ticket(session, ctx, incident_draft(service_code="A"), clock=frozen_clock)
-    second = tickets.open_ticket(session, ctx, incident_draft(service_code="B"), clock=frozen_clock)
-    other = tickets.open_ticket(session, ctx, inquiry_draft(), clock=frozen_clock)
+    first = filing.open_ticket(session, ctx, incident_draft(service_code="A"), clock=frozen_clock)
+    second = filing.open_ticket(session, ctx, incident_draft(service_code="B"), clock=frozen_clock)
+    other = filing.open_ticket(session, ctx, inquiry_draft(), clock=frozen_clock)
 
     first_number = int(first[0].number.removeprefix("INC-"))
     assert int(second[0].number.removeprefix("INC-")) == first_number + 1
@@ -246,8 +246,8 @@ def test_the_same_open_service_in_a_conversation_returns_the_old_ticket(
     _, conversation = setup
     ctx = agent_ctx(conversation.id)
 
-    first, created_first = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
-    again, created_again = tickets.open_ticket(
+    first, created_first = filing.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    again, created_again = filing.open_ticket(
         session, ctx, incident_draft(subject="Khác"), clock=frozen_clock
     )
 
@@ -260,8 +260,8 @@ def test_another_service_in_the_same_conversation_gets_its_own_ticket(setup, ses
     _, conversation = setup
     ctx = agent_ctx(conversation.id)
 
-    first, _ = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
-    second, created = tickets.open_ticket(
+    first, _ = filing.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    second, created = filing.open_ticket(
         session, ctx, incident_draft(service_code="SV-01"), clock=frozen_clock
     )
 
@@ -272,10 +272,10 @@ def test_another_service_in_the_same_conversation_gets_its_own_ticket(setup, ses
 def test_a_closed_ticket_does_not_block_a_new_one(setup, session, frozen_clock):
     _, conversation = setup
     ctx = agent_ctx(conversation.id)
-    first, _ = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
-    tickets.change_status(session, ctx, first, TicketStatus.CANCELLED, clock=frozen_clock)
+    first, _ = filing.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    transitions.change_status(session, ctx, first, TicketStatus.CANCELLED, clock=frozen_clock)
 
-    second, created = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    second, created = filing.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
 
     assert created
     assert second.id != first.id
@@ -287,9 +287,9 @@ def test_an_own_ticket_is_never_deduplicated_and_is_not_found_by_the_dedup_path(
     _, conversation = setup
     ctx = agent_ctx(conversation.id)
 
-    first = tickets.open_own_ticket(session, ctx, incident_draft(), clock=frozen_clock)
-    second = tickets.open_own_ticket(session, ctx, incident_draft(), clock=frozen_clock)
-    shared, created = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    first = filing.open_own_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    second = filing.open_own_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    shared, created = filing.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
 
     assert first.id != second.id
     assert (first.intake_key, second.intake_key) == (None, None)
@@ -301,8 +301,8 @@ def test_tickets_outside_the_agent_channel_are_never_deduplicated(setup, session
     world, conversation = setup
     ctx = logged_in_ctx(world.alice.id, conversation.id, channel="portal")
 
-    first, _ = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
-    second, created = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    first, _ = filing.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    second, created = filing.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
 
     assert created and first.id != second.id
     assert (first.intake_key, second.intake_key) == (None, None)
@@ -311,7 +311,7 @@ def test_tickets_outside_the_agent_channel_are_never_deduplicated(setup, session
 def test_a_self_resolved_ticket_is_stored_resolved_with_its_timestamp(setup, session, frozen_clock):
     _, conversation = setup
 
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session,
         agent_ctx(conversation.id),
         incident_draft(),
@@ -326,7 +326,7 @@ def test_a_self_resolved_ticket_is_stored_resolved_with_its_timestamp(setup, ses
 def test_a_ticket_created_pending_approval_starts_with_the_sla_paused(setup, session, frozen_clock):
     _, conversation = setup
 
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session,
         agent_ctx(conversation.id),
         inquiry_draft(type=TicketType.ACCESS_REQUEST),
@@ -344,7 +344,7 @@ def test_other_first_statuses_are_refused(setup, session, frozen_clock, status):
     _, conversation = setup
 
     with pytest.raises(DomainError) as caught:
-        tickets.open_ticket(
+        filing.open_ticket(
             session, agent_ctx(conversation.id), incident_draft(), clock=frozen_clock, status=status
         )
 
@@ -354,7 +354,7 @@ def test_other_first_statuses_are_refused(setup, session, frozen_clock, status):
 def test_creation_is_recorded_as_an_event(setup, session, frozen_clock):
     _, conversation = setup
 
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session, agent_ctx(conversation.id), incident_draft(), clock=frozen_clock
     )
 
@@ -384,7 +384,7 @@ def test_invalid_drafts_raise_domain_errors_before_writing(
     _, conversation = setup
 
     with pytest.raises(DomainError) as caught:
-        tickets.open_ticket(
+        filing.open_ticket(
             session, agent_ctx(conversation.id), incident_draft(**overrides), clock=frozen_clock
         )
 
@@ -395,7 +395,7 @@ def test_invalid_drafts_raise_domain_errors_before_writing(
 def test_sla_deadlines_follow_the_priority_in_working_hours(setup, session, frozen_clock):
     world, conversation = setup
 
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session,
         verified_ctx(world.alice.id, conversation.id),
         incident_draft(impact=Impact.ORG, urgency=Urgency.HIGH),
@@ -410,11 +410,11 @@ def test_sla_deadlines_follow_the_priority_in_working_hours(setup, session, froz
 
 def test_ticket_data_is_json_safe_with_the_agreed_keys(setup, session, frozen_clock):
     _, conversation = setup
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session, agent_ctx(conversation.id), incident_draft(), clock=frozen_clock
     )
 
-    data = tickets.ticket_data(ticket)
+    data = history.ticket_data(ticket)
     assert data["sla_resolve_due"].endswith("+07:00")  # the model shows the hour as given
 
     assert set(data) == {
@@ -433,8 +433,8 @@ def test_create_ticket_audits_and_reports_reuse(setup, session, frozen_clock):
     ctx = verified_ctx(world.alice.id, conversation.id)
     policy = PolicyEngine(frozen_clock)
 
-    first = tickets.create_ticket(session, ctx, incident_draft(), policy=policy, clock=frozen_clock)
-    again = tickets.create_ticket(session, ctx, incident_draft(), policy=policy, clock=frozen_clock)
+    first = filing.create_ticket(session, ctx, incident_draft(), policy=policy, clock=frozen_clock)
+    again = filing.create_ticket(session, ctx, incident_draft(), policy=policy, clock=frozen_clock)
 
     assert first.ok and first.data["already_existed"] is False
     assert again.data["already_existed"] is True
@@ -448,7 +448,7 @@ def test_create_ticket_refuses_a_bad_pair_with_a_domain_error(setup, session, fr
     _, conversation = setup
 
     with pytest.raises(DomainError):
-        tickets.create_ticket(
+        filing.create_ticket(
             session,
             agent_ctx(conversation.id),
             TicketDraft(

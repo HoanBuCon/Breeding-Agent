@@ -18,7 +18,9 @@ from helpdesk.models.conversations import ConversationEvent
 from helpdesk.models.enums import TicketStatus
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import approvals, catalog, ticket_lifecycle, tickets
+from helpdesk.services.desk import ticket_lifecycle
+from helpdesk.services.requests import approvals, catalog
+from helpdesk.services.tickets import transitions
 
 WHY = "Cần để làm việc với khách hàng."
 
@@ -303,7 +305,7 @@ def test_a_queued_request_is_cancelled_when_its_ticket_resolves_for_no_reply(
     ticket = ticket_of(session, only_request(session))
     staff = portal_ctx(world.carol)
     for step in (TicketStatus.IN_PROGRESS, TicketStatus.PENDING_USER):
-        tickets.change_status(session, staff, ticket, step, clock=frozen_clock)
+        transitions.change_status(session, staff, ticket, step, clock=frozen_clock)
     frozen_clock.advance(timedelta(days=14))
 
     result = ticket_lifecycle.resolve_unanswered_tickets(

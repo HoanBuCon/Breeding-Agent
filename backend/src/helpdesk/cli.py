@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from helpdesk.agent.bootstrap import build_configured_run_context, open_configured_runtime
 from helpdesk.agent.checkpoint import setup_checkpoint_tables
 from helpdesk.agent.console import run_console
-from helpdesk.agent.housekeeping import run_ticket_lifecycle
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
@@ -19,6 +18,7 @@ from helpdesk.core.db import make_engine
 from helpdesk.core.errors import DomainError
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.run_context import build_run_context
+from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.models import schema
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.seed import DEMO_PASSWORD, populate
@@ -209,7 +209,8 @@ def demo_accounts_command() -> None:
         typer.echo(f"         {account.purpose}")
 
 
-@app.command("close-resolved-tickets")
+@app.command("close-resolved-tickets", hidden=True)  # the name before 0.3
+@app.command("run-housekeeping")
 def close_resolved_tickets_command(
     database: Annotated[
         str | None, typer.Option(help="Database to work on; default DB_NAME from the settings")

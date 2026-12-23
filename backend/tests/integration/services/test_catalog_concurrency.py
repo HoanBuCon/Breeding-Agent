@@ -11,7 +11,7 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.itsm import ApprovalRequest
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import approvals, catalog
+from helpdesk.services.requests import approvals, catalog
 
 WORKERS = 6
 WHY = "Cần để làm việc với khách hàng."

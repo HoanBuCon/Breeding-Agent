@@ -9,7 +9,8 @@ from helpdesk.models.conversations import ConversationEvent
 from helpdesk.models.enums import TicketStatus
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import ticket_portal, tickets
+from helpdesk.services.desk import desk_actions, requester_view
+from helpdesk.services.tickets import filing, transitions
 
 S = TicketStatus
 STAFF = ActionContext(channel="portal", role="it_agent", actor_employee_id=1, source_key="s")
@@ -26,7 +27,7 @@ def pair(owner_session, session, frozen_clock, world):
     made = []
     for index, who in enumerate((world.bob, world.alice)):
         conversation = add_conversation(owner_session, f"c-{index}")
-        ticket, _ = tickets.open_ticket(
+        ticket, _ = filing.open_ticket(
             session,
             logged_in_ctx(who.id, conversation.id),
             incident_draft(subject=f"Máy in kẹt giấy {index}"),
@@ -34,7 +35,7 @@ def pair(owner_session, session, frozen_clock, world):
         )
         made.append(ticket)
     parent, child = made
-    ticket_portal.link_duplicate(
+    desk_actions.link_duplicate(
         session,
         STAFF,
         child.number,
@@ -48,7 +49,7 @@ def pair(owner_session, session, frozen_clock, world):
 
 def move(session, clock, ticket, *path):
     for status in path:
-        tickets.change_status(session, STAFF, ticket, status, clock=clock)
+        transitions.change_status(session, STAFF, ticket, status, clock=clock)
     session.commit()
 
 
@@ -64,7 +65,7 @@ def notices(session, child):
 
 def requester_notes(session, clock, world, child):
     ctx = ActionContext(channel="portal", actor_employee_id=world.alice.id)
-    seen = ticket_portal.my_ticket_detail(session, ctx, child.number, clock=clock)
+    seen = requester_view.my_ticket_detail(session, ctx, child.number, clock=clock)
     linked = [e for e in seen["events"] if e["event_type"] == "linked"]
     return seen, linked
 

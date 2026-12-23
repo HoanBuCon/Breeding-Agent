@@ -12,10 +12,10 @@ from intake_support import (
 
 from helpdesk.agent.llm.fake import text_reply, tool_call_reply
 from helpdesk.agent.llm.provider import Usage
-from helpdesk_eval import intake_runner
-from helpdesk_eval.intake_results import read_intake_records
-from helpdesk_eval.intake_runner import MAX_USER_TURNS, run_intake_batch
-from helpdesk_eval.simulator import Finish, Say
+from helpdesk_eval.common.simulator import Finish, Say
+from helpdesk_eval.intake import runner as intake_runner
+from helpdesk_eval.intake.results import read_intake_records
+from helpdesk_eval.intake.runner import MAX_USER_TURNS, run_intake_batch
 
 pytestmark = pytest.mark.db
 

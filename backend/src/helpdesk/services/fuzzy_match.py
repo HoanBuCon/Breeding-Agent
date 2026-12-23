@@ -2,7 +2,7 @@
 
 import difflib
 
-from helpdesk.services.knowledge.normalize import normalize, tokenize
+from helpdesk.services.text_normalize import normalize, tokenize
 
 FUZZY_CUTOFF = 0.75
 

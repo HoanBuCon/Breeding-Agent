@@ -21,7 +21,7 @@ from helpdesk.agent.tools.identity import IDENTITY_TOOLS
 from helpdesk.agent.tools.registry import ToolRegistry
 from helpdesk.models.audit import AuditLog
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import identity
+from helpdesk.services.identity import verification
 
 
 @pytest.fixture
@@ -42,7 +42,7 @@ def run(gateway: ToolGateway, conversation_id: int, message_id: int, *calls: Too
 def verify_through_service(rc, conversation_id: int, code: str) -> str:
     with rc.session_factory() as session:
         ctx = context_of(session, conversation_id)
-        result = identity.verify_otp(
+        result = verification.verify_otp(
             session, ctx, code, clock=rc.clock, secret=rc.settings.app_secret_key.get_secret_value()
         )
         session.commit()

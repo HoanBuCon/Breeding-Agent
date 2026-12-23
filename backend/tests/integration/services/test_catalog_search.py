@@ -3,7 +3,7 @@ from catalog_rows import build_catalog_world
 
 from helpdesk.core.errors import DomainError
 from helpdesk.models.enums import CatalogKind
-from helpdesk.services import catalog
+from helpdesk.services.requests import catalog
 
 
 @pytest.fixture

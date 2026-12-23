@@ -12,10 +12,10 @@ import pytest
 from eval_records import outcome
 from eval_records import retrieval_report as report
 
-from helpdesk_eval.compare_retrieval import compare_retrieval
-from helpdesk_eval.comparison import ComparisonRefused, markdown_comparison
-from helpdesk_eval.docqa_retrieval import RetrievalReport, render_markdown
-from helpdesk_eval.uncertainty import BootstrapSettings
+from helpdesk_eval.common.uncertainty import BootstrapSettings
+from helpdesk_eval.compare.comparison import ComparisonRefused, markdown_comparison
+from helpdesk_eval.compare.retrieval import compare_retrieval
+from helpdesk_eval.docqa.retrieval import RetrievalReport, render_markdown
 
 SETTINGS = BootstrapSettings(seed=1, resamples=300)
 

@@ -13,7 +13,7 @@ from helpdesk.agent.llm.fake import FAKE_MODEL
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng
-from helpdesk.services.accounts import TEMP_PASSWORD_PREFIX
+from helpdesk.services.identity.accounts import TEMP_PASSWORD_PREFIX
 
 HR = "NV0007"
 NEW_HIRE = "NV0019"

@@ -2,7 +2,7 @@
 
 from docqa_support import READABLE, lookup, observed, question
 
-from helpdesk_eval.docqa_answer_grading import grade_answer
+from helpdesk_eval.docqa.answer_grading import grade_answer
 
 
 def test_an_answer_citing_the_gold_passage_passes() -> None:

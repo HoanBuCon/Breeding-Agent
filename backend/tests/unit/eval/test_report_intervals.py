@@ -3,8 +3,8 @@
 import pytest
 from eval_records import scenario_runs
 
-from helpdesk_eval.report import markdown_report, summarize
-from helpdesk_eval.uncertainty import BootstrapSettings
+from helpdesk_eval.common.uncertainty import BootstrapSettings
+from helpdesk_eval.scenarios.report import markdown_report, summarize
 
 SETTINGS = BootstrapSettings(seed=3, resamples=400)
 

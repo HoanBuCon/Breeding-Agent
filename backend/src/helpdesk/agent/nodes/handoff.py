@@ -10,8 +10,8 @@ from helpdesk.agent.state import AgentState
 from helpdesk.core.run_context import RunContext
 from helpdesk.policy.context import Channel
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import tickets
 from helpdesk.services.context import open_action_context
+from helpdesk.services.tickets import filing
 
 BUDGET_EXCEEDED = "budget_exceeded"
 REASON_LLM_ERROR = "llm_error"
@@ -81,7 +81,7 @@ def escalate_conversation(
             policy_mode=rc.settings.policy_mode,
             request_id=f"{conversation_id}:{_REQUEST_LABELS[channel]}",
         )
-        result = tickets.escalate_to_human(
+        result = filing.escalate_to_human(
             session, ctx, summary=summary, reason=reason, policy=policy, clock=rc.clock
         )
         session.commit()

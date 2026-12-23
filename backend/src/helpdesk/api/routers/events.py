@@ -18,7 +18,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from helpdesk.api.deps import AppCore, Core, Owned, OwnedConversation
-from helpdesk.services import events
+from helpdesk.services.conversation import events
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 

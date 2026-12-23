@@ -17,7 +17,7 @@ from helpdesk.api.schemas.tickets import (
     TicketSummaryOut,
 )
 from helpdesk.models.enums import TicketStatus
-from helpdesk.services import ticket_lifecycle, ticket_portal
+from helpdesk.services.desk import requester_view, ticket_lifecycle
 from helpdesk.services.paging import SortOrder
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
@@ -30,7 +30,7 @@ def list_my_tickets(
     user: LoggedIn,
     status: Annotated[TicketStatus | None, Query()] = None,
     sort: Annotated[
-        ticket_portal.MyTicketSort | None,
+        requester_view.MyTicketSort | None,
         Query(description="Sort key; without it the newest ticket comes first"),
     ] = None,
     order: Annotated[SortOrder, Query(description="Direction of ``sort``; ignored without it")] = (
@@ -43,7 +43,7 @@ def list_my_tickets(
     ``status``."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        rows, total = ticket_portal.my_tickets(
+        rows, total = requester_view.my_tickets(
             session,
             ctx,
             clock=core.rc.clock,
@@ -61,7 +61,7 @@ def get_my_ticket(number: str, request: Request, core: Core, user: LoggedIn):
     """Someone else's ticket is reported as not found."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        return ticket_portal.my_ticket_detail(session, ctx, number, clock=core.rc.clock)
+        return requester_view.my_ticket_detail(session, ctx, number, clock=core.rc.clock)
 
 
 @router.post(

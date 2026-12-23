@@ -7,7 +7,8 @@ from ticket_rows import agent_ctx, all_tickets, events_of, incident_draft, logge
 from helpdesk.core.errors import DomainError
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import ticket_lifecycle, ticket_portal, tickets
+from helpdesk.services.desk import requester_view, ticket_lifecycle, ticket_queue
+from helpdesk.services.tickets import filing
 
 
 @pytest.fixture
@@ -20,7 +21,7 @@ def setup(owner_session):
 @pytest.fixture
 def record(session, frozen_clock):
     def run(ctx, **draft):
-        return tickets.record_self_resolved_incident(
+        return filing.record_self_resolved_incident(
             session, ctx, incident_draft(**draft), policy=PolicyEngine(frozen_clock),
             clock=frozen_clock,
         )  # fmt: skip
@@ -36,7 +37,7 @@ def portal_ctx(employee) -> ActionContext:
 
 
 def queued(session, clock, world) -> list[str]:
-    rows, total = ticket_portal.queue(session, portal_ctx(world.carol), clock=clock)
+    rows, total = ticket_queue.queue(session, portal_ctx(world.carol), clock=clock)
     assert total == len(rows)
     return [row["number"] for row in rows]
 
@@ -60,7 +61,7 @@ def test_it_is_refused_while_it_holds_a_ticket_for_the_conversation(
 ):
     world, conversation = setup
     ctx = logged_in_ctx(world.alice.id, conversation.id)
-    held, _ = tickets.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+    held, _ = filing.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
 
     with pytest.raises(DomainError) as refused:
         record(ctx, subcategory="internet")
@@ -71,7 +72,7 @@ def test_it_is_refused_while_it_holds_a_ticket_for_the_conversation(
 
 
 def test_an_anonymous_record_counts_against_the_same_quota(owner_session, setup, record):
-    for index in range(tickets.ANONYMOUS_TICKETS_PER_SOURCE):
+    for index in range(filing.ANONYMOUS_TICKETS_PER_SOURCE):
         conversation = add_conversation(owner_session, f"quota-{index}", source_key="source-1")
         assert record(agent_ctx(conversation.id)).ok
 
@@ -87,7 +88,7 @@ def test_the_requester_sees_the_record_and_can_reopen_it(setup, session, frozen_
     ctx = logged_in_ctx(world.alice.id, conversation.id)
     number = record(ctx).data["ticket_number"]
 
-    rows, _ = ticket_portal.my_tickets(session, portal_ctx(world.alice), clock=frozen_clock)
+    rows, _ = requester_view.my_tickets(session, portal_ctx(world.alice), clock=frozen_clock)
     reopened = ticket_lifecycle.reopen_ticket(
         session,
         portal_ctx(world.alice),

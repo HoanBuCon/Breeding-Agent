@@ -1,5 +1,5 @@
-from helpdesk.services.knowledge.normalize import normalize
 from helpdesk.services.knowledge.passages import passage_text, search_text
+from helpdesk.services.text_normalize import normalize
 
 
 def test_the_search_text_holds_the_normalised_title_heading_and_body() -> None:

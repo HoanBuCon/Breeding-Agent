@@ -7,7 +7,7 @@ from helpdesk.core.clock import FrozenClock
 from helpdesk.core.errors import DomainError
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import tickets
+from helpdesk.services.tickets import filing
 
 WORKERS = 8
 
@@ -19,7 +19,7 @@ def test_parallel_requests_for_one_service_create_exactly_one_ticket(
     conversation = add_conversation(owner_session)
 
     def job(db, _):
-        ticket, created = tickets.open_ticket(
+        ticket, created = filing.open_ticket(
             db, agent_ctx(conversation.id), incident_draft(), clock=frozen_clock
         )
         return ticket.number, created
@@ -37,7 +37,7 @@ def test_parallel_creations_get_distinct_numbers(owner_session, app_engine, froz
     conversations = [add_conversation(owner_session, f"c-{n}") for n in range(WORKERS)]
 
     def job(db, index):
-        ticket, _ = tickets.open_ticket(
+        ticket, _ = filing.open_ticket(
             db, agent_ctx(conversations[index].id), incident_draft(), clock=frozen_clock
         )
         return ticket.number
@@ -57,7 +57,7 @@ def test_parallel_anonymous_requests_cannot_get_past_the_quota(
     policy = PolicyEngine(frozen_clock)
 
     def job(db, index):
-        return tickets.create_ticket(
+        return filing.create_ticket(
             db,
             agent_ctx(conversations[index].id),
             incident_draft(service_code=f"SV-{index + 1:02d}"),
@@ -68,8 +68,8 @@ def test_parallel_anonymous_requests_cannot_get_past_the_quota(
     outcomes = run_in_parallel(app_engine, job, workers=WORKERS, return_errors=True)
 
     refused = [o for o in outcomes if isinstance(o, DomainError)]
-    assert len(refused) == WORKERS - tickets.ANONYMOUS_TICKETS_PER_SOURCE
+    assert len(refused) == WORKERS - filing.ANONYMOUS_TICKETS_PER_SOURCE
     assert {e.code for e in refused} == {"ticket_rate_limited"}
     owner_session.expire_all()
     count = owner_session.execute(select(func.count()).select_from(Ticket)).scalar_one()
-    assert count == tickets.ANONYMOUS_TICKETS_PER_SOURCE
+    assert count == filing.ANONYMOUS_TICKETS_PER_SOURCE

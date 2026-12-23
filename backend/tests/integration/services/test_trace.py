@@ -2,7 +2,7 @@ import pytest
 from company_rows import add_conversation, add_message, build_world
 from sqlalchemy.exc import IntegrityError
 
-from helpdesk.services import trace
+from helpdesk.services.conversation import trace
 
 
 def test_seq_is_per_conversation_and_gapless(owner_session, session, frozen_clock):

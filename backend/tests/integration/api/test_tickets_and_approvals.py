@@ -8,7 +8,7 @@ from helpdesk.models.conversations import ConversationEvent
 from helpdesk.models.enums import TicketStatus
 from helpdesk.models.itsm import ApprovalRequest, Ticket
 from helpdesk.policy.context import ActionContext
-from helpdesk.services import tickets
+from helpdesk.services.tickets import transitions
 
 
 def test_a_person_sees_only_their_own_tickets(api, world, rc):
@@ -308,7 +308,7 @@ def test_a_closed_ticket_has_no_reopen_deadline(api, world, rc):
     staff = ActionContext(channel="portal", role="it_agent", actor_employee_id=world.dave.id)
     with rc.session_factory() as session:
         ticket = session.scalars(select(Ticket).where(Ticket.number == number)).one()
-        tickets.change_status(session, staff, ticket, TicketStatus.CLOSED, clock=rc.clock)
+        transitions.change_status(session, staff, ticket, TicketStatus.CLOSED, clock=rc.clock)
         session.commit()
 
     detail = api.browser_of(world.alice).get(f"/tickets/{number}").json()

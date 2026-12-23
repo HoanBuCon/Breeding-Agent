@@ -15,7 +15,7 @@ from helpdesk.agent.llm.fake import text_reply, tool_call_reply
 from helpdesk.agent.tools.registry import ToolSpec
 from helpdesk.agent.toolset import build_registry
 from helpdesk.models.org import Account
-from helpdesk.services.identity import OTP_TTL
+from helpdesk.services.identity.verification import OTP_TTL
 
 CHECKPOINT_HITS = text(
     """

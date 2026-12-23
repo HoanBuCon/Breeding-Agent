@@ -34,7 +34,8 @@ from helpdesk.api.schemas.desk import (
 )
 from helpdesk.api.schemas.tickets import TicketActionOut
 from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
-from helpdesk.services import accounts, ticket_portal
+from helpdesk.services.desk import desk_actions, ticket_queue
+from helpdesk.services.identity import accounts
 from helpdesk.services.paging import SortOrder
 
 router = APIRouter(prefix="/desk", tags=["desk"])
@@ -58,7 +59,7 @@ def queue(
     ] = None,
     mine: Annotated[bool, Query(description="Only tickets assigned to me")] = False,
     sort: Annotated[
-        ticket_portal.DeskTicketSort | None,
+        ticket_queue.DeskTicketSort | None,
         Query(description="Sort key; without it the queue keeps its urgency order"),
     ] = None,
     order: Annotated[SortOrder, Query(description="Direction of ``sort``; ignored without it")] = (
@@ -72,7 +73,7 @@ def queue(
     ordinary characters)."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        rows, total = ticket_portal.queue(
+        rows, total = ticket_queue.queue(
             session,
             ctx,
             clock=core.rc.clock,
@@ -95,14 +96,14 @@ def queue(
 def get_ticket(number: str, request: Request, core: Core, user: Staff):
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        return ticket_portal.ticket_detail(session, ctx, number, clock=core.rc.clock)
+        return ticket_queue.ticket_detail(session, ctx, number, clock=core.rc.clock)
 
 
 @router.post("/tickets/{number}/claim", operation_id="desk_claim", response_model=TicketActionOut)
 def claim(number: str, request: Request, core: Core, user: Staff):
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        result = ticket_portal.claim_ticket(
+        result = desk_actions.claim_ticket(
             session, ctx, number, policy=core.policy, clock=core.rc.clock
         )
         if not result.ok:
@@ -115,7 +116,7 @@ def staff(request: Request, core: Core, user: Staff):
     """IT staff a ticket can be given to, by name."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        return ticket_portal.list_staff(session, ctx)
+        return ticket_queue.list_staff(session, ctx)
 
 
 @router.post("/tickets/{number}/assign", operation_id="desk_assign", response_model=TicketActionOut)
@@ -123,7 +124,7 @@ def assign(number: str, body: AssignTicketRequest, request: Request, core: Core,
     """Give a ticket to an IT colleague. Moving one a colleague holds is for ``it_admin``."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        result = ticket_portal.assign_ticket(
+        result = desk_actions.assign_ticket(
             session, ctx, number, body.employee_code, policy=core.policy, clock=core.rc.clock
         )
         if not result.ok:
@@ -138,7 +139,7 @@ def change_group(number: str, body: ChangeGroupRequest, request: Request, core: 
     """Hand a ticket to another group; it has no assignee afterwards."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        result = ticket_portal.change_group(
+        result = desk_actions.change_group(
             session, ctx, number, body.group, body.reason, policy=core.policy, clock=core.rc.clock
         )
         if not result.ok:
@@ -157,7 +158,7 @@ def link_duplicate(
     """Close a ticket as a duplicate of another open one (FR-TKT-09)."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        result = ticket_portal.link_duplicate(
+        result = desk_actions.link_duplicate(
             session, ctx, number, body.parent_number, policy=core.policy, clock=core.rc.clock
         )
         if not result.ok:
@@ -170,7 +171,7 @@ def triage(number: str, body: TriageRequest, request: Request, core: Core, user:
     """``new`` to ``triaged`` with the priority confirmed (null) or corrected (FR-TKT-09)."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        result = ticket_portal.triage_ticket(
+        result = desk_actions.triage_ticket(
             session,
             ctx,
             number,
@@ -193,7 +194,7 @@ def change_status(
     """Move a ticket along its lifecycle, including resolving and closing it."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        result = ticket_portal.change_ticket_status(
+        result = desk_actions.change_ticket_status(
             session,
             ctx,
             number,
@@ -215,7 +216,7 @@ def add_note(number: str, body: AddNoteRequest, request: Request, core: Core, us
     written down (URD 3.6)."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        result = ticket_portal.add_ticket_note(
+        result = desk_actions.add_ticket_note(
             session, ctx, number, body.text, policy=core.policy, clock=core.rc.clock
         )
         if not result.ok:

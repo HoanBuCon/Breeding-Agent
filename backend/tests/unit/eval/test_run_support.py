@@ -10,11 +10,11 @@ from eval_records import run_record
 
 from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.core.retrieval import RetrievalModels
-from helpdesk_eval.agent_configs import AGENT_CONFIGS
-from helpdesk_eval.harness import HarnessPlan, run_harness
-from helpdesk_eval.results import RunRecord, read_records
-from helpdesk_eval.run_support import require_runnable, run_metadata
-from helpdesk_eval.runner import RunRequest
+from helpdesk_eval.common.agent_configs import AGENT_CONFIGS
+from helpdesk_eval.common.run_support import require_runnable, run_metadata
+from helpdesk_eval.scenarios.harness import HarnessPlan, run_harness
+from helpdesk_eval.scenarios.results import RunRecord, read_records
+from helpdesk_eval.scenarios.runner import RunRequest
 
 
 def test_an_agent_model_without_a_price_is_refused() -> None:

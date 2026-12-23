@@ -7,7 +7,7 @@ from people_rows import build_people_world
 from sqlalchemy import delete, select
 
 from helpdesk.models.org import DeviceMessage, RegisteredDevice
-from helpdesk.services.accounts import TEMP_PASSWORD_PREFIX
+from helpdesk.services.identity.accounts import TEMP_PASSWORD_PREFIX
 
 
 @pytest.fixture

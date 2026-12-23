@@ -16,7 +16,7 @@ from helpdesk.api.schemas.people import (
     TransferredOut,
     TransferRequest,
 )
-from helpdesk.services import employee_lifecycle
+from helpdesk.services.people import employee_lifecycle
 
 router = APIRouter(prefix="/people", tags=["people"])
 

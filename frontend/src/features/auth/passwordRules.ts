@@ -1,4 +1,4 @@
-/** Same limits as the server (services/auth.py), so most refusals show before a request. */
+/** Same limits as the server (services/identity/authentication.py), so most refusals show before a request. */
 export const MIN_PASSWORD_LENGTH = 12;
 export const MAX_PASSWORD_LENGTH = 128;
 

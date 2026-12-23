@@ -15,7 +15,7 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import TicketStatus
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import tickets
+from helpdesk.services.tickets import filing
 
 CREATE = {
     "type": "incident",
@@ -181,7 +181,7 @@ def test_record_intake_writes_the_trace_and_nothing_else(owner_session, tool_gat
 
 
 def resolved_ticket_of(session, requester, clock) -> str:
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session,
         logged_in_ctx(requester.id, None),
         incident_draft(),

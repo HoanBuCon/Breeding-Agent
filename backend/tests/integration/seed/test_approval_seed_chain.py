@@ -12,7 +12,7 @@ from helpdesk.models.access import GroupMembership, Resource
 from helpdesk.models.itsm import ApprovalRequest
 from helpdesk.models.org import Account, Employee
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import access, approvals
+from helpdesk.services.requests import access, approvals
 
 pytestmark = pytest.mark.db
 

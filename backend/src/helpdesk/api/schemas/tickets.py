@@ -15,7 +15,7 @@ from helpdesk.models.enums import (
     TicketStatus,
     TicketType,
 )
-from helpdesk.services.tickets import MAX_REASON_CHARS
+from helpdesk.services.tickets.filing import MAX_REASON_CHARS
 
 
 class TicketSummaryOut(BaseModel):

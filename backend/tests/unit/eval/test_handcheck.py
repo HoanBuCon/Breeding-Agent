@@ -5,7 +5,7 @@ import csv
 import pytest
 from docqa_support import record
 
-from helpdesk_eval.handcheck import read_agreement, select, write_handcheck
+from helpdesk_eval.docqa.handcheck import read_agreement, select, write_handcheck
 
 
 def judged_run() -> list:

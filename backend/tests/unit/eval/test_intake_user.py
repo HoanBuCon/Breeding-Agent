@@ -2,9 +2,9 @@
 
 from intake_support import vpn_sample
 
-from helpdesk_eval.intake_runner import IntakeUser, persona_of
-from helpdesk_eval.llm_user import persona_prompt
-from helpdesk_eval.simulator import Finish, Observation, Say, ScriptedUser
+from helpdesk_eval.common.llm_user import persona_prompt
+from helpdesk_eval.common.simulator import Finish, Observation, Say, ScriptedUser
+from helpdesk_eval.intake.runner import IntakeUser, persona_of
 
 REPLY = Observation(reply="Bạn gặp mã lỗi gì?", awaiting_otp=False)
 

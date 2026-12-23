@@ -49,8 +49,8 @@ from helpdesk.core.errors import DomainError
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import ConversationStatus, MessageRole
 from helpdesk.policy.context import ActionContext
-from helpdesk.services import conversations, events
 from helpdesk.services.context import build_portal_context
+from helpdesk.services.conversation import conversations, events
 from helpdesk.services.knowledge import citations
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])

@@ -56,9 +56,9 @@ from helpdesk.models.enums import InvocationDecision, InvocationState
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.decision import Outcome
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import trace
 from helpdesk.services.audit import assert_safe_json
 from helpdesk.services.context import open_action_context
+from helpdesk.services.conversation import trace
 
 logger = logging.getLogger(__name__)
 

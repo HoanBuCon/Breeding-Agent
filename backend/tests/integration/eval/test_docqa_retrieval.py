@@ -12,7 +12,7 @@ from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
-from helpdesk_eval.docqa_retrieval import (
+from helpdesk_eval.docqa.retrieval import (
     WARM_UP_TEXT,
     check_dataset,
     persona_context,

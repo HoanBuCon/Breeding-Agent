@@ -24,14 +24,9 @@ from helpdesk.models.conversations import ConversationEvent
 from helpdesk.models.org import Employee
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import (
-    access,
-    approvals,
-    catalog,
-    ticket_lifecycle,
-    ticket_portal,
-    tickets,
-)
+from helpdesk.services.desk import requester_view, ticket_lifecycle
+from helpdesk.services.requests import access, approval_sweep, approvals, catalog
+from helpdesk.services.tickets import history
 
 SYSTEM = ActionContext(channel="system")
 WHY = "Cần để làm việc."
@@ -92,7 +87,7 @@ def test_an_overdue_request_expires_and_the_requester_is_told(
     told = session.scalars(select(ConversationEvent)).one().payload
     assert (told["ticket_number"], told["to_status"]) == (ticket.number, "cancelled")
     assert "quá hạn" in told["note"]
-    seen = ticket_portal.my_ticket_detail(
+    seen = requester_view.my_ticket_detail(
         session, portal_ctx(aw.alice), ticket.number, clock=frozen_clock
     )
     assert any("quá hạn" in e["payload"].get("public_note", "") for e in seen["events"])
@@ -149,7 +144,7 @@ def test_an_approver_who_left_is_replaced_by_the_routing_chain(
     last = events_of(session, ticket, "approval_requested")[-1]
     assert (last.actor_type, last.payload["approver_id"]) == ("system", aw.bob.id)
     assert last.payload["previous_approver_id"] == aw.owner.id
-    seen = ticket_portal.my_ticket_detail(
+    seen = requester_view.my_ticket_detail(
         session, portal_ctx(aw.alice), ticket.number, clock=frozen_clock
     )
     assert all("approver_id" not in e["payload"] for e in seen["events"])
@@ -235,14 +230,14 @@ def test_a_failure_after_the_approver_changed_undoes_that_request_only(
         session, frozen_clock, aw.alice, conversation_for(owner_session, aw.alice, "c-2"), "KD-REPO"
     )
     broken, healthy = approvals_of(session)
-    broken_ticket_id, real = broken.ticket_id, tickets.add_event
+    broken_ticket_id, real = broken.ticket_id, history.add_event
 
     def add_event_failing_for_one(session_, ctx_, ticket, *args, **kwargs):
         if ticket.id == broken_ticket_id:
             raise DomainError("boom", "boom")
         real(session_, ctx_, ticket, *args, **kwargs)
 
-    monkeypatch.setattr(tickets, "add_event", add_event_failing_for_one)
+    monkeypatch.setattr(history, "add_event", add_event_failing_for_one)
     leave(owner_session, aw.owner)
 
     data = sweep(session, frozen_clock)
@@ -259,7 +254,7 @@ def test_a_candidate_that_no_longer_needs_anything_is_left_alone(
     ask_access(session, frozen_clock, aw.alice, conversation_for(owner_session, aw.alice))
     (approval,) = approvals_of(session)
     listed = [(approval.id, approval.number)]
-    monkeypatch.setattr(approvals, "_due_for_sweep", lambda *_: listed)
+    monkeypatch.setattr(approval_sweep, "_due_for_sweep", lambda *_: listed)
 
     data = sweep(session, frozen_clock)
 
@@ -269,7 +264,7 @@ def test_a_candidate_that_no_longer_needs_anything_is_left_alone(
 
 def test_only_the_system_may_sweep(session, frozen_clock, aw):
     with pytest.raises(ForbiddenError):
-        approvals.sweep_requests(
+        approval_sweep.sweep_requests(
             session,
             portal_ctx(aw.alice),
             policy=PolicyEngine(frozen_clock),

@@ -3,7 +3,7 @@
 from helpdesk.agent.tools.registry import NaturalKey, NoArgs, ToolEnv, ToolOutcome, ToolSpec
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.decision import Decision
-from helpdesk.services import accounts
+from helpdesk.services.identity import accounts
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 

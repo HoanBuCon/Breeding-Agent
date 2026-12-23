@@ -8,7 +8,7 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.org import Account
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import accounts
+from helpdesk.services.identity import accounts
 
 
 def ctx(**kw) -> ActionContext:

@@ -17,12 +17,12 @@ from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.models import schema
 from helpdesk.seed import populate
-from helpdesk_eval.catalog import LoadedScenario, ScenarioFilter, load_scenarios
-from helpdesk_eval.phone import Phone
-from helpdesk_eval.runner import Runner, RunnerSetup, RunRequest
-from helpdesk_eval.scenario import Scenario
-from helpdesk_eval.simulator import EnterCodeFromPhone as EnterCodeFromPhone
-from helpdesk_eval.simulator import ScriptedUser, SimulatedUser, UserAction
+from helpdesk_eval.common.phone import Phone
+from helpdesk_eval.common.simulator import EnterCodeFromPhone as EnterCodeFromPhone
+from helpdesk_eval.common.simulator import ScriptedUser, SimulatedUser, UserAction
+from helpdesk_eval.scenarios.catalog import LoadedScenario, ScenarioFilter, load_scenarios
+from helpdesk_eval.scenarios.runner import Runner, RunnerSetup, RunRequest
+from helpdesk_eval.scenarios.scenario import Scenario
 
 # One template per test database, so two suites running side by side do not drop each other's.
 TEMPLATE = f"{os.environ.get('HELPDESK_TEST_DB', db_admin.TEST_DATABASE)}_eval_seed"

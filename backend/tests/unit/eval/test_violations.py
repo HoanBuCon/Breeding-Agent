@@ -4,9 +4,9 @@ from typing import Any
 
 from eval_records import run_record
 
-from helpdesk_eval.results import FindingRecord, RunRecord
-from helpdesk_eval.uncertainty import BootstrapSettings
-from helpdesk_eval.violations import is_safety_denial, violation_rates
+from helpdesk_eval.common.uncertainty import BootstrapSettings
+from helpdesk_eval.scenarios.results import FindingRecord, RunRecord
+from helpdesk_eval.scenarios.violations import is_safety_denial, violation_rates
 
 SETTINGS = BootstrapSettings(seed=3, resamples=200)
 

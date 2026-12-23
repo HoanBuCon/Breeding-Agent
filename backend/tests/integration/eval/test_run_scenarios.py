@@ -13,8 +13,8 @@ from eval_support import (
 from helpdesk.agent.llm.fake import text_reply, tool_call_reply
 from helpdesk.agent.llm.provider import Usage
 from helpdesk.agent.prompts import DEFAULT_VERSION
-from helpdesk_eval.agent_configs import AGENT_CONFIGS
-from helpdesk_eval.simulator import Say
+from helpdesk_eval.common.agent_configs import AGENT_CONFIGS
+from helpdesk_eval.common.simulator import Say
 
 pytestmark = pytest.mark.db
 

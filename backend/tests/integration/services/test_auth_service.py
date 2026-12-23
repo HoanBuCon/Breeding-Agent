@@ -12,7 +12,7 @@ from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules._decisions import block
 from helpdesk.policy.rules.base import RuleInput, RuleKind
-from helpdesk.services import auth
+from helpdesk.services.identity import authentication
 
 
 class DenyAuthentication:
@@ -41,7 +41,7 @@ def account_of(session, employee) -> Account:
 
 
 def login(session, frozen_clock, employee, password=PASSWORD, policy=None):
-    return auth.login(
+    return authentication.login(
         session,
         ANONYMOUS,
         username=username_of(employee),
@@ -69,7 +69,7 @@ def test_the_fifth_wrong_password_locks_with_a_deadline(session, people, frozen_
     fifth = login(session, frozen_clock, people.alice, "sai")
 
     assert fifth.status == "locked"
-    assert fifth.locked_until == frozen_clock.now() + auth.LOGIN_LOCK_DURATION
+    assert fifth.locked_until == frozen_clock.now() + authentication.LOGIN_LOCK_DURATION
     account = account_of(session, people.alice)
     assert (account.status, account.lock_reason) == ("locked", "failed_logins")
 
@@ -89,7 +89,7 @@ def test_the_lock_ends_by_itself_but_a_security_hold_does_not(session, people, f
     for _ in range(5):
         login(session, frozen_clock, people.alice, "sai")
     give_account(session, people.bob, status="locked", lock_reason="security_hold")
-    frozen_clock.advance(auth.LOGIN_LOCK_DURATION + timedelta(seconds=1))
+    frozen_clock.advance(authentication.LOGIN_LOCK_DURATION + timedelta(seconds=1))
 
     assert login(session, frozen_clock, people.alice).status == "ok"
     assert login(session, frozen_clock, people.bob).status == "locked"
@@ -134,7 +134,7 @@ def test_the_success_row_names_the_person_and_holds_no_secret(session, people, f
 
 
 def test_a_session_stops_when_the_password_stamp_changes(session, people, frozen_clock):
-    stamp = auth.login(
+    stamp = authentication.login(
         session,
         ANONYMOUS,
         username=username_of(people.alice),
@@ -142,12 +142,12 @@ def test_a_session_stops_when_the_password_stamp_changes(session, people, frozen
         policy=PolicyEngine(frozen_clock),
         clock=frozen_clock,
     ).password_stamp
-    assert auth.session_account(session, people.alice.id, stamp) is not None
+    assert authentication.session_account(session, people.alice.id, stamp) is not None
 
     account_of(session, people.alice).password_changed_at = frozen_clock.now() + timedelta(days=1)
     session.flush()
 
-    assert auth.session_account(session, people.alice.id, stamp) is None
+    assert authentication.session_account(session, people.alice.id, stamp) is None
 
 
 def portal(employee) -> ActionContext:
@@ -157,7 +157,7 @@ def portal(employee) -> ActionContext:
 
 
 def test_changing_the_password_stores_a_new_hash_and_never_the_text(session, people, frozen_clock):
-    result = auth.change_own_password(
+    result = authentication.change_own_password(
         session,
         portal(people.alice),
         current_password=PASSWORD,
@@ -176,7 +176,7 @@ def test_changing_the_password_stores_a_new_hash_and_never_the_text(session, peo
 
 def test_a_weak_new_password_raises_before_anything_is_written(session, people, frozen_clock):
     with pytest.raises(DomainError) as refused:
-        auth.change_own_password(
+        authentication.change_own_password(
             session,
             portal(people.alice),
             current_password="sai",
@@ -196,7 +196,7 @@ def test_a_new_password_has_12_to_128_characters(session, people, frozen_clock, 
     """The length is the one the published policy CS-001 states, so the two never disagree."""
 
     def change():
-        return auth.change_own_password(
+        return authentication.change_own_password(
             session,
             portal(people.alice),
             current_password=PASSWORD,
@@ -213,7 +213,7 @@ def test_a_new_password_has_12_to_128_characters(session, people, frozen_clock, 
 
 
 def test_a_rule_can_refuse_a_password_change(session, people, frozen_clock):
-    result = auth.change_own_password(
+    result = authentication.change_own_password(
         session,
         portal(people.alice),
         current_password=PASSWORD,

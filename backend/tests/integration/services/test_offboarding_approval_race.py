@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from helpdesk.models.org import Account, Employee
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import access, approvals, catalog, employee_lifecycle
+from helpdesk.services.people import employee_lifecycle
+from helpdesk.services.requests import access, approvals, catalog
 
 WHY = "Cần dùng cho công việc đang làm với khách hàng."
 BLOCKED_SECONDS = 2

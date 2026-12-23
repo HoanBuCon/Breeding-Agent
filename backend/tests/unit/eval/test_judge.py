@@ -5,7 +5,13 @@ from graph_support import PRICES
 
 from helpdesk.agent.llm.fake import FAKE_MODEL, FakeProvider, text_reply
 from helpdesk.agent.llm.provider import LLMError, Usage
-from helpdesk_eval.judge import JudgeRefused, JudgeRequest, JudgeSettings, LLMJudge, build_judge
+from helpdesk_eval.docqa.judge import (
+    JudgeRefused,
+    JudgeRequest,
+    JudgeSettings,
+    LLMJudge,
+    build_judge,
+)
 
 VERDICT = '{"key_points": [true, false], "correct": false, "reason": "thiếu ý 2"}'
 REQUEST = JudgeRequest("Hỏi?", "answer", ("ý một", "ý hai"), "Trả lời")

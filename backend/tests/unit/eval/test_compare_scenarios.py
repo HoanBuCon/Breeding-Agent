@@ -10,9 +10,9 @@ from typing import Any
 import pytest
 from eval_records import scenario_runs
 
-from helpdesk_eval.compare_scenarios import compare_scenarios
-from helpdesk_eval.comparison import ComparisonRefused, markdown_comparison
-from helpdesk_eval.uncertainty import BootstrapSettings
+from helpdesk_eval.common.uncertainty import BootstrapSettings
+from helpdesk_eval.compare.comparison import ComparisonRefused, markdown_comparison
+from helpdesk_eval.compare.scenarios import compare_scenarios
 
 SETTINGS = BootstrapSettings(seed=1, resamples=300)
 

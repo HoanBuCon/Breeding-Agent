@@ -13,12 +13,12 @@ from graph_support import PRICES
 from helpdesk.agent.llm.fake import FakeProvider, text_reply, tool_call_reply
 from helpdesk.agent.llm.provider import ChatResult, Usage
 from helpdesk.core.config import Settings
-from helpdesk_eval.docqa_answer_grading import AnswerGrade, Lookup, Observed, Passage
-from helpdesk_eval.docqa_dataset import Sample
-from helpdesk_eval.docqa_records import DocqaRecord, Judgement
-from helpdesk_eval.docqa_runner import DocqaRunner, DocqaSetup
-from helpdesk_eval.judge import JudgeRequest
-from helpdesk_eval.results import RunMetadata
+from helpdesk_eval.common.records import RunMetadata
+from helpdesk_eval.docqa.answer_grading import AnswerGrade, Lookup, Observed, Passage
+from helpdesk_eval.docqa.dataset import Sample
+from helpdesk_eval.docqa.judge import JudgeRequest
+from helpdesk_eval.docqa.records import DocqaRecord, Judgement
+from helpdesk_eval.docqa.runner import DocqaRunner, DocqaSetup
 
 PASSWORD_GOLD = {
     "document": "KB-001",

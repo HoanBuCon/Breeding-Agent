@@ -7,9 +7,9 @@ from eval_records import intake_record, retrieval_report, scenario_runs
 from typer.testing import CliRunner
 
 from helpdesk_eval.cli import app
-from helpdesk_eval.docqa_retrieval import write_report
-from helpdesk_eval.intake_results import write_intake_record
-from helpdesk_eval.results import write_record
+from helpdesk_eval.docqa.retrieval import write_report
+from helpdesk_eval.intake.results import write_intake_record
+from helpdesk_eval.scenarios.results import write_record
 
 RIGHT = {"branch": True, "service": True}
 

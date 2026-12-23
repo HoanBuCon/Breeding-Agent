@@ -17,8 +17,8 @@ from helpdesk.models.enums import (
     TicketStatus,
     Urgency,
 )
-from helpdesk.services.accounts import MAX_VERIFICATION_NOTE_CHARS
-from helpdesk.services.tickets import MAX_REASON_CHARS
+from helpdesk.services.identity.accounts import MAX_VERIFICATION_NOTE_CHARS
+from helpdesk.services.tickets.filing import MAX_REASON_CHARS
 
 MAX_NOTE_CHARS = 1000
 

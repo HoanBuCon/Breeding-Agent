@@ -10,7 +10,8 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import AssignedGroup, TicketStatus
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import ticket_portal, tickets
+from helpdesk.services.desk import desk_actions
+from helpdesk.services.tickets import filing
 
 STAFF = ActionContext(channel="portal", role="it_agent", actor_employee_id=1, source_key="s")
 
@@ -22,7 +23,7 @@ def world(owner_session):
 
 @pytest.fixture
 def ticket(owner_session, session, frozen_clock, world):
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session,
         logged_in_ctx(world.alice.id, add_conversation(owner_session).id),
         incident_draft(),
@@ -34,7 +35,7 @@ def ticket(owner_session, session, frozen_clock, world):
 
 
 def move(session, clock, ticket, group=AssignedGroup.L2_NETWORK, reason="Lỗi mạng", ctx=STAFF):
-    return ticket_portal.change_group(
+    return desk_actions.change_group(
         session, ctx, ticket.number, group, reason, policy=PolicyEngine(clock), clock=clock
     )
 

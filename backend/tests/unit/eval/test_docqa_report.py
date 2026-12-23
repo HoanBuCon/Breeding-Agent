@@ -5,18 +5,18 @@ import json
 import pytest
 from docqa_support import grade_of, record
 
-from helpdesk_eval.compare_docqa import compare_docqa
-from helpdesk_eval.compare_runs import compare_locations
-from helpdesk_eval.comparison import ComparisonRefused, markdown_comparison
-from helpdesk_eval.docqa_judging import request_of
-from helpdesk_eval.docqa_records import write_docqa_record
-from helpdesk_eval.docqa_report import (
+from helpdesk_eval.common.uncertainty import BootstrapSettings
+from helpdesk_eval.compare.comparison import ComparisonRefused, markdown_comparison
+from helpdesk_eval.compare.docqa import compare_docqa
+from helpdesk_eval.compare.runs import compare_locations
+from helpdesk_eval.docqa.judging import request_of
+from helpdesk_eval.docqa.records import write_docqa_record
+from helpdesk_eval.docqa.report import (
     csv_docqa_report,
     json_docqa_report,
     markdown_docqa_report,
     summarize_docqa,
 )
-from helpdesk_eval.uncertainty import BootstrapSettings
 
 SETTINGS = BootstrapSettings(seed=3, resamples=300)
 

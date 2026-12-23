@@ -2,8 +2,8 @@
 
 import pytest
 
-from helpdesk_eval.intake_dataset import Gold
-from helpdesk_eval.intake_grading import FIELDS, gold_fields, grade_intake, recorded_fields
+from helpdesk_eval.intake.dataset import Gold
+from helpdesk_eval.intake.grading import FIELDS, gold_fields, grade_intake, recorded_fields
 
 INCIDENT_GOLD = {
     "service": "SV-12",

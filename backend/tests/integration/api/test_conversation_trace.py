@@ -16,8 +16,9 @@ from helpdesk.models.documents import Document, DocumentAcl
 from helpdesk.models.enums import ConversationEventKind, LlmPurpose, MessageRole
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.decision import Outcome
-from helpdesk.services import events, trace, trace_viewer
 from helpdesk.services.context import build_portal_context
+from helpdesk.services.conversation import events, trace
+from helpdesk.services.oversight import conversation_trace
 
 LIST = "/desk/trace"
 
@@ -151,8 +152,10 @@ def test_the_service_refuses_it_staff_when_the_router_is_skipped(session, world,
     ctx = build_portal_context(session, world.dave.id, policy_mode="enforce", request_id="r")
 
     for call in (
-        lambda: trace_viewer.list_conversations(session, ctx, trace_viewer.TraceFilter()),
-        lambda: trace_viewer.get_trace(session, ctx, "c-1"),
+        lambda: conversation_trace.list_conversations(
+            session, ctx, conversation_trace.TraceFilter()
+        ),
+        lambda: conversation_trace.get_trace(session, ctx, "c-1"),
     ):
         with pytest.raises(Exception) as caught:
             call()

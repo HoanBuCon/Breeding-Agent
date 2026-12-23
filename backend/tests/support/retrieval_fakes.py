@@ -7,7 +7,7 @@ nearest vector on purpose.
 from collections.abc import Sequence
 
 from helpdesk.core.retrieval import RetrievalModels
-from helpdesk.services.knowledge.normalize import normalize, tokenize
+from helpdesk.services.text_normalize import normalize, tokenize
 
 CONSTANT_COMPONENT = 0.01  # keeps a text without any concept from becoming a zero vector
 

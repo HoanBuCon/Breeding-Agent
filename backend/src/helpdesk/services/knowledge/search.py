@@ -23,8 +23,8 @@ from helpdesk.policy.context import ActionContext
 from helpdesk.services.context import apply_rls_context
 from helpdesk.services.knowledge import bm25
 from helpdesk.services.knowledge.fusion import reciprocal_rank_fusion
-from helpdesk.services.knowledge.normalize import tokenize
 from helpdesk.services.knowledge.passages import passage_text
+from helpdesk.services.text_normalize import tokenize
 
 logger = logging.getLogger(__name__)
 

@@ -16,7 +16,7 @@ from helpdesk.core.db import make_engine
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.models import schema
 from helpdesk.models.documents import Document, DocumentChunk
-from helpdesk_eval.database import run_database
+from helpdesk_eval.common.database import run_database
 
 pytestmark = pytest.mark.db
 

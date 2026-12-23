@@ -11,9 +11,10 @@ from helpdesk.agent.spotlight import system_event
 from helpdesk.agent.state import MAX_INPUT_TOKENS, MAX_LLM_STEPS, AgentState
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.enums import AuditOutcome, MessageRole
-from helpdesk.services import audit, trace
+from helpdesk.services import audit
 from helpdesk.services.context import build_action_context
-from helpdesk.services.secret_filter import redact_secrets
+from helpdesk.services.conversation import trace
+from helpdesk.services.identity.secret_filter import redact_secrets
 
 EMPTY_ANSWER = (
     "Xin lỗi, mình chưa có câu trả lời phù hợp. "

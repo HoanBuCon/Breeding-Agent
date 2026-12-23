@@ -20,12 +20,12 @@ from helpdesk.models import schema
 from helpdesk.models.documents import DocumentChunk
 from helpdesk.seed import populate
 from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
-from helpdesk_eval import agent_session
-from helpdesk_eval.agent_configs import AGENT_CONFIGS
-from helpdesk_eval.database import require_vectors
-from helpdesk_eval.intake_report import markdown_intake_report
-from helpdesk_eval.report import markdown_report
-from helpdesk_eval.simulator import Say
+from helpdesk_eval.common import agent_session
+from helpdesk_eval.common.agent_configs import AGENT_CONFIGS
+from helpdesk_eval.common.database import require_vectors
+from helpdesk_eval.common.simulator import Say
+from helpdesk_eval.intake.report import markdown_intake_report
+from helpdesk_eval.scenarios.report import markdown_report
 
 pytestmark = pytest.mark.db
 

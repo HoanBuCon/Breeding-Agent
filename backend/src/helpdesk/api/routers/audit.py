@@ -12,8 +12,8 @@ from helpdesk.api.schemas.audit import AuditEntryOut, AuditPage
 from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS
 from helpdesk.core.clock import VIETNAM_TIME
 from helpdesk.models.enums import AuditOutcome, Channel
-from helpdesk.services import audit_csv, audit_viewer
-from helpdesk.services.audit_viewer import AuditFilter
+from helpdesk.services.oversight import audit_csv, audit_log
+from helpdesk.services.oversight.audit_log import AuditFilter
 from helpdesk.services.paging import SortOrder
 
 router = APIRouter(prefix="/desk/audit", tags=["audit"])
@@ -29,7 +29,7 @@ def _filter(
     date_to: Annotated[
         datetime | None, Query(alias="to", description="Entries before this time")
     ] = None,
-    actor_type: Annotated[audit_viewer.ActorType | None, Query()] = None,
+    actor_type: Annotated[audit_log.ActorType | None, Query()] = None,
     actor: Annotated[
         str | None,
         Query(max_length=MAX_CODE_CHARS, pattern=CODE_PATTERN, description="Employee code"),
@@ -89,7 +89,7 @@ def list_entries(
     """The log, newest first unless ``order`` is ``asc``."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        rows, total = audit_viewer.list_entries(
+        rows, total = audit_log.list_entries(
             session, ctx, flt, order=order, limit=limit, offset=offset
         )
         return AuditPage(items=[AuditEntryOut.model_validate(row) for row in rows], total=total)
@@ -108,7 +108,7 @@ def export_csv(
     the response carries ``X-Export-Truncated: 1``."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        rows, truncated = audit_viewer.export_entries(session, ctx, flt, order=order)
+        rows, truncated = audit_log.export_entries(session, ctx, flt, order=order)
         stamp = core.rc.clock.now().astimezone(VIETNAM_TIME).strftime("%Y%m%d-%H%M%S")
         headers = {"Content-Disposition": f'attachment; filename="audit-log-{stamp}.csv"'}
         if truncated:

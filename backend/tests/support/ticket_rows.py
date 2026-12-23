@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from helpdesk.models.enums import Impact, TicketCategory, TicketType, Urgency
 from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.policy.context import ActionContext
-from helpdesk.services.tickets import TicketDraft
+from helpdesk.services.tickets.filing import TicketDraft
 
 
 def agent_ctx(conversation_id: int | None = 1, **kw: Any) -> ActionContext:

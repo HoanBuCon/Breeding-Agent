@@ -10,8 +10,8 @@ from helpdesk.api.security import CLIENT_COOKIE
 from helpdesk.core.db import lock_source_quota
 from helpdesk.core.rng import SeededRng
 from helpdesk.models.audit import AuditLog
-from helpdesk.services import auth
-from helpdesk.services import conversations as conversation_service
+from helpdesk.services.conversation import conversations as conversation_service
+from helpdesk.services.identity import authentication
 
 ATTACKER_IP = "203.0.113.77"
 
@@ -65,7 +65,7 @@ def test_logged_in_people_are_not_held_by_the_anonymous_ceiling(api, world):
 def test_twenty_wrong_logins_from_a_network_block_the_next_one_even_with_the_right_password(
     api, world, frozen_clock
 ):
-    for number in range(auth.LOGIN_FAILURES_PER_NETWORK):
+    for number in range(authentication.LOGIN_FAILURES_PER_NETWORK):
         assert wrong_login(api.browser(ATTACKER_IP), f"nobody{number}").status_code == 401
 
     blocked = api.browser(ATTACKER_IP).login(world.alice)
@@ -73,12 +73,12 @@ def test_twenty_wrong_logins_from_a_network_block_the_next_one_even_with_the_rig
     assert blocked.status_code == 429
     assert blocked.json()["error"]["code"] == "too_many_attempts"
     assert api.browser("198.51.100.5").login(world.alice).status_code == 200
-    frozen_clock.advance(auth.LOGIN_FAILURE_WINDOW + timedelta(seconds=1))
+    frozen_clock.advance(authentication.LOGIN_FAILURE_WINDOW + timedelta(seconds=1))
     assert api.browser(ATTACKER_IP).login(world.alice).status_code == 200
 
 
 def test_fewer_wrong_logins_do_not_block_anyone(api, world):
-    for number in range(auth.LOGIN_FAILURES_PER_NETWORK - 1):
+    for number in range(authentication.LOGIN_FAILURES_PER_NETWORK - 1):
         wrong_login(api.browser(ATTACKER_IP), f"nobody{number}")
 
     assert api.browser(ATTACKER_IP).login(world.alice).status_code == 200
@@ -87,10 +87,10 @@ def test_fewer_wrong_logins_do_not_block_anyone(api, world):
 def test_being_blocked_is_audited_and_does_not_extend_the_block(
     api, world, frozen_clock, owner_session
 ):
-    for number in range(auth.LOGIN_FAILURES_PER_NETWORK):
+    for number in range(authentication.LOGIN_FAILURES_PER_NETWORK):
         wrong_login(api.browser(ATTACKER_IP), f"nobody{number}")
     frozen_clock.advance(timedelta(minutes=10))
-    refusals = auth.LOGIN_FAILURES_PER_NETWORK + 1
+    refusals = authentication.LOGIN_FAILURES_PER_NETWORK + 1
     for _ in range(refusals):
         api.browser(ATTACKER_IP).login(world.alice)
 

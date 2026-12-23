@@ -19,13 +19,13 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.org import OtpChallenge
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import identity
+from helpdesk.services.identity import verification
 
 WRONG = "000000"
 
 
 def start(session: Session, clock, rng, conversation_id: int, code: str | None):
-    return identity.start_verification(
+    return verification.start_verification(
         session,
         context_of(session, conversation_id),
         employee_code=code,
@@ -37,7 +37,7 @@ def start(session: Session, clock, rng, conversation_id: int, code: str | None):
 
 
 def verify(session: Session, clock, conversation_id: int, code: str):
-    return identity.verify_otp(
+    return verification.verify_otp(
         session, context_of(session, conversation_id), code, clock=clock, secret=SECRET
     )
 

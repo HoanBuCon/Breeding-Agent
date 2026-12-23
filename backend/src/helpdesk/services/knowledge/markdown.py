@@ -23,7 +23,7 @@ from helpdesk.models.enums import (
     Visibility,
 )
 from helpdesk.services.knowledge.chunking import Chunk, chunk_body
-from helpdesk.services.knowledge.normalize import strip_fake_delimiters
+from helpdesk.services.knowledge.text_clean import strip_fake_delimiters
 
 _FRONT_MATTER_DELIMITER = "---"
 _CODE_PATTERN = r"[A-Z]{2,4}-\d{3}"

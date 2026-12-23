@@ -23,7 +23,7 @@ from helpdesk.models.itsm import ApprovalRequest, Ticket
 from helpdesk.models.org import Account
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import access, approvals
+from helpdesk.services.requests import access, approval_views, approvals
 
 WHY = "Cần xem hợp đồng để chuẩn bị báo giá cho khách."
 
@@ -463,13 +463,13 @@ def test_the_pending_list_costs_the_same_for_two_rows_or_many_of_both_types(
     item = {"item_code": "SW-PAID", "beneficiary_employee_id": aw.alice.id}
     _more_pending(session, approval, 1)
     _more_pending(session, approval, 1, action_type="fulfil_catalog_item", params=item)
-    few = _statements(session, lambda: approvals.list_pending_for(session, ctx))
+    few = _statements(session, lambda: approval_views.list_pending_for(session, ctx))
 
     _more_pending(session, approval, 9)
     _more_pending(session, approval, 9, action_type="fulfil_catalog_item", params=item)
-    many = _statements(session, lambda: approvals.list_pending_for(session, ctx))
+    many = _statements(session, lambda: approval_views.list_pending_for(session, ctx))
 
-    rows, total = approvals.list_pending_for(session, ctx)
+    rows, total = approval_views.list_pending_for(session, ctx)
     assert (len(rows), total) == (21, 21)
     assert many == few
 
@@ -479,7 +479,7 @@ def test_each_row_of_a_mixed_list_is_described_by_its_own_type(setup, session):
     unknown = {"item_code": "NOPE", "beneficiary_employee_id": aw.alice.id}
     _more_pending(session, approval, 1, action_type="fulfil_catalog_item", params=unknown)
 
-    rows, _ = approvals.list_pending_for(session, portal_ctx(aw.owner))
+    rows, _ = approval_views.list_pending_for(session, portal_ctx(aw.owner))
 
     by_type = {row["action_type"]: row for row in rows}
     assert by_type["grant_access"]["resource_code"] == "KD-HOPDONG"
@@ -495,7 +495,7 @@ def test_each_row_of_a_mixed_list_is_described_by_its_own_type(setup, session):
 def test_pending_list_shows_what_the_approver_needs(setup, session, frozen_clock):
     aw, _, approval = setup
 
-    rows, _ = approvals.list_pending_for(session, portal_ctx(aw.owner))
+    rows, _ = approval_views.list_pending_for(session, portal_ctx(aw.owner))
 
     assert rows == [
         {
@@ -519,8 +519,8 @@ def test_pending_list_shows_what_the_approver_needs(setup, session, frozen_clock
 def test_pending_list_is_empty_for_everyone_else(setup, session, frozen_clock):
     aw, conversation, _ = setup
 
-    assert approvals.list_pending_for(session, portal_ctx(aw.alice)) == ([], 0)
-    assert approvals.list_pending_for(session, agent_login_ctx(aw.owner, conversation)) == (
+    assert approval_views.list_pending_for(session, portal_ctx(aw.alice)) == ([], 0)
+    assert approval_views.list_pending_for(session, agent_login_ctx(aw.owner, conversation)) == (
         [],
         0,
     )
@@ -530,7 +530,7 @@ def test_pending_list_drops_a_request_once_decided(setup, session, frozen_clock)
     aw, _, approval = setup
     decide(session, frozen_clock, approval, aw.owner, approve=False)
 
-    assert approvals.list_pending_for(session, portal_ctx(aw.owner)) == ([], 0)
+    assert approval_views.list_pending_for(session, portal_ctx(aw.owner)) == ([], 0)
 
 
 def test_rolling_back_the_transaction_leaves_no_event_and_no_grant(

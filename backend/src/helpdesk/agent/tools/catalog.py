@@ -9,8 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from helpdesk.agent.tools.registry import ToolEnv, ToolOutcome, ToolSpec
 from helpdesk.models.enums import CatalogKind
-from helpdesk.services import catalog
-from helpdesk.services.approvals import MAX_JUSTIFICATION_CHARS
+from helpdesk.services.requests import catalog
+from helpdesk.services.requests.approvals import MAX_JUSTIFICATION_CHARS
 
 
 class SearchCatalogArgs(BaseModel):

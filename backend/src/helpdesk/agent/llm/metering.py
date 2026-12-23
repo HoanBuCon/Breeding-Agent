@@ -28,7 +28,7 @@ from helpdesk.agent.llm.provider import (
 )
 from helpdesk.core.clock import Clock
 from helpdesk.models.enums import LlmPurpose
-from helpdesk.services import trace
+from helpdesk.services.conversation import trace
 
 BudgetReason = Literal["daily_budget", "unpriced_model"]
 
