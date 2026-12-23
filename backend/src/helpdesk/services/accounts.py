@@ -26,14 +26,12 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.db import lock_employee_quota
-from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
+from helpdesk.core.errors import DomainError, NotFoundError
 from helpdesk.core.rng import Rng
 from helpdesk.core.security import hash_password
 from helpdesk.models.enums import (
     AccountStatus,
-    AuditOutcome,
     DeviceMessageKind,
-    EmployeeRole,
     LockReason,
     TicketCategory,
     TicketStatus,
@@ -42,9 +40,9 @@ from helpdesk.models.enums import (
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account, Department, Employee, RegisteredDevice
 from helpdesk.policy.context import Action, ActionContext, ActionType
-from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit
+from helpdesk.services.context import require_admin
 from helpdesk.services.identity import active_device, send_device_message
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
@@ -93,26 +91,6 @@ def _load_target(session: Session, ctx: ActionContext) -> tuple[int | None, Acco
     return target, account
 
 
-def _record_denial(
-    session: Session,
-    clock: Clock,
-    ctx: ActionContext,
-    action: Action,
-    decision: Decision,
-) -> ServiceResult:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=action.type.value,
-        target_type="employee",
-        target_id=action.target_employee_id,
-        outcome=AuditOutcome.DENIED,
-        decision=decision,
-    )
-    return ServiceResult(decision)
-
-
 def _require_account(target: int | None, account: Account | None) -> Account:
     if target is None:
         raise DomainError("target_missing", "Chưa xác định được tài khoản cần thao tác.")
@@ -157,7 +135,9 @@ def unlock_account(
     action = Action(type=ActionType.UNLOCK_ACCOUNT, target_employee_id=target)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _record_denial(session, clock, ctx, action, decision)
+        return audit.deny(
+            session, clock, ctx, action.type, decision, audit.AuditTarget("employee", target)
+        )
 
     # Reached with guards off (shadow/off modes) or after every rule agreed.
     account = _require_account(target, account)
@@ -179,17 +159,14 @@ def unlock_account(
         subject="Mở khóa tài khoản (tự phục vụ qua agent)",
         description="Người dùng đã xác minh OTP; tài khoản được mở khóa tự động.",
     )
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="employee",
-        target_id=target,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.AuditTarget("employee", target, ticket.id),
         details={"previous_lock_reason": previous_reason, "ticket_number": ticket.number},
-        ticket_id=ticket.id,
     )
     return ServiceResult(
         decision,
@@ -209,7 +186,9 @@ def reset_password(
     action = Action(type=ActionType.RESET_PASSWORD, target_employee_id=target)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _record_denial(session, clock, ctx, action, decision)
+        return audit.deny(
+            session, clock, ctx, action.type, decision, audit.AuditTarget("employee", target)
+        )
 
     account = _require_account(target, account)
     _require_resettable(account)
@@ -235,21 +214,18 @@ def reset_password(
         subject="Đặt lại mật khẩu (tự phục vụ qua agent)",
         description="Người dùng đã xác minh OTP; mật khẩu tạm đã gửi tới thiết bị đã đăng ký.",
     )
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="employee",
-        target_id=account.employee_id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.AuditTarget("employee", account.employee_id, ticket.id),
         details={
             "unlocked": unlocked,
             "previous_lock_reason": previous_reason,
             "ticket_number": ticket.number,
         },
-        ticket_id=ticket.id,
     )
     return ServiceResult(
         decision,
@@ -321,7 +297,9 @@ def release_security_hold(
     action = Action(type=ActionType.RELEASE_SECURITY_HOLD, target_employee_id=target)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _record_denial(session, clock, ctx, action, decision)
+        return audit.deny(
+            session, clock, ctx, action.type, decision, audit.AuditTarget("employee", target)
+        )
     if account is None:
         raise NotFoundError("account_not_found", "Không tìm thấy tài khoản.")
     if (
@@ -349,15 +327,13 @@ def release_security_hold(
     else:
         issue_temporary_password(session, account, device, clock=clock, rng=rng)
     session.flush()
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="employee",
-        target_id=target,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.AuditTarget("employee", target),
         details={
             "previous_lock_reason": previous_reason,
             "verification_note": verification_note.strip(),
@@ -380,8 +356,7 @@ def list_security_holds(
 ) -> tuple[list[dict[str, Any]], int]:
     """Accounts locked with ``security_hold``, by employee code, and how many match ``text``
     (part of the code or the name, never a pattern). For ``it_admin`` only."""
-    if ctx.actor_employee_id is None or ctx.role != EmployeeRole.IT_ADMIN.value:
-        raise ForbiddenError("admin_only", "Chỉ quản trị IT mới xem được danh sách này.")
+    require_admin(ctx, "Chỉ quản trị IT mới xem được danh sách này.")
     conditions: list[ColumnElement[bool]] = [
         Account.status == AccountStatus.LOCKED.value,
         Account.lock_reason == LockReason.SECURITY_HOLD.value,

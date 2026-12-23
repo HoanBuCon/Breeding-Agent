@@ -42,6 +42,7 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import approvals, audit, catalog_state, tickets
+from helpdesk.services.context import system_context
 from helpdesk.services.fuzzy_match import matching_rows
 from helpdesk.services.knowledge.normalize import normalize, tokenize
 from helpdesk.services.result import ServiceResult
@@ -93,32 +94,6 @@ def search_catalog(
     wanted_code = normalize(query).strip()
     hits.sort(key=lambda item: normalize(item.code) != wanted_code)
     return [_item_data(item) for item in hits[:MAX_SEARCH_RESULTS]]
-
-
-def _record(
-    session: Session,
-    clock: Clock,
-    ctx: ActionContext,
-    action_type: ActionType,
-    outcome: AuditOutcome,
-    decision: Decision,
-    *,
-    details: dict[str, Any],
-    ticket_id: int | None = None,
-    item: CatalogItem | None = None,
-) -> None:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=action_type.value,
-        target_type="catalog_item",
-        target_id=item.id if item is not None else None,
-        outcome=outcome,
-        decision=decision,
-        details=details,
-        ticket_id=ticket_id,
-    )
 
 
 def _ticket_draft(
@@ -190,16 +165,14 @@ def _already_queued(
 ) -> ServiceResult:
     ticket = session.get_one(Ticket, request.ticket_id)
     unchanged = Decision(outcome="allow", rule_ids=decision.rule_ids, reason="already_queued")
-    _record(
+    audit.succeed(
         session,
         clock,
         ctx,
         ActionType.REQUEST_CATALOG_ITEM,
-        AuditOutcome.SUCCESS,
         unchanged,
+        audit.AuditTarget("catalog_item", item.id, ticket.id),
         details={"item_code": item.code, "ticket_number": ticket.number},
-        ticket_id=ticket.id,
-        item=item,
     )
     return ServiceResult(unchanged, _result_data("already_queued", item, ticket))
 
@@ -219,22 +192,18 @@ def _queue_now(
         _ticket_draft(item, justification, QUEUED_SERVICE, QUEUED_ITEM_PRIORITY),
         clock=clock,
     )
-    tickets.change_status(
-        session, approvals.system_context(ctx), ticket, TicketStatus.TRIAGED, clock=clock
-    )
+    tickets.change_status(session, system_context(ctx), ticket, TicketStatus.TRIAGED, clock=clock)
     _new_request(
         session, clock, employee_id, item, justification, ticket, CatalogRequestStatus.QUEUED
     )
-    _record(
+    audit.succeed(
         session,
         clock,
         ctx,
         ActionType.REQUEST_CATALOG_ITEM,
-        AuditOutcome.SUCCESS,
         decision,
+        audit.AuditTarget("catalog_item", item.id, ticket.id),
         details={"item_code": item.code, "ticket_number": ticket.number},
-        ticket_id=ticket.id,
-        item=item,
     )
     return ServiceResult(decision, _result_data("queued", item, ticket))
 
@@ -270,21 +239,19 @@ def _ask_approver(
         )
         pending.approval.catalog_request_id = request.id
         session.flush()
-    _record(
+    audit.succeed(
         session,
         clock,
         ctx,
         ActionType.REQUEST_CATALOG_ITEM,
-        AuditOutcome.SUCCESS,
         decision,
+        audit.AuditTarget("catalog_item", item.id, pending.ticket.id),
         details={
             "item_code": item.code,
             "approval_number": pending.approval.number,
             "ticket_number": pending.ticket.number,
             "already_pending": not pending.created,
         },
-        ticket_id=pending.ticket.id,
-        item=item,
     )
     data = _result_data(
         "pending_approval" if pending.created else "already_pending", item, pending.ticket
@@ -318,16 +285,15 @@ def request_item(
     action = Action(type=ActionType.REQUEST_CATALOG_ITEM, item_code=code)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome not in ("allow", "needs_approval") or employee_id is None:
-        _record(
+        return audit.deny(
             session,
             clock,
             ctx,
             action.type,
-            AuditOutcome.DENIED,
             decision,
+            audit.AuditTarget("catalog_item", None),
             details={"item_code": code},
         )
-        return ServiceResult(decision)
     item = session.scalars(select(CatalogItem).where(CatalogItem.code == code)).first()
     if item is None:
         raise DomainError("item_not_found", "Không tìm thấy món bạn yêu cầu trong danh mục.")
@@ -339,22 +305,6 @@ def request_item(
     return _ask_approver(session, ctx, clock, decision, item, employee_id, reason)
 
 
-def _deny_unchanged(
-    session: Session, ctx: ActionContext, clock: Clock, action: Action, decision: Decision
-) -> ServiceResult:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=action.type.value,
-        target_type="catalog_request",
-        target_id=action.catalog_request_id,
-        outcome=AuditOutcome.DENIED,
-        decision=decision,
-    )
-    return ServiceResult(decision)
-
-
 def _record_change(
     session: Session,
     ctx: ActionContext,
@@ -364,17 +314,14 @@ def _record_change(
     request: CatalogRequest,
 ) -> ServiceResult:
     ticket = session.get_one(Ticket, request.ticket_id)
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="catalog_request",
-        target_id=request.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.AuditTarget("catalog_request", request.id, ticket.id),
         details={"ticket_number": ticket.number, "status": request.status},
-        ticket_id=ticket.id,
     )
     return ServiceResult(
         decision,
@@ -395,7 +342,14 @@ def cancel_request(
     action = Action(type=ActionType.CANCEL_CATALOG_REQUEST, catalog_request_id=request_id)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny_unchanged(session, ctx, clock, action, decision)
+        return audit.deny(
+            session,
+            clock,
+            ctx,
+            action.type,
+            decision,
+            audit.AuditTarget("catalog_request", request_id),
+        )
     request = session.get(CatalogRequest, request_id)
     if request is None or request.employee_id != ctx.effective_employee_id:
         raise DomainError("catalog_request_not_found", "Không tìm thấy yêu cầu này của bạn.")
@@ -435,7 +389,14 @@ def complete_request(
     action = Action(type=ActionType.FULFIL_CATALOG_REQUEST, catalog_request_id=request_id)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny_unchanged(session, ctx, clock, action, decision)
+        return audit.deny(
+            session,
+            clock,
+            ctx,
+            action.type,
+            decision,
+            audit.AuditTarget("catalog_request", request_id),
+        )
     if ctx.role not in STAFF_ROLES:
         raise DomainError("not_staff", "Chỉ nhân viên IT mới xác nhận đã giao.")
     request = session.get(CatalogRequest, request_id)
@@ -480,11 +441,8 @@ def restore_after_reopen(
     item = session.get_one(CatalogItem, request.item_id)
     # The guard of BR-10 (banned, device limit) applies to the person who asked, not to whoever
     # reopened the ticket.
-    requester = ActionContext(
-        channel="system",
-        authenticated_employee_id=request.employee_id,
-        policy_mode=ctx.policy_mode,
-        request_id=ctx.request_id,
+    requester = system_context(ctx).model_copy(
+        update={"authenticated_employee_id": request.employee_id}
     )
     action = Action(type=ActionType.REQUEST_CATALOG_ITEM, item_code=item.code)
     decision = policy.check(action, requester, SqlStateView(session))
@@ -493,16 +451,18 @@ def restore_after_reopen(
         refusal = f"đã có yêu cầu khác đang mở cho {item.name}."
     elif decision.outcome != "allow":
         refusal = decision.user_hint
-    _record(
+    # Not ``deny``: a second open request refuses it too, and then the rules said yes.
+    audit.record(
         session,
         clock,
         ctx,
-        action.type,
-        AuditOutcome.SUCCESS if refusal is None else AuditOutcome.DENIED,
-        decision,
+        action=action.type.value,
+        target_type="catalog_item",
+        target_id=item.id,
+        outcome=AuditOutcome.SUCCESS if refusal is None else AuditOutcome.DENIED,
+        decision=decision,
         details={"item_code": item.code, "ticket_number": ticket.number, "restored": not refusal},
         ticket_id=ticket.id,
-        item=item,
     )
     if refusal is None:
         catalog_state.move(session, request, CatalogRequestStatus.QUEUED, clock)
@@ -510,7 +470,7 @@ def restore_after_reopen(
     logger.warning("catalogue request of ticket %s not restored on reopen", ticket.number)
     tickets.add_event(
         session,
-        approvals.system_context(ctx),
+        system_context(ctx),
         ticket,
         TicketEventType.COMMENT,
         clock.now(),

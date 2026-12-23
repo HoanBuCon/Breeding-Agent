@@ -7,11 +7,11 @@ from langgraph.runtime import Runtime
 
 from helpdesk.agent.nodes.common import AgentDeps, close_open_tool_calls
 from helpdesk.agent.state import AgentState
-from helpdesk.core.db import set_rls_context
 from helpdesk.core.run_context import RunContext
+from helpdesk.policy.context import Channel
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import tickets
-from helpdesk.services.context import build_action_context
+from helpdesk.services.context import open_action_context
 
 BUDGET_EXCEEDED = "budget_exceeded"
 REASON_LLM_ERROR = "llm_error"
@@ -29,7 +29,7 @@ _REASON_WORDS = {
     BUDGET_EXCEEDED: "agent vượt giới hạn số lượt xử lý",
 }
 SUMMARY_QUOTE_CHARS = 500
-_AGENT_CHANNEL = "agent"
+_REQUEST_LABELS: dict[Channel, str] = {"agent": "escalation", "portal": "handoff"}
 
 HANDOFF_WITH_TICKET = (
     "Mình chưa xử lý trọn vẹn được yêu cầu này nên đã chuyển cho kỹ thuật viên IT. "
@@ -62,23 +62,24 @@ def summarize_for_handoff(messages: list[AnyMessage], reason: str) -> str:
 
 
 def escalate_conversation(
-    rc: RunContext, policy: PolicyEngine, conversation_id: int, *, summary: str, reason: str
+    rc: RunContext,
+    policy: PolicyEngine,
+    conversation_id: int,
+    *,
+    summary: str,
+    reason: str,
+    channel: Channel = "agent",
 ) -> dict[str, Any] | None:
     """Open (or find) the human-handoff ticket of the conversation. Idempotent through the
-    ticket service. None when the service declines, in which case the user is told to call IT."""
+    ticket service. ``channel`` is ``portal`` when the person pressed the button themselves.
+    None when the service declines, in which case the user is told to call IT."""
     with rc.session_factory() as session:
-        ctx = build_action_context(
+        ctx = open_action_context(
             session,
             conversation_id,
-            channel=_AGENT_CHANNEL,
+            channel=channel,
             policy_mode=rc.settings.policy_mode,
-            request_id=f"{conversation_id}:escalation",
-        )
-        set_rls_context(
-            session,
-            authenticated=ctx.identity_level == "authenticated",
-            department=ctx.department_code,
-            role=ctx.role,
+            request_id=f"{conversation_id}:{_REQUEST_LABELS[channel]}",
         )
         result = tickets.escalate_to_human(
             session, ctx, summary=summary, reason=reason, policy=policy, clock=rc.clock

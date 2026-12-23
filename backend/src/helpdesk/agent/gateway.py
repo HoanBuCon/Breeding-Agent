@@ -49,7 +49,6 @@ from helpdesk.agent.tool_results import (
     skipped_result,
 )
 from helpdesk.agent.tools.registry import ToolEnv, ToolOutcome, ToolRegistry, ToolSpec
-from helpdesk.core.db import set_rls_context
 from helpdesk.core.errors import DomainError
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import ToolInvocation
@@ -59,7 +58,7 @@ from helpdesk.policy.decision import Outcome
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import trace
 from helpdesk.services.audit import assert_safe_json
-from helpdesk.services.context import build_action_context
+from helpdesk.services.context import open_action_context
 
 logger = logging.getLogger(__name__)
 
@@ -353,7 +352,7 @@ class ToolGateway:
 
     def _run_in_transaction(self, session: Session, request: _CallRequest) -> ToolResult:
         try:
-            ctx = build_action_context(
+            ctx = open_action_context(
                 session,
                 request.conversation_id,
                 channel="agent",
@@ -363,12 +362,6 @@ class ToolGateway:
         except DomainError as exc:
             # No conversation, so no trace row to attach.
             return error_result(request.call.id, request.name, exc.code, exc.message)
-        set_rls_context(
-            session,
-            authenticated=ctx.identity_level == "authenticated",
-            department=ctx.department_code,
-            role=ctx.role,
-        )
 
         args, errors = parse_arguments(request.spec, request.call.arguments)
         args_json = args.model_dump(mode="json") if args is not None else None

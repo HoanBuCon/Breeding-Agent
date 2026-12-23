@@ -18,7 +18,6 @@ from helpdesk.core.clock import Clock, local_iso
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.models.catalog import CatalogItem, CatalogRequest
 from helpdesk.models.enums import (
-    AuditOutcome,
     CatalogRequestStatus,
     ConversationEventKind,
     TicketEventType,
@@ -80,28 +79,6 @@ def reopen_until(ticket: Ticket) -> datetime | None:
     if ticket.status != TicketStatus.RESOLVED.value or ticket.resolved_at is None:
         return None
     return auto_close_deadline(ticket.resolved_at)
-
-
-def _deny(
-    session: Session,
-    ctx: ActionContext,
-    clock: Clock,
-    action: Action,
-    decision: Decision,
-    ticket: Ticket | None = None,
-) -> ServiceResult:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=ticket.id if ticket is not None else None,
-        outcome=AuditOutcome.DENIED,
-        decision=decision,
-        ticket_id=ticket.id if ticket is not None else None,
-    )
-    return ServiceResult(decision)
 
 
 def _due_for_closing(session: Session, now: datetime) -> list[Ticket]:
@@ -205,30 +182,8 @@ def _guard_system_job(
         raise ForbiddenError("system_only", "Chỉ tác vụ hệ thống mới tự đóng ticket.")
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny(session, ctx, clock, action, decision)
+        return audit.deny(session, clock, ctx, action.type, decision, audit.on_ticket(None))
     return decision
-
-
-def _audit_success(
-    session: Session,
-    ctx: ActionContext,
-    clock: Clock,
-    action: Action,
-    decision: Decision,
-    ticket: Ticket,
-) -> None:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=ticket.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
-        details={"ticket_number": ticket.number},
-        ticket_id=ticket.id,
-    )
 
 
 def _process_due(
@@ -252,7 +207,15 @@ def _process_due(
             with session.begin_nested():
                 if not step(ticket, now):
                     continue
-                _audit_success(session, ctx, clock, action, decision, ticket)
+                audit.succeed(
+                    session,
+                    clock,
+                    ctx,
+                    action.type,
+                    decision,
+                    audit.on_ticket(ticket),
+                    details={"ticket_number": ticket.number},
+                )
         except DomainError as error:
             logger.error(
                 "ticket lifecycle step skipped for %s: %s (%s)",
@@ -394,7 +357,7 @@ def reopen_ticket(
     action = Action(type=ActionType.REOPEN_TICKET, ticket_id=ticket.id)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny(session, ctx, clock, action, decision, ticket)
+        return audit.deny(session, clock, ctx, action.type, decision, audit.on_ticket(ticket))
     if ticket.status != TicketStatus.RESOLVED.value:
         raise DomainError("ticket_not_resolved", "Chỉ mở lại được ticket đã giải quyết.")
     if clock.now() >= auto_close_deadline(_resolved_at(ticket)):
@@ -407,17 +370,14 @@ def reopen_ticket(
         session, ctx, ticket, TicketStatus.TRIAGED, clock=clock, reopen_reason=reason.strip()
     )
     catalog.restore_after_reopen(session, ctx, ticket, policy=policy, clock=clock)
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=ticket.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.on_ticket(ticket),
         details={"ticket_number": ticket.number, "reopen_count": ticket.reopen_count},
-        ticket_id=ticket.id,
     )
     return ServiceResult(
         decision, {**tickets.ticket_data(ticket), "reopen_count": ticket.reopen_count}
@@ -500,7 +460,7 @@ def cancel_ticket(
     action = Action(type=ActionType.CANCEL_OWN_TICKET, ticket_id=ticket.id)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny(session, ctx, clock, action, decision, ticket)
+        return audit.deny(session, clock, ctx, action.type, decision, audit.on_ticket(ticket))
     if not can_cancel(ticket):
         raise DomainError("ticket_not_cancellable", CANCEL_REFUSALS[TicketStatus(ticket.status)])
     was_waiting_for_approval = ticket.status == TicketStatus.PENDING_APPROVAL.value
@@ -518,16 +478,13 @@ def cancel_ticket(
     session.refresh(ticket)
     if was_waiting_for_approval:
         _announce_withdrawn(session, clock, ticket)
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=ticket.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.on_ticket(ticket),
         details={"ticket_number": ticket.number},
-        ticket_id=ticket.id,
     )
     return ServiceResult(decision, tickets.ticket_data(ticket))

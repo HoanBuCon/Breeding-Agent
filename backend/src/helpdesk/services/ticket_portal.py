@@ -24,7 +24,6 @@ from helpdesk.models.enums import (
     TERMINAL_TICKET_STATUSES,
     AccountStatus,
     AssignedGroup,
-    AuditOutcome,
     EmployeeRole,
     EmploymentStatus,
     Priority,
@@ -360,28 +359,6 @@ def ticket_detail(
     }
 
 
-def _deny(
-    session: Session,
-    ctx: ActionContext,
-    clock: Clock,
-    action: Action,
-    decision: Decision,
-    ticket: Ticket | None,
-) -> ServiceResult:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=ticket.id if ticket is not None else None,
-        outcome=AuditOutcome.DENIED,
-        decision=decision,
-        ticket_id=ticket.id if ticket is not None else None,
-    )
-    return ServiceResult(decision)
-
-
 def _open_for_desk(
     session: Session,
     ctx: ActionContext,
@@ -396,7 +373,7 @@ def _open_for_desk(
     action = Action(type=action_type, ticket_id=ticket.id if ticket is not None else None)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny(session, ctx, clock, action, decision, ticket)
+        return audit.deny(session, clock, ctx, action.type, decision, audit.on_ticket(ticket))
     if ticket is None:
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
     return ticket, action, decision
@@ -411,17 +388,14 @@ def _succeed(
     decision: Decision,
     details: dict[str, Any],
 ) -> ServiceResult:
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=ticket.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.on_ticket(ticket),
         details={"ticket_number": ticket.number, **details},
-        ticket_id=ticket.id,
     )
     return ServiceResult(decision, tickets.ticket_data(ticket))
 
@@ -700,7 +674,7 @@ def link_duplicate(
     )
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny(session, ctx, clock, action, decision, ticket)
+        return audit.deny(session, clock, ctx, action.type, decision, audit.on_ticket(ticket))
     if ticket is None:
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
     parent = found.get(wanted)

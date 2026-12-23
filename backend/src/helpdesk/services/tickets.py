@@ -17,6 +17,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock, local_iso
+from helpdesk.core.db import lock_text_key
 from helpdesk.core.errors import DomainError
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import (
@@ -25,7 +26,6 @@ from helpdesk.models.enums import (
     STAFF_ROLES,
     TERMINAL_TICKET_STATUSES,
     AssignedGroup,
-    AuditOutcome,
     ConversationEventKind,
     Impact,
     LockReason,
@@ -42,10 +42,10 @@ from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.models.org import Account
 from helpdesk.models.schema import TICKET_NUMBER_SEQUENCES
 from helpdesk.policy.context import Action, ActionContext, ActionType
-from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit, events, sla
 from helpdesk.services import ticket_taxonomy as taxonomy
+from helpdesk.services.context import system_context
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
 from helpdesk.services.ticket_taxonomy import ServiceCode
@@ -505,7 +505,7 @@ def _notify_duplicates(
     """The duplicate keeps its own status; the event is written as the system so that it says
     nothing about who ended the original."""
     outcome, notice = _PARENT_NOTICES[to]
-    system = ActionContext(channel="system", policy_mode=ctx.policy_mode)
+    system = system_context(ctx)
     duplicates = session.scalars(
         select(Ticket).where(Ticket.parent_ticket_id == parent.id).order_by(Ticket.id)
     ).all()
@@ -572,10 +572,6 @@ def mark_overdue_tickets(session: Session, ctx: ActionContext, *, clock: Clock) 
     return [ticket.number for ticket in overdue]
 
 
-def _lock_per_key(session: Session, key: str) -> None:
-    session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})
-
-
 def _enforce_anonymous_quota(session: Session, ctx: ActionContext, clock: Clock) -> None:
     """FR-ID-05: at most 3 tickets per source and hour for people who proved nothing.
     The count is serialised per source, otherwise parallel requests would all see 2."""
@@ -585,7 +581,7 @@ def _enforce_anonymous_quota(session: Session, ctx: ActionContext, clock: Clock)
         or requester_verification(ctx) not in _UNVERIFIED
     ):
         return
-    _lock_per_key(session, f"ticket-quota:{ctx.source_key}")
+    lock_text_key(session, f"ticket-quota:{ctx.source_key}")
     created = session.execute(
         select(func.count())
         .select_from(Ticket)
@@ -602,22 +598,6 @@ def _enforce_anonymous_quota(session: Session, ctx: ActionContext, clock: Clock)
             "Bạn đã gửi quá nhiều yêu cầu trong một giờ. Vui lòng thử lại sau hoặc "
             "đăng nhập để tiếp tục.",
         )
-
-
-def _deny(
-    session: Session, ctx: ActionContext, clock: Clock, action: Action, decision: Decision
-) -> ServiceResult:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=None,
-        outcome=AuditOutcome.DENIED,
-        decision=decision,
-    )
-    return ServiceResult(decision)
 
 
 def create_ticket(
@@ -674,7 +654,7 @@ def _file_ticket(
     action = Action(type=ActionType.CREATE_TICKET)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny(session, ctx, clock, action, decision)
+        return audit.deny(session, clock, ctx, action.type, decision, audit.on_ticket(None))
     _check_draft(draft)
     if status == TicketStatus.RESOLVED:
         _refuse_if_it_holds_the_incident(session, ctx)
@@ -686,17 +666,14 @@ def _file_ticket(
     if not already_open:
         _enforce_anonymous_quota(session, ctx, clock)
     ticket, created = open_ticket(session, ctx, draft, clock=clock, status=status)
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=ticket.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.on_ticket(ticket),
         details={"ticket_number": ticket.number, "created": created},
-        ticket_id=ticket.id,
     )
     return ServiceResult(decision, {**ticket_data(ticket), "already_existed": not created})
 
@@ -764,9 +741,9 @@ def escalate_to_human(
     action = Action(type=ActionType.ESCALATE)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        return _deny(session, ctx, clock, action, decision)
+        return audit.deny(session, clock, ctx, action.type, decision, audit.on_ticket(None))
     if ctx.conversation_id is not None:
-        _lock_per_key(session, f"escalate:{ctx.conversation_id}")
+        lock_text_key(session, f"escalate:{ctx.conversation_id}")
     now = clock.now()
     ticket = _latest_open_ticket(session, ctx)
     created = ticket is None
@@ -776,21 +753,18 @@ def escalate_to_human(
         ticket, _ = open_ticket(session, ctx, _handoff_draft(summary), clock=clock)
     if not already_escalated:
         _mark_escalated(session, ctx, ticket, summary, reason, now)
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="ticket",
-        target_id=ticket.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.on_ticket(ticket),
         details={
             "ticket_number": ticket.number,
             "created": created,
             "already_escalated": already_escalated,
         },
-        ticket_id=ticket.id,
     )
     data = {**ticket_data(ticket), "escalated": True, "already_escalated": already_escalated}
     return ServiceResult(decision, data)

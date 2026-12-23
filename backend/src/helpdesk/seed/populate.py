@@ -297,8 +297,7 @@ def _insert_memberships(
             granted_via=GrantedVia.SEED.value,
         )
         for person in plan.people
-        if person.account.status
-        in USABLE_ACCOUNT_STATUSES
+        if person.account.status in USABLE_ACCOUNT_STATUSES
         for code in _wanted_group_codes(plan, person)
     ]
     _insert(session, memberships)

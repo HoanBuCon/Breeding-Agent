@@ -25,7 +25,6 @@ from helpdesk.models.enums import (
     STAFF_ROLES,
     USABLE_ACCOUNT_STATUSES,
     AccountStatus,
-    AuditOutcome,
     DeviceKind,
     EmployeeRole,
     EmploymentStatus,
@@ -99,15 +98,8 @@ def _check(
     action = Action(type=action_type, target_employee_id=target_id)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
-        audit.record(
-            session,
-            clock,
-            ctx,
-            action=action_type.value,
-            target_type="employee",
-            target_id=target_id,
-            outcome=AuditOutcome.DENIED,
-            decision=decision,
+        audit.deny(
+            session, clock, ctx, action_type, decision, audit.AuditTarget("employee", target_id)
         )
     elif subject is None:
         raise NotFoundError("employee_not_found", "Không tìm thấy nhân viên.")
@@ -235,17 +227,14 @@ def _finish(
     details: dict[str, Any],
 ) -> ServiceResult:
     session.flush()
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action_type.value,
-        target_type="employee",
-        target_id=subject.employee.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action_type,
+        decision,
+        audit.AuditTarget("employee", subject.employee.id, ticket.id),
         details={**details, "ticket_number": ticket.number},
-        ticket_id=ticket.id,
     )
     return ServiceResult(
         decision,

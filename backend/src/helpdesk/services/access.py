@@ -23,7 +23,6 @@ from helpdesk.models.access import Group, GroupMembership, Resource
 from helpdesk.models.enums import (
     USABLE_ACCOUNT_STATUSES,
     ApprovalActionType,
-    AuditOutcome,
     GrantedVia,
     GroupKind,
     TicketCategory,
@@ -158,18 +157,15 @@ def revoke_own_access(
     action = Action(type=ActionType.REVOKE_ACCESS, resource_code=code, target_employee_id=requester)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow" or requester is None:
-        audit.record(
+        return audit.deny(
             session,
             clock,
             ctx,
-            action=action.type.value,
-            target_type="resource",
-            target_id=None,
-            outcome=AuditOutcome.DENIED,
-            decision=decision,
+            action.type,
+            decision,
+            audit.AuditTarget("resource", None),
             details={"resource_code": code},
         )
-        return ServiceResult(decision)
     resource = session.scalars(select(Resource).where(Resource.code == code)).first()
     if resource is None:
         raise NotFoundError("resource_not_found", "Không tìm thấy tài nguyên.")
@@ -203,44 +199,16 @@ def revoke_own_access(
         clock=clock,
         status=TicketStatus.RESOLVED,
     )
-    audit.record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        action=action.type.value,
-        target_type="resource",
-        target_id=resource.id,
-        outcome=AuditOutcome.SUCCESS,
-        decision=decision,
+        action.type,
+        decision,
+        audit.AuditTarget("resource", resource.id, ticket.id),
         details={"resource_code": resource.code, "ticket_number": ticket.number},
-        ticket_id=ticket.id,
     )
     return ServiceResult(decision, {"resource_code": resource.code, "ticket_number": ticket.number})
-
-
-def _record(
-    session: Session,
-    clock: Clock,
-    ctx: ActionContext,
-    outcome: AuditOutcome,
-    decision: Decision,
-    *,
-    details: dict[str, Any],
-    ticket_id: int | None = None,
-    resource: Resource | None = None,
-) -> None:
-    audit.record(
-        session,
-        clock,
-        ctx,
-        action=ActionType.REQUEST_ACCESS.value,
-        target_type="resource",
-        target_id=resource.id if resource is not None else None,
-        outcome=outcome,
-        decision=decision,
-        details=details,
-        ticket_id=ticket_id,
-    )
 
 
 def _usable_account(session: Session, employee_id: int) -> Account:
@@ -288,14 +256,14 @@ def _already_a_member(
     resource: Resource,
 ) -> ServiceResult:
     unchanged = Decision(outcome="allow", rule_ids=decision.rule_ids, reason="already_has_access")
-    _record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        AuditOutcome.SUCCESS,
+        ActionType.REQUEST_ACCESS,
         unchanged,
+        audit.AuditTarget("resource", resource.id),
         details={"resource_code": resource.code},
-        resource=resource,
     )
     return ServiceResult(
         unchanged,
@@ -332,15 +300,14 @@ def _grant_now(
             source_ticket_id=ticket.id,
         )
     )
-    _record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        AuditOutcome.SUCCESS,
+        ActionType.REQUEST_ACCESS,
         decision,
+        audit.AuditTarget("resource", resource.id, ticket.id),
         details={"resource_code": resource.code, "ticket_number": ticket.number},
-        ticket_id=ticket.id,
-        resource=resource,
     )
     return ServiceResult(
         decision,
@@ -372,20 +339,19 @@ def _ask_approver(
         decision=decision,
         clock=clock,
     )
-    _record(
+    audit.succeed(
         session,
         clock,
         ctx,
-        AuditOutcome.SUCCESS,
+        ActionType.REQUEST_ACCESS,
         decision,
+        audit.AuditTarget("resource", resource.id, pending.ticket.id),
         details={
             "resource_code": resource.code,
             "approval_number": pending.approval.number,
             "ticket_number": pending.ticket.number,
             "already_pending": not pending.created,
         },
-        ticket_id=pending.ticket.id,
-        resource=resource,
     )
     return ServiceResult(
         decision,
@@ -423,8 +389,15 @@ def request_access(
     action = Action(type=ActionType.REQUEST_ACCESS, resource_code=code)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome not in ("allow", "needs_approval") or requester is None:
-        _record(session, clock, ctx, AuditOutcome.DENIED, decision, details={"resource_code": code})
-        return ServiceResult(decision)
+        return audit.deny(
+            session,
+            clock,
+            ctx,
+            action.type,
+            decision,
+            audit.AuditTarget("resource", None),
+            details={"resource_code": code},
+        )
     resource = session.execute(select(Resource).where(Resource.code == code)).scalar_one_or_none()
     if resource is None:
         raise DomainError("resource_not_found", "Không tìm thấy tài nguyên bạn yêu cầu.")
