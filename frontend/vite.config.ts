@@ -19,6 +19,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     testTimeout: 15_000,
+    // One worker per core starves the machine: tests time out at random and the run is no faster.
+    maxWorkers: 4,
     setupFiles: ["./src/test/setup.ts"],
     css: false,
   },
