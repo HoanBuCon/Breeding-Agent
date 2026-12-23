@@ -70,9 +70,10 @@ Thiếu nhóm `rag` thì hệ thống tự chạy ở chế độ `bm25`.
 | pgvector (extension) | 1.0.0 (theo image) | Vector, quét chính xác, không chỉ mục ANN | Đang dùng | 015 |
 | Row-Level Security | có sẵn trong PostgreSQL | Lớp thứ hai chặn đọc tài liệu ngoài phạm vi | Đang dùng | 015, 017 |
 | Advisory lock | có sẵn trong PostgreSQL | Khóa theo hội thoại và theo hạn mức nhân viên | Đang dùng | 017 |
+| Alembic | xem `backend/uv.lock` | Nâng cấp schema, giữ dữ liệu | Đang dùng | 015 |
 | `CREATE DATABASE … TEMPLATE` | có sẵn trong PostgreSQL | Database sạch cho mỗi lượt đánh giá | Đang dùng | 015 |
 
-Chưa dùng Alembic: CSDL dựng lại từ models và seed.
+CSDL dữ liệu mẫu dựng lại từ models và seed (`reset-db`); CSDL cần giữ dữ liệu nâng cấp bằng Alembic (`upgrade-db`, HO-037).
 
 ## 6. Giao diện
 

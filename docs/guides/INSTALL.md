@@ -38,6 +38,9 @@ Mở `http://127.0.0.1:8000`. Dừng bằng Ctrl+C.
 - `make db-reset` **xóa toàn bộ dữ liệu** của database ghi ở `DB_NAME` rồi nạp lại dữ liệu mẫu.
 - Cổng 8000 bận: `make demo PORT=8010`.
 
+### Nâng cấp từ bản trước
+Cập nhật mã nguồn, `make setup`, rồi `make db-upgrade` (`helpdesk-admin upgrade-db`). Lệnh giữ nguyên dữ liệu, chạy lại không đổi gì, và từ chối CSDL không đúng schema của v0.3.0 hoặc của một phiên bản nó biết. Nên sao lưu trước. API, chat và worker không khởi động khi CSDL chưa nâng cấp.
+
 ## 3. Không có Make
 
 Trong PowerShell, ở thư mục gốc:
@@ -68,6 +71,7 @@ Trong shell Linux, thay dòng tạo `.env` bằng `cp -n .env.example .env`.
 | `APP_SECRET_KEY` | Đổi thành chuỗi ngẫu nhiên: `uv run --no-project python -c "import secrets; print(secrets.token_hex(32))"` |
 | `DB_PORT`, `DB_NAME` | Đổi khi cổng 15432 bận hoặc muốn database riêng |
 | `COMPOSE_PROJECT_NAME` | Mặc định `helpdesk-agent`. Máy đã có một bản clone khác đang dùng container này thì đặt tên khác (kèm `DB_PORT` khác) để có container và dữ liệu riêng |
+| `TICKET_DESK`, `IDENTITY_PROVIDER` | Để mặc định `core`, `simulated`: không cần hệ thống nào khác. Đổi giá trị ở đây không chuyển dữ liệu; CSDL ghi lại cặp đang dùng và ứng dụng không khởi động khi hai bên khác nhau |
 | `DEMO_MODE` | `true` để có nút đăng nhập nhanh và trang điện thoại mô phỏng. Không bật khi có người dùng thật |
 
 Muốn xem thử mà chưa có khóa: để `LLM_API_KEY` rỗng. Lúc khởi động log có một dòng cảnh báo `LLM_API_KEY is empty`. Các trang của nhân viên và của IT, nhật ký và điện thoại mô phỏng vẫn dùng được; trò chuyện không được trợ lý trả lời: hệ thống xin lỗi và tạo ticket chuyển kỹ thuật viên, giống khi không gọi được LLM, và không gọi mạng. Các lệnh đánh giá (`helpdesk-eval`) cần gọi LLM thì vẫn dừng ngay với lỗi `LLM API key is empty`.
@@ -93,6 +97,7 @@ make models     # cài nhóm rag và tải model (hỏi trước)
 | Hiện tượng | Nguyên nhân và cách xử lý |
 |---|---|
 | Trợ lý chỉ xin lỗi và chuyển kỹ thuật viên | `LLM_API_KEY` rỗng (log khởi động có cảnh báo) hoặc không gọi được LLM. Sửa `.env` rồi khởi động lại |
+| Không khởi động được, báo `not_ready`, "chưa ghi số phiên bản schema" hoặc "schema đã cũ" | Chạy `make db-upgrade`. Xem mọi điều kiện bằng `uv run --directory backend helpdesk-admin integration-check` |
 | Trang báo lỗi, cần tìm nguyên nhân | Lấy `X-Request-ID` trong phản hồi (DevTools, tab Network) rồi tìm giá trị đó ở trường `request_id` trong log của API; mỗi dòng log là một JSON |
 | Cuối log của Make có `make: *** [Makefile...: api] Error` | Make chỉ báo lệnh con thất bại; đọc các dòng lỗi phía trên |
 | Lệnh Docker từ một bản clone khác tác động lên container cũ, hoặc đăng nhập database thất bại | Mọi bản clone dùng tên dự án Compose `helpdesk-agent` nên chung container và dữ liệu; mật khẩu trong dữ liệu là của lần tạo đầu (suy ra từ cách Compose hoạt động, chưa tái hiện). Đặt `COMPOSE_PROJECT_NAME` và `DB_PORT` riêng, hoặc dùng chung mật khẩu và chỉ khác `DB_NAME` |

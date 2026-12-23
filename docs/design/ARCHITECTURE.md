@@ -59,7 +59,7 @@ flowchart LR
 ```
  interfaces   │ api/ (FastAPI routers, SSE), cli.py        helpdesk_eval/ (CLI)     frontend/ (React SPA, tách riêng)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
- agent        │ agent/ (LangGraph: graph, state, nodes/, doc_qa/; llm/; prompts/; tools/; gateway); jobs.py (việc nền)
+ agent        │ agent/ (LangGraph: graph, state, nodes/, doc_qa/; llm/; prompts/; tools/; gateway); jobs.py (việc nền); worker.py (tiến trình nền cho tích hợp)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  seed         │ seed/ (dữ liệu mẫu)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
@@ -113,6 +113,8 @@ helpdesk-agent/
 │  │  ├─ api/                     # ứng dụng FastAPI, cookie và CSRF, SSE, phục vụ giao diện đã build;
 │  │  │                           # routers/ và schemas/ chia theo nhóm endpoint
 │  │  ├─ jobs.py                  # việc nền kênh system: đóng ticket, cờ quá hạn, quét phê duyệt
+│  │  ├─ worker.py                # tiến trình nền cho tích hợp, mỗi CSDL chỉ một worker hoạt động
+│  │  ├─ preflight.py             # điều kiện của CSDL trước khi khởi động: schema, cặp hệ thống đang dùng
 │  │  └─ cli.py                   # lệnh helpdesk-admin
 │  ├─ src/helpdesk_eval/          # harness đánh giá: scenarios/ (D1), intake/ (D2), docqa/ (D3),
 │  │                              # common/ (phần chung), compare/ (so hai lần chạy), cli.py
@@ -259,7 +261,7 @@ Trạng thái tính đến 2026-12-23: **Có** = đã có trong code; **Dự ki�
 | Khả năng mới cho agent | `ToolSpec` trong `agent/tools/`, thêm vào `agent/toolset.py` | graph, gateway | Có |
 | Quy định mới | Một lớp theo `Rule` trong `policy/rules/`, đăng ký ở `policy/rules/registry.py`; loại thao tác mới thêm vào `ActionType` | `policy/engine.py` | Có |
 | Nghiệp vụ mới | Module trong nhóm phù hợp của `services/`, nhận `ActionContext`, trả `ServiceResult` | Các service khác | Có |
-| Loại ticket, danh mục con, nhóm xử lý | Enum và bảng tra trong `services/tickets/taxonomy.py`; enum có ràng buộc trong CSDL thì phải dựng lại CSDL (`helpdesk-admin reset-db`) | Quy trình ticket, SLA | Có |
+| Loại ticket, danh mục con, nhóm xử lý | Enum và bảng tra trong `services/tickets/taxonomy.py`; enum có ràng buộc trong CSDL thì phải thêm migration (`helpdesk-admin upgrade-db`) | Quy trình ticket, SLA | Có |
 | Phần mềm, thiết bị, tài nguyên, phòng ban | Dữ liệu | Toàn bộ code | Có |
 | Tài liệu, quy định nội bộ | File trong `knowledge/`: Markdown khai báo phạm vi xem ở phần đầu file; `.docx` và PDF có lớp chữ khai báo trong `_catalog.yaml` (HO-021, kho hiện chỉ có Markdown) | Nạp, phân quyền, truy xuất | Có |
 | Loại yêu cầu cần phê duyệt | `ApprovalActionType`, một module trong `services/requests/actions/`, một dòng ở `TARGET_LOOKUPS` (BR-09) | Máy trạng thái phê duyệt (`services/requests/approvals.py`) | Có |
@@ -271,7 +273,7 @@ Trạng thái tính đến 2026-12-23: **Có** = đã có trong code; **Dự ki�
 
 ### 9.2. Các bước thêm một nghiệp vụ
 
-1. SRS: thêm mã SV, các FR, quy tắc BR. ERD: thêm bảng hoặc enum nếu cần, rồi dựng lại CSDL bằng `reset-db`. Lệnh này xóa dữ liệu đang có: chưa có migration (ADR-015 mục 9), hệ thống cần giữ dữ liệu thì phải thêm Alembic trước.
+1. SRS: thêm mã SV, các FR, quy tắc BR. ERD: thêm bảng hoặc enum nếu cần, kèm một migration trong `models/migrations/versions/`; có test so schema nâng cấp với schema dựng từ models. Dữ liệu mẫu dựng lại bằng `reset-db` (xóa dữ liệu), CSDL cần giữ dữ liệu chạy `upgrade-db`.
 2. `policy/`: thêm `ActionType` và quy tắc, có test cho phép và test chặn.
 3. `services/`: viết module trong nhóm phù hợp, theo mẫu `services/identity/accounts.py` (kiểm quy tắc, ghi, audit trong cùng transaction).
 4. `agent/tools/`: khai báo `ToolSpec` (tham số, `required_identity`, `natural_key`) và thêm vào `agent/toolset.py`. Registry từ chối tool nhận danh tính người yêu cầu.

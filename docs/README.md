@@ -18,9 +18,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..022: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.40** (2026-12-23).
+Trạng thái chung: **v0.5.41** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.41 — 2026-12-23
+- HO-037: nền tích hợp (FR-PLT-01..05): Alembic và `upgrade-db`, chọn hệ thống bằng cấu hình, worker, `integration-check`. ADR-020..022 chuyển sang Accepted.
 
 ### v0.5.40 — 2026-12-23
 - Thêm [requirements/INTEGRATION_SRS.md](requirements/INTEGRATION_SRS.md) và ADR-020..022 (Proposed): GLPI đồng bộ hai chiều, Keycloak, thực thi hai bước, tách Agent 67 thành service. INTEGRATION 1.1 ghi hai ngoại lệ TH-08 có phạm vi. Chưa có code.

@@ -1,6 +1,6 @@
 # Đặc tả yêu cầu tích hợp GLPI, Keycloak và tách service
 
-> Phiên bản 1.0 · 2026-12-23 · Trạng thái: **chờ chủ dự án duyệt, chưa có code**.
+> Phiên bản 1.0 · 2026-12-23 · Trạng thái: **chủ dự án đã duyệt 2026-12-23**; tiến độ code theo các HO từ HO-037.
 > Bổ sung cho [SRS](SRS.md), tuân theo [INTEGRATION](../design/INTEGRATION.md) (TH-01..11). Quyết định và phương án đã loại: [ADR-020](../decisions/ADR-020-glpi-noi-xu-ly-ticket.md), [ADR-021](../decisions/ADR-021-keycloak-va-thuc-thi-hai-buoc.md), [ADR-022](../decisions/ADR-022-tach-agent-thanh-service.md).
 > Cách ghi: **[Đã thử]** = đã gọi API thật bằng script với dữ liệu giả lập ngày 2026-12-23 (GLPI 12.0.3, Keycloak 26.8.4); **[Chưa thử]** = mới theo tài liệu hoặc suy luận, phải thử trước khi viết code phần đó.
 

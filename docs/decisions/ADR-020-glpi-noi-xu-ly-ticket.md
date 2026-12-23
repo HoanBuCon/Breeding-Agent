@@ -1,7 +1,7 @@
 # ADR-020: GLPI là nơi xử lý ticket, đồng bộ hai chiều, chọn bằng cấu hình
 
 ## Status
-Proposed. Chủ dự án đã chốt ngày 2026-12-23: dùng GLPI, đồng bộ hai chiều, chọn được một trong hai nơi xử lý. Phần chi tiết chờ duyệt cùng [đặc tả tích hợp](../requirements/INTEGRATION_SRS.md). Chưa có code.
+Accepted. Chủ dự án chốt hướng và duyệt đặc tả ngày 2026-12-23: dùng GLPI, đồng bộ hai chiều, chọn được một trong hai nơi xử lý. Chi tiết ở [đặc tả tích hợp](../requirements/INTEGRATION_SRS.md); tiến độ code theo các HO từ HO-037.
 
 ## Date
 2026-12-23
