@@ -38,35 +38,35 @@ function PrimaryAction({ action, pending, onClaim, onStart }: { action: NextActi
 function Summary({ ticket, now, claimPending, startError, onClaim, onStart, claimError }: SummaryProps) {
   const next = nextDeskAction(ticket);
   return (
-      <RecordHeader
-        subject={ticket.subject}
-        badges={
+    <RecordHeader
+      subject={ticket.subject}
+      badges={
+        <>
+          <StatusBadge status={ticket.status} />
+          <PriorityBadge priority={ticket.priority} />
+          {!ticket.priority_confirmed && <Badge tone="warning">Ưu tiên chưa xác nhận</Badge>}
+        </>
+      }
+      facts={
+        <>
+          <HeaderFact label="Hạn SLA">
+            <SlaText status={ticket.status} due={ticket.sla_resolve_due} createdAt={ticket.created_at} breached={ticket.sla_breached} now={now} />
+          </HeaderFact>
+          <HeaderFact label="Người yêu cầu">
+            {ticket.requester_name ?? "Chưa xác định"} {ticket.requester_code && `(${ticket.requester_code})`}
+          </HeaderFact>
+          <HeaderFact label="Người xử lý">{ticket.assignee_name ?? "Chưa nhận"}</HeaderFact>
+        </>
+      }
+      action={
+        next && (
           <>
-            <StatusBadge status={ticket.status} />
-            <PriorityBadge priority={ticket.priority} />
-            {!ticket.priority_confirmed && <Badge tone="warning">Ưu tiên chưa xác nhận</Badge>}
+            <InlineError error={next.kind === "claim" ? claimError : startError} />
+            <PrimaryAction action={next} pending={claimPending} onClaim={onClaim} onStart={onStart} />
           </>
-        }
-        facts={
-          <>
-            <HeaderFact label="Hạn SLA">
-              <SlaText status={ticket.status} due={ticket.sla_resolve_due} createdAt={ticket.created_at} breached={ticket.sla_breached} now={now} />
-            </HeaderFact>
-            <HeaderFact label="Người yêu cầu">
-              {ticket.requester_name ?? "Chưa xác định"} {ticket.requester_code && `(${ticket.requester_code})`}
-            </HeaderFact>
-            <HeaderFact label="Người xử lý">{ticket.assignee_name ?? "Chưa nhận"}</HeaderFact>
-          </>
-        }
-        action={
-          next && (
-            <>
-              <InlineError error={next.kind === "claim" ? claimError : startError} />
-              <PrimaryAction action={next} pending={claimPending} onClaim={onClaim} onStart={onStart} />
-            </>
-          )
-        }
-      />
+        )
+      }
+    />
   );
 }
 

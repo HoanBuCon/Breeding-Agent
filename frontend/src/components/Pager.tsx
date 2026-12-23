@@ -59,14 +59,14 @@ export function Pager({ page, pageSize, total, onPageChange, onPageSizeChange, l
       </span>
       <span className="flex gap-1">
         <Tooltip content="Trang trước">
-        <Button variant="ghost" size="icon-sm" aria-label="Trang trước" aria-disabled={page === 0} onClick={() => page > 0 && onPageChange(page - 1)}>
-          <ChevronLeft className="size-4" aria-hidden />
-        </Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Trang trước" aria-disabled={page === 0} onClick={() => page > 0 && onPageChange(page - 1)}>
+            <ChevronLeft className="size-4" aria-hidden />
+          </Button>
         </Tooltip>
         <Tooltip content="Trang sau">
-        <Button variant="ghost" size="icon-sm" aria-label="Trang sau" aria-disabled={page >= lastPage} onClick={() => page < lastPage && onPageChange(page + 1)}>
-          <ChevronRight className="size-4" aria-hidden />
-        </Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Trang sau" aria-disabled={page >= lastPage} onClick={() => page < lastPage && onPageChange(page + 1)}>
+            <ChevronRight className="size-4" aria-hidden />
+          </Button>
         </Tooltip>
       </span>
     </nav>

@@ -70,9 +70,9 @@ function TicketTable({ tickets, busy, sort, onSort }: TicketTableProps) {
   );
 }
 
-function TicketRows({ tickets }: { tickets: readonly TicketSummary[] }) {
+function TicketRows({ tickets, busy }: { tickets: readonly TicketSummary[]; busy: boolean }) {
   return (
-    <RowList label="Danh sách ticket của tôi">
+    <RowList label="Danh sách ticket của tôi" busy={busy}>
       {tickets.map((ticket) => (
         <RowLinkEntry key={ticket.number} to={`/tickets/${ticket.number}`}>
           <span className="flex flex-wrap items-center gap-x-3 text-cell">
@@ -156,7 +156,7 @@ export function MyTicketsPage() {
         />
       )}
       {items.length > 0 &&
-        (narrow ? <TicketRows tickets={items} /> : <TicketTable tickets={items} busy={tickets.isPlaceholderData} sort={sort} onSort={toggle} />)}
+        (narrow ? <TicketRows tickets={items} busy={tickets.isPlaceholderData} /> : <TicketTable tickets={items} busy={tickets.isPlaceholderData} sort={sort} onSort={toggle} />)}
       {tickets.isSuccess && (
         <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={tickets.isPlaceholderData} className="mt-auto" />
       )}

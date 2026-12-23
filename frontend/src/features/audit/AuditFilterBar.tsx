@@ -33,7 +33,7 @@ function CodeField({ label, value, placeholder, onCommit }: CodeFieldProps) {
     if (!invalid && text !== value) onCommit(text);
   };
   return (
-    <div className="relative flex items-center gap-2">
+    <div className="flex items-center gap-2">
       <label htmlFor={fieldId}>{label}</label>
       <Input
         id={fieldId}

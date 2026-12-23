@@ -81,7 +81,8 @@ function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
       aria-label={layout === "collapsed" ? collapsedName(item) : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11", layout === "collapsed" && "justify-center",
+        layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11",
+        layout === "collapsed" && "justify-center",
         active && (layout === "bottom" ? ACTIVE_BOTTOM_ENTRY : ACTIVE_ENTRY),
       )}
     >

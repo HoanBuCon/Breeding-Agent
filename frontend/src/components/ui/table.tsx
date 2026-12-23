@@ -22,10 +22,13 @@ export function Table({ className, label, busy, ...props }: HTMLAttributes<HTMLT
       tabIndex={0}
       className="relative min-h-40 border-t border-border bg-card"
     >
-      <table className={cn(
+      <table
+        className={cn(
           "w-full border-collapse text-left [&_td:first-child]:pl-(--page-gutter) [&_td:last-child]:pr-(--page-gutter) [&_th:first-child]:pl-(--page-gutter) [&_th:last-child]:pr-(--page-gutter)",
           className,
-        )} {...props} />
+        )}
+        {...props}
+      />
     </ScrollArea>
   );
 }

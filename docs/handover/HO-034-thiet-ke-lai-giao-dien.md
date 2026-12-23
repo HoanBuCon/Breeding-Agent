@@ -43,7 +43,8 @@ npm run build
 - Thời gian JavaScript mỗi khung hình của hạt ở 1366 px: trung vị 0,3 ms, phân vị 95 0,4 ms; khoảng cách khung hình 16,7 ms. Chạy không đầu, không GPU; thời gian vẽ điểm ảnh của trình duyệt không tách riêng.
 - Vòng 1.3: trang và bảng không cuộn ngang ở 320, 768, 1024, 1280 px và (giả lập cảm ứng) 375, 820, 1180 px, 21 màn hình; vùng chạm dưới 44 px chỉ còn kính lúp trong ô tìm và breadcrumb. Thử làm sai: mốc màn hình, thanh bên tablet, cột nhật ký, nền ô nhập, luật vạch cạnh, lực hút hạt, `isComposing` đều đỏ (ba điều kiện phải thêm hoặc sửa test).
 - Ảnh mọi trang ở sáng, tối, 375 px và trang chủ với chuột ở ba vị trí, sau khi bấm, đã xem bằng mắt.
-- **Chưa kiểm chứng:** axe trên trang thật, trình đọc màn hình, thiết bị cảm ứng thật (nền hạt khi chạm), trình duyệt ngoài Edge, gửi từ trang chủ với LLM thật, chạy lại kịch bản demo.
+- Gửi từ trang chủ với LLM thật (2026-12-23, `bm25`, mỗi vai một lượt: khách và nhân viên): mở hội thoại, gửi đúng một tin, địa chỉ không chứa nội dung, router state trống sau khi gửi, tải lại trang không gửi lại, trợ lý trả lời. Khách hỏi về mật khẩu nhận câu "không tìm thấy" vì tài liệu ở mức `internal`.
+- **Chưa kiểm chứng:** axe trên trang thật, trình đọc màn hình, thiết bị cảm ứng thật (nền hạt khi chạm), trình duyệt ngoài Edge, chạy lại kịch bản demo.
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - Trang trace hiện nguyên mã trích dẫn `[KB-..]` trong câu trả lời (có từ trước).

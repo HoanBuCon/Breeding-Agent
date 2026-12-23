@@ -1,7 +1,8 @@
 /**
  * The arithmetic of the particle field on the home page: dots in 3D, drawn in by the pointer as by a
- * mass and stretched a little toward it, seen in perspective. Positions are CSS pixels from the centre of the canvas, `z` is the
- * distance behind the screen. No DOM here, so every rule of the motion can be tested.
+ * mass and stretched a little toward it, seen in perspective. Positions are CSS pixels from the
+ * centre of the canvas, `z` is the distance behind the screen. No DOM here, so every rule of the
+ * motion can be tested.
  */
 
 export interface Point {
