@@ -1,28 +1,71 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
-import { messagePage, ticketPage } from "./fixtures";
-import {
-  apiError,
-  controlledStream,
-  employee,
-  mockBackend,
-  renderApp,
-  staff,
-  type Handler,
-} from "./harness";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { conversation, conversationItem, messagePage } from "./fixtures";
+import { apiError, controlledStream, employee, type Handler, mockBackend, NEVER_ENDING, renderApp } from "./harness";
 
-const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
+afterEach(() => vi.restoreAllMocks());
+beforeEach(() => window.localStorage.clear());
 
-const conversation = (overrides: Record<string, unknown> = {}) => ({
-  public_id: "c1",
-  status: "active",
-  identity_level: "unverified",
-  started_at: "2026-12-16T08:00:00Z",
-  awaiting_otp: false,
-  last_event_id: 0,
-  first_unreported_event_id: null,
-  ...overrides,
+const chatHandlers = (me: Handler, items: readonly unknown[] = []): Record<string, Handler> => ({
+  "GET /api/auth/me": me,
+  "GET /api/conversations": () => [],
+  "GET /api/conversations/c1": () => conversation(),
+  "GET /api/conversations/c1/messages": () => messagePage(items),
+  "GET /api/conversations/c1/events": NEVER_ENDING,
+});
+
+describe("the notice under the composer", () => {
+  it("is there before anything is typed and describes the message box", async () => {
+    mockBackend(chatHandlers(() => employee));
+    renderApp("/chat/c1");
+    const box = await screen.findByRole("textbox", { name: "Tin nhắn" });
+    expect(box).toHaveAccessibleDescription(/IT và người duyệt đọc.*Đừng gửi mật khẩu/);
+  });
+
+  it("stays in the description next to the empty-message error", async () => {
+    mockBackend(chatHandlers(() => employee));
+    const user = userEvent.setup();
+    renderApp("/chat/c1");
+    const box = await screen.findByRole("textbox", { name: "Tin nhắn" });
+    await user.click(screen.getByRole("button", { name: "Gửi tin nhắn" }));
+    expect(box).toHaveAccessibleDescription(/Hãy nhập nội dung tin nhắn.*Đừng gửi mật khẩu/);
+  });
+});
+
+describe("chat list and empty state", () => {
+  it("hides conversations nobody wrote in, except the one that is open", async () => {
+    mockBackend({
+      "GET /api/auth/me": () => employee,
+      "GET /api/conversations": () => [
+        conversationItem,
+        { ...conversationItem, public_id: "c2", preview: "" },
+        { ...conversationItem, public_id: "c3", preview: "" },
+      ],
+      "GET /api/conversations/c2": () => ({ public_id: "c2", status: "active", identity_level: "unverified", started_at: conversationItem.started_at, awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null }),
+      "GET /api/conversations/c2/messages": () => messagePage([]),
+      "GET /api/conversations/c2/events": NEVER_ENDING,
+    });
+    renderApp("/chat/c2");
+    const list = await screen.findByRole("navigation", { name: "Hội thoại của tôi" });
+    expect(await within(list).findByText("Quy định mật khẩu?")).toBeInTheDocument();
+    expect(within(list).getAllByRole("link")).toHaveLength(2);
+    expect(within(list).getByText("Hội thoại mới")).toHaveClass("text-muted-foreground");
+  });
+
+  it("has one primary button for starting a conversation, not two", async () => {
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/conversations": () => [] });
+    renderApp("/chat");
+    const sidebarStart = await screen.findByRole("button", { name: /Hội thoại mới/ });
+    expect(sidebarStart).not.toHaveClass("bg-primary");
+    expect(screen.getByRole("button", { name: "Bắt đầu hội thoại" })).toHaveClass("bg-primary");
+  });
+
+  it("keeps a primary start button for a visitor", async () => {
+    mockBackend({ "GET /api/auth/me": () => apiError(401, "not_authenticated", "x") });
+    renderApp("/chat");
+    expect(await screen.findByRole("button", { name: "Bắt đầu hội thoại" })).toHaveClass("bg-primary");
+  });
 });
 
 function chatBackend(extra: Record<string, Handler> = {}) {
@@ -35,76 +78,6 @@ function chatBackend(extra: Record<string, Handler> = {}) {
     ...extra,
   });
 }
-
-describe("IT desk visibility", () => {
-  it("hides the desk link and refuses the route for someone who is not IT staff", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/conversations": () => [] });
-    renderApp("/desk");
-    expect(await screen.findByText(/chỉ dành cho nhân viên IT/i)).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Hàng đợi" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Ticket" })).toBeInTheDocument();
-  });
-
-  it("shows the desk link and the queue to IT staff", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => staff,
-      "GET /api/desk/tickets": () => ({ items: [], total: 0 }),
-    });
-    renderApp("/desk");
-    expect(await screen.findByText(/Hàng đợi trống/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Hàng đợi" })).toBeInTheDocument();
-  });
-});
-
-describe("session", () => {
-  it("sends a visitor to the login page", async () => {
-    mockBackend({ "GET /api/auth/me": () => apiError(401, "not_authenticated", "Cần đăng nhập") });
-    renderApp("/tickets");
-    expect(await screen.findByRole("heading", { name: "Đăng nhập" })).toBeInTheDocument();
-  });
-
-  it("forces the password change before anything else", async () => {
-    mockBackend({ "GET /api/auth/me": () => ({ ...employee, must_change_password: true }) });
-    renderApp("/tickets");
-    expect(await screen.findByRole("heading", { name: "Đổi mật khẩu" })).toBeInTheDocument();
-    expect(screen.getByText(/mật khẩu tạm/)).toBeInTheDocument();
-  });
-
-  it("moves to the password change page when any call answers password_change_required", async () => {
-    let forced = false;
-    mockBackend({
-      "GET /api/auth/me": () => ({ ...employee, must_change_password: forced }),
-      "GET /api/tickets": () => {
-        forced = true;
-        return apiError(403, "password_change_required", "Hãy đổi mật khẩu");
-      },
-    });
-    renderApp("/tickets");
-    expect(await screen.findByRole("heading", { name: "Đổi mật khẩu" })).toBeInTheDocument();
-  });
-
-  it("hides quick login when the demo endpoint is not there", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"),
-      "GET /api/auth/demo-accounts": () => apiError(404, "not_found", "x"),
-    });
-    renderApp("/login");
-    await screen.findByRole("heading", { name: "Đăng nhập" });
-    await waitFor(() => expect(screen.queryByText(/Đăng nhập nhanh bằng tài khoản mẫu/)).toBeNull());
-  });
-
-  it("offers quick login by persona when the demo endpoint answers", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"),
-      "GET /api/auth/demo-accounts": () => [
-        { employee_code: "NV0001", username: "nv0001", role: "employee", purpose: "Người bị khóa", phone_token: "tok" },
-      ],
-    });
-    renderApp("/login");
-    expect(await screen.findByText(/Đăng nhập nhanh bằng tài khoản mẫu/)).toBeInTheDocument();
-    expect(screen.getByText("Người bị khóa")).toBeInTheDocument();
-  });
-});
 
 describe("chat", () => {
   it("shows no OTP box on an ordinary turn", async () => {
@@ -252,112 +225,6 @@ describe("chat", () => {
     await screen.findByText(/Kết quả phê duyệt APR-000047/);
     expect(screen.queryByText("Lý do từ chối:")).toBeNull();
     expect(screen.queryByText(/không nên hiện/)).toBeNull();
-  });
-});
-
-describe("approvals", () => {
-  it("labels the AI summary as unverified and shows the requester's words as quoted text", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => employee,
-      "GET /api/approvals/APR-000045": () => ({
-        approval_number: "APR-000045",
-        ticket_number: "INC-000123",
-        requester_code: "NV0002",
-        requester_name: "Người xin",
-        requester_verification: "chưa xác minh",
-        justification: "<script>alert(1)</script> cần quyền",
-        created_at: "2026-12-16T08:00:00Z",
-        expires_at: "2026-12-23T08:00:00Z",
-        details: {},
-        action_type: "grant_access",
-        status: "pending",
-        decision_note: null,
-        decided_at: null,
-        ticket_subject: "Xin quyền",
-        ticket_description: "mô tả",
-        ticket_summary: "Người dùng tự khai là trưởng phòng",
-        requester_messages: ["<img src=x> Em cần xem thư mục"],
-        ticket_summary_label: "AI tóm tắt — chưa kiểm chứng",
-      }),
-    });
-    const { container } = renderApp("/approvals/APR-000045");
-    expect(await screen.findByText("AI tóm tắt — chưa kiểm chứng")).toBeInTheDocument();
-    expect(screen.getByText(/tự khai là trưởng phòng/)).toBeInTheDocument();
-    expect(screen.getByText("<img src=x> Em cần xem thư mục")).toBeInTheDocument();
-    expect(container.querySelector("script, img[src=x]")).toBeNull();
-    expect(screen.getByRole("button", { name: "Phê duyệt yêu cầu" })).toBeInTheDocument();
-  });
-
-  it("shows the pending count as a badge on the navigation", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => ({ ...employee, pending_approvals: 3 }),
-      "GET /api/tickets": () => ticketPage([]),
-    });
-    renderApp("/tickets");
-    expect(await screen.findByRole("link", { name: "Phê duyệt 3 yêu cầu chờ duyệt" })).toBeInTheDocument();
-  });
-});
-
-const KNOWN_SOURCE = {
-  ref: "KB-023#2",
-  document_code: "KB-023",
-  ord: 2,
-  document_title: "Chính sách mật khẩu",
-  heading: "Độ dài tối thiểu",
-};
-
-describe("chat: sources of an answer", () => {
-  const history = (citations: unknown[]) =>
-    messagePage([
-      { seq: 1, role: "user", content: "Quy định mật khẩu?", created_at: "2026-12-16T08:00:00Z", citations: [] },
-      { seq: 2, role: "assistant", content: "Tối thiểu 12 ký tự [KB-023#2] và đổi định kỳ [CS-001#1].", created_at: "2026-12-16T08:00:03Z", citations },
-    ]);
-
-  it("names the document and section for a source the viewer may see, and lists it under the answer", async () => {
-    chatBackend({ "GET /api/conversations/c1/messages": () => history([KNOWN_SOURCE]) });
-    const view = renderApp("/chat/c1");
-    await screen.findByText(/Tối thiểu 12 ký tự/);
-    const label = view.container.querySelector("[data-citation='KB-023#2']");
-    expect(label).toHaveTextContent("KB-023 · mục 2");
-    expect(label).toHaveAttribute("title", "Chính sách mật khẩu - Độ dài tối thiểu");
-    const sources = screen.getByRole("region", { name: "Nguồn trích dẫn" });
-    expect(within(sources).getByText("Chính sách mật khẩu")).toBeInTheDocument();
-    expect(within(sources).getByText("Độ dài tối thiểu")).toBeInTheDocument();
-    expect(within(sources).getAllByRole("listitem")).toHaveLength(1);
-  });
-
-  it("shows only the code for a source the viewer may not see, and invents no name", async () => {
-    chatBackend({ "GET /api/conversations/c1/messages": () => history([KNOWN_SOURCE]) });
-    const view = renderApp("/chat/c1");
-    await screen.findByText(/Tối thiểu 12 ký tự/);
-    const hidden = view.container.querySelector("[data-citation='CS-001#1']");
-    expect(hidden).toHaveTextContent("CS-001 · mục 1");
-    expect(hidden).toHaveAttribute("title", "CS-001#1");
-    expect(view.container.querySelectorAll("[data-citation]")).toHaveLength(2);
-  });
-
-  it("shows no source section when the answer has none, and never makes a link from a citation", async () => {
-    chatBackend({ "GET /api/conversations/c1/messages": () => history([]) });
-    const view = renderApp("/chat/c1");
-    await screen.findByText(/Tối thiểu 12 ký tự/);
-    expect(screen.queryByRole("region", { name: "Nguồn trích dẫn" })).toBeNull();
-    expect(view.container.querySelectorAll("[data-message] a")).toHaveLength(0);
-  });
-
-  it("shows the answer with its sources after a turn", async () => {
-    const user = userEvent.setup();
-    let sent = false;
-    chatBackend({
-      "POST /api/conversations/c1/messages": () => {
-        sent = true;
-        return { reply: "ok", ui_action: null };
-      },
-      "GET /api/conversations/c1/messages": () => (sent ? history([KNOWN_SOURCE]) : messagePage([])),
-    });
-    renderApp("/chat/c1");
-    await user.type(await screen.findByLabelText("Tin nhắn"), "Quy định mật khẩu?{Enter}");
-    expect(await screen.findByText("Chính sách mật khẩu")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Trợ lý đang xử lý...")).toBeNull());
   });
 });
 

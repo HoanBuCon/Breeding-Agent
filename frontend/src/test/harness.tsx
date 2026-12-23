@@ -65,6 +65,19 @@ export function mockBackend(handlers: Record<string, Handler>) {
   return { calls, fetchMock };
 }
 
+/** An event stream that stays open and says nothing. */
+export const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
+
+/** A handler that keeps the address of every request it answers. */
+export function recordQueries(body: (url: URL) => unknown) {
+  const seen: URL[] = [];
+  const handler: Handler = ({ url }) => {
+    seen.push(url);
+    return body(url);
+  };
+  return { seen, handler, last: () => seen[seen.length - 1]! };
+}
+
 /** An event stream the test can write to. */
 export function controlledStream() {
   let controller!: ReadableStreamDefaultController<Uint8Array>;

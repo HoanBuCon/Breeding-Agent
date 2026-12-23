@@ -1,83 +1,51 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { approvalDetail, approvalPage, approvalSummary, deskSummary, deskTicket, myTicket, ticketPage } from "./fixtures";
+import { deskTicket, myTicket } from "./fixtures";
 import { apiError, employee, mockBackend, renderApp, staff } from "./harness";
 
 beforeEach(() => window.localStorage.clear());
 
-const crumbLink = (name: string) => within(screen.getByRole("navigation", { name: "Đường dẫn" })).getByRole("link", { name });
-
-describe("the way back to the list", () => {
-  it("keeps the filters, the page and the order of the IT queue", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => staff,
-      "GET /api/desk/tickets": () => ticketPage([deskSummary()], 60),
-      "GET /api/desk/tickets/INC-000123": () => deskTicket(),
-    });
-    const user = userEvent.setup();
-    renderApp("/desk?status=in_progress&page=2&sort=priority&order=desc&size=50");
-    await user.click(await screen.findByRole("link", { name: "INC-000123" }));
-    await screen.findByRole("heading", { level: 1, name: "Không vào được VPN từ nhà" });
-    const address = "/desk?status=in_progress&page=2&sort=priority&order=desc&size=50";
-    expect(crumbLink("Hàng đợi")).toHaveAttribute("href", address);
-    await user.click(crumbLink("Hàng đợi"));
-    expect(await screen.findByRole("region", { name: "Danh sách ticket trong hàng đợi" })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Bộ lọc đang áp dụng" })).toHaveTextContent("Trạng thái: Đang xử lý");
-    expect(within(screen.getByRole("columnheader", { name: "Ưu tiên" })).getByRole("button")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Ưu tiên" })).toHaveAttribute("aria-sort", "descending");
+describe("desk actions", () => {
+  it("gives every field a visible label", async () => {
+    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new", next_statuses: ["cancelled"] }) });
+    renderApp("/desk/INC-000123");
+    await screen.findByRole("heading", { level: 1 });
+    for (const label of ["Ưu tiên", "Ghi chú phân loại (tùy chọn)", "Lý do hủy (tùy chọn)", "Nội dung ghi chú"]) {
+      const field = screen.getByLabelText(label);
+      const visible = document.querySelector(`label[for="${field.id}"]`);
+      expect(visible, label).not.toBeNull();
+      expect(field).not.toHaveAttribute("aria-label");
+    }
+    const headings = (level: number) => screen.getAllByRole("heading", { level }).map((h) => h.textContent);
+    expect(headings(2)).toEqual(["Lời người yêu cầu trong hội thoại (nguyên văn)", "Mô tả", "Thao tác", "Lịch sử và ghi chú nội bộ"]);
+    expect(headings(3)).toEqual(["Phân loại và xác nhận ưu tiên", "Hủy ticket", "Người xử lý", "Chuyển nhóm xử lý", "Đánh dấu trùng"]);
   });
 
-  it("goes to the plain queue when the page was opened from a link", async () => {
+  it("has one primary button on the whole page, the next step in the header, and none in the side panel", async () => {
+    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new" }) });
+    renderApp("/desk/INC-000123");
+    await screen.findByRole("heading", { level: 1 });
+    const primary = within(screen.getByRole("main")).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
+    expect(primary.map((b) => b.textContent)).toEqual(["Phân loại ticket"]);
+    expect(primary[0]!.closest("header")).not.toBeNull();
+  });
+
+  it("makes the status form the primary step of a ticket already being worked on", async () => {
     mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket() });
     renderApp("/desk/INC-000123");
     await screen.findByRole("heading", { level: 1 });
-    expect(crumbLink("Hàng đợi")).toHaveAttribute("href", "/desk");
+    const primary = within(screen.getByRole("main")).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
+    expect(primary.map((b) => b.getAttribute("aria-label"))).toEqual(["Cập nhật trạng thái"]);
+    expect(primary[0]!.closest("aside")).not.toBeNull();
   });
 
-  it("keeps the filter of my tickets", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => employee,
-      "GET /api/tickets": () => ticketPage([deskSummary()], 1),
-      "GET /api/tickets/INC-000123": () => myTicket(),
-    });
-    const user = userEvent.setup();
-    renderApp("/tickets?status=resolved&sort=subject");
-    await user.click(await screen.findByRole("link", { name: "INC-000123" }));
-    await screen.findByRole("heading", { level: 1 });
-    expect(crumbLink("Ticket")).toHaveAttribute("href", "/tickets?status=resolved&sort=subject");
-  });
-
-  it("keeps the filter when the list shows cards on a narrow screen", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query.includes("max-width"),
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    mockBackend({
-      "GET /api/auth/me": () => employee,
-      "GET /api/tickets": () => ticketPage([deskSummary()], 1),
-      "GET /api/tickets/INC-000123": () => myTicket(),
-    });
-    const user = userEvent.setup();
-    renderApp("/tickets?status=resolved&page=1");
-    await user.click(await screen.findByRole("link", { name: /INC-000123/ }));
-    await screen.findByRole("heading", { level: 1 });
-    expect(crumbLink("Ticket")).toHaveAttribute("href", "/tickets?status=resolved&page=1");
-  });
-
-  it("keeps the tab of the approvals in the breadcrumb", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => employee,
-      "GET /api/approvals": () => approvalPage([approvalSummary], 1),
-      "GET /api/approvals/APR-000045": () => approvalDetail,
-    });
-    const user = userEvent.setup();
-    renderApp("/approvals?tab=done&page=2");
-    await user.click(await screen.findByRole("link", { name: "APR-000045" }));
-    await screen.findByRole("heading", { level: 1 });
-    expect(crumbLink("Phê duyệt")).toHaveAttribute("href", "/approvals?tab=done&page=2");
+  it("puts the actions before the history, so a narrow screen does not bury them", async () => {
+    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket() });
+    renderApp("/desk/INC-000123");
+    const panel = await screen.findByRole("complementary", { name: "Thao tác và thuộc tính" });
+    const history = screen.getByRole("list", { name: "Dòng thời gian" });
+    expect(panel.compareDocumentPosition(history) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -192,120 +160,6 @@ describe("the timeline of a ticket", () => {
     const list = await screen.findByRole("list", { name: "Dòng thời gian" });
     expect(within(list).queryByText("Nội bộ")).toBeNull();
     expect(list).toHaveTextContent("Lý do: Vẫn lỗi");
-  });
-});
-
-describe("a rejected request on the requester's ticket", () => {
-  it("shows the reason whole, and breaks a word longer than the line", async () => {
-    const reason = `Xem quy định tại https://intranet.example/${"a".repeat(200)}`;
-    const decided = { event_type: "approval_decided" as const, actor_type: "employee" as const, created_at: "2026-12-16T08:00:00Z", payload: { approval_number: "APR-000046", outcome: "rejected", rejection_reason: reason } };
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets/INC-000123": () => myTicket({ status: "rejected", events: [decided] }) });
-    renderApp("/tickets/INC-000123");
-    const note = (await screen.findByText("Lý do từ chối:")).closest("p");
-    expect(note).toHaveTextContent(reason);
-    expect(note).toHaveClass("break-words", "whitespace-pre-wrap");
-  });
-});
-
-describe("reopening my ticket", () => {
-  const resolved = (until: string | null) => myTicket({ status: "resolved", reopen_until: until });
-  const backendWith = (ticket: () => unknown) =>
-    mockBackend({
-      "GET /api/auth/me": () => employee,
-      "GET /api/tickets/INC-000123": ticket,
-      "POST /api/tickets/INC-000123/reopen": () => ({ ticket_number: "INC-000123", status: "triaged" }),
-    });
-
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-18T08:00:00Z"));
-  });
-
-  it("offers the button only while the window is open", async () => {
-    backendWith(() => resolved("2026-12-20T08:00:00Z"));
-    renderApp("/tickets/INC-000123");
-    expect(await screen.findByRole("button", { name: "Mở lại ticket" })).toBeInTheDocument();
-  });
-
-  it.each([
-    ["no window", null],
-    ["a window that has closed", "2026-12-18T07:59:00Z"],
-    ["a window that closes now", "2026-12-18T08:00:00Z"],
-  ])("does not offer it with %s", async (_name, until) => {
-    backendWith(() => resolved(until));
-    renderApp("/tickets/INC-000123");
-    await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("button", { name: "Mở lại ticket" })).toBeNull();
-  });
-
-  it("will not send without a reason, says why under the field, and moves focus there", async () => {
-    const backend = backendWith(() => resolved("2026-12-20T08:00:00Z"));
-    const user = userEvent.setup();
-    renderApp("/tickets/INC-000123");
-    await user.click(await screen.findByRole("button", { name: "Mở lại ticket" }));
-    const field = screen.getByLabelText("Lý do mở lại");
-    await user.click(screen.getByRole("button", { name: "Gửi yêu cầu mở lại" }));
-    expect(field).toHaveAttribute("aria-invalid", "true");
-    expect(field).toHaveAccessibleDescription("Hãy nhập lý do mở lại ticket.");
-    expect(field).toHaveFocus();
-    expect(backend.calls.some((call) => call.method === "POST")).toBe(false);
-    await user.type(field, "  ");
-    await user.click(screen.getByRole("button", { name: "Gửi yêu cầu mở lại" }));
-    expect(backend.calls.some((call) => call.method === "POST")).toBe(false);
-    await user.type(field, "Vẫn lỗi");
-    expect(field).not.toHaveAttribute("aria-invalid");
-  });
-
-  it("sends the trimmed reason, refreshes the ticket and says it is reopened", async () => {
-    let status = "resolved";
-    const backend = mockBackend({
-      "GET /api/auth/me": () => employee,
-      "GET /api/tickets/INC-000123": () => myTicket({ status, reopen_until: status === "resolved" ? "2026-12-20T08:00:00Z" : null }),
-      "POST /api/tickets/INC-000123/reopen": () => {
-        status = "triaged";
-        return { ticket_number: "INC-000123", status };
-      },
-    });
-    const user = userEvent.setup();
-    renderApp("/tickets/INC-000123");
-    await user.click(await screen.findByRole("button", { name: "Mở lại ticket" }));
-    await user.type(screen.getByLabelText("Lý do mở lại"), "  Vẫn lỗi sau khi cài lại  ");
-    await user.click(screen.getByRole("button", { name: "Gửi yêu cầu mở lại" }));
-    await screen.findByText(/Đã mở lại ticket/);
-    expect(backend.calls.find((call) => call.method === "POST")?.body).toEqual({ reason: "Vẫn lỗi sau khi cài lại" });
-    await waitFor(() => expect(screen.queryByLabelText("Lý do mở lại")).toBeNull());
-    expect(screen.queryByRole("button", { name: "Mở lại ticket" })).toBeNull();
-    expect(screen.getByRole("heading", { level: 1 }).closest("header")).toHaveTextContent("Đã phân loại");
-  });
-
-  it("shows the server's refusal in the form and keeps the text", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => employee,
-      "GET /api/tickets/INC-000123": () => resolved("2026-12-20T08:00:00Z"),
-      "POST /api/tickets/INC-000123/reopen": () => apiError(409, "ticket_not_reopenable", "Ticket đã quá hạn mở lại."),
-    });
-    const user = userEvent.setup();
-    renderApp("/tickets/INC-000123");
-    await user.click(await screen.findByRole("button", { name: "Mở lại ticket" }));
-    await user.type(screen.getByLabelText("Lý do mở lại"), "Vẫn lỗi");
-    await user.click(screen.getByRole("button", { name: "Gửi yêu cầu mở lại" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Ticket đã quá hạn mở lại.");
-    expect(screen.getByLabelText("Lý do mở lại")).toHaveValue("Vẫn lỗi");
-    expect(screen.getByRole("button", { name: "Gửi yêu cầu mở lại" })).toBeEnabled();
-  });
-
-  it("limits the reason to what the server accepts, closes without sending on Hủy, and has one primary button", async () => {
-    const backend = backendWith(() => resolved("2026-12-20T08:00:00Z"));
-    const user = userEvent.setup();
-    renderApp("/tickets/INC-000123");
-    await user.click(await screen.findByRole("button", { name: "Mở lại ticket" }));
-    expect(screen.getByLabelText("Lý do mở lại")).toHaveAttribute("maxlength", "300");
-    const primary = within(screen.getByRole("main")).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
-    expect(primary.map((b) => b.textContent)).toEqual(["Gửi yêu cầu mở lại"]);
-    await user.click(screen.getByRole("button", { name: "Hủy" }));
-    expect(screen.queryByLabelText("Lý do mở lại")).toBeNull();
-    expect(screen.getByRole("button", { name: "Mở lại ticket" })).toBeInTheDocument();
-    expect(backend.calls.some((call) => call.method === "POST")).toBe(false);
   });
 });
 

@@ -1,21 +1,11 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { messagePage } from "./fixtures";
-import { apiError, controlledStream, employee, mockBackend, renderApp, type Handler } from "./harness";
+import { conversation, messagePage } from "./fixtures";
+import { apiError, controlledStream, employee, mockBackend, NEVER_ENDING, renderApp, type Handler } from "./harness";
 
-const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
 const WHEN = "2026-12-16T08:00:00Z";
 
-const conversation = {
-  public_id: "c1",
-  status: "active",
-  identity_level: "unverified",
-  started_at: WHEN,
-  awaiting_otp: false,
-  last_event_id: 0,
-  first_unreported_event_id: null,
-};
 const userMessage = (seq: number, content: string) => ({ seq, role: "user", content, created_at: WHEN });
 const assistantMessage = (seq: number, content: string) => ({ seq, role: "assistant", content, created_at: WHEN, citations: [] });
 
@@ -23,7 +13,7 @@ function chatBackend(extra: Record<string, Handler> = {}, loggedIn = true) {
   return mockBackend({
     "GET /api/auth/me": () => (loggedIn ? employee : apiError(401, "not_authenticated", "x")),
     "GET /api/conversations": () => [],
-    "GET /api/conversations/c1": () => conversation,
+    "GET /api/conversations/c1": () => conversation(),
     "GET /api/conversations/c1/messages": () => messagePage([]),
     "GET /api/conversations/c1/events": NEVER_ENDING,
     ...extra,
@@ -260,7 +250,7 @@ describe("errors by kind", () => {
   it("marks a conversation that ended and offers a new one", async () => {
     let closed = false;
     chatBackend({
-      "GET /api/conversations/c1": () => ({ ...conversation, status: closed ? "closed" : "active" }),
+      "GET /api/conversations/c1": () => conversation({ status: closed ? "closed" : "active" }),
       "POST /api/conversations/c1/messages": () => {
         closed = true;
         return apiError(409, "conversation_closed", "Hội thoại này đã kết thúc.");

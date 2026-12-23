@@ -1,31 +1,21 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { deskSummary, messagePage, myTicket, ticketPage } from "./fixtures";
-import { apiError, employee, mockBackend, renderApp, router, staff, type Handler } from "./harness";
+import { conversation, deskSummary, messagePage, myTicket, ticketPage } from "./fixtures";
+import { apiError, employee, mockBackend, NEVER_ENDING, renderApp, router, staff, type Handler } from "./harness";
 
 const ASK = "Mô tả vấn đề hoặc yêu cầu";
 const HEADING = "Bạn đang cần IT giúp việc gì?";
 const PRIVATE_WORDS = "Máy in tầng 3 không in được, mã nhân viên NV0001";
 
-const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
-const conversation = {
-  public_id: "c9",
-  status: "active",
-  identity_level: "unverified",
-  started_at: "2026-12-16T08:00:00Z",
-  awaiting_otp: false,
-  last_event_id: 0,
-  first_unreported_event_id: null,
-};
 
 function backend(extra: Record<string, Handler> = {}) {
   return mockBackend({
     "GET /api/auth/me": () => employee,
     "GET /api/tickets": () => ticketPage([]),
     "GET /api/conversations": () => [],
-    "POST /api/conversations": () => conversation,
-    "GET /api/conversations/c9": () => conversation,
+    "POST /api/conversations": () => conversation({ public_id: "c9" }),
+    "GET /api/conversations/c9": () => conversation({ public_id: "c9" }),
     "GET /api/conversations/c9/messages": () => messagePage([]),
     "GET /api/conversations/c9/events": NEVER_ENDING,
     "POST /api/conversations/c9/messages": () => ({ reply: "Tôi đã nhận.", ui_action: null }),
