@@ -92,8 +92,9 @@ test: ## Chỉ pytest của backend (đặt HELPDESK_TEST_DB để dùng databas
 test-web: ## Chỉ test của frontend (vitest)
 	npm test --prefix frontend
 
-format: ## Tự định dạng code Python bằng ruff format (sửa file)
+format: ## Tự định dạng code: ruff cho Python, Prettier cho frontend (sửa file)
 	$(BACKEND) ruff format . ../scripts
+	npm run format --prefix frontend
 
 openapi: ## Sinh lại frontend/openapi.json và schema.d.ts sau khi đổi API
 	npm run api:sync --prefix frontend

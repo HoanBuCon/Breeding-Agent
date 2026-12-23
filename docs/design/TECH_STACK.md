@@ -92,6 +92,7 @@ Thư mục `frontend/`, phiên bản ghim trong `frontend/package.json` và `pac
 | openapi-typescript | 7.13.0 | Sinh kiểu TypeScript từ OpenAPI (`src/api/schema.d.ts`) | Đang dùng | 002 |
 | Vitest + Testing Library + jsdom | 5.1.2 / 16.3.3 / 31.3.0 | Test giao diện | Đang dùng | — |
 | ESLint + typescript-eslint | 10.17.0 / 8.76.0 | Lint | Đang dùng | — |
+| Prettier | 3.10.3 | Định dạng, 120 cột; `npm run lint` kiểm, `npm run format` sửa | Đang dùng | — |
 | Node.js | 24.22 (máy phát triển) | Chỉ cần khi chạy hoặc build giao diện | Đang dùng | 002 |
 
 ## 7. Chất lượng và vận hành

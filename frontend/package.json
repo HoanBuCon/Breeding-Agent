@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "format": "prettier --write .",
-    "lint": "eslint . && node scripts/check-ui-rules.mjs",
+    "lint": "prettier --check . && eslint . && node scripts/check-ui-rules.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "api:export": "uv run --project ../backend python ../scripts/export_openapi.py openapi.json",

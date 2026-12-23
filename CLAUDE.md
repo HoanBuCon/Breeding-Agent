@@ -59,7 +59,8 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - **Không ký tự trang trí** trong code, comment, log, output: không vạch kẻ (`# ---- x ----`, `# ====`), emoji, mũi tên, khung. Cần chia mục nghĩa là file đang gộp nhiều chủ đề: tách file.
 - Docstring ngắn cho module và hàm công khai khi hợp đồng không hiện rõ qua chữ ký hàm (điều kiện gọi, transaction, lỗi trả về).
 - Lỗi phải lộ ra: không `except` nuốt lỗi; thông điệp lỗi đủ để dò nguyên nhân nhưng không chứa bí mật hay nội dung hội thoại.
-- Phần kiểm được bằng máy do `ruff` và `backend/tests/unit/test_code_style.py` chặn; phần còn lại kiểm ở bước review.
+- Import ở đầu file; import trong hàm chỉ cho gói tùy chọn. Comment không ghi số thứ tự hay lịch sử công việc.
+- Phần kiểm được bằng máy do `ruff`, Prettier (`npm run format`) và `backend/tests/unit/test_code_style.py` chặn; phần còn lại kiểm ở bước review.
 
 ## Nhánh và Pull Request (bắt buộc, chủ dự án yêu cầu 2026-12-14)
 - `develop` là nhánh làm việc chính. **Không làm việc, không commit trực tiếp trên `main`**.
