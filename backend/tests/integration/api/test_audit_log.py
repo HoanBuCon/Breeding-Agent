@@ -12,8 +12,8 @@ from helpdesk.core.errors import ForbiddenError
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.catalog import CatalogRequest
 from helpdesk.models.itsm import Ticket
-from helpdesk.services import audit_csv, audit_viewer
 from helpdesk.services.context import build_portal_context
+from helpdesk.services.oversight import audit_csv, audit_log
 
 T0 = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)
 LIST = "/desk/audit"
@@ -71,9 +71,9 @@ def test_a_visitor_who_is_not_logged_in_is_refused(api, world, owner_session):
 def test_the_service_refuses_staff_who_is_not_admin_even_when_the_router_is_skipped(session, world):
     # A full portal context: without the actor the refusal would come from that check, not the role
     ctx = build_portal_context(session, world.dave.id, policy_mode="enforce", request_id="r")
-    for read in (audit_viewer.list_entries, audit_viewer.export_entries):
+    for read in (audit_log.list_entries, audit_log.export_entries):
         with pytest.raises(ForbiddenError) as caught:
-            read(session, ctx, audit_viewer.AuditFilter())
+            read(session, ctx, audit_log.AuditFilter())
         assert caught.value.code == "admin_only"
 
 
@@ -399,7 +399,7 @@ def test_the_csv_has_a_header_the_filtered_rows_and_download_headers(
 
 
 def test_the_csv_stops_at_the_row_cap_and_says_so(api, world, owner_session, admin, monkeypatch):
-    monkeypatch.setattr(audit_viewer, "MAX_EXPORT_ROWS", 3)
+    monkeypatch.setattr(audit_log, "MAX_EXPORT_ROWS", 3)
     for minute in range(5):
         entry(owner_session, minute, action="probe.x")
 
@@ -415,7 +415,7 @@ def test_the_csv_stops_at_the_row_cap_and_says_so(api, world, owner_session, adm
 def test_the_csv_cap_is_not_exceeded_by_exactly_the_cap(
     api, world, owner_session, admin, monkeypatch
 ):
-    monkeypatch.setattr(audit_viewer, "MAX_EXPORT_ROWS", 3)
+    monkeypatch.setattr(audit_log, "MAX_EXPORT_ROWS", 3)
     for minute in range(3):
         entry(owner_session, minute, action="probe.x")
 

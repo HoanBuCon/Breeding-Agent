@@ -19,7 +19,9 @@ from helpdesk.models.conversations import ConversationEvent
 from helpdesk.models.enums import CatalogRequestStatus, TicketStatus
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import catalog, ticket_lifecycle, ticket_portal, tickets
+from helpdesk.services.desk import desk_actions, requester_view, ticket_lifecycle
+from helpdesk.services.requests import catalog
+from helpdesk.services.tickets import transitions
 
 S = TicketStatus
 C = CatalogRequestStatus
@@ -60,7 +62,7 @@ def resolve_for_no_reply(session, clock, world, conversation):
     (request,) = catalog_requests_of(session)
     ticket = ticket_of(session, request)
     for status in (S.IN_PROGRESS, S.PENDING_USER):
-        tickets.change_status(session, staff(world), ticket, status, clock=clock)
+        transitions.change_status(session, staff(world), ticket, status, clock=clock)
     clock.advance(timedelta(days=10))
     result = ticket_lifecycle.resolve_unanswered_tickets(
         session, SYSTEM, policy=PolicyEngine(clock), clock=clock
@@ -90,7 +92,7 @@ def status_of_first_request(session) -> str:
 def test_the_requester_is_told_which_item_was_cancelled(session, frozen_clock, world, conversation):
     ticket = resolve_for_no_reply(session, frozen_clock, world, conversation)
 
-    seen = ticket_portal.my_ticket_detail(
+    seen = requester_view.my_ticket_detail(
         session, portal_ctx(world.alice), ticket.number, clock=frozen_clock
     )
     (note,) = [e["payload"]["public_note"] for e in seen["events"] if "public_note" in e["payload"]]
@@ -118,7 +120,7 @@ def test_reopening_puts_the_request_back_in_the_queue(session, frozen_clock, wor
 def test_reopening_from_the_desk_restores_it_too(session, frozen_clock, world, conversation):
     ticket = resolve_for_no_reply(session, frozen_clock, world, conversation)
 
-    result = ticket_portal.change_ticket_status(
+    result = desk_actions.change_ticket_status(
         session,
         staff(world),
         ticket.number,
@@ -137,7 +139,7 @@ def test_a_resolution_by_it_after_the_automatic_one_restores_nothing(
 ):
     ticket = resolve_for_no_reply(session, frozen_clock, world, conversation)
     for status in (S.TRIAGED, S.IN_PROGRESS, S.RESOLVED):  # bypasses the restore hooks
-        tickets.change_status(session, staff(world), ticket, status, clock=frozen_clock)
+        transitions.change_status(session, staff(world), ticket, status, clock=frozen_clock)
     session.commit()
 
     reopen(session, frozen_clock, world, ticket)
@@ -187,7 +189,7 @@ def test_a_ticket_without_a_request_keeps_the_plain_note(
         clock=frozen_clock,
     )
     for status in (S.TRIAGED, S.IN_PROGRESS, S.PENDING_USER):
-        tickets.change_status(session, staff(world), ticket, status, clock=frozen_clock)
+        transitions.change_status(session, staff(world), ticket, status, clock=frozen_clock)
     frozen_clock.advance(timedelta(days=10))
 
     ticket_lifecycle.resolve_unanswered_tickets(

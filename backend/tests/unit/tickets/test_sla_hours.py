@@ -4,8 +4,8 @@ import pytest
 
 from helpdesk.core.clock import VIETNAM_TIME
 from helpdesk.models.enums import Priority
-from helpdesk.services import sla
-from helpdesk.services.sla import WORKING_DAY
+from helpdesk.services.tickets import sla
+from helpdesk.services.tickets.sla import WORKING_DAY
 
 
 def vn(day: int, hour: int, minute: int = 0) -> datetime:

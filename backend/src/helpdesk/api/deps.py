@@ -32,8 +32,9 @@ from helpdesk.models.enums import STAFF_ROLES, EmployeeRole
 from helpdesk.models.org import Department
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import auth, conversations
 from helpdesk.services.context import build_portal_context
+from helpdesk.services.conversation import conversations
+from helpdesk.services.identity import authentication
 
 logger = logging.getLogger(__name__)
 
@@ -117,8 +118,8 @@ class CurrentUser:
 
 def load_user(session: Session, employee_id: int, stamp: int) -> CurrentUser | None:
     """The person behind a session, None when the session must stop working (see
-    ``auth.session_account``)."""
-    found = auth.session_account(session, employee_id, stamp)
+    ``authentication.session_account``)."""
+    found = authentication.session_account(session, employee_id, stamp)
     if found is None:
         return None
     employee = found.employee

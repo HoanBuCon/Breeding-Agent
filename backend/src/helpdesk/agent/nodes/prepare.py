@@ -14,8 +14,8 @@ from helpdesk.agent.state import AgentState
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import MessageRole
-from helpdesk.services import events, trace
-from helpdesk.services.secret_filter import redact_secrets
+from helpdesk.services.conversation import events, trace
+from helpdesk.services.identity.secret_filter import redact_secrets
 
 SESSION_EVENT_KIND = "session"
 _LOGGED_IN_TEXT = (

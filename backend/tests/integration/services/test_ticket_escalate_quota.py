@@ -10,7 +10,7 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import TicketStatus, TicketType
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import tickets
+from helpdesk.services.tickets import filing, transitions
 
 
 @pytest.fixture
@@ -23,13 +23,13 @@ def conversation_of(owner_session, public_id: str, source_key: str = "source-1")
 
 
 def escalate(session, clock, ctx, summary="Cần gặp kỹ thuật viên", reason="Người dùng yêu cầu"):
-    return tickets.escalate_to_human(
+    return filing.escalate_to_human(
         session, ctx, summary=summary, reason=reason, policy=PolicyEngine(clock), clock=clock
     )
 
 
 def create(session, clock, ctx, **draft):
-    return tickets.create_ticket(
+    return filing.create_ticket(
         session, ctx, incident_draft(**draft), policy=PolicyEngine(clock), clock=clock
     )
 
@@ -101,7 +101,7 @@ def test_a_finished_ticket_is_not_escalated_a_new_one_is_opened(
     ctx = verified_ctx(world.alice.id, conversation.id)
     done = create(session, frozen_clock, ctx)
     (old,) = all_tickets(session)
-    tickets.change_status(session, ctx, old, TicketStatus.CANCELLED, clock=frozen_clock)
+    transitions.change_status(session, ctx, old, TicketStatus.CANCELLED, clock=frozen_clock)
 
     result = escalate(session, frozen_clock, ctx)
 

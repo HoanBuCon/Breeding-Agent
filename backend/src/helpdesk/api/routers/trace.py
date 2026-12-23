@@ -10,8 +10,8 @@ from helpdesk.api.deps import Admin, Core, portal_context, transaction
 from helpdesk.api.params import CODE_PATTERN, DEFAULT_PAGE_SIZE, MAX_CODE_CHARS, Limit, Offset
 from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS
 from helpdesk.api.schemas.trace import TraceDetail, TraceList
-from helpdesk.services import trace_viewer
-from helpdesk.services.trace_viewer import TraceFilter
+from helpdesk.services.oversight import conversation_trace
+from helpdesk.services.oversight.conversation_trace import TraceFilter
 
 router = APIRouter(prefix="/desk/trace", tags=["trace"])
 
@@ -37,7 +37,9 @@ def list_conversations(
     flt = TraceFilter(ticket, employee, conversation, blocked)
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        rows, total = trace_viewer.list_conversations(session, ctx, flt, limit=limit, offset=offset)
+        rows, total = conversation_trace.list_conversations(
+            session, ctx, flt, limit=limit, offset=offset
+        )
         return TraceList.model_validate({"items": rows, "total": total})
 
 
@@ -47,11 +49,11 @@ def get_trace(
     core: Core,
     user: Admin,
     public_id: Annotated[str, Path(max_length=MAX_CODE_CHARS, pattern=NO_CONTROL_CHARACTERS)],
-    limit: Limit = trace_viewer.DEFAULT_TURNS_PER_PAGE,
+    limit: Limit = conversation_trace.DEFAULT_TURNS_PER_PAGE,
     offset: Offset = 0,
 ):
     """The timeline of one conversation, a page of turns at a time, oldest first."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        found = trace_viewer.get_trace(session, ctx, public_id, limit=limit, offset=offset)
+        found = conversation_trace.get_trace(session, ctx, public_id, limit=limit, offset=offset)
         return TraceDetail.model_validate(found)

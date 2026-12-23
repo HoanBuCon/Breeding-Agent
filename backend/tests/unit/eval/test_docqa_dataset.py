@@ -10,7 +10,7 @@ import pytest
 from pydantic import ValidationError
 
 from helpdesk.seed.spec import load_fixtures
-from helpdesk_eval.docqa_dataset import (
+from helpdesk_eval.docqa.dataset import (
     KnowledgeIndex,
     Sample,
     dataset_problems,

@@ -17,8 +17,10 @@ from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account, Department, DeviceMessage, Employee, RegisteredDevice
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.seed.spec import COMMON_GROUP
-from helpdesk.services import access, account_state, auth, employee_lifecycle
-from helpdesk.services.accounts import TEMP_PASSWORD_PREFIX
+from helpdesk.services.identity import account_state, authentication
+from helpdesk.services.identity.accounts import TEMP_PASSWORD_PREFIX
+from helpdesk.services.people import employee_lifecycle
+from helpdesk.services.requests import access
 
 
 @pytest.fixture
@@ -206,9 +208,9 @@ def test_a_disabled_account_gets_no_new_groups_by_transfer(pw, run, owner_sessio
 def test_offboarding_disables_removes_every_group_and_ends_sessions(
     pw, run, owner_session, frozen_clock, who
 ):
-    stamp = auth.password_stamp(account_of(owner_session, pw.alice))
+    stamp = authentication.password_stamp(account_of(owner_session, pw.alice))
     with Session(owner_session.get_bind()) as session:
-        assert auth.session_account(session, pw.alice.id, stamp) is not None
+        assert authentication.session_account(session, pw.alice.id, stamp) is not None
 
     result = run(employee_lifecycle.offboard, getattr(pw, who), "NV0001")
 
@@ -219,7 +221,7 @@ def test_offboarding_disables_removes_every_group_and_ends_sessions(
     gone = employee_row(owner_session, pw.alice)
     assert (gone.employment_status, gone.end_date.isoformat()) == ("terminated", "2026-01-05")
     with Session(owner_session.get_bind()) as session:
-        assert auth.session_account(session, pw.alice.id, stamp) is None
+        assert authentication.session_account(session, pw.alice.id, stamp) is None
     (row,) = audits(owner_session, "jml.offboard")
     assert (row.outcome, row.actor_id) == ("success", getattr(pw, who).id)
     ticket = owner_session.scalars(select(Ticket)).one()

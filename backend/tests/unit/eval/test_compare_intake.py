@@ -11,9 +11,9 @@ from typing import Any
 import pytest
 from eval_records import intake_record
 
-from helpdesk_eval.compare_intake import compare_intake
-from helpdesk_eval.comparison import ComparisonRefused, markdown_comparison
-from helpdesk_eval.uncertainty import BootstrapSettings
+from helpdesk_eval.common.uncertainty import BootstrapSettings
+from helpdesk_eval.compare.comparison import ComparisonRefused, markdown_comparison
+from helpdesk_eval.compare.intake import compare_intake
 
 SETTINGS = BootstrapSettings(seed=1, resamples=300)
 RIGHT = {"branch": True, "service": True}

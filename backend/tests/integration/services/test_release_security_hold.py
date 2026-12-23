@@ -13,7 +13,7 @@ from helpdesk.core.security import verify_password
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.org import Account, DeviceMessage
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import accounts
+from helpdesk.services.identity import accounts
 from helpdesk.services.state_view import SqlStateView
 
 NOTE = "  Đã gọi số nội bộ đã đăng ký và đối chiếu thẻ nhân viên.  "

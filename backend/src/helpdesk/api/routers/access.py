@@ -8,7 +8,7 @@ from helpdesk.api.deps import Core, LoggedIn, portal_context, transaction
 from helpdesk.api.errors import denial_response
 from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS
 from helpdesk.api.schemas.people import AccessRevokedOut, MyAccessOut
-from helpdesk.services import access
+from helpdesk.services.requests import access
 
 router = APIRouter(prefix="/access", tags=["access"])
 

@@ -8,12 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from helpdesk.seed.spec import load_fixtures
-from helpdesk_eval.intake_dataset import (
-    Sample,
-    duplicate_ids,
-    load_samples,
-    persona_problems,
-)
+from helpdesk_eval.intake.dataset import Sample, duplicate_ids, load_samples, persona_problems
 
 DATASET_ROOT = Path(__file__).resolve().parents[4] / "eval" / "datasets" / "intake"
 FIXTURES = load_fixtures()

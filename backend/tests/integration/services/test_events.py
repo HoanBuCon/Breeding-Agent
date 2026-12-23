@@ -1,7 +1,7 @@
 from company_rows import add_conversation, build_world
 
 from helpdesk.models.enums import ConversationEventKind
-from helpdesk.services import events
+from helpdesk.services.conversation import events
 
 
 def test_published_events_are_taken_once_in_order(owner_session, session, frozen_clock):

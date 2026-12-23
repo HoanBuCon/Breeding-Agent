@@ -24,12 +24,12 @@ from helpdesk.core.config import Settings
 from helpdesk.models import schema
 from helpdesk.seed import populate
 from helpdesk.services.knowledge.ingest import ingest_knowledge
-from helpdesk_eval import docqa_cli
 from helpdesk_eval.cli import app
-from helpdesk_eval.docqa_batch import run_docqa_batch
-from helpdesk_eval.docqa_judging import JudgeCostUnknown, judge_run
-from helpdesk_eval.docqa_records import read_docqa_records, write_docqa_record
-from helpdesk_eval.judge import JudgeRefused
+from helpdesk_eval.docqa import cli
+from helpdesk_eval.docqa.batch import run_docqa_batch
+from helpdesk_eval.docqa.judge import JudgeRefused
+from helpdesk_eval.docqa.judging import JudgeCostUnknown, judge_run
+from helpdesk_eval.docqa.records import read_docqa_records, write_docqa_record
 
 pytestmark = pytest.mark.db
 
@@ -240,7 +240,7 @@ def test_the_commands_run_report_export_and_compare_one_folder(
     (dataset / "dev.jsonl").write_text(question().model_dump_json() + "\n", encoding="utf-8")
     script = cited_answer_script()
     monkeypatch.setattr(
-        docqa_cli.OpenAICompatProvider,
+        cli.OpenAICompatProvider,
         "from_settings",
         lambda settings: FakeProvider(script * 2),
     )

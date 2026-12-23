@@ -16,15 +16,8 @@ from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.services.knowledge.onnx_models import load_retrieval_models
 from helpdesk.services.knowledge.search import RetrievalMode
-from helpdesk_eval.agent_configs import agent_config
-from helpdesk_eval.catalog import (
-    CORE_SUITE,
-    SUITES,
-    FrozenSplitError,
-    ScenarioFilter,
-    load_scenarios,
-)
-from helpdesk_eval.cli_support import (
+from helpdesk_eval.common.agent_configs import agent_config
+from helpdesk_eval.common.cli_support import (
     DEFAULT_RESULTS,
     DEFAULT_SEED,
     REPORT_FILE,
@@ -33,33 +26,41 @@ from helpdesk_eval.cli_support import (
     refuse,
     require_split_allowed,
 )
-from helpdesk_eval.compare_runs import compare_locations
-from helpdesk_eval.comparison import ComparisonRefused, markdown_comparison
-from helpdesk_eval.docqa_cli import register as register_docqa
-from helpdesk_eval.docqa_dataset import Split
-from helpdesk_eval.docqa_retrieval import check_dataset, run_retrieval
-from helpdesk_eval.harness import HarnessPlan, new_harness_run_id, run_harness
-from helpdesk_eval.intake_dataset import Sample, load_samples
-from helpdesk_eval.intake_report import (
-    csv_intake_report,
-    json_intake_report,
-    markdown_intake_report,
-)
-from helpdesk_eval.intake_results import IntakeRecord, read_intake_records
-from helpdesk_eval.intake_runner import IntakeRunner, IntakeSetup, persona_of, run_intake_batch
-from helpdesk_eval.llm_user import LLMUser
-from helpdesk_eval.phone import Phone
-from helpdesk_eval.report import csv_report, markdown_report
-from helpdesk_eval.results import RunRecord, read_records
-from helpdesk_eval.runner import Runner, RunnerSetup
-from helpdesk_eval.scenario import Scenario
-from helpdesk_eval.simulator import SimulatedUser
-from helpdesk_eval.test_lock import LockError, check_lock, hash_file, relock
-from helpdesk_eval.uncertainty import (
+from helpdesk_eval.common.llm_user import LLMUser
+from helpdesk_eval.common.phone import Phone
+from helpdesk_eval.common.run_support import new_harness_run_id
+from helpdesk_eval.common.simulator import SimulatedUser
+from helpdesk_eval.common.split_lock import LockError, check_lock, hash_file, relock
+from helpdesk_eval.common.uncertainty import (
     DEFAULT_BOOTSTRAP_SEED,
     DEFAULT_RESAMPLES,
     BootstrapSettings,
 )
+from helpdesk_eval.compare.comparison import ComparisonRefused, markdown_comparison
+from helpdesk_eval.compare.runs import compare_locations
+from helpdesk_eval.docqa.cli import register as register_docqa
+from helpdesk_eval.docqa.dataset import Split
+from helpdesk_eval.docqa.retrieval import check_dataset, run_retrieval
+from helpdesk_eval.intake.dataset import Sample, load_samples
+from helpdesk_eval.intake.report import (
+    csv_intake_report,
+    json_intake_report,
+    markdown_intake_report,
+)
+from helpdesk_eval.intake.results import IntakeRecord, read_intake_records
+from helpdesk_eval.intake.runner import IntakeRunner, IntakeSetup, persona_of, run_intake_batch
+from helpdesk_eval.scenarios.catalog import (
+    CORE_SUITE,
+    SUITES,
+    FrozenSplitError,
+    ScenarioFilter,
+    load_scenarios,
+)
+from helpdesk_eval.scenarios.harness import HarnessPlan, run_harness
+from helpdesk_eval.scenarios.report import csv_report, markdown_report
+from helpdesk_eval.scenarios.results import RunRecord, read_records
+from helpdesk_eval.scenarios.runner import Runner, RunnerSetup
+from helpdesk_eval.scenarios.scenario import Scenario
 
 DEFAULT_SCENARIOS = REPOSITORY / "eval" / "scenarios"
 DEFAULT_INTAKE = REPOSITORY / "eval" / "datasets" / "intake"

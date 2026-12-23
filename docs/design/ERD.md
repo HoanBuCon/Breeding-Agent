@@ -289,7 +289,7 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | agent_config | TEXT | Ví dụ `A1` — phục vụ đánh giá |
 | started_at, ended_at | DATETIME | |
 
-**messages** — bản ghi **hiển thị và kiểm toán** của hội thoại, **ghi ngay khi phát sinh** qua `services/trace` (tin người dùng ở API, tin assistant/tool ở node `agent`/`gateway`) để lượt dừng ở interrupt hay lỗi vẫn đủ vết. Ngữ cảnh gửi LLM, kể cả `reasoning_content`, nằm trong checkpoint LangGraph — §2.7
+**messages** — bản ghi **hiển thị và kiểm toán** của hội thoại, **ghi ngay khi phát sinh** qua `services/conversation/trace` (tin người dùng ở API, tin assistant/tool ở node `agent`/`gateway`) để lượt dừng ở interrupt hay lỗi vẫn đủ vết. Ngữ cảnh gửi LLM, kể cả `reasoning_content`, nằm trong checkpoint LangGraph — §2.7
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | conversation_id | FK | |

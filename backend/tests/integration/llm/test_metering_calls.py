@@ -11,7 +11,7 @@ from helpdesk.agent.llm.provider import ChatMessage, LLMError, Usage
 from helpdesk.core.clock import FrozenClock
 from helpdesk.models.conversations import LlmCall
 from helpdesk.models.enums import LlmPurpose
-from helpdesk.services import trace
+from helpdesk.services.conversation import trace
 
 PRICES = PriceTable.from_dict(
     {FAKE_MODEL: {"input_hit": 0, "input_miss": 1.0, "output": 2.0, "effective_date": "2026-12-01"}}

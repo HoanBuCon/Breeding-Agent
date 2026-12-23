@@ -10,11 +10,11 @@ from graph_support import PRICES
 from helpdesk.agent.llm.fake import FakeProvider
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels
-from helpdesk_eval.agent_configs import AGENT_CONFIGS
-from helpdesk_eval.intake_dataset import Sample
-from helpdesk_eval.intake_runner import IntakeRequest, IntakeRunner, IntakeSetup
-from helpdesk_eval.phone import Phone
-from helpdesk_eval.simulator import ScriptedUser, SimulatedUser
+from helpdesk_eval.common.agent_configs import AGENT_CONFIGS
+from helpdesk_eval.common.phone import Phone
+from helpdesk_eval.common.simulator import ScriptedUser, SimulatedUser
+from helpdesk_eval.intake.dataset import Sample
+from helpdesk_eval.intake.runner import IntakeRequest, IntakeRunner, IntakeSetup
 
 A1 = AGENT_CONFIGS["A1"]
 

@@ -18,7 +18,7 @@ from helpdesk.agent.state import OTP_INPUT
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.org import DeviceMessage, Employee, RegisteredDevice
-from helpdesk.services import conversations
+from helpdesk.services.conversation import conversations
 
 EXIT_COMMANDS = frozenset({"/thoat", "/exit", "/quit"})
 CONSOLE_CLIENT_ID = "console"

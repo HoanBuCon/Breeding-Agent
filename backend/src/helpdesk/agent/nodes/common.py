@@ -17,7 +17,7 @@ from helpdesk.agent.tools.registry import ToolRegistry
 from helpdesk.core.clock import Clock
 from helpdesk.models.enums import MessageRole
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import trace
+from helpdesk.services.conversation import trace
 
 DB_MESSAGE_ID = "db_message_id"  # key in AIMessage.additional_kwargs: the stored assistant row
 _NUL = "\x00"  # PostgreSQL text and JSONB cannot hold it

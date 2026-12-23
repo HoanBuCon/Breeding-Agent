@@ -16,7 +16,7 @@ import { AuditTable } from "./AuditTable";
 import { auditQuery, chipsOf, FILTER_PARAMS, type FilterName, type FilterValues } from "./filters";
 
 const BACK_TO_QUEUE = { to: "/desk", label: "Về hàng đợi" };
-/** The server's cap for one download (MAX_EXPORT_ROWS in services/audit_viewer.py). */
+/** The server's cap for one download (MAX_EXPORT_ROWS in services/oversight/audit_log.py). */
 const EXPORT_ROW_CAP = "10.000";
 const ASCENDING = "asc";
 

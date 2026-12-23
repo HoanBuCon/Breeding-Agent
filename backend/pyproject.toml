@@ -85,7 +85,21 @@ root_packages = ["helpdesk", "helpdesk_eval"]
 [[tool.importlinter.contracts]]
 name = "Layers: cli, api > agent > seed > services > policy > models > core"
 type = "layers"
-layers = ["helpdesk.cli | helpdesk.api", "helpdesk.agent", "helpdesk.seed", "helpdesk.services", "helpdesk.policy", "helpdesk.models", "helpdesk.core"]
+layers = ["helpdesk.cli | helpdesk.api", "helpdesk.agent | helpdesk.jobs", "helpdesk.seed", "helpdesk.services", "helpdesk.policy", "helpdesk.models", "helpdesk.core"]
+
+[[tool.importlinter.contracts]]
+name = "Service groups: what a group may use of the others"
+type = "layers"
+containers = ["helpdesk.services"]
+layers = ["oversight | desk | people", "requests | identity", "tickets", "conversation | knowledge", "audit : context : result : paging : state_view : person_search : fuzzy_match : text_normalize"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Evaluation: the three sets do not use each other, only what is common"
+type = "layers"
+containers = ["helpdesk_eval"]
+layers = ["cli", "compare", "scenarios | intake | docqa", "common"]
+exhaustive = true
 
 [[tool.importlinter.contracts]]
 name = "No LangChain packages (ADR-016)"

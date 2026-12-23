@@ -30,7 +30,8 @@ from helpdesk.core.security import demo_phone_token, hash_password, hash_token
 from helpdesk.models.enums import TicketStatus
 from helpdesk.models.org import Account, Employee, RegisteredDevice
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import access, tickets
+from helpdesk.services.requests import access
+from helpdesk.services.tickets import filing
 
 PASSWORD = "Mat-khau-thu-nghiem-1"
 ORIGIN = "http://localhost:5173"
@@ -221,7 +222,7 @@ def add_resolved_ticket(rc: RunContext, requester: Employee) -> str:
     """A ticket of ``requester`` resolved now; returns its number."""
     ctx = logged_in_ctx(requester.id, None)
     with rc.session_factory() as session:
-        ticket, _ = tickets.open_ticket(
+        ticket, _ = filing.open_ticket(
             session, ctx, incident_draft(), clock=rc.clock, status=TicketStatus.RESOLVED
         )
         session.commit()
@@ -232,9 +233,7 @@ def add_ticket(rc: RunContext, requester: Employee, **draft_values: Any) -> str:
     """A ticket of ``requester`` (an incident by default); returns its number."""
     ctx = logged_in_ctx(requester.id, None)
     with rc.session_factory() as session:
-        ticket, _ = tickets.open_ticket(
-            session, ctx, incident_draft(**draft_values), clock=rc.clock
-        )
+        ticket, _ = filing.open_ticket(session, ctx, incident_draft(**draft_values), clock=rc.clock)
         session.commit()
         return ticket.number
 

@@ -16,9 +16,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.32** (2026-12-23).
+Trạng thái chung: **v0.5.33** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.33 — 2026-12-23
+- Chia `services/` thành tám nhóm và `helpdesk_eval/` thành năm gói, không đổi hành vi: `import-linter` giữ thứ tự lớp giữa các nhóm và chặn ba bộ đánh giá dùng lẫn nhau. Ba service gần 800 dòng (`tickets`, `approvals`, `ticket_portal`) tách theo việc. Việc nền chuyển từ `agent/housekeeping.py` sang `helpdesk/jobs.py`; lệnh `helpdesk-admin run-housekeeping` thay `close-resolved-tickets` (tên cũ vẫn chạy). HO cũ còn ghi đường dẫn trước đó. Sửa ARCHITECTURE mục 3, 4, 9, đường dẫn trong AGENT_AND_POLICY, ERD, WORKFLOWS, SRS, EVALUATION_PLAN.
 
 ### v0.5.32 — 2026-12-23
 - Bộ đánh giá và bộ test, không đổi cách chấm và định dạng kết quả: phần chung của ba runner ở `helpdesk_eval/run_support.py`, phần chung của các lệnh ở `cli_support.py`; giá trị enum trong kịch bản được kiểm trên mọi cột mà model khai báo. Tách `test_web_gaps.py` theo chủ đề, gom hàm hỗ trợ test, bỏ tiền tố `test_svc_` (HO cũ còn ghi tên file trước đó). Commit sinh số liệu tập test có tag `eval-test-2026-12-22`. Sửa ARCHITECTURE mục 9.3, EVALUATION_RESULTS.

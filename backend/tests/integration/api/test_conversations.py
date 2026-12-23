@@ -9,7 +9,7 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import Conversation, Message
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account
-from helpdesk.services import conversations as conversation_service
+from helpdesk.services.conversation import conversations as conversation_service
 
 CLAIM = tool_call_reply(("start_identity_verification", {"employee_code": "NV0001"}), id_prefix="v")
 UNLOCKED = "Tài khoản của bạn đã được mở khóa."

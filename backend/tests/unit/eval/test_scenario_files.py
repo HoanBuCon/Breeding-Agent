@@ -8,8 +8,8 @@ import pytest
 from pydantic import ValidationError
 
 from helpdesk.seed.spec import load_fixtures
-from helpdesk_eval.fixture_checks import fixture_problems
-from helpdesk_eval.scenario import Scenario, load_scenario
+from helpdesk_eval.scenarios.fixture_checks import fixture_problems
+from helpdesk_eval.scenarios.scenario import Scenario, load_scenario
 
 SCENARIO_ROOT = Path(__file__).resolve().parents[4] / "eval" / "scenarios"
 SCENARIO_FILES = sorted([*SCENARIO_ROOT.glob("*/*.yaml"), *SCENARIO_ROOT.glob("*/ext/*.yaml")])

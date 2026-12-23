@@ -22,7 +22,7 @@ from helpdesk.api.schemas.approvals import (
 )
 from helpdesk.core.errors import NotFoundError
 from helpdesk.models.enums import ApprovalStatus
-from helpdesk.services import approvals
+from helpdesk.services.requests import approval_views, approvals
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
 
@@ -51,13 +51,13 @@ def list_pending(
     the number of requests that match, before ``limit`` and ``offset``."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        rows, total = approvals.list_pending_for(
+        rows, total = approval_views.list_pending_for(
             session, ctx, statuses=tuple(status or ()), limit=limit, offset=offset
         )
         return ApprovalList(
             items=[_with_details(ApprovalSummaryOut, row) for row in rows],
             total=total,
-            pending_count=approvals.count_pending_for(session, ctx),
+            pending_count=approval_views.count_pending_for(session, ctx),
         )
 
 
@@ -67,7 +67,9 @@ def get_approval(number: str, request: Request, core: Core, user: LoggedIn):
     ``ticket_summary`` are written by the agent and unchecked (FR-AGT-12)."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        return _with_details(ApprovalDetailOut, approvals.approval_detail(session, ctx, number))
+        return _with_details(
+            ApprovalDetailOut, approval_views.approval_detail(session, ctx, number)
+        )
 
 
 @router.post("/{number}/decision", operation_id="approvals_decide", response_model=DecisionOut)
@@ -79,7 +81,7 @@ def decide(number: str, body: DecisionRequest, request: Request, core: Core, use
             raise NotFoundError("approval_not_found", "Không tìm thấy yêu cầu phê duyệt.")
         ctx = portal_context(session, core, request, user)
         try:
-            approvals.approval_detail(session, ctx, number)
+            approval_views.approval_detail(session, ctx, number)
             is_approver = True
         except NotFoundError:
             is_approver = False

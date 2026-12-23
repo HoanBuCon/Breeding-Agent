@@ -44,7 +44,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
   - Mọi `invoke`/`stream`/resume của graph chính: `durability="sync"` (subgraph `doc_qa`: `"exit"`), `recursion_limit` tường minh, `context=RunContext`; `config["configurable"]` chỉ chứa `thread_id`.
   - `RetryPolicy` luôn có `retry_on` lọc theo `LLMError.retryable`.
   - Trước khi gọi graph, kiểm `get_state(cfg).interrupts`: gửi input mới vào thread đang chờ OTP sẽ âm thầm hủy bước chờ.
-- **Service**: bị luật từ chối thì trả về `ServiceResult`, không raise (raise sẽ mất dòng audit); lỗi nghiệp vụ thì raise `DomainError`. Mẫu: `services/accounts.py`.
+- **Service**: bị luật từ chối thì trả về `ServiceResult`, không raise (raise sẽ mất dòng audit); lỗi nghiệp vụ thì raise `DomainError`. Mẫu: `services/identity/accounts.py`. Module mới đặt vào nhóm có sẵn trong `services/`; nhóm chỉ dùng nhóm ở lớp dưới (ARCHITECTURE mục 3, `lint-imports` kiểm).
 
 ## Lệnh thường dùng (chạy trong `backend/`)
 - Từ gốc repo có `Makefile` (NFR-PORT-02): `make` liệt kê lệnh tắt (`quickstart`, `env`, `db-reset`, `api`, `web`, `check`...); `make env` đồng bộ `.env` theo `.env.example`, luôn hỏi trước.

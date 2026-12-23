@@ -28,8 +28,11 @@ from helpdesk.core.security import demo_phone_token
 from helpdesk.models.enums import EmployeeRole
 from helpdesk.policy.context import ActionContext
 from helpdesk.seed.demo import demo_accounts
-from helpdesk.services import approvals, auth, conversations, employee_lifecycle, phone
-from helpdesk.services.auth import LoginResult
+from helpdesk.services.conversation import conversations
+from helpdesk.services.identity import authentication, phone
+from helpdesk.services.identity.authentication import LoginResult
+from helpdesk.services.people import employee_lifecycle
+from helpdesk.services.requests import approval_views
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -90,7 +93,7 @@ def user_out(session: Session, ctx: ActionContext, user: CurrentUser) -> UserOut
         role=EmployeeRole(user.role),
         is_it_staff=user.is_it_staff,
         must_change_password=user.must_change_password,
-        pending_approvals=approvals.count_pending_for(session, ctx),
+        pending_approvals=approval_views.count_pending_for(session, ctx),
         can_manage_people=employee_lifecycle.can_manage_people(session, ctx),
     )
 
@@ -113,7 +116,7 @@ def _signed_in(
 def login(body: LoginRequest, request: Request, response: Response, core: Core):
     """User name and password. Five wrong passwords lock the account for 15 minutes."""
     with transaction(core) as session:
-        result = auth.login(
+        result = authentication.login(
             session,
             _anonymous_context(core, request),
             username=body.username,
@@ -154,7 +157,7 @@ def demo_login(body: DemoLoginRequest, request: Request, response: Response, cor
     if body.employee_code.strip().upper() not in {a.code for a in demo_accounts(core.secret)}:
         raise HTTPException(status_code=404, detail="not_found")
     with transaction(core) as session:
-        result = auth.login_as_demo(
+        result = authentication.login_as_demo(
             session,
             _anonymous_context(core, request),
             employee_code=body.employee_code,
@@ -189,7 +192,7 @@ def change_password(
     session cookie is issued again because the old one dies with the old password."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        result = auth.change_own_password(
+        result = authentication.change_own_password(
             session,
             ctx,
             current_password=body.current_password,

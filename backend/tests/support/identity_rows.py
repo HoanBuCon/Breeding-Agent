@@ -11,9 +11,9 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import ToolInvocation
 from helpdesk.models.org import DeviceMessage, Employee, OtpChallenge, RegisteredDevice
 from helpdesk.policy.context import ActionContext
-from helpdesk.services.accounts import TEMP_PASSWORD_PREFIX
 from helpdesk.services.context import build_action_context
-from helpdesk.services.identity import OTP_PREFIX, line_after_prefix
+from helpdesk.services.identity.accounts import TEMP_PASSWORD_PREFIX
+from helpdesk.services.identity.verification import OTP_PREFIX, line_after_prefix
 
 SECRET = "test-secret-" + "k" * 32
 

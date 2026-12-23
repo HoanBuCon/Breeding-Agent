@@ -10,7 +10,7 @@ from helpdesk.core.clock import FrozenClock
 from helpdesk.core.errors import DomainError
 from helpdesk.models.documents import Document, DocumentAcl, DocumentChunk
 from helpdesk.services.knowledge.ingest import KnowledgeIngestError, ingest_knowledge
-from helpdesk.services.knowledge.normalize import normalize
+from helpdesk.services.text_normalize import normalize
 
 pytestmark = pytest.mark.db
 

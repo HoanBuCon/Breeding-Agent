@@ -18,7 +18,7 @@ from helpdesk.models.itsm import ApprovalRequest
 from helpdesk.models.org import Account
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import access
+from helpdesk.services.requests import access
 
 WHY = "Cần xem hợp đồng để chuẩn bị báo giá cho khách."
 

@@ -12,7 +12,7 @@ from helpdesk.agent.tools.tickets import (
     REOPEN_MY_TICKET,
     TICKET_TOOLS,
 )
-from helpdesk.services import ticket_taxonomy as taxonomy
+from helpdesk.services.tickets import taxonomy
 
 VALID_CREATE = {
     "type": "incident",

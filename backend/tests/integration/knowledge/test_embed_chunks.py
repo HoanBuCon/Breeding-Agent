@@ -13,7 +13,7 @@ from helpdesk.core.errors import DomainError
 from helpdesk.models.documents import Document, DocumentChunk
 from helpdesk.services.knowledge import ingest
 from helpdesk.services.knowledge.ingest import CHUNKS_PER_EMBED_CALL, embed_chunks, ingest_knowledge
-from helpdesk.services.knowledge.normalize import normalize
+from helpdesk.services.text_normalize import normalize
 
 pytestmark = pytest.mark.db
 

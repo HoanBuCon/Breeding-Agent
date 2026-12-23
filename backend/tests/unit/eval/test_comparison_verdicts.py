@@ -2,14 +2,14 @@
 
 import pytest
 
-from helpdesk_eval.comparison import (
+from helpdesk_eval.common.uncertainty import Interval, mcnemar_exact_p, mcnemar_table
+from helpdesk_eval.compare.comparison import (
     McNemarResult,
     MetricDifference,
     difference_verdict,
     mcnemar_verdict,
     overall_verdict,
 )
-from helpdesk_eval.uncertainty import Interval, mcnemar_exact_p, mcnemar_table
 
 
 def difference(low: float, high: float, estimate: float, units: int = 20) -> MetricDifference:

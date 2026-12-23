@@ -28,7 +28,7 @@ interface IrreversibleMove {
   consequence: string;
 }
 
-// Nothing leaves these statuses (TRANSITIONS in services/tickets.py), so IT confirms first (UI_DESIGN 5.4).
+// Nothing leaves these statuses (TRANSITIONS in services/tickets/transitions.py), so IT confirms first (UI_DESIGN 5.4).
 const IRREVERSIBLE_MOVES: Partial<Record<TicketStatus, IrreversibleMove>> = {
   closed: {
     title: (number) => `Đóng ticket ${number}?`,

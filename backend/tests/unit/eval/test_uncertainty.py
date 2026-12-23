@@ -8,7 +8,7 @@ import random
 
 import pytest
 
-from helpdesk_eval.uncertainty import (
+from helpdesk_eval.common.uncertainty import (
     BootstrapSettings,
     bootstrap_interval,
     mcnemar_exact_p,

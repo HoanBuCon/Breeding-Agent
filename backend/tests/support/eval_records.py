@@ -3,10 +3,11 @@
 from collections.abc import Mapping
 from typing import Any
 
-from helpdesk_eval.docqa_retrieval import QuestionOutcome, RetrievalReport, summarize
-from helpdesk_eval.intake_grading import FIELDS
-from helpdesk_eval.intake_results import IntakeRecord
-from helpdesk_eval.results import RunMetadata, RunRecord, RunStatus
+from helpdesk_eval.common.records import RunMetadata, RunStatus
+from helpdesk_eval.docqa.retrieval import QuestionOutcome, RetrievalReport, summarize
+from helpdesk_eval.intake.grading import FIELDS
+from helpdesk_eval.intake.results import IntakeRecord
+from helpdesk_eval.scenarios.results import RunRecord
 
 
 def metadata(agent_config: str = "A1", **changes) -> RunMetadata:

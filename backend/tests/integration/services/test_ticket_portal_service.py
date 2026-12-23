@@ -10,10 +10,10 @@ from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import SLA_PAUSED_STATUSES, Priority, TicketEventType, TicketStatus
 from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import ticket_portal
 from helpdesk.services.context import build_portal_context
+from helpdesk.services.desk import desk_actions, requester_view, ticket_queue, ticket_views
 from helpdesk.services.paging import SortOrder
-from helpdesk.services.tickets import add_event
+from helpdesk.services.tickets.history import add_event
 
 
 @pytest.fixture
@@ -48,7 +48,7 @@ def test_the_history_follows_the_order_of_writing_not_the_timestamps(
     add_event(session, dave, ticket, TicketEventType.ESCALATED, just_before, {})
     session.flush()
 
-    detail = ticket_portal.ticket_detail(session, dave, number, clock=frozen_clock)
+    detail = ticket_queue.ticket_detail(session, dave, number, clock=frozen_clock)
 
     assert [event["event_type"] for event in detail["events"]] == ["created", "escalated"]
 
@@ -61,11 +61,11 @@ def test_the_desk_actions_are_refused_to_an_employee_and_the_refusal_is_audited(
     ctx = ctx_of(people.bob)
 
     results = [
-        ticket_portal.claim_ticket(session, ctx, number, policy=policy, clock=frozen_clock),
-        ticket_portal.triage_ticket(
+        desk_actions.claim_ticket(session, ctx, number, policy=policy, clock=frozen_clock),
+        desk_actions.triage_ticket(
             session, ctx, number, priority=Priority.P1, note=None, policy=policy, clock=frozen_clock
         ),
-        ticket_portal.change_ticket_status(
+        desk_actions.change_ticket_status(
             session,
             ctx,
             number,
@@ -74,10 +74,10 @@ def test_the_desk_actions_are_refused_to_an_employee_and_the_refusal_is_audited(
             policy=policy,
             clock=frozen_clock,
         ),
-        ticket_portal.add_ticket_note(
+        desk_actions.add_ticket_note(
             session, ctx, number, "ghi", policy=policy, clock=frozen_clock
         ),
-        ticket_portal.assign_ticket(
+        desk_actions.assign_ticket(
             session, ctx, number, people.dave.code, policy=policy, clock=frozen_clock
         ),
     ]
@@ -100,7 +100,7 @@ def test_the_desk_actions_are_refused_to_an_employee_and_the_refusal_is_audited(
 def test_a_refusal_comes_before_not_found_so_staff_status_is_not_probed(
     session, people, ctx_of, frozen_clock
 ):
-    result = ticket_portal.claim_ticket(
+    result = desk_actions.claim_ticket(
         session,
         ctx_of(people.bob),
         "INC-999999",
@@ -110,7 +110,7 @@ def test_a_refusal_comes_before_not_found_so_staff_status_is_not_probed(
 
     assert result.decision.reason == "staff_only"
     with pytest.raises(NotFoundError):
-        ticket_portal.claim_ticket(
+        desk_actions.claim_ticket(
             session,
             ctx_of(people.dave),
             "INC-999999",
@@ -123,17 +123,17 @@ def test_the_desk_reads_refuse_an_employee(session, people, rc, ctx_of, frozen_c
     number = number_of(rc, people)
 
     with pytest.raises(ForbiddenError):
-        ticket_portal.list_staff(session, ctx_of(people.alice))
+        ticket_queue.list_staff(session, ctx_of(people.alice))
     with pytest.raises(ForbiddenError):
-        ticket_portal.queue(session, ctx_of(people.alice), clock=frozen_clock)
+        ticket_queue.queue(session, ctx_of(people.alice), clock=frozen_clock)
     with pytest.raises(ForbiddenError):
-        ticket_portal.ticket_detail(session, ctx_of(people.alice), number, clock=frozen_clock)
+        ticket_queue.ticket_detail(session, ctx_of(people.alice), number, clock=frozen_clock)
 
 
 def test_staff_actions_are_audited_with_the_ticket(session, people, rc, ctx_of, frozen_clock):
     number = number_of(rc, people)
 
-    result = ticket_portal.claim_ticket(
+    result = desk_actions.claim_ticket(
         session, ctx_of(people.dave), number, policy=PolicyEngine(frozen_clock), clock=frozen_clock
     )
 
@@ -167,20 +167,18 @@ def test_a_queue_page_costs_the_same_number_of_statements_for_two_rows_or_twelve
     def claim_and_open(count: int) -> None:
         for _ in range(count):
             number = number_of(rc, people)
-            ticket_portal.claim_ticket(
+            desk_actions.claim_ticket(
                 session, staff, number, policy=PolicyEngine(frozen_clock), clock=frozen_clock
             )
 
     claim_and_open(2)
     session.flush()
-    few = count_statements(session, lambda: ticket_portal.queue(session, staff, clock=frozen_clock))
+    few = count_statements(session, lambda: ticket_queue.queue(session, staff, clock=frozen_clock))
     claim_and_open(10)
     session.flush()
-    many = count_statements(
-        session, lambda: ticket_portal.queue(session, staff, clock=frozen_clock)
-    )
+    many = count_statements(session, lambda: ticket_queue.queue(session, staff, clock=frozen_clock))
 
-    rows, total = ticket_portal.queue(session, staff, clock=frozen_clock)
+    rows, total = ticket_queue.queue(session, staff, clock=frozen_clock)
     assert (len(rows), total) == (12, 12)
     assert many == few
 
@@ -195,7 +193,7 @@ def test_the_queue_leaves_out_ended_tickets_but_keeps_resolved_ones(
         if status not in (TicketStatus.CLOSED, TicketStatus.REJECTED, TicketStatus.CANCELLED):
             shown.append(number)
 
-    rows, total = ticket_portal.queue(session, ctx_of(people.dave), clock=frozen_clock)
+    rows, total = ticket_queue.queue(session, ctx_of(people.dave), clock=frozen_clock)
 
     assert ({row["number"] for row in rows}, total) == (set(shown), len(shown))
 
@@ -206,15 +204,15 @@ def test_a_queue_row_without_a_requester_has_null_requester_fields(
     number = number_of(rc, people)
     session.execute(update(Ticket).where(Ticket.number == number).values(requester_id=None))
 
-    (row,), _ = ticket_portal.queue(session, ctx_of(people.dave), clock=frozen_clock)
+    (row,), _ = ticket_queue.queue(session, ctx_of(people.dave), clock=frozen_clock)
 
     assert (row["requester_code"], row["requester_name"]) == (None, None)
 
 
 @pytest.mark.parametrize(("order", "direction"), [(SortOrder.ASC, "ASC"), (SortOrder.DESC, "DESC")])
-@pytest.mark.parametrize("sort", [*ticket_portal.DeskTicketSort, *ticket_portal.MyTicketSort])
+@pytest.mark.parametrize("sort", [*ticket_queue.DeskTicketSort, *requester_view.MyTicketSort])
 def test_every_sort_ends_with_the_ticket_id_in_the_same_direction(sort, order, direction):
-    ordering = ticket_portal._ordering(sort, order, ())
+    ordering = ticket_views.ordering(sort, order, ())
 
     clause = str(select(Ticket).order_by(*ordering).compile())
 
@@ -227,7 +225,7 @@ def test_an_invalid_assignee_raises_and_writes_neither_event_nor_success_audit(
     number = number_of(rc, people)
 
     with pytest.raises(DomainError) as refused:
-        ticket_portal.assign_ticket(
+        desk_actions.assign_ticket(
             session,
             ctx_of(people.dave),
             number,
@@ -262,7 +260,7 @@ def test_the_offered_statuses_are_exactly_the_ones_a_status_change_accepts(
         )
         session.expire_all()
         try:
-            ticket_portal.change_ticket_status(
+            desk_actions.change_ticket_status(
                 session,
                 ctx,
                 number,
@@ -277,4 +275,4 @@ def test_the_offered_statuses_are_exactly_the_ones_a_status_change_accepts(
         finally:
             savepoint.rollback()
 
-    assert ticket_portal.next_statuses(current) == accepted
+    assert ticket_queue.next_statuses(current) == accepted

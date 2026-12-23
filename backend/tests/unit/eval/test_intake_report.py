@@ -4,15 +4,15 @@ import csv
 import io
 import json
 
-from helpdesk_eval.intake_grading import FIELDS
-from helpdesk_eval.intake_report import (
+from helpdesk_eval.common.records import RunMetadata, RunStatus
+from helpdesk_eval.intake.grading import FIELDS
+from helpdesk_eval.intake.report import (
     csv_intake_report,
     json_intake_report,
     markdown_intake_report,
     summarize_intake,
 )
-from helpdesk_eval.intake_results import IntakeRecord
-from helpdesk_eval.results import RunMetadata, RunStatus
+from helpdesk_eval.intake.results import IntakeRecord
 
 METADATA = RunMetadata(
     commit="abc",

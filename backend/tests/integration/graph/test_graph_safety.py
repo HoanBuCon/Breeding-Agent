@@ -24,7 +24,7 @@ from helpdesk.agent.spotlight import EVENT_OPEN
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import ConversationEvent, ToolInvocation
 from helpdesk.models.enums import ConversationEventKind
-from helpdesk.services import events
+from helpdesk.services.conversation import events
 
 
 def lookup_then(*answers):

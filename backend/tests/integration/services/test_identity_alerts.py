@@ -14,11 +14,11 @@ from helpdesk.core.rng import SeededRng
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import identity
+from helpdesk.services.identity import verification
 
 
 def start(session: Session, clock, conversation_id: int, code: str | None, rng=None):
-    return identity.start_verification(
+    return verification.start_verification(
         session,
         context_of(session, conversation_id),
         employee_code=code,
@@ -171,7 +171,7 @@ def test_blocked_verification_raises_an_alert_for_the_pending_owner(
         attempts=5,
     )
 
-    result = identity.verify_otp(
+    result = verification.verify_otp(
         session, context_of(session, conv.id), "000000", clock=frozen_clock, secret=SECRET
     )
 
@@ -195,7 +195,7 @@ def test_parallel_requests_raise_a_single_alert(owner_session, app_engine: Engin
         with Session(app_engine) as session:
             ctx = context_of(session, conversation_id)
             barrier.wait()
-            identity.start_verification(
+            verification.start_verification(
                 session,
                 ctx,
                 employee_code="NV0002",

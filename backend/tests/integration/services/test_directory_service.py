@@ -4,7 +4,7 @@ from company_rows import add_conversation
 
 from helpdesk.core.errors import DomainError
 from helpdesk.policy.context import ActionContext
-from helpdesk.services import directory
+from helpdesk.services.people import directory
 
 
 @pytest.fixture

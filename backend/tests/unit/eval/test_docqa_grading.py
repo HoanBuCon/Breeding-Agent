@@ -3,8 +3,8 @@
 import pytest
 
 from helpdesk.services.knowledge.search import SearchHit
-from helpdesk_eval.docqa_dataset import GoldPassage, Sample
-from helpdesk_eval.docqa_retrieval import (
+from helpdesk_eval.docqa.dataset import GoldPassage, Sample
+from helpdesk_eval.docqa.retrieval import (
     QuestionOutcome,
     grade_question,
     render_markdown,

@@ -14,7 +14,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 
 from helpdesk.agent.bootstrap import build_configured_run_context, open_configured_runtime
-from helpdesk.agent.housekeeping import run_ticket_lifecycle
 from helpdesk.agent.llm.model_check import check_configured_model
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.deps import AppCore, Core
@@ -38,6 +37,7 @@ from helpdesk.api.schemas.common import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
 from helpdesk.api.web import FRONTEND_DIST, serve_frontend
 from helpdesk.core.logging import configure_logging
+from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.policy.engine import PolicyEngine
 
 logger = logging.getLogger(__name__)

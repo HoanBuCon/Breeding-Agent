@@ -4,7 +4,7 @@ The document title is part of it: a question often names the document ("quy trin
 the chunk itself never repeats the name.
 """
 
-from helpdesk.services.knowledge.normalize import normalize
+from helpdesk.services.text_normalize import normalize
 
 
 def search_text(title: str, heading_path: str, text: str) -> str:

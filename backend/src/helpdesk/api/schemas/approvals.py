@@ -11,7 +11,7 @@ from helpdesk.models.enums import (
     RequesterVerification,
     TicketStatus,
 )
-from helpdesk.services.approvals import MAX_NOTE_CHARS
+from helpdesk.services.requests.approvals import MAX_NOTE_CHARS
 
 
 class ApprovalSummaryOut(BaseModel):

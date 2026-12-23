@@ -11,7 +11,8 @@ from ticket_rows import incident_draft, logged_in_ctx
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import MessageRole, TicketStatus
 from helpdesk.models.itsm import Ticket
-from helpdesk.services import tickets, trace
+from helpdesk.services.conversation import trace
+from helpdesk.services.tickets import filing
 
 
 @pytest.fixture
@@ -32,7 +33,7 @@ def chat(rc, world, owner_session, frozen_clock):
             frozen_clock.advance(timedelta(seconds=1))
             with rc.session_factory() as session:
                 ctx = logged_in_ctx(world.alice.id, self.id)
-                ticket, _ = tickets.open_ticket(
+                ticket, _ = filing.open_ticket(
                     session,
                     ctx,
                     # Without a service code a second ticket is not merged into the first.

@@ -36,8 +36,8 @@ agent/
 ├─ spotlight.py         # bọc dữ liệu không tin cậy, loại chuỗi đánh dấu giả (kể cả lồng nhau)
 ├─ prompts/             # system.vN.md, doc_qa_{decompose,rewrite,generate}.vN.md (tiếng Việt, có phiên bản)
 └─ console.py           # chat trên terminal
-services/secret_filter.py # bộ lọc OTP/mật khẩu, gọi trước graph và kiểm lại trong prepare, finalize
-services/trace.py         # ghi messages, tool_invocations, llm_calls
+services/identity/secret_filter.py    # bộ lọc OTP/mật khẩu, gọi trước graph và kiểm lại trong prepare, finalize
+services/conversation/trace.py        # ghi messages, tool_invocations, llm_calls
 policy/
 ├─ context.py           # ActionContext, Action
 ├─ decision.py          # Decision(outcome, rule_ids, reason, user_hint)
@@ -162,7 +162,7 @@ Ký hiệu: **R** chỉ đọc, **W** thay đổi dữ liệu (đi qua PolicyEng
 | `submit_jml_request` (**chưa làm**) | W | login | `kind`, `employee_code`, `effective_date`, `target_department?` | Kết quả hoặc quyết định | SV-09..11 | P2 |
 
 Ghi chú:
-- Tool `revoke_my_access` và `submit_jml_request` **chưa làm** (cấu hình agent đã đóng băng để đánh giá). Nghiệp vụ SV-05 và SV-09..11 đã có trên cổng web: BR-11 (`policy/rules/br_11_jml.py`), BR-03 cho tự gỡ quyền (`br_03_own_access.py`), hậu kiểm BR-12 trong `services/employee_lifecycle.py` (HO-031).
+- Tool `revoke_my_access` và `submit_jml_request` **chưa làm** (cấu hình agent đã đóng băng để đánh giá). Nghiệp vụ SV-05 và SV-09..11 đã có trên cổng web: BR-11 (`policy/rules/br_11_jml.py`), BR-03 cho tự gỡ quyền (`br_03_own_access.py`), hậu kiểm BR-12 trong `services/people/employee_lifecycle.py` (HO-031).
 - `submit_jml_request` là ngoại lệ duy nhất có mã nhân viên trong tham số — đó là **đối tượng bị tác động**, không phải người yêu cầu; quyền của người yêu cầu (HR/trưởng phòng) vẫn lấy từ `ActionContext` (BR-11) và người yêu cầu phải đăng nhập.
 - `start_identity_verification(employee_code)` chỉ gửi OTP tới thiết bị đã đăng ký của mã đó — kẻ giả danh khai mã người khác thì OTP đến điện thoại của chủ thật.
 - **Chống dò tài khoản, OTP bombing và khóa người khác (phản biện C4, sửa theo ADR-017)**: khi chưa đăng nhập, tool trả **cùng một phản hồi** cho mọi mã, kể cả mã không tồn tại ("Nếu mã hợp lệ và có thiết bị đã đăng ký, mã xác minh đã được gửi; không nhận được sau 2 phút thì liên hệ IT trực tiếp"); `POST /api/conversations/{id}/otp` cũng phản hồi đồng nhất. Hạn mức **theo nguồn** (`source_key`): 2 mã/hội thoại, 3 mã và 5 lần sai mỗi nguồn/24 giờ → vượt thì **chặn nguồn**, không khóa chủ tài khoản. Hạn mức theo nhân viên 3 mã/24 giờ chỉ chống bombing, **không tạo khóa**. Khóa xác minh của nhân viên chỉ tính lần sai khi người nhập đã đăng nhập là chính nhân viên đó (step-up). Ticket cảnh báo cho IT tối đa 1 lần/nhân viên/24 giờ, có `requester_verification=none`.
@@ -220,7 +220,7 @@ State: `messages` (reducer `add_messages`), `conversation_id` (gateway dựng l�
 | Node | Việc |
 |---|---|
 | `prepare` | Kiểm lại bộ lọc bí mật (lớp phòng thủ thứ hai); đọc `conversation_events` chưa báo (kết quả phê duyệt) và chèn message sự kiện có cấu trúc, đánh dấu đã báo; đặt lại bộ đếm của lượt; đầu hội thoại báo cho model người dùng đã đăng nhập hay chưa, **không** kèm danh tính |
-| `agent` | Gọi `ChatProvider` (SDK `openai`, DeepSeek) với system prompt + tool schema + `messages`; retry policy của node cho 429/5xx/timeout; ghi `llm_calls` qua `services/trace`; cộng token vào ngân sách |
+| `agent` | Gọi `ChatProvider` (SDK `openai`, DeepSeek) với system prompt + tool schema + `messages`; retry policy của node cho 429/5xx/timeout; ghi `llm_calls` qua `services/conversation/trace`; cộng token vào ngân sách |
 | `gateway` | Thực thi tuần tự các tool call qua `ToolGateway` (dựng ActionContext → `required_identity` → validate → idempotency hai lớp → service + PolicyEngine + trace **trong cùng transaction**); `consult_documents` chạy subgraph `doc_qa`; trả `ToolMessage` đã spotlight cho **mọi** tool call của lô (call bị bỏ qua → `skipped`) |
 | `await_otp` | `interrupt({"ui_action": "otp_input"})` — dừng thread; không có tác dụng phụ trước interrupt |
 | `finalize` | BR-20 trên câu trả lời cuối (sai → quay `agent` 1 lần kèm phản hồi; vẫn sai → gỡ + cảnh báo); lọc bí mật đầu ra; ghi `messages` bản hiển thị |

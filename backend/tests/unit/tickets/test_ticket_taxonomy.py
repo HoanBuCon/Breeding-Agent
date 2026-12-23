@@ -11,8 +11,8 @@ from helpdesk.models.enums import (
     TicketType,
     Urgency,
 )
-from helpdesk.services import ticket_taxonomy as taxonomy
-from helpdesk.services.ticket_taxonomy import Subcategory
+from helpdesk.services.tickets import taxonomy
+from helpdesk.services.tickets.taxonomy import Subcategory
 
 HIGH, MEDIUM, LOW = Urgency.HIGH, Urgency.MEDIUM, Urgency.LOW
 ORG, BLOCKED, DEGRADED = Impact.ORG, Impact.SINGLE_BLOCKED, Impact.SINGLE_DEGRADED

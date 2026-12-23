@@ -15,7 +15,8 @@ from helpdesk.models.conversations import ConversationEvent
 from helpdesk.models.enums import TicketStatus
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import ticket_portal, tickets
+from helpdesk.services.desk import desk_actions, requester_view, ticket_queue
+from helpdesk.services.tickets import filing, transitions
 
 S = TicketStatus
 STAFF = ActionContext(channel="portal", role="it_agent", actor_employee_id=1, source_key="s")
@@ -30,7 +31,7 @@ def world(owner_session):
 def make(owner_session, session, frozen_clock, world):
     def make(requester=None, *path, status=S.NEW):
         conversation = add_conversation(owner_session, f"c-{len(made)}")  # one ticket per intake
-        ticket, _ = tickets.open_ticket(
+        ticket, _ = filing.open_ticket(
             session,
             logged_in_ctx((requester or world.alice).id, conversation.id),
             incident_draft(subject=f"Máy in kẹt giấy {len(made)}"),
@@ -38,7 +39,7 @@ def make(owner_session, session, frozen_clock, world):
             status=status,
         )
         for step in path:
-            tickets.change_status(session, STAFF, ticket, step, clock=frozen_clock)
+            transitions.change_status(session, STAFF, ticket, step, clock=frozen_clock)
         made.append(ticket)
         return ticket
 
@@ -47,7 +48,7 @@ def make(owner_session, session, frozen_clock, world):
 
 
 def link(session, clock, child, parent, ctx=STAFF):
-    return ticket_portal.link_duplicate(
+    return desk_actions.link_duplicate(
         session, ctx, child.number, parent.number, policy=PolicyEngine(clock), clock=clock
     )
 
@@ -72,9 +73,9 @@ def test_the_duplicate_is_cancelled_linked_and_recorded(make, session, frozen_cl
     row = session.scalars(select(AuditLog).where(AuditLog.action == "ticket.link_duplicate")).one()
     assert (row.outcome, row.ticket_id) == ("success", child.id)
     assert row.details["parent_number"] == parent.number
-    detail = ticket_portal.ticket_detail(session, STAFF, child.number, clock=frozen_clock)
+    detail = ticket_queue.ticket_detail(session, STAFF, child.number, clock=frozen_clock)
     assert (detail["parent_number"], detail["duplicate_numbers"]) == (parent.number, [])
-    detail = ticket_portal.ticket_detail(session, STAFF, parent.number, clock=frozen_clock)
+    detail = ticket_queue.ticket_detail(session, STAFF, parent.number, clock=frozen_clock)
     assert (detail["parent_number"], detail["duplicate_numbers"]) == (None, [child.number])
 
 
@@ -102,7 +103,7 @@ def test_a_ticket_is_not_its_own_duplicate_and_the_parent_must_exist(make, sessi
 
     assert refused(session, frozen_clock, child, child) == "invalid_parent_ticket"
     with pytest.raises(NotFoundError):
-        ticket_portal.link_duplicate(
+        desk_actions.link_duplicate(
             session,
             STAFF,
             child.number,
@@ -150,10 +151,10 @@ def test_the_requester_learns_the_parent_number_only_of_their_own_ticket(
     link(session, frozen_clock, child, parent)
 
     owner = ActionContext(channel="portal", actor_employee_id=world.alice.id, source_key="s")
-    mine = ticket_portal.my_ticket_detail(session, owner, child.number, clock=frozen_clock)
+    mine = requester_view.my_ticket_detail(session, owner, child.number, clock=frozen_clock)
 
     assert mine["duplicate_of"] == (parent.number if same_requester else None)
-    assert ticket_portal.DUPLICATE_NOTE in [e["payload"].get("public_note") for e in mine["events"]]
+    assert desk_actions.DUPLICATE_NOTE in [e["payload"].get("public_note") for e in mine["events"]]
     assert "linked" not in [e["event_type"] for e in mine["events"]]
     told = [e["payload"] for e in mine["events"]]
     told += [e.payload for e in session.scalars(select(ConversationEvent))]
@@ -163,7 +164,7 @@ def test_the_requester_learns_the_parent_number_only_of_their_own_ticket(
 def test_two_links_at_once_do_not_build_a_chain(owner_session, app_engine, frozen_clock, world):
     numbers = []
     for index in range(3):
-        ticket, _ = tickets.open_ticket(
+        ticket, _ = filing.open_ticket(
             owner_session,
             logged_in_ctx(world.alice.id, add_conversation(owner_session, f"r-{index}").id),
             incident_draft(),
@@ -174,7 +175,7 @@ def test_two_links_at_once_do_not_build_a_chain(owner_session, app_engine, froze
     first, second, third = numbers
 
     def link_numbers(db, child, parent):
-        return ticket_portal.link_duplicate(
+        return desk_actions.link_duplicate(
             db, STAFF, child, parent, policy=PolicyEngine(frozen_clock), clock=frozen_clock
         )
 

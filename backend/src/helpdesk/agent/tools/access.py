@@ -10,8 +10,8 @@ twice and a new request after a rejection still works.
 from pydantic import BaseModel, ConfigDict, Field
 
 from helpdesk.agent.tools.registry import NoArgs, ToolEnv, ToolOutcome, ToolSpec
-from helpdesk.services import access
-from helpdesk.services.approvals import MAX_JUSTIFICATION_CHARS
+from helpdesk.services.requests import access
+from helpdesk.services.requests.approvals import MAX_JUSTIFICATION_CHARS
 
 
 class SearchResourcesArgs(BaseModel):

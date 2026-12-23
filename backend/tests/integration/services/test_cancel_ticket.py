@@ -27,14 +27,9 @@ from helpdesk.models.conversations import ConversationEvent
 from helpdesk.models.enums import TicketStatus
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import (
-    access,
-    approvals,
-    catalog,
-    ticket_lifecycle,
-    ticket_portal,
-    tickets,
-)
+from helpdesk.services.desk import desk_actions, ticket_lifecycle
+from helpdesk.services.requests import access, approval_views, approvals, catalog
+from helpdesk.services.tickets import filing, transitions
 
 WHY = "Cần để làm việc với khách hàng."
 
@@ -65,10 +60,10 @@ def decide(session, clock, approval, who):
 def ticket_in(session, clock, employee, *path):
     """A ticket of ``employee`` moved along ``path`` from ``new``."""
     ctx = logged_in_ctx(employee.id, None)
-    ticket, _ = tickets.open_ticket(session, ctx, incident_draft(), clock=clock)
+    ticket, _ = filing.open_ticket(session, ctx, incident_draft(), clock=clock)
     staff = ActionContext(channel="system")
     for status in path:
-        tickets.change_status(session, staff, ticket, status, clock=clock)
+        transitions.change_status(session, staff, ticket, status, clock=clock)
     session.commit()
     return ticket
 
@@ -149,7 +144,7 @@ def test_cancelling_withdraws_the_pending_access_approval(aw, session, frozen_cl
     (closed,) = approvals_of(session)
     assert (closed.status, closed.decision_note) == ("expired", "withdrawn_by_requester")
     assert all_tickets(session)[0].status == "cancelled"
-    assert approvals.count_pending_for(session, portal_ctx(aw.owner)) == 0
+    assert approval_views.count_pending_for(session, portal_ctx(aw.owner)) == 0
     late = decide(session, frozen_clock, approval, aw.owner)
     assert (late.decision.outcome, late.decision.reason) == ("denied", "approval_not_pending")
     (event,) = session.scalars(select(ConversationEvent))
@@ -239,7 +234,7 @@ def test_a_catalog_request_follows_the_ticket_it_moves_on_the_desk(
     number = ticket_of(session, request).number
 
     for status in path:
-        ticket_portal.change_ticket_status(
+        desk_actions.change_ticket_status(
             session,
             portal_ctx(world.carol),
             number,
@@ -315,7 +310,7 @@ def test_marking_a_catalog_ticket_as_duplicate_ends_its_request(
         )
     parent, child = (ticket_of(session, r).number for r in catalog_requests_of(session))
 
-    ticket_portal.link_duplicate(
+    desk_actions.link_duplicate(
         session,
         portal_ctx(world.carol),
         child,

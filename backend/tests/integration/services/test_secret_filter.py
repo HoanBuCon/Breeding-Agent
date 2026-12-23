@@ -18,8 +18,8 @@ from sqlalchemy.orm import Session
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.org import DeviceMessage
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import accounts, identity
-from helpdesk.services.secret_filter import MASK, redact_secrets
+from helpdesk.services.identity import accounts, verification
+from helpdesk.services.identity.secret_filter import MASK, redact_secrets
 
 
 def redact(session: Session, clock, conversation_id: int, text: str):
@@ -30,7 +30,7 @@ def with_live_otp(owner_session, session, clock, rng):
     world = build_world(owner_session)
     device = add_device(owner_session, world.alice)
     conv = add_conversation(owner_session)
-    identity.start_verification(
+    verification.start_verification(
         session,
         context_of(session, conv.id),
         employee_code="NV0001",

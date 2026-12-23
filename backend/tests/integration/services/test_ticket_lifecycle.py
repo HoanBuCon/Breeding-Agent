@@ -18,7 +18,8 @@ from helpdesk.models.enums import TicketEventType, TicketStatus
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import ticket_lifecycle, ticket_portal, tickets
+from helpdesk.services.desk import requester_view, ticket_lifecycle
+from helpdesk.services.tickets import filing, history, transitions
 
 S = TicketStatus
 SYSTEM = ActionContext(channel="system")
@@ -55,7 +56,7 @@ def conversation(owner_session, world):
 def resolved_ticket(session, conversation, world, at: datetime, clock: FrozenClock) -> Ticket:
     """Resolved at ``at`` for Alice; the clock is left at ``at``."""
     clock.advance(at - clock.now())
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session,
         logged_in_ctx(world.alice.id, conversation.id),
         incident_draft(),
@@ -141,10 +142,10 @@ def test_only_resolved_tickets_are_closed(session, frozen_clock, policy, convers
         }.items()
     ):
         draft = incident_draft(service_code=f"SV-{index}")
-        made[status], _ = tickets.open_ticket(session, ctx, draft, clock=frozen_clock)
+        made[status], _ = filing.open_ticket(session, ctx, draft, clock=frozen_clock)
         for step in steps:
-            tickets.change_status(session, STAFF, made[status], step, clock=frozen_clock)
-    made[S.PENDING_APPROVAL], _ = tickets.open_ticket(
+            transitions.change_status(session, STAFF, made[status], step, clock=frozen_clock)
+    made[S.PENDING_APPROVAL], _ = filing.open_ticket(
         session,
         ctx,
         incident_draft(service_code="SV-PA"),
@@ -253,7 +254,7 @@ def test_nobody_reopens_a_ticket_that_has_no_requester(
     session, frozen_clock, policy, conversation, world
 ):
     anonymous = ActionContext(channel="agent", conversation_id=conversation.id, source_key="s")
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session, anonymous, incident_draft(), clock=frozen_clock, status=S.RESOLVED
     )
     assert ticket.requester_id is None
@@ -271,11 +272,11 @@ def test_only_a_resolved_ticket_can_be_reopened(
     ctx = logged_in_ctx(world.alice.id, conversation.id)
     ticket = resolved_ticket(session, conversation, world, RESOLVED_MONDAY, frozen_clock)
     if status == S.NEW:
-        ticket, _ = tickets.open_ticket(
+        ticket, _ = filing.open_ticket(
             session, ctx, incident_draft(service_code="SV-99"), clock=frozen_clock
         )
     else:
-        tickets.change_status(session, STAFF, ticket, S.CLOSED, clock=frozen_clock)
+        transitions.change_status(session, STAFF, ticket, S.CLOSED, clock=frozen_clock)
 
     with pytest.raises(DomainError) as caught:
         reopen(session, ctx, ticket, policy, frozen_clock)
@@ -312,7 +313,7 @@ def test_a_ticket_can_be_reopened_again_after_it_is_resolved_again(
     for expected in (1, 2):
         reopen(session, ctx, ticket, policy, frozen_clock)
         for step in (S.IN_PROGRESS, S.RESOLVED):
-            tickets.change_status(session, STAFF, ticket, step, clock=frozen_clock)
+            transitions.change_status(session, STAFF, ticket, step, clock=frozen_clock)
         assert ticket.reopen_count == expected
 
 
@@ -327,14 +328,14 @@ PENDING_DEADLINE_THURSDAY = vn(15, 10)
 def pending_user_ticket(session, conversation, world, at: datetime, clock, code="SV-12") -> Ticket:
     """In ``pending_user`` since ``at``; the clock is left at ``at``."""
     clock.advance(at - clock.now())
-    ticket, _ = tickets.open_ticket(
+    ticket, _ = filing.open_ticket(
         session,
         logged_in_ctx(world.alice.id, conversation.id),
         incident_draft(service_code=code),
         clock=clock,
     )
     for step in (S.TRIAGED, S.IN_PROGRESS, S.PENDING_USER):
-        tickets.change_status(session, STAFF, ticket, step, clock=clock)
+        transitions.change_status(session, STAFF, ticket, step, clock=clock)
     return ticket
 
 
@@ -374,8 +375,8 @@ def test_a_ticket_with_no_reply_resolves_at_the_deadline_and_not_a_minute_before
 def test_a_reply_restarts_the_wait(session, frozen_clock, policy, conversation, world):
     ticket = pending_user_ticket(session, conversation, world, PENDING_MONDAY, frozen_clock)
     frozen_clock.advance(vn(7, 9) - frozen_clock.now())
-    tickets.change_status(session, STAFF, ticket, S.IN_PROGRESS, clock=frozen_clock)
-    tickets.change_status(session, STAFF, ticket, S.PENDING_USER, clock=frozen_clock)
+    transitions.change_status(session, STAFF, ticket, S.IN_PROGRESS, clock=frozen_clock)
+    transitions.change_status(session, STAFF, ticket, S.PENDING_USER, clock=frozen_clock)
 
     frozen_clock.advance(PENDING_DEADLINE_MONDAY - frozen_clock.now())
 
@@ -415,13 +416,13 @@ def test_only_pending_user_tickets_are_resolved_for_no_reply(
     ctx = logged_in_ctx(world.alice.id, conversation.id)
     others = []
     for index, steps in enumerate([[], [S.TRIAGED], [S.TRIAGED, S.IN_PROGRESS]]):
-        ticket, _ = tickets.open_ticket(
+        ticket, _ = filing.open_ticket(
             session, ctx, incident_draft(service_code=f"SV-{index}"), clock=frozen_clock
         )
         for step in steps:
-            tickets.change_status(session, STAFF, ticket, step, clock=frozen_clock)
+            transitions.change_status(session, STAFF, ticket, step, clock=frozen_clock)
         others.append(ticket)
-    approval, _ = tickets.open_ticket(
+    approval, _ = filing.open_ticket(
         session,
         ctx,
         incident_draft(service_code="SV-PA"),
@@ -457,7 +458,7 @@ def test_resolving_for_no_reply_is_recorded_and_the_requester_can_read_why(
     assert ticket_lifecycle.NO_REPLY_NOTE in last.payload["public_note"]
     audit = session.scalars(select(AuditLog).where(AuditLog.action == "ticket.auto_resolve")).one()
     assert (audit.outcome, audit.ticket_id) == ("success", ticket.id)
-    seen = ticket_portal.my_ticket_detail(
+    seen = requester_view.my_ticket_detail(
         session,
         ActionContext(channel="portal", actor_employee_id=world.alice.id),
         ticket.number,
@@ -471,7 +472,7 @@ def test_a_ticket_that_cannot_be_processed_is_skipped_and_the_others_still_close
     session, frozen_clock, policy, conversation, world, caplog
 ):
     broken = resolved_ticket(session, conversation, world, RESOLVED_MONDAY, frozen_clock)
-    good, _ = tickets.open_ticket(
+    good, _ = filing.open_ticket(
         session,
         logged_in_ctx(world.alice.id, conversation.id),
         incident_draft(service_code="SV-99"),
@@ -498,7 +499,7 @@ def test_a_failure_after_a_partial_write_undoes_that_ticket_only(
     around the ticket can put the first ticket back."""
     ctx = logged_in_ctx(world.alice.id, conversation.id)
     made = [
-        tickets.open_ticket(
+        filing.open_ticket(
             session,
             ctx,
             incident_draft(service_code=f"SV-{n}"),
@@ -508,14 +509,14 @@ def test_a_failure_after_a_partial_write_undoes_that_ticket_only(
         for n in (1, 2, 3)
     ]
     failing = made[1]
-    real_add_event = tickets.add_event
+    real_add_event = history.add_event
 
     def add_event_failing_for_one(session_, ctx_, ticket, event_type, *args, **kwargs):
         if ticket.id == failing.id and event_type == TicketEventType.AUTO_CLOSED:
             raise DomainError("injected", "failure after the status was written")
         return real_add_event(session_, ctx_, ticket, event_type, *args, **kwargs)
 
-    monkeypatch.setattr(tickets, "add_event", add_event_failing_for_one)
+    monkeypatch.setattr(history, "add_event", add_event_failing_for_one)
     frozen_clock.advance(timedelta(days=10))
 
     data = run_lifecycle(session, policy, frozen_clock)

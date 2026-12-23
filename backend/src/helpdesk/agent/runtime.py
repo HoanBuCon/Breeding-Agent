@@ -49,9 +49,10 @@ from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import MessageRole
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services import identity, trace
 from helpdesk.services.context import open_action_context
-from helpdesk.services.secret_filter import redact_secrets
+from helpdesk.services.conversation import trace
+from helpdesk.services.identity import verification
+from helpdesk.services.identity.secret_filter import redact_secrets
 
 logger = logging.getLogger(__name__)
 
@@ -275,7 +276,7 @@ class AgentRuntime:
 
     def _pending_code_expiry(self, conversation_id: int) -> datetime | None:
         with self._rc.session_factory() as session:
-            return identity.pending_code_expiry(session, conversation_id)
+            return verification.pending_code_expiry(session, conversation_id)
 
     def _code_is_live(self, conversation_id: int) -> bool:
         expires_at = self._pending_code_expiry(conversation_id)
@@ -284,7 +285,7 @@ class AgentRuntime:
     def _code_box(self, conversation_id: int) -> str | None:
         return OTP_INPUT if self._code_is_live(conversation_id) else None
 
-    def _verify(self, conversation_id: int, code: str) -> identity.VerifyResult:
+    def _verify(self, conversation_id: int, code: str) -> verification.VerifyResult:
         rc = self._rc
         with rc.session_factory() as session:
             ctx = open_action_context(
@@ -294,7 +295,7 @@ class AgentRuntime:
                 policy_mode=rc.settings.policy_mode,
                 request_id=f"{conversation_id}:otp",
             )
-            outcome = identity.verify_otp(
+            outcome = verification.verify_otp(
                 session,
                 ctx,
                 code,

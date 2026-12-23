@@ -8,9 +8,10 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine
 
 from helpdesk.seed.spec import load_fixtures
-from helpdesk_eval.fixture_checks import fixture_problems
-from helpdesk_eval.references import ReferenceResolver
-from helpdesk_eval.scenario import PatchOperation, Scenario, now_offset
+from helpdesk_eval.common.references import ReferenceResolver
+from helpdesk_eval.common.scenario_parts import now_offset
+from helpdesk_eval.scenarios.fixture_checks import fixture_problems
+from helpdesk_eval.scenarios.scenario import PatchOperation, Scenario
 
 STARTED_AT = datetime(2026, 12, 16, 8, 0, tzinfo=UTC)
 FIXTURES = load_fixtures()

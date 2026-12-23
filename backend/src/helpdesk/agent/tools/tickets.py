@@ -28,8 +28,9 @@ from helpdesk.agent.tools.ticket_arguments import (
 )
 from helpdesk.models.enums import TicketStatus, TicketType
 from helpdesk.policy.context import ActionContext
-from helpdesk.services import ticket_lifecycle, tickets
-from helpdesk.services.tickets import TicketDraft
+from helpdesk.services.desk import ticket_lifecycle
+from helpdesk.services.tickets import filing
+from helpdesk.services.tickets.filing import TicketDraft
 
 Text = StringConstraints(strip_whitespace=True, min_length=1)
 
@@ -146,7 +147,7 @@ def _create_ticket(env: ToolEnv, args: CreateTicketArgs) -> ToolOutcome:
         urgency=args.urgency,
         agent_summary=_steps_note(args.steps_tried),
     )
-    result = tickets.create_ticket(env.session, env.ctx, draft, policy=env.policy, clock=env.clock)
+    result = filing.create_ticket(env.session, env.ctx, draft, policy=env.policy, clock=env.clock)
     if not result.ok:
         return ToolOutcome(status=result.decision.outcome, decision=result.decision)
     reused = result.data["already_existed"]
@@ -167,7 +168,7 @@ def _record_self_resolved(env: ToolEnv, args: SelfResolvedArgs) -> ToolOutcome:
         urgency=args.urgency,
         agent_summary=f"Người dùng tự khắc phục được. Các bước đã làm: {args.steps_done}",
     )
-    result = tickets.record_self_resolved_incident(
+    result = filing.record_self_resolved_incident(
         env.session, env.ctx, draft, policy=env.policy, clock=env.clock
     )
     if not result.ok:
@@ -186,7 +187,7 @@ def _self_resolved_key(ctx: ActionContext, args: SelfResolvedArgs) -> str | None
 
 
 def _escalate(env: ToolEnv, args: EscalateArgs) -> ToolOutcome:
-    result = tickets.escalate_to_human(
+    result = filing.escalate_to_human(
         env.session,
         env.ctx,
         summary=args.summary,
@@ -201,7 +202,7 @@ def _escalate(env: ToolEnv, args: EscalateArgs) -> ToolOutcome:
 
 
 def _get_my_tickets(env: ToolEnv, args: GetMyTicketsArgs) -> ToolOutcome:
-    rows = tickets.list_my_tickets(env.session, env.ctx, status=args.status)
+    rows = filing.list_my_tickets(env.session, env.ctx, status=args.status)
     return ToolOutcome(status="ok", data={"tickets": rows})
 
 

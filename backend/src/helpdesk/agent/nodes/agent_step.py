@@ -17,7 +17,7 @@ from helpdesk.agent.nodes.common import DB_MESSAGE_ID, AgentDeps, database_text
 from helpdesk.agent.state import AgentState
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.enums import LlmPurpose, MessageRole
-from helpdesk.services import trace
+from helpdesk.services.conversation import trace
 
 AGENT_TEMPERATURE = 0.0  # section 7: 0.0 to 0.3 for the agent
 RETRY_ATTEMPTS = 3  # NFR-REL-02; counts the first try
