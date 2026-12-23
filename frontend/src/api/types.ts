@@ -19,6 +19,7 @@ export type ApprovalStatus = Schemas["ApprovalStatus"];
 export type ApprovalActionType = Schemas["ApprovalActionType"];
 export type Citation = Schemas["CitationOut"];
 export type ApprovalList = Schemas["ApprovalList"];
+export type DepartmentRequestList = Schemas["DepartmentRequestList"];
 export type ApprovalDetail = Schemas["ApprovalDetailOut"];
 export type Decision = Schemas["DecisionOut"];
 export type DeskTicketPage = Schemas["DeskTicketPage"];
@@ -27,9 +28,9 @@ export type DeskTicket = Schemas["DeskTicketOut"];
 export type TicketAction = Schemas["TicketActionOut"];
 export type AuditEntry = Schemas["AuditEntryOut"];
 export type AuditPage = Schemas["AuditPage"];
-export type SecurityHold = Schemas["SecurityHoldOut"];
-export type SecurityHoldPage = Schemas["SecurityHoldPage"];
-export type ReleasedHold = Schemas["ReleasedHoldOut"];
+export type LockedAccount = Schemas["LockedAccountOut"];
+export type LockedAccountPage = Schemas["LockedAccountPage"];
+export type UnlockedAccount = Schemas["UnlockedOut"];
 export type AuditOutcome = Schemas["AuditOutcome"];
 export type TraceList = Schemas["TraceList"];
 export type TraceListItem = Schemas["TraceListItem"];
@@ -70,6 +71,12 @@ export type MyTicketsFilter = {
   offset?: number;
 };
 
+/** Of a list with nothing to filter by. */
+export type PageFilter = {
+  limit?: number;
+  offset?: number;
+};
+
 export type ApprovalsFilter = {
   status?: readonly ApprovalStatus[];
   limit?: number;
@@ -88,7 +95,7 @@ export type DeskFilter = {
   offset?: number;
 };
 
-export type SecurityHoldsFilter = {
+export type LockedAccountsFilter = {
   q?: string;
   limit?: number;
   offset?: number;

@@ -25,12 +25,12 @@ from helpdesk.api.schemas.desk import (
     DeskTicketPage,
     DeskTicketSummaryOut,
     LinkDuplicateRequest,
-    ReleasedHoldOut,
-    ReleaseHoldRequest,
-    SecurityHoldOut,
-    SecurityHoldPage,
+    LockedAccountOut,
+    LockedAccountPage,
     StaffMemberOut,
     TriageRequest,
+    UnlockedOut,
+    UnlockRequest,
 )
 from helpdesk.api.schemas.tickets import TicketActionOut
 from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
@@ -224,8 +224,10 @@ def add_note(number: str, body: AddNoteRequest, request: Request, core: Core, us
         return TicketActionOut.model_validate(result.data)
 
 
-@router.get("/security-holds", operation_id="desk_security_holds", response_model=SecurityHoldPage)
-def security_holds(
+@router.get(
+    "/locked-accounts", operation_id="desk_locked_accounts", response_model=LockedAccountPage
+)
+def locked_accounts(
     request: Request,
     core: Core,
     user: Admin,
@@ -233,32 +235,35 @@ def security_holds(
     limit: Limit = DEFAULT_PAGE_SIZE,
     offset: Offset = 0,
 ):
-    """Accounts locked for security reasons, for ``it_admin`` (FR-ACC-03)."""
+    """Accounts locked for security reasons or after wrong passwords, for ``it_admin``
+    (FR-ACC-03, FR-AUTH-02)."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        rows, total = accounts.list_security_holds(session, ctx, text=q, limit=limit, offset=offset)
-        return SecurityHoldPage(
-            items=[SecurityHoldOut.model_validate(row) for row in rows], total=total
+        rows, total = accounts.list_locked_accounts(
+            session, ctx, clock=core.rc.clock, text=q, limit=limit, offset=offset
+        )
+        return LockedAccountPage(
+            items=[LockedAccountOut.model_validate(row) for row in rows], total=total
         )
 
 
 @router.post(
-    "/security-holds/{employee_code}/release",
-    operation_id="desk_release_security_hold",
-    response_model=ReleasedHoldOut,
+    "/locked-accounts/{employee_code}/unlock",
+    operation_id="desk_unlock_account",
+    response_model=UnlockedOut,
 )
-def release_security_hold(
+def unlock_account(
     employee_code: EmployeeCodePath,
-    body: ReleaseHoldRequest,
+    body: UnlockRequest,
     request: Request,
     core: Core,
     user: Staff,
 ):
-    """Release a ``security_hold`` (FR-ACC-03). Open to any IT role at this door so that the
+    """Open a locked account (FR-ACC-03, FR-AUTH-02). Open to any IT role at this door so that the
     attempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        result = accounts.release_security_hold(
+        result = accounts.admin_unlock(
             session,
             ctx,
             employee_code,
@@ -270,4 +275,4 @@ def release_security_hold(
         )
         if not result.ok:
             return denial_response(result.decision)
-        return ReleasedHoldOut.model_validate(result.data)
+        return UnlockedOut.model_validate(result.data)

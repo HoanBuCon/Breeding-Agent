@@ -16,9 +16,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.37** (2026-12-23).
+Trạng thái chung: **v0.5.38** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.38 — 2026-12-23
+- HO-036: trưởng phòng được báo yêu cầu quyền của phòng (SV-04, FR-APR-05), quản trị IT mở sớm khóa do nhập sai mật khẩu (FR-AUTH-02, BR-04), số phiên bản theo bản phát hành; SRS v0.5.7.
 
 ### v0.5.37 — 2026-12-23
 - Các ADR còn ghi "Proposed" chuyển sang "Accepted" theo xác nhận của chủ dự án, sau khi đối chiếu các quyết định chính với code; không đổi quyết định nào. ADR-012, 013, 014, 016, 017 ghi thêm phần chưa làm. ADR-002, 003, 008 giữ trạng thái bị thay thế.

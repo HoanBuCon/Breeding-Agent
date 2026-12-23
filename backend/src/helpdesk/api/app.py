@@ -7,6 +7,7 @@ checkpointer). Tests pass an ``AppCore`` of their own and nothing is built.
 import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from importlib.metadata import version
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI
@@ -84,7 +85,7 @@ def create_app(core: AppCore | None = None, *, web_dist: Path = FRONTEND_DIST) -
     api = core.api if core is not None else ApiSettings()
     app = FastAPI(
         title="IT Helpdesk API",
-        version="0.1.0",
+        version=version("helpdesk"),
         lifespan=None if core is not None else _production_core_lifespan(api),
         dependencies=[Depends(verify_csrf)],
         generate_unique_id_function=_operation_id,

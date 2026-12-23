@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
-import type { SecurityHold, SecurityHoldPage, SecurityHoldsFilter } from "@/api/types";
+import type { LockedAccount, LockedAccountPage, LockedAccountsFilter } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
 import { ListBody, emptinessOf } from "@/components/ListBody";
 import { PageHeader, PageShell } from "@/components/PageShell";
@@ -10,29 +10,37 @@ import { PersonSearch } from "@/components/PersonSearch";
 import { EmptyState } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Table, TableCell, TableHead, TableRow } from "@/components/ui/table";
+import { formatDateTime } from "@/lib/format";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { BACK_TO } from "@/lib/routes";
 import { useClearFilters, useFilterUpdate, useListPaging, useSearchParamValues } from "@/lib/useSearchParam";
-import { ReleaseHoldDialog } from "./ReleaseHoldDialog";
+import { UnlockDialog } from "./UnlockDialog";
 
 const FILTER_PARAMS = ["q"] as const;
 const WIDE_ONLY = "max-md:hidden";
 
-function HoldsTable({
+/** Why the account is locked; a lock after wrong passwords also says when it ends by itself. */
+function lockText(account: LockedAccount): string {
+  if (account.lock_reason === "security_hold") return "Bảo mật";
+  return account.locked_until ? `Sai mật khẩu, tự mở lúc ${formatDateTime(account.locked_until)}` : "Sai mật khẩu";
+}
+
+function AccountsTable({
   items,
   busy,
-  onRelease,
+  onUnlock,
 }: {
-  items: SecurityHold[];
+  items: LockedAccount[];
   busy: boolean;
-  onRelease: (account: SecurityHold) => void;
+  onUnlock: (account: LockedAccount) => void;
 }) {
   return (
-    <Table label="Tài khoản đang bị giữ vì lý do bảo mật" busy={busy}>
+    <Table label="Tài khoản đang bị khóa" busy={busy}>
       <thead>
         <tr>
           <TableHead>Mã nhân viên</TableHead>
           <TableHead>Họ tên</TableHead>
+          <TableHead className={WIDE_ONLY}>Lý do khóa</TableHead>
           <TableHead className={WIDE_ONLY}>Phòng ban</TableHead>
           <TableHead className={WIDE_ONLY}>Chức danh</TableHead>
           <TableHead className={WIDE_ONLY}>Tên đăng nhập</TableHead>
@@ -49,8 +57,10 @@ function HoldsTable({
               <span className="block text-xs text-muted-foreground md:hidden">
                 {account.department_name}
                 {account.is_privileged ? ", tài khoản đặc quyền" : ""}
+                <span className="block">{lockText(account)}</span>
               </span>
             </TableCell>
+            <TableCell className={WIDE_ONLY}>{lockText(account)}</TableCell>
             <TableCell className={WIDE_ONLY}>{account.department_name}</TableCell>
             <TableCell className={WIDE_ONLY}>{account.title}</TableCell>
             <TableCell className={WIDE_ONLY}>{account.username}</TableCell>
@@ -60,7 +70,7 @@ function HoldsTable({
                 variant="ghost"
                 size="row"
                 aria-label={`Mở khóa tài khoản ${account.employee_code}`}
-                onClick={() => onRelease(account)}
+                onClick={() => onUnlock(account)}
               >
                 Mở khóa
               </Button>
@@ -72,28 +82,28 @@ function HoldsTable({
   );
 }
 
-export function SecurityHoldsPage() {
+export function LockedAccountsPage() {
   const { q } = useSearchParamValues(FILTER_PARAMS);
   const paging = useListPaging();
   const changeFilter = useFilterUpdate();
   const clearFilters = useClearFilters(FILTER_PARAMS);
   const search = useRef<HTMLInputElement>(null);
-  const [releasing, setReleasing] = useState<SecurityHold | null>(null);
+  const [unlocking, setUnlocking] = useState<LockedAccount | null>(null);
 
-  const filter: SecurityHoldsFilter = { q: q || undefined, limit: paging.pageSize, offset: paging.offset };
-  const holds = useQuery({
-    queryKey: queryKeys.securityHoldList(filter),
-    queryFn: () => api.securityHolds(filter),
-    placeholderData: keepRowsOfSameList<SecurityHoldPage>(filter),
+  const filter: LockedAccountsFilter = { q: q || undefined, limit: paging.pageSize, offset: paging.offset };
+  const accounts = useQuery({
+    queryKey: queryKeys.lockedAccountList(filter),
+    queryFn: () => api.lockedAccounts(filter),
+    placeholderData: keepRowsOfSameList<LockedAccountPage>(filter),
   });
   const filtered = Boolean(q);
-  const { nothingYet, noMatch } = emptinessOf(holds, filtered);
+  const { nothingYet, noMatch } = emptinessOf(accounts, filtered);
 
   return (
     <PageShell fill growOnNarrow>
       <PageHeader
-        title="Tài khoản bị giữ"
-        description="Các tài khoản đang bị khóa vì lý do bảo mật. Trợ lý AI không mở được; chỉ quản trị IT mở sau khi xác minh đúng người."
+        title="Tài khoản bị khóa"
+        description="Khóa vì bảo mật chỉ quản trị IT mở được. Khóa do nhập sai mật khẩu tự mở sau 15 phút, có thể mở sớm tại đây."
       >
         {!nothingYet && <PersonSearch inputRef={search} value={q} onChange={(value) => changeFilter({ q: value })} />}
       </PageHeader>
@@ -108,26 +118,26 @@ export function SecurityHoldsPage() {
         />
       )}
       <ListBody
-        list={holds}
-        columns={7}
+        list={accounts}
+        columns={8}
         paging={paging}
         filters={{ active: filtered, subject: "tài khoản", onClear: clearFilters }}
         backTo={BACK_TO.desk}
         empty={
           <EmptyState
-            title="Không có tài khoản nào đang bị giữ."
-            hint="Khi một tài khoản bị khóa vì lý do bảo mật, nó sẽ hiện ở đây."
+            title="Không có tài khoản nào đang bị khóa."
+            hint="Tài khoản bị khóa vì bảo mật hoặc do nhập sai mật khẩu sẽ hiện ở đây."
           />
         }
       >
-        {(items, busy) => <HoldsTable items={items} busy={busy} onRelease={setReleasing} />}
+        {(items, busy) => <AccountsTable items={items} busy={busy} onUnlock={setUnlocking} />}
       </ListBody>
-      {releasing && (
-        <ReleaseHoldDialog
-          key={releasing.employee_code}
-          account={releasing}
-          onClose={() => setReleasing(null)}
-          onReleased={() => setReleasing(null)}
+      {unlocking && (
+        <UnlockDialog
+          key={unlocking.employee_code}
+          account={unlocking}
+          onClose={() => setUnlocking(null)}
+          onUnlocked={() => setUnlocking(null)}
         />
       )}
     </PageShell>

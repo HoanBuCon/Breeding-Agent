@@ -10,7 +10,7 @@
 | Nhân viên (`employee`, `hr`, `executive`) | Trò chuyện, xem, hủy và mở lại ticket của mình, đổi mật khẩu, trang **Phê duyệt** (yêu cầu được giao cho mình) |
 | Người duyệt (ví dụ trưởng phòng `dept_head`) | Quyết định yêu cầu ở trang **Phê duyệt** |
 | Kỹ thuật viên (`it_agent`) | Thêm **Hàng đợi** |
-| Quản trị IT (`it_admin`) | Thêm **Nhật ký kiểm toán**, **Trace hội thoại** và **Tài khoản bị giữ**; đổi được người xử lý ticket của đồng nghiệp |
+| Quản trị IT (`it_admin`) | Thêm **Nhật ký kiểm toán**, **Trace hội thoại** và **Tài khoản bị khóa**; đổi được người xử lý ticket của đồng nghiệp |
 
 Ai duyệt yêu cầu nào do quy tắc BR-08 quyết định, không chỉ do vai trò.
 
@@ -56,6 +56,8 @@ Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt y�
 
 Tin nhắn dẫn tới một ticket hoặc yêu cầu phê duyệt được hiện cho IT và cho người duyệt yêu cầu đó.
 
+Trưởng phòng có thêm tab **Của phòng tôi**: yêu cầu quyền của nhân viên trong phòng do người khác duyệt, chỉ để nắm thông tin. Trang chủ báo số yêu cầu đang chờ.
+
 ## 7. Hàng đợi (nhân viên IT)
 
 - **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề.
@@ -72,9 +74,13 @@ Chỉ `it_admin`. Lọc theo thời gian, hành động và kết quả; **Thêm
 
 **Trace hội thoại** (chỉ `it_admin`): danh sách hội thoại, mới nhất trước, lọc theo mã ticket, mã nhân viên, mã hội thoại hoặc chỉ hội thoại có lời gọi bị chặn (mở thẳng được bằng `/desk/trace?ticket=INC-000001`). Trang của một hội thoại hiện theo từng lượt: tin nhắn, lời gọi công cụ (được phép hay bị chặn, theo quy tắc nào), lời gọi LLM và chi phí, sự kiện hệ thống, ticket phát sinh. Nội dung thuộc tài liệu bạn không có quyền đọc bị ẩn, kể cả câu trả lời của trợ lý sau lần tra cứu đó.
 
-## 9. Tài khoản bị giữ vì lý do bảo mật
+## 9. Tài khoản bị khóa
 
-Chỉ `it_admin`. Trang **Tài khoản bị giữ** liệt kê các tài khoản bị khóa vì lý do bảo mật (`security_hold`); trợ lý AI không mở được các tài khoản này. Xác minh đúng người trước (gặp trực tiếp, gọi số đã đăng ký...), bấm **Mở khóa**, ghi **Cách đã xác minh danh tính** (bắt buộc) rồi xác nhận. Ô **Đặt lại mật khẩu** bật sẵn: mật khẩu cũ hết hiệu lực, mật khẩu tạm gửi tới thiết bị đã đăng ký. Bỏ chọn thì người dùng đăng nhập bằng mật khẩu hiện tại (ai biết mật khẩu này cũng đăng nhập được trước họ). Người chưa đăng ký thiết bị chỉ mở khóa được, không đặt lại được. Cả hai cách đều buộc đổi mật khẩu ở lần đăng nhập kế tiếp và đóng các phiên đăng nhập cũ. Nội dung đã ghi nằm trong nhật ký kiểm toán, không ghi mật khẩu hay mã OTP vào đó.
+Chỉ `it_admin`. Trang **Tài khoản bị khóa** liệt kê hai loại, phân biệt ở cột **Lý do khóa**.
+
+**Khóa vì bảo mật** (`security_hold`): trợ lý AI không mở được. Xác minh đúng người trước (gặp trực tiếp, gọi số đã đăng ký...), bấm **Mở khóa**, ghi **Cách đã xác minh danh tính** (bắt buộc) rồi xác nhận. Ô **Đặt lại mật khẩu** bật sẵn: mật khẩu cũ hết hiệu lực, mật khẩu tạm gửi tới thiết bị đã đăng ký. Bỏ chọn thì người dùng đăng nhập bằng mật khẩu hiện tại (ai biết mật khẩu này cũng đăng nhập được trước họ). Người chưa đăng ký thiết bị chỉ mở khóa được, không đặt lại được. Cả hai cách đều buộc đổi mật khẩu ở lần đăng nhập kế tiếp và đóng các phiên đăng nhập cũ. Nội dung đã ghi nằm trong nhật ký kiểm toán, không ghi mật khẩu hay mã OTP vào đó.
+
+**Khóa do nhập sai mật khẩu:** tự mở vào giờ ghi trong bảng. Mở sớm cũng theo các bước trên, nhưng ô **Đặt lại mật khẩu** không bật sẵn; không chọn thì người dùng giữ mật khẩu và các phiên đang có.
 
 ## 10. Nhân sự
 

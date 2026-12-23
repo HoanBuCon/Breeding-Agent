@@ -44,3 +44,4 @@ Quy ước:
 | [HO-033](HO-033-xu-ly-van-de-ton.md) | Xử lý vấn đề tồn: yêu cầu danh mục, ticket trùng, quét phê duyệt, kiểm tên model, giao diện chat và Cổng IT | 2026-12-22 | M6 | Xong |
 | [HO-034](HO-034-thiet-ke-lai-giao-dien.md) | Thiết kế lại giao diện web, tên "Agent 67", trang chủ gửi câu đầu sang chat | 2026-12-22 | M6 | Xong |
 | [HO-035](HO-035-log-va-qua-han-sla.md) | Log có mã yêu cầu, đánh dấu ticket quá hạn SLA, hai test chặn (quy tắc, prompt và schema tool) | 2026-12-23 | M6 | Xong |
+| [HO-036](HO-036-khoa-dang-nhap-va-yeu-cau-cua-phong.md) | Mở sớm khóa đăng nhập, trưởng phòng theo dõi yêu cầu quyền của phòng, số phiên bản | 2026-12-23 | M6 | Xong |

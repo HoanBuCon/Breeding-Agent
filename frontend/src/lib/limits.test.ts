@@ -30,7 +30,7 @@ describe("limits shared with the server", () => {
     ["DECISION_NOTE_MAX_CHARS", "DecisionRequest", "note"],
     ["REOPEN_REASON_MAX_CHARS", "ReopenRequest", "reason"],
     ["GROUP_REASON_MAX_CHARS", "ChangeGroupRequest", "reason"],
-    ["VERIFICATION_NOTE_MAX_CHARS", "ReleaseHoldRequest", "verification_note"],
+    ["VERIFICATION_NOTE_MAX_CHARS", "UnlockRequest", "verification_note"],
     ["TICKET_NUMBER_MAX_CHARS", "LinkDuplicateRequest", "parent_number"],
     ["PHONE_MAX_CHARS", "OnboardRequest", "phone_number"],
     ["USERNAME_MAX_CHARS", "LoginRequest", "username"],
@@ -43,7 +43,7 @@ describe("limits shared with the server", () => {
   it("caps the search text of every list as the server does", () => {
     const rules = queryRules("q");
     expect(rules.map(({ path }) => path).sort()).toEqual([
-      "/api/desk/security-holds",
+      "/api/desk/locked-accounts",
       "/api/desk/tickets",
       "/api/people",
     ]);

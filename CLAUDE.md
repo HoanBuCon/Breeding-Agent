@@ -67,6 +67,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - Mỗi hạng mục làm trên nhánh phụ tách từ `develop`, tên `<loại>/<mô-tả-ngắn>` với loại là `feat`, `fix`, `refactor`, `docs`, `test`, `chore`; xong thì tạo PR vào `develop`.
 - PR đã merge thì xóa nhánh phụ trên remote và local (gỡ worktree trước nếu có).
 - Commit message, tiêu đề và mô tả PR, comment trên PR viết bằng **tiếng Việt** (thuật ngữ chuyên ngành giữ tiếng Anh); tên nhánh phụ viết bằng **tiếng Anh** (chủ dự án yêu cầu 2026-12-21). Không đưa thông tin cá nhân vào commit hay PR.
+- PR phát hành `develop` vào `main` nâng số phiên bản ở `backend/pyproject.toml` (rồi `uv lock`), `frontend/package.json` và `package-lock.json`; API đọc số từ gói backend, có test giữ hai số bằng nhau.
 - Hạn chế PR thừa: gom các việc liên quan hoặc cả một hạng mục lớn vào một PR; tài liệu và bàn giao của tính năng đi cùng PR của tính năng đó.
 
 ## Quy ước
