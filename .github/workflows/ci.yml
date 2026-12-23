@@ -50,8 +50,8 @@ jobs:
       - run: uv sync --locked
       # requirements*.txt are generated from uv.lock (make requirements); they must not drift
       - run: uv run --no-project python ../scripts/export_requirements.py --check
-      - run: uv run ruff format --check
-      - run: uv run ruff check
+      - run: uv run ruff format --check . ../scripts
+      - run: uv run ruff check . ../scripts
       - run: uv run pyright
       - run: uv run lint-imports
       # CI is set by GitHub Actions: unreachable database = failure, not skip

@@ -90,7 +90,9 @@ def status_of_first_request(session) -> str:
 def test_the_requester_is_told_which_item_was_cancelled(session, frozen_clock, world, conversation):
     ticket = resolve_for_no_reply(session, frozen_clock, world, conversation)
 
-    seen = ticket_portal.my_ticket_detail(session, portal_ctx(world.alice), ticket.number)
+    seen = ticket_portal.my_ticket_detail(
+        session, portal_ctx(world.alice), ticket.number, clock=frozen_clock
+    )
     (note,) = [e["payload"]["public_note"] for e in seen["events"] if "public_note" in e["payload"]]
     assert note.startswith(ticket_lifecycle.NO_REPLY_NOTE)
     assert NAME in note and "bị hủy" in note

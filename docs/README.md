@@ -16,9 +16,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.27** (2026-12-23).
+Trạng thái chung: **v0.5.28** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.28 — 2026-12-23
+- HO-035: log JSON có mã yêu cầu và mã hội thoại (NFR-OBS-01); ticket quá hạn được đánh dấu cả khi không ai chạm vào (FR-TKT-07); test chặn thao tác quên quy tắc và chặn đổi prompt, schema tool ngoài ý muốn. Sửa SRS, ARCHITECTURE, AGENT_AND_POLICY, INSTALL.
 
 ### v0.5.27 — 2026-12-23
 - [design/UI_DESIGN.md](design/UI_DESIGN.md) 1.3: viết lại chuẩn giao diện (xám trung tính, một màu nhấn, không thẻ, một bảng kích thước); tên hiển thị "Agent 67", thêm trang chủ (HO-034). Sửa DEMO, INSTALL, USER_GUIDE theo nhãn mới.

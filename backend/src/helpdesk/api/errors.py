@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from helpdesk.api.schemas import ErrorBody, ErrorResponse
+from helpdesk.api.security import REQUEST_ID_HEADER, route_label
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.policy.decision import Decision
 
@@ -82,7 +83,10 @@ def install_error_handlers(app: FastAPI) -> None:
             "unhandled %s on %s %s",
             type(error).__name__,
             request.method,
-            request.url.path,
+            route_label(request.scope),
             exc_info=error,
         )
-        return error_response(500, "internal_error", INTERNAL_MESSAGE)
+        response = error_response(500, "internal_error", INTERNAL_MESSAGE)
+        # This answer does not pass through ``RequestIdMiddleware``.
+        response.headers[REQUEST_ID_HEADER] = request.state.request_id
+        return response

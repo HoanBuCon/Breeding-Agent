@@ -92,7 +92,9 @@ def test_an_overdue_request_expires_and_the_requester_is_told(
     told = session.scalars(select(ConversationEvent)).one().payload
     assert (told["ticket_number"], told["to_status"]) == (ticket.number, "cancelled")
     assert "quá hạn" in told["note"]
-    seen = ticket_portal.my_ticket_detail(session, portal_ctx(aw.alice), ticket.number)
+    seen = ticket_portal.my_ticket_detail(
+        session, portal_ctx(aw.alice), ticket.number, clock=frozen_clock
+    )
     assert any("quá hạn" in e["payload"].get("public_note", "") for e in seen["events"])
     (row,) = audits(session, "approval.expire")
     assert (row.outcome, row.ticket_id) == ("success", ticket.id)
@@ -147,7 +149,9 @@ def test_an_approver_who_left_is_replaced_by_the_routing_chain(
     last = events_of(session, ticket, "approval_requested")[-1]
     assert (last.actor_type, last.payload["approver_id"]) == ("system", aw.bob.id)
     assert last.payload["previous_approver_id"] == aw.owner.id
-    seen = ticket_portal.my_ticket_detail(session, portal_ctx(aw.alice), ticket.number)
+    seen = ticket_portal.my_ticket_detail(
+        session, portal_ctx(aw.alice), ticket.number, clock=frozen_clock
+    )
     assert all("approver_id" not in e["payload"] for e in seen["events"])
     assert len(audits(session, "approval.reassign")) == 1
     decided = approvals.decide(

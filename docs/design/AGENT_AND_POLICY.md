@@ -117,6 +117,8 @@ Không phải mọi BR đều là "chốt chặn". Tách thành ba loại để 
 
 Các hành động vòng đời ticket (FR-TKT-08, SRS A7), `ticket.reopen` (người yêu cầu mở lại), `ticket.auto_close` và `ticket.auto_resolve` (tác vụ `system`; `pending_user` quá `NO_REPLY_WORKING_DAYS` = 5 ngày làm việc kể từ `sla_paused_since` thì sang `resolved` kèm `public_note`), đi qua `PolicyEngine.check` nhưng hiện chưa có rule nào bàn về chúng. Điều kiện của chúng nằm ở service `ticket_lifecycle`: chỉ chủ ticket (ticket người khác hoặc người chưa xác minh báo `ticket_not_found`), chỉ trạng thái `resolved`, chỉ trước hạn; tự đóng chỉ chạy trên kênh `system`. Cùng tác vụ đó quét phê duyệt (FR-APR-04: `approval.sweep`, `approval.expire`, `approval.reassign`, chỉ kênh `system`, cũng chưa có rule). Hạn là `AUTO_CLOSE_WORKING_DAYS` ngày làm việc kể từ `resolved_at`; đúng hạn thì thuộc phía tự đóng, nên không có thời điểm nào vừa mở lại được vừa bị đóng.
 
+Engine cho phép thao tác mà không rule nào bàn tới. Danh sách thao tác như vậy, kèm nơi kiểm, nằm ở `WITHOUT_A_RULE` trong `backend/tests/unit/policy/test_engine.py`; thêm `ActionType` mà quên đăng ký rule thì test đỏ.
+
 BR-19 cố ý **không** là Guard: lọc phạm vi tài liệu là kiểm soát truy cập dữ liệu ở tầng truy vấn (giống BR-18), luôn bật ở mọi cấu hình A0/A1. Nếu cho phép tắt, A0 sẽ lộ tài liệu do *server* trả về chứ không phải do LLM quyết định — không đo được điều gì về agent.
 
 ### 4.2. Chế độ (cấu hình `POLICY_MODE`, phục vụ ablation — ADR-005)

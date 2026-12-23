@@ -93,6 +93,7 @@ make models     # cài nhóm rag và tải model (hỏi trước)
 | Hiện tượng | Nguyên nhân và cách xử lý |
 |---|---|
 | Trợ lý chỉ xin lỗi và chuyển kỹ thuật viên | `LLM_API_KEY` rỗng (log khởi động có cảnh báo) hoặc không gọi được LLM. Sửa `.env` rồi khởi động lại |
+| Trang báo lỗi, cần tìm nguyên nhân | Lấy `X-Request-ID` trong phản hồi (DevTools, tab Network) rồi tìm giá trị đó ở trường `request_id` trong log của API; mỗi dòng log là một JSON |
 | Cuối log của Make có `make: *** [Makefile...: api] Error` | Make chỉ báo lệnh con thất bại; đọc các dòng lỗi phía trên |
 | Lệnh Docker từ một bản clone khác tác động lên container cũ, hoặc đăng nhập database thất bại | Mọi bản clone dùng tên dự án Compose `helpdesk-agent` nên chung container và dữ liệu; mật khẩu trong dữ liệu là của lần tạo đầu (suy ra từ cách Compose hoạt động, chưa tái hiện). Đặt `COMPOSE_PROJECT_NAME` và `DB_PORT` riêng, hoặc dùng chung mật khẩu và chỉ khác `DB_NAME` |
 | Trang đã mở báo lỗi khi vào Hàng đợi sau khi build lại | Tên file của bản build đã đổi. Tải lại trang (F5). Suy ra từ cách hoạt động, chưa tái hiện |

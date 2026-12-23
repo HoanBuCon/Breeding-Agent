@@ -458,7 +458,10 @@ def test_resolving_for_no_reply_is_recorded_and_the_requester_can_read_why(
     audit = session.scalars(select(AuditLog).where(AuditLog.action == "ticket.auto_resolve")).one()
     assert (audit.outcome, audit.ticket_id) == ("success", ticket.id)
     seen = ticket_portal.my_ticket_detail(
-        session, ActionContext(channel="portal", actor_employee_id=world.alice.id), ticket.number
+        session,
+        ActionContext(channel="portal", actor_employee_id=world.alice.id),
+        ticket.number,
+        clock=frozen_clock,
     )
     shown = [e for e in seen["events"] if e["payload"].get("to") == "resolved"]
     assert shown[-1]["payload"]["public_note"] == ticket_lifecycle.NO_REPLY_NOTE

@@ -62,9 +62,9 @@ def notices(session, child):
     return [row.payload for row in rows][1:]
 
 
-def requester_notes(session, world, child):
+def requester_notes(session, clock, world, child):
     ctx = ActionContext(channel="portal", actor_employee_id=world.alice.id)
-    seen = ticket_portal.my_ticket_detail(session, ctx, child.number)
+    seen = ticket_portal.my_ticket_detail(session, ctx, child.number, clock=clock)
     linked = [e for e in seen["events"] if e["event_type"] == "linked"]
     return seen, linked
 
@@ -87,7 +87,7 @@ def test_the_duplicate_requester_is_told_without_learning_anything_of_the_other(
     assert payload["ticket_number"] == child.number
     assert (payload["from_status"], payload["to_status"]) == ("cancelled", "cancelled")
     assert word in payload["note"]
-    seen, linked = requester_notes(session, world, child)
+    seen, linked = requester_notes(session, frozen_clock, world, child)
     (entry,) = linked
     assert entry["payload"] == {"public_note": payload["note"]}
     assert entry["actor_type"] == "system"
@@ -102,7 +102,7 @@ def test_nothing_is_told_before_the_original_ends(pair, session, frozen_clock, w
     move(session, frozen_clock, parent, S.TRIAGED, S.IN_PROGRESS)
 
     assert notices(session, child) == []
-    assert requester_notes(session, world, child)[1] == []
+    assert requester_notes(session, frozen_clock, world, child)[1] == []
 
 
 def test_each_outcome_is_told_once_however_often_the_original_cycles(
