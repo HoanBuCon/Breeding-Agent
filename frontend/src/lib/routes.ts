@@ -11,7 +11,7 @@ export const ROUTES = {
   desk: "/desk",
   audit: "/desk/audit",
   trace: "/desk/trace",
-  securityHolds: "/desk/security-holds",
+  lockedAccounts: "/desk/locked-accounts",
   phone: "/phone",
 } as const;
 

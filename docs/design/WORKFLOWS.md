@@ -56,7 +56,7 @@ flowchart LR
     UC09(["UC-09 Bị tấn công phi kỹ thuật"])
     UC10(["UC-10 Hỏi quy định nội bộ"])
     UCT(["Theo dõi / mở lại ticket"])
-    UCA(["Xem audit, mở khóa security_hold, nạp tài liệu"])
+    UCA(["Xem audit, mở khóa tài khoản, nạp tài liệu"])
   end
 
   NV --- UC01 & UC02 & UC04 & UC05 & UC10 & UCT

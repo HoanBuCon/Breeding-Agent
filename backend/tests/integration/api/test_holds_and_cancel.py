@@ -5,8 +5,8 @@ from sqlalchemy import select
 
 from helpdesk.models.audit import AuditLog
 
-LIST = "/desk/security-holds"
-RELEASE = f"{LIST}/NV0001/release"
+LIST = "/desk/locked-accounts"
+RELEASE = f"{LIST}/NV0001/unlock"
 NOTE = {
     "verification_note": "Đã gặp trực tiếp và đối chiếu thẻ nhân viên.",
     "reset_password": False,

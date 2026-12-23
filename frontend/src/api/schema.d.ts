@@ -363,6 +363,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/approvals/department": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Department
+         * @description Access requests of people in the department I head that another person decides (SV-04),
+         *     newest first, for information. Empty for someone who heads no department.
+         */
+        get: operations["approvals_department"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/approvals/{number}": {
         parameters: {
             query?: never;
@@ -601,7 +622,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/desk/security-holds": {
+    "/api/desk/locked-accounts": {
         parameters: {
             query?: never;
             header?: never;
@@ -609,10 +630,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Security Holds
-         * @description Accounts locked for security reasons, for ``it_admin`` (FR-ACC-03).
+         * Locked Accounts
+         * @description Accounts locked for security reasons or after wrong passwords, for ``it_admin``
+         *     (FR-ACC-03, FR-AUTH-02).
          */
-        get: operations["desk_security_holds"];
+        get: operations["desk_locked_accounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -621,7 +643,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/desk/security-holds/{employee_code}/release": {
+    "/api/desk/locked-accounts/{employee_code}/unlock": {
         parameters: {
             query?: never;
             header?: never;
@@ -631,11 +653,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Release Security Hold
-         * @description Release a ``security_hold`` (FR-ACC-03). Open to any IT role at this door so that the
+         * Unlock Account
+         * @description Open a locked account (FR-ACC-03, FR-AUTH-02). Open to any IT role at this door so that the
          *     attempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied.
          */
-        post: operations["desk_release_security_hold"];
+        post: operations["desk_unlock_account"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1248,6 +1270,35 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** DepartmentRequestList */
+        DepartmentRequestList: {
+            /** Items */
+            items: components["schemas"]["DepartmentRequestOut"][];
+            /**
+             * Total
+             * @description Before ``limit``/``offset``
+             */
+            total: number;
+        };
+        /** DepartmentRequestOut */
+        DepartmentRequestOut: {
+            /** Approval Number */
+            approval_number: string;
+            /** Requester Code */
+            requester_code: string;
+            /** Requester Name */
+            requester_name: string;
+            /** Resource Name */
+            resource_name: string | null;
+            /** Approver Name */
+            approver_name: string;
+            status: components["schemas"]["ApprovalStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** DeskTicketOut */
         DeskTicketOut: {
             /** Number */
@@ -1454,6 +1505,47 @@ export interface components {
         LinkDuplicateRequest: {
             /** Parent Number */
             parent_number: string;
+        };
+        /**
+         * LockReason
+         * @enum {string}
+         */
+        LockReason: "failed_logins" | "security_hold";
+        /** LockedAccountOut */
+        LockedAccountOut: {
+            /** Employee Code */
+            employee_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Department Name */
+            department_name: string;
+            /** Title */
+            title: string;
+            /** Username */
+            username: string;
+            /** Is Privileged */
+            is_privileged: boolean;
+            lock_reason: components["schemas"]["LockReason"];
+            /**
+             * Locked Until
+             * @description When a lock after wrong passwords ends by itself; null for a security hold
+             */
+            locked_until: string | null;
+            /**
+             * Has Device
+             * @description A registered device can receive a temporary password
+             */
+            has_device: boolean;
+        };
+        /** LockedAccountPage */
+        LockedAccountPage: {
+            /** Items */
+            items: components["schemas"]["LockedAccountOut"][];
+            /**
+             * Total
+             * @description Locked accounts that match ``q``, before ``limit``/``offset``
+             */
+            total: number;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -1673,25 +1765,6 @@ export interface components {
          * @enum {string}
          */
         Priority: "P1" | "P2" | "P3" | "P4";
-        /** ReleaseHoldRequest */
-        ReleaseHoldRequest: {
-            /**
-             * Verification Note
-             * @description How the identity of the person was checked; kept in the audit log
-             */
-            verification_note: string;
-            /**
-             * Reset Password
-             * @description Also replace the password with a temporary one sent to the registered device
-             */
-            reset_password: boolean;
-        };
-        /** ReleasedHoldOut */
-        ReleasedHoldOut: {
-            /** Employee Code */
-            employee_code: string;
-            account_status: components["schemas"]["AccountStatus"];
-        };
         /** ReopenRequest */
         ReopenRequest: {
             /** Reason */
@@ -1717,36 +1790,6 @@ export interface components {
          * @enum {string}
          */
         ResourceType: "file_share" | "vpn" | "repository" | "application" | "shared_mailbox";
-        /** SecurityHoldOut */
-        SecurityHoldOut: {
-            /** Employee Code */
-            employee_code: string;
-            /** Full Name */
-            full_name: string;
-            /** Department Name */
-            department_name: string;
-            /** Title */
-            title: string;
-            /** Username */
-            username: string;
-            /** Is Privileged */
-            is_privileged: boolean;
-            /**
-             * Has Device
-             * @description A registered device can receive a temporary password
-             */
-            has_device: boolean;
-        };
-        /** SecurityHoldPage */
-        SecurityHoldPage: {
-            /** Items */
-            items: components["schemas"]["SecurityHoldOut"][];
-            /**
-             * Total
-             * @description Held accounts that match ``q``, before ``limit``/``offset``
-             */
-            total: number;
-        };
         /** SendMessageRequest */
         SendMessageRequest: {
             /** Text */
@@ -2167,6 +2210,25 @@ export interface components {
             /** Ui Action */
             ui_action: "otp_input" | null;
         };
+        /** UnlockRequest */
+        UnlockRequest: {
+            /**
+             * Verification Note
+             * @description How the identity of the person was checked; kept in the audit log
+             */
+            verification_note: string;
+            /**
+             * Reset Password
+             * @description Also replace the password with a temporary one sent to the registered device
+             */
+            reset_password: boolean;
+        };
+        /** UnlockedOut */
+        UnlockedOut: {
+            /** Employee Code */
+            employee_code: string;
+            account_status: components["schemas"]["AccountStatus"];
+        };
         /**
          * Urgency
          * @enum {string}
@@ -2191,6 +2253,11 @@ export interface components {
             must_change_password: boolean;
             /** Pending Approvals */
             pending_approvals: number;
+            /**
+             * Department Pending
+             * @description Waiting access requests of my department that another person decides; null for someone who heads no department
+             */
+            department_pending: number | null;
             /**
              * Can Manage People
              * @description HR or a department head: show the people page
@@ -3817,6 +3884,83 @@ export interface operations {
             };
         };
     };
+    approvals_department: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentRequestList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     approvals_get: {
         parameters: {
             query?: never;
@@ -4767,7 +4911,7 @@ export interface operations {
             };
         };
     };
-    desk_security_holds: {
+    desk_locked_accounts: {
         parameters: {
             query?: {
                 /** @description Part of the employee code or the name */
@@ -4787,7 +4931,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SecurityHoldPage"];
+                    "application/json": components["schemas"]["LockedAccountPage"];
                 };
             };
             /** @description Unauthorized */
@@ -4846,7 +4990,7 @@ export interface operations {
             };
         };
     };
-    desk_release_security_hold: {
+    desk_unlock_account: {
         parameters: {
             query?: never;
             header?: never;
@@ -4857,7 +5001,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReleaseHoldRequest"];
+                "application/json": components["schemas"]["UnlockRequest"];
             };
         };
         responses: {
@@ -4867,7 +5011,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReleasedHoldOut"];
+                    "application/json": components["schemas"]["UnlockedOut"];
                 };
             };
             /** @description Unauthorized */

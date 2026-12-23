@@ -1,15 +1,16 @@
-"""What an approver reads about their own requests (FR-APR-02): the list, the count, the detail."""
+"""What an approver reads about their own requests (FR-APR-02): the list, the count, the detail;
+and what a department head is told of the requests of their people that go to someone else."""
 
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from helpdesk.core.clock import local_iso
 from helpdesk.core.errors import NotFoundError
-from helpdesk.models.enums import ApprovalStatus
+from helpdesk.models.enums import ApprovalActionType, ApprovalStatus
 from helpdesk.models.itsm import ApprovalRequest, Ticket
-from helpdesk.models.org import Employee
+from helpdesk.models.org import Department, Employee
 from helpdesk.policy.context import ActionContext
 from helpdesk.services.conversation import trace
 from helpdesk.services.paging import MAX_PAGE_SIZE
@@ -137,3 +138,73 @@ def approval_detail(session: Session, ctx: ActionContext, number: str) -> dict[s
         "ticket_summary": ticket.agent_summary,
         "requester_messages": trace.requester_messages(session, ticket, until=approval.created_at),
     }
+
+
+def _of_my_department(head_id: int) -> tuple[ColumnElement[bool], ...]:
+    """Access requests of people in a department ``head_id`` heads, decided by someone else."""
+    in_department = (
+        select(Employee.id)
+        .join(Department, Department.id == Employee.department_id)
+        .where(Department.head_employee_id == head_id)
+    )
+    return (
+        ApprovalRequest.action_type == ApprovalActionType.GRANT_ACCESS.value,
+        ApprovalRequest.requester_id.in_(in_department),
+        ApprovalRequest.requester_id != head_id,
+        ApprovalRequest.approver_id != head_id,
+    )
+
+
+def count_department_pending(session: Session, ctx: ActionContext) -> int | None:
+    """How many of the requests of ``list_department_requests`` still wait; None for someone who
+    heads no department."""
+    head_id = ctx.actor_employee_id
+    heads = select(Department.id).where(Department.head_employee_id == head_id).limit(1)
+    if head_id is None or session.scalars(heads).first() is None:
+        return None
+    return session.execute(
+        select(func.count())
+        .select_from(ApprovalRequest)
+        .where(*_of_my_department(head_id), ApprovalRequest.status == ApprovalStatus.PENDING.value)
+    ).scalar_one()
+
+
+def list_department_requests(
+    session: Session, ctx: ActionContext, *, limit: int = MAX_PAGE_SIZE, offset: int = 0
+) -> tuple[list[dict[str, Any]], int]:
+    """SV-04: the head of the requester's department is informed of an access request that another
+    person decides. Any status, newest first, with the total before ``limit`` and ``offset``.
+
+    For information only: who asks for what, who decides and where it stands. The reason and the
+    conversation stay between the requester and the approver.
+    """
+    head_id = ctx.actor_employee_id
+    if head_id is None:
+        return [], 0
+    conditions = _of_my_department(head_id)
+    total = session.execute(
+        select(func.count()).select_from(ApprovalRequest).where(*conditions)
+    ).scalar_one()
+    approver = aliased(Employee)
+    rows = session.execute(
+        select(ApprovalRequest, Employee, approver.full_name)
+        .join(Employee, Employee.id == ApprovalRequest.requester_id)
+        .join(approver, approver.id == ApprovalRequest.approver_id)
+        .where(*conditions)
+        .order_by(ApprovalRequest.created_at.desc(), ApprovalRequest.id.desc())
+        .limit(min(limit, MAX_PAGE_SIZE))
+        .offset(offset)
+    ).all()
+    described = describe_approvals(session, [approval for approval, _, _ in rows])
+    return [
+        {
+            "approval_number": approval.number,
+            "requester_code": requester.code,
+            "requester_name": requester.full_name,
+            "resource_name": described[approval.id]["resource_name"],
+            "approver_name": approver_name,
+            "status": approval.status,
+            "created_at": approval.created_at,
+        }
+        for approval, requester, approver_name in rows
+    ], total

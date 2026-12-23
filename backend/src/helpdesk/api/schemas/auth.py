@@ -30,6 +30,10 @@ class UserOut(BaseModel):
     is_it_staff: bool
     must_change_password: bool
     pending_approvals: int
+    department_pending: int | None = Field(
+        description="Waiting access requests of my department that another person decides; null "
+        "for someone who heads no department"
+    )
     can_manage_people: bool = Field(description="HR or a department head: show the people page")
 
 

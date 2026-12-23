@@ -13,7 +13,7 @@ const PAGE_NAMES: Record<string, string> = {
   [ROUTES.changePassword]: "Đổi mật khẩu",
   [ROUTES.desk]: "Hàng đợi",
   [ROUTES.audit]: "Nhật ký kiểm toán",
-  [ROUTES.securityHolds]: "Tài khoản bị giữ",
+  [ROUTES.lockedAccounts]: "Tài khoản bị khóa",
   [ROUTES.trace]: "Trace hội thoại",
 };
 

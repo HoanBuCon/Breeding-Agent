@@ -188,7 +188,7 @@ describe("list states", () => {
 
 describe("bottom navigation on a phone", () => {
   const admin: User = { ...staff, role: "it_admin", pending_approvals: 3 };
-  const overflow = ["Nhật ký kiểm toán", "Tài khoản bị giữ", "Trace hội thoại", "Ticket"];
+  const overflow = ["Nhật ký kiểm toán", "Tài khoản bị khóa", "Trace hội thoại", "Ticket"];
 
   beforeEach(() => {
     vi.stubGlobal("matchMedia", matchMediaAt(375));
@@ -248,7 +248,7 @@ describe("bottom navigation on a phone", () => {
     await user.keyboard("{Enter}");
     await screen.findByRole("menu");
     await user.keyboard("{ArrowDown}{Enter}");
-    expect(await screen.findByRole("button", { name: "Thêm , đang ở Tài khoản bị giữ" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Thêm , đang ở Tài khoản bị khóa" })).toBeInTheDocument();
   });
 
   it("has no 'Thêm' when everything fits, and keeps own tickets on the bar of an employee", async () => {

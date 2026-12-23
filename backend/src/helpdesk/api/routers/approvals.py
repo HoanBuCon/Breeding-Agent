@@ -19,6 +19,8 @@ from helpdesk.api.schemas.approvals import (
     ApprovalSummaryOut,
     DecisionOut,
     DecisionRequest,
+    DepartmentRequestList,
+    DepartmentRequestOut,
 )
 from helpdesk.core.errors import NotFoundError
 from helpdesk.models.enums import ApprovalStatus
@@ -58,6 +60,29 @@ def list_pending(
             items=[_with_details(ApprovalSummaryOut, row) for row in rows],
             total=total,
             pending_count=approval_views.count_pending_for(session, ctx),
+        )
+
+
+# Before ``/{number}``, which would take "department" for a number.
+@router.get(
+    "/department", operation_id="approvals_department", response_model=DepartmentRequestList
+)
+def list_department(
+    request: Request,
+    core: Core,
+    user: LoggedIn,
+    limit: Limit = DEFAULT_PAGE_SIZE,
+    offset: Offset = 0,
+):
+    """Access requests of people in the department I head that another person decides (SV-04),
+    newest first, for information. Empty for someone who heads no department."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        rows, total = approval_views.list_department_requests(
+            session, ctx, limit=limit, offset=offset
+        )
+        return DepartmentRequestList(
+            items=[DepartmentRequestOut.model_validate(row) for row in rows], total=total
         )
 
 

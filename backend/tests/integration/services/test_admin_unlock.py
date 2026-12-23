@@ -1,4 +1,4 @@
-"""FR-ACC-03 / BR-04: only ``it_admin`` releases a ``security_hold``, on the portal."""
+"""FR-ACC-03, FR-AUTH-02 / BR-04: only ``it_admin`` opens a locked account, on the portal."""
 
 from datetime import timedelta
 
@@ -39,7 +39,7 @@ def account_of(session, employee):
 
 
 def release(session, clock, who, code="NV0001", note=NOTE, reset=False):
-    return accounts.release_security_hold(
+    return accounts.admin_unlock(
         session,
         portal_ctx(who),
         code,
@@ -55,8 +55,8 @@ def messages(session):
     return [m.body for m in session.scalars(select(DeviceMessage))]
 
 
-def audits(session):
-    query = select(AuditLog).where(AuditLog.action == "account.release_security_hold")
+def audits(session, action="account.release_security_hold"):
+    query = select(AuditLog).where(AuditLog.action == action)
     return list(session.scalars(query.order_by(AuditLog.id)))
 
 
@@ -98,18 +98,17 @@ def test_anyone_but_the_admin_is_denied_and_audited(aw, owner_session, session, 
     "state",
     [
         {"status": "active", "lock_reason": None},
-        {"status": "locked", "lock_reason": "failed_logins"},
         {"status": "disabled", "lock_reason": "security_hold"},
     ],
 )
-def test_only_a_security_hold_can_be_released(aw, owner_session, session, frozen_clock, state):
+def test_only_a_locked_account_can_be_opened(aw, owner_session, session, frozen_clock, state):
     give_account(owner_session, aw.alice, **state)
     owner_session.commit()
 
     with pytest.raises(DomainError) as error:
         release(session, frozen_clock, aw.world.carol)
 
-    assert error.value.code == "account_not_on_security_hold"
+    assert error.value.code == "account_not_locked"
     assert account_of(session, aw.alice).status == state["status"]
 
 
@@ -119,7 +118,7 @@ def test_a_second_release_is_an_error_not_a_second_audit(aw, session, frozen_clo
     with pytest.raises(DomainError) as error:
         release(session, frozen_clock, aw.world.carol)
 
-    assert error.value.code == "account_not_on_security_hold"
+    assert error.value.code == "account_not_locked"
     assert len(audits(session)) == 1
 
 
@@ -137,19 +136,81 @@ def test_an_unknown_code_is_not_found(aw, session, frozen_clock):
         release(session, frozen_clock, aw.world.carol, code="NV9999")
 
 
-def test_the_list_holds_only_security_holds_and_is_for_the_admin(
+def lock_after_wrong_passwords(owner_session, clock, employee, minutes=10):
+    until = clock.now() + timedelta(minutes=minutes)
+    give_account(
+        owner_session,
+        employee,
+        status="locked",
+        lock_reason="failed_logins",
+        failed_login_count=5,
+        locked_until=until,
+        must_change_password=False,
+    )
+    owner_session.commit()
+    return until
+
+
+def test_the_list_holds_the_locks_in_force_and_is_for_the_admin(
     aw, owner_session, session, frozen_clock
 ):
-    give_account(owner_session, aw.bob, status="locked", lock_reason="failed_logins")
+    until = lock_after_wrong_passwords(owner_session, frozen_clock, aw.bob)
+    lock_after_wrong_passwords(owner_session, frozen_clock, aw.owner, minutes=0)
+    admin = portal_ctx(aw.world.carol)
+
+    rows, total = accounts.list_locked_accounts(session, admin, clock=frozen_clock)
+
+    assert total == 2
+    assert [(r["employee_code"], r["lock_reason"], r["locked_until"]) for r in rows] == [
+        ("NV0001", "security_hold", None),
+        ("NV0002", "failed_logins", until),
+    ]
+    assert accounts.list_locked_accounts(session, admin, clock=frozen_clock, text="nv0101")[1] == 0
+    with pytest.raises(ForbiddenError):
+        accounts.list_locked_accounts(session, portal_ctx(aw.bob), clock=frozen_clock)
+
+
+def test_opening_a_login_lock_early_keeps_the_password_and_the_sessions(
+    aw, owner_session, session, frozen_clock
+):
+    lock_after_wrong_passwords(owner_session, frozen_clock, aw.alice)
+    before = account_of(session, aw.alice)
+    kept = (before.password_hash, before.password_changed_at, False)
+
+    assert release(session, frozen_clock, aw.world.carol).ok
+
+    account = account_of(session, aw.alice)
+    assert (account.status, account.lock_reason, account.locked_until) == ("active", None, None)
+    assert account.failed_login_count == 0
+    assert (
+        account.password_hash,
+        account.password_changed_at,
+        account.must_change_password,
+    ) == kept
+    (row,) = audits(session, "account.release_login_lock")
+    assert (row.outcome, row.details["previous_lock_reason"]) == ("success", "failed_logins")
+    assert audits(session) == []
+
+
+def test_a_login_lock_too_is_only_for_the_admin_to_open(aw, owner_session, session, frozen_clock):
+    lock_after_wrong_passwords(owner_session, frozen_clock, aw.alice)
+
+    result = release(session, frozen_clock, aw.bob)
+
+    assert (result.decision.outcome, result.decision.rule_ids) == ("denied", ("BR-04",))
+    assert account_of(session, aw.alice).status == "locked"
+    assert [row.outcome for row in audits(session, "account.release_login_lock")] == ["denied"]
+
+
+def test_a_login_lock_can_be_opened_with_a_new_password(aw, owner_session, session, frozen_clock):
+    lock_after_wrong_passwords(owner_session, frozen_clock, aw.alice)
+    add_phone(owner_session, aw.alice, secret="s", registered_at=frozen_clock.now())
     owner_session.commit()
 
-    rows, total = accounts.list_security_holds(session, portal_ctx(aw.world.carol))
+    assert release(session, frozen_clock, aw.world.carol, reset=True).ok
 
-    assert total == 1
-    assert [row["employee_code"] for row in rows] == ["NV0001"]
-    assert accounts.list_security_holds(session, portal_ctx(aw.world.carol), text="nv0002")[1] == 0
-    with pytest.raises(ForbiddenError):
-        accounts.list_security_holds(session, portal_ctx(aw.bob))
+    assert account_of(session, aw.alice).must_change_password is True
+    assert len(messages(session)) == 1
 
 
 def test_with_a_reset_only_the_registered_device_learns_the_new_password(
@@ -191,7 +252,7 @@ def test_the_list_says_who_can_receive_a_temporary_password(
     add_phone(owner_session, aw.bob, secret="s", registered_at=frozen_clock.now())
     owner_session.commit()
 
-    rows, _ = accounts.list_security_holds(session, portal_ctx(aw.world.carol))
+    rows, _ = accounts.list_locked_accounts(session, portal_ctx(aw.world.carol), clock=frozen_clock)
 
     assert {row["employee_code"]: row["has_device"] for row in rows} == {
         "NV0001": False,

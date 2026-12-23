@@ -8,6 +8,7 @@ const ACTION_LABEL: LabelTable = {
   "account.reset_password": "Đặt lại mật khẩu",
   "account.unlock": "Mở khóa tài khoản",
   "account.release_security_hold": "Mở khóa tài khoản bị giữ vì bảo mật",
+  "account.release_login_lock": "Mở sớm khóa do nhập sai mật khẩu",
   "access.request": "Yêu cầu quyền truy cập",
   "access.revoke": "Tự gỡ quyền truy cập",
   "jml.onboard": "Tiếp nhận nhân viên mới",

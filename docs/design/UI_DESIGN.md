@@ -109,7 +109,7 @@ Nguồn: [Carbon button](https://carbondesignsystem.com/components/button/style/
 - **PHẢI** trái của ô tìm, của tiêu đề trang và của chữ cột đầu cùng một lề; phải của cụm tài khoản trùng lề phải nội dung. Không trang nào có lề riêng.
 - **PHẢI** không có dải ngang nào giữa thanh trên và nội dung, trừ banner mất kết nối. Không có nhãn "Demo".
 - **PHẢI** dấu và tên "Agent 67" về trang chủ. Dấu là chữ "67" trong ô vàng (`BrandMark`, favicon cùng hình). Tiêu đề tab theo trang: "Hàng đợi · Agent 67" (`lib/pageTitle.ts`), không chứa chữ người dùng gõ.
-- Điều hướng: **Trang chủ**, rồi các nhóm *Việc của tôi* (Chat, Ticket, Phê duyệt), *Hỗ trợ IT* (Hàng đợi), *Quản trị* (Nhân sự, Nhật ký kiểm toán, Tài khoản bị giữ, Trace hội thoại). Tên nhóm chỉ hiện khi có từ hai nhóm. Mục đang mở có nền `selected` và chữ đậm vừa, không có vạch màu ở cạnh.
+- Điều hướng: **Trang chủ**, rồi các nhóm *Việc của tôi* (Chat, Ticket, Phê duyệt), *Hỗ trợ IT* (Hàng đợi), *Quản trị* (Nhân sự, Nhật ký kiểm toán, Tài khoản bị khóa, Trace hội thoại). Tên nhóm chỉ hiện khi có từ hai nhóm. Mục đang mở có nền `selected` và chữ đậm vừa, không có vạch màu ở cạnh.
 - **Ba cỡ màn hình** (mốc `md`, `lg`, `xl` của Tailwind, `lib/useMediaQuery.ts`): điện thoại dưới 768, tablet 768 đến 1023, desktop từ 1024.
 - Tablet: thanh bên chỉ còn icon; mở ra thì tự thu lại khi sang trang khác, không ghi vào lựa chọn đã lưu của desktop. Màn cảm ứng: thanh icon rộng 64, vùng chạm của nút, ô nhập và mục menu ít nhất 44 (trừ kính lúp trong ô tìm rộng 28 và liên kết breadcrumb cao 24, vẫn đạt mức 24 của WCAG 2.5.8).
 - Dưới 768 px: thanh đáy bốn mục và **Thêm**; dấu "67" nằm ở thanh trên, riêng nhân viên IT thì ô tìm chiếm chỗ đó.

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "IT Helpdesk API",
-    "version": "0.1.0"
+    "version": "0.3.0"
   },
   "paths": {
     "/api/auth/login": {
@@ -1927,6 +1927,114 @@
         }
       }
     },
+    "/api/approvals/department": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "List Department",
+        "description": "Access requests of people in the department I head that another person decides (SV-04),\nnewest first, for information. Empty for someone who heads no department.",
+        "operationId": "approvals_department",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentRequestList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/approvals/{number}": {
       "get": {
         "tags": [
@@ -3231,14 +3339,14 @@
         }
       }
     },
-    "/api/desk/security-holds": {
+    "/api/desk/locked-accounts": {
       "get": {
         "tags": [
           "desk"
         ],
-        "summary": "Security Holds",
-        "description": "Accounts locked for security reasons, for ``it_admin`` (FR-ACC-03).",
-        "operationId": "desk_security_holds",
+        "summary": "Locked Accounts",
+        "description": "Accounts locked for security reasons or after wrong passwords, for ``it_admin``\n(FR-ACC-03, FR-AUTH-02).",
+        "operationId": "desk_locked_accounts",
         "parameters": [
           {
             "name": "q",
@@ -3291,7 +3399,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SecurityHoldPage"
+                  "$ref": "#/components/schemas/LockedAccountPage"
                 }
               }
             }
@@ -3359,14 +3467,14 @@
         }
       }
     },
-    "/api/desk/security-holds/{employee_code}/release": {
+    "/api/desk/locked-accounts/{employee_code}/unlock": {
       "post": {
         "tags": [
           "desk"
         ],
-        "summary": "Release Security Hold",
-        "description": "Release a ``security_hold`` (FR-ACC-03). Open to any IT role at this door so that the\nattempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied.",
-        "operationId": "desk_release_security_hold",
+        "summary": "Unlock Account",
+        "description": "Open a locked account (FR-ACC-03, FR-AUTH-02). Open to any IT role at this door so that the\nattempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied.",
+        "operationId": "desk_unlock_account",
         "parameters": [
           {
             "name": "employee_code",
@@ -3385,7 +3493,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReleaseHoldRequest"
+                "$ref": "#/components/schemas/UnlockRequest"
               }
             }
           }
@@ -3396,7 +3504,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReleasedHoldOut"
+                  "$ref": "#/components/schemas/UnlockedOut"
                 }
               }
             }
@@ -6072,6 +6180,78 @@
         ],
         "title": "DepartmentOut"
       },
+      "DepartmentRequestList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentRequestOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Before ``limit``/``offset``"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "DepartmentRequestList"
+      },
+      "DepartmentRequestOut": {
+        "properties": {
+          "approval_number": {
+            "type": "string",
+            "title": "Approval Number"
+          },
+          "requester_code": {
+            "type": "string",
+            "title": "Requester Code"
+          },
+          "requester_name": {
+            "type": "string",
+            "title": "Requester Name"
+          },
+          "resource_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Name"
+          },
+          "approver_name": {
+            "type": "string",
+            "title": "Approver Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approval_number",
+          "requester_code",
+          "requester_name",
+          "resource_name",
+          "approver_name",
+          "status",
+          "created_at"
+        ],
+        "title": "DepartmentRequestOut"
+      },
       "DeskTicketOut": {
         "properties": {
           "number": {
@@ -6615,6 +6795,98 @@
           "parent_number"
         ],
         "title": "LinkDuplicateRequest"
+      },
+      "LockReason": {
+        "type": "string",
+        "enum": [
+          "failed_logins",
+          "security_hold"
+        ],
+        "title": "LockReason"
+      },
+      "LockedAccountOut": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "is_privileged": {
+            "type": "boolean",
+            "title": "Is Privileged"
+          },
+          "lock_reason": {
+            "$ref": "#/components/schemas/LockReason"
+          },
+          "locked_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked Until",
+            "description": "When a lock after wrong passwords ends by itself; null for a security hold"
+          },
+          "has_device": {
+            "type": "boolean",
+            "title": "Has Device",
+            "description": "A registered device can receive a temporary password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "full_name",
+          "department_name",
+          "title",
+          "username",
+          "is_privileged",
+          "lock_reason",
+          "locked_until",
+          "has_device"
+        ],
+        "title": "LockedAccountOut"
+      },
+      "LockedAccountPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LockedAccountOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Locked accounts that match ``q``, before ``limit``/``offset``"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "LockedAccountPage"
       },
       "LoginRequest": {
         "properties": {
@@ -7171,46 +7443,6 @@
         ],
         "title": "Priority"
       },
-      "ReleaseHoldRequest": {
-        "properties": {
-          "verification_note": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Verification Note",
-            "description": "How the identity of the person was checked; kept in the audit log"
-          },
-          "reset_password": {
-            "type": "boolean",
-            "title": "Reset Password",
-            "description": "Also replace the password with a temporary one sent to the registered device"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "verification_note",
-          "reset_password"
-        ],
-        "title": "ReleaseHoldRequest"
-      },
-      "ReleasedHoldOut": {
-        "properties": {
-          "employee_code": {
-            "type": "string",
-            "title": "Employee Code"
-          },
-          "account_status": {
-            "$ref": "#/components/schemas/AccountStatus"
-          }
-        },
-        "type": "object",
-        "required": [
-          "employee_code",
-          "account_status"
-        ],
-        "title": "ReleasedHoldOut"
-      },
       "ReopenRequest": {
         "properties": {
           "reason": {
@@ -7277,72 +7509,6 @@
           "shared_mailbox"
         ],
         "title": "ResourceType"
-      },
-      "SecurityHoldOut": {
-        "properties": {
-          "employee_code": {
-            "type": "string",
-            "title": "Employee Code"
-          },
-          "full_name": {
-            "type": "string",
-            "title": "Full Name"
-          },
-          "department_name": {
-            "type": "string",
-            "title": "Department Name"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "is_privileged": {
-            "type": "boolean",
-            "title": "Is Privileged"
-          },
-          "has_device": {
-            "type": "boolean",
-            "title": "Has Device",
-            "description": "A registered device can receive a temporary password"
-          }
-        },
-        "type": "object",
-        "required": [
-          "employee_code",
-          "full_name",
-          "department_name",
-          "title",
-          "username",
-          "is_privileged",
-          "has_device"
-        ],
-        "title": "SecurityHoldOut"
-      },
-      "SecurityHoldPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SecurityHoldOut"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total",
-            "description": "Held accounts that match ``q``, before ``limit``/``offset``"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "total"
-        ],
-        "title": "SecurityHoldPage"
       },
       "SendMessageRequest": {
         "properties": {
@@ -8401,6 +8567,46 @@
         "title": "TurnOut",
         "description": "Answer of one turn. ``reply`` is null while the turn waits for a code. The client shows\nthe code box whenever ``ui_action`` is ``otp_input``, also next to a reply."
       },
+      "UnlockRequest": {
+        "properties": {
+          "verification_note": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Verification Note",
+            "description": "How the identity of the person was checked; kept in the audit log"
+          },
+          "reset_password": {
+            "type": "boolean",
+            "title": "Reset Password",
+            "description": "Also replace the password with a temporary one sent to the registered device"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "verification_note",
+          "reset_password"
+        ],
+        "title": "UnlockRequest"
+      },
+      "UnlockedOut": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "account_status": {
+            "$ref": "#/components/schemas/AccountStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "account_status"
+        ],
+        "title": "UnlockedOut"
+      },
       "Urgency": {
         "type": "string",
         "enum": [
@@ -8447,6 +8653,18 @@
             "type": "integer",
             "title": "Pending Approvals"
           },
+          "department_pending": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Pending",
+            "description": "Waiting access requests of my department that another person decides; null for someone who heads no department"
+          },
           "can_manage_people": {
             "type": "boolean",
             "title": "Can Manage People",
@@ -8464,6 +8682,7 @@
           "is_it_staff",
           "must_change_password",
           "pending_approvals",
+          "department_pending",
           "can_manage_people"
         ],
         "title": "UserOut"

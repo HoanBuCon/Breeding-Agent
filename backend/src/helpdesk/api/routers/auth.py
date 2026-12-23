@@ -94,6 +94,7 @@ def user_out(session: Session, ctx: ActionContext, user: CurrentUser) -> UserOut
         is_it_staff=user.is_it_staff,
         must_change_password=user.must_change_password,
         pending_approvals=approval_views.count_pending_for(session, ctx),
+        department_pending=approval_views.count_department_pending(session, ctx),
         can_manage_people=employee_lifecycle.can_manage_people(session, ctx),
     )
 

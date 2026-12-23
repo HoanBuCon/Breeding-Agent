@@ -21,7 +21,7 @@ the agent hands the user to IT with ``create_ticket`` or ``escalate_to_human``.
 
 from typing import Any
 
-from sqlalchemy import ColumnElement, exists, func, select
+from sqlalchemy import ColumnElement, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
@@ -253,7 +253,7 @@ def _require_resettable(account: Account) -> None:
         raise DomainError("account_not_provisioned", "Tài khoản chưa được cấp phát.")
 
 
-def release_security_hold(
+def admin_unlock(
     session: Session,
     ctx: ActionContext,
     employee_code: str,
@@ -264,15 +264,17 @@ def release_security_hold(
     clock: Clock,
     rng: Rng,
 ) -> ServiceResult:
-    """FR-ACC-03: ``it_admin`` lifts a ``security_hold`` after checking who the person is.
+    """``it_admin`` opens a locked account after checking who the person is: a ``security_hold``
+    (FR-ACC-03), or a lock after wrong passwords before its 15 minutes are over (FR-AUTH-02).
 
     With ``reset_password`` a temporary password goes to the registered device, so that whoever
     else knows the old one is shut out; without it the person logs in with the current password.
-    Either way they must then change it and sessions from before end. This is not a self-service
-    reset, so it does not count against BR-06. ``verification_note`` says how the identity was
-    checked and goes to the audit row. Raises DomainError for a blank or oversized note, for an
-    account that is not under a security hold (a second click included) and for a reset without
-    a registered device, NotFoundError for an unknown employee. A denial is a result, audited.
+    After a hold they must then change it either way, and sessions from before end; a login lock
+    that is only opened changes neither. This is not a self-service reset, so it does not count
+    against BR-06. ``verification_note`` says how the identity was checked and goes to the audit
+    row. Raises DomainError for a blank or oversized note, for an account that is not locked (a
+    second click included) and for a reset without a registered device, NotFoundError for an
+    unknown employee. A denial is a result, audited.
     """
     check_text(verification_note, "cách xác minh danh tính", MAX_VERIFICATION_NOTE_CHARS)
     target = session.scalars(select(Employee.id).where(Employee.code == employee_code)).first()
@@ -285,7 +287,11 @@ def release_security_hold(
             .with_for_update()
             .execution_options(populate_existing=True)
         ).first()
-    action = Action(type=ActionType.RELEASE_SECURITY_HOLD, target_employee_id=target)
+    login_lock = account is not None and account.lock_reason == LockReason.FAILED_LOGINS.value
+    action = Action(
+        type=ActionType.RELEASE_LOGIN_LOCK if login_lock else ActionType.RELEASE_SECURITY_HOLD,
+        target_employee_id=target,
+    )
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
         return audit.deny(
@@ -293,13 +299,9 @@ def release_security_hold(
         )
     if account is None:
         raise NotFoundError("account_not_found", "Không tìm thấy tài khoản.")
-    if (
-        account.status != AccountStatus.LOCKED.value
-        or account.lock_reason != LockReason.SECURITY_HOLD.value
-    ):
+    if account.status != AccountStatus.LOCKED.value:
         raise DomainError(
-            "account_not_on_security_hold",
-            "Tài khoản này không còn bị giữ vì lý do bảo mật (có thể đã được mở khóa).",
+            "account_not_locked", "Tài khoản này không còn bị khóa (có thể đã được mở khóa)."
         )
 
     device = active_device(session, account.employee_id) if reset_password else None
@@ -312,11 +314,11 @@ def release_security_hold(
 
     previous_reason = account.lock_reason
     account_state.release_lock(account)
-    if device is None:
+    if device is not None:
+        issue_temporary_password(session, account, device, clock=clock, rng=rng)
+    elif not login_lock:
         account.must_change_password = True
         account.password_changed_at = clock.now()
-    else:
-        issue_temporary_password(session, account, device, clock=clock, rng=rng)
     session.flush()
     audit.succeed(
         session,
@@ -337,20 +339,22 @@ def release_security_hold(
     )
 
 
-def list_security_holds(
+def list_locked_accounts(
     session: Session,
     ctx: ActionContext,
     *,
+    clock: Clock,
     text: str | None = None,
     limit: int = MAX_PAGE_SIZE,
     offset: int = 0,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Accounts locked with ``security_hold``, by employee code, and how many match ``text``
-    (part of the code or the name, never a pattern). For ``it_admin`` only."""
+    """Locked accounts by employee code, and how many match ``text`` (part of the code or the
+    name, never a pattern). For ``it_admin`` only. A login lock whose time is over is left out:
+    its row changes only at the next login, but the person can already log in."""
     require_admin(ctx, "Chỉ quản trị IT mới xem được danh sách này.")
     conditions: list[ColumnElement[bool]] = [
         Account.status == AccountStatus.LOCKED.value,
-        Account.lock_reason == LockReason.SECURITY_HOLD.value,
+        or_(Account.locked_until.is_(None), Account.locked_until > clock.now()),
     ]
     if text is not None and text.strip():
         conditions.append(person_matches(text))
@@ -380,6 +384,8 @@ def list_security_holds(
             "title": employee.title,
             "username": account.username,
             "is_privileged": account.is_privileged,
+            "lock_reason": account.lock_reason,
+            "locked_until": account.locked_until,
             "has_device": with_device,
         }
         for account, employee, department_name, with_device in rows

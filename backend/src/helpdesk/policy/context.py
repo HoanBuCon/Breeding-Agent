@@ -48,6 +48,7 @@ class ActionType(StrEnum):
     RESET_PASSWORD = "account.reset_password"  # noqa: S105 - an action name
     UNLOCK_ACCOUNT = "account.unlock"
     RELEASE_SECURITY_HOLD = "account.release_security_hold"
+    RELEASE_LOGIN_LOCK = "account.release_login_lock"
     LINK_DUPLICATE_TICKET = "ticket.link_duplicate"
     REQUEST_ACCESS = "access.request"
     REVOKE_ACCESS = "access.revoke"
@@ -89,8 +90,8 @@ class Action(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     type: ActionType
-    # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT, RELEASE_SECURITY_HOLD, the JML actions,
-    # REVOKE_ACCESS
+    # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT, RELEASE_SECURITY_HOLD,
+    # RELEASE_LOGIN_LOCK, the JML actions, REVOKE_ACCESS
     target_employee_id: int | None = None
     resource_code: str | None = None  # REQUEST_ACCESS, REVOKE_ACCESS
     item_code: str | None = None  # REQUEST_CATALOG_ITEM

@@ -1,4 +1,4 @@
-"""The IT desk: queue, ticket actions and security holds."""
+"""The IT desk: queue, ticket actions and locked accounts."""
 
 from datetime import datetime
 
@@ -12,6 +12,7 @@ from helpdesk.models.enums import (
     Channel,
     EmployeeRole,
     Impact,
+    LockReason,
     Priority,
     RequesterVerification,
     TicketStatus,
@@ -96,22 +97,26 @@ class StaffMemberOut(BaseModel):
     role: EmployeeRole
 
 
-class SecurityHoldOut(BaseModel):
+class LockedAccountOut(BaseModel):
     employee_code: str
     full_name: str
     department_name: str
     title: str
     username: str
     is_privileged: bool
+    lock_reason: LockReason
+    locked_until: datetime | None = Field(
+        description="When a lock after wrong passwords ends by itself; null for a security hold"
+    )
     has_device: bool = Field(description="A registered device can receive a temporary password")
 
 
-class SecurityHoldPage(BaseModel):
-    items: list[SecurityHoldOut]
-    total: int = Field(description="Held accounts that match ``q``, before ``limit``/``offset``")
+class LockedAccountPage(BaseModel):
+    items: list[LockedAccountOut]
+    total: int = Field(description="Locked accounts that match ``q``, before ``limit``/``offset``")
 
 
-class ReleaseHoldRequest(Body):
+class UnlockRequest(Body):
     verification_note: str = Field(
         min_length=1,
         max_length=MAX_VERIFICATION_NOTE_CHARS,
@@ -122,6 +127,6 @@ class ReleaseHoldRequest(Body):
     )
 
 
-class ReleasedHoldOut(BaseModel):
+class UnlockedOut(BaseModel):
     employee_code: str
     account_status: AccountStatus
