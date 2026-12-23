@@ -38,7 +38,8 @@ function spanText(ms: number): string {
  * counts the deadline in working hours, so it can differ from the working time that is left.
  */
 export function readSla({ status, due, createdAt, breached }: SlaInput, now: Date): SlaReading {
-  if (SLA_STOPPED_STATUSES.includes(status as TicketStatus)) return { kind: "stopped", text: "Đã dừng tính", tone: "normal" };
+  if (SLA_STOPPED_STATUSES.includes(status as TicketStatus))
+    return { kind: "stopped", text: "Đã dừng tính", tone: "normal" };
   if (PAUSED_STATUSES.includes(status as TicketStatus)) return { kind: "paused", text: "Tạm dừng", tone: "normal" };
   const dueAt = new Date(due).getTime();
   if (Number.isNaN(dueAt)) return { kind: "running", text: "Không rõ", tone: "normal" };

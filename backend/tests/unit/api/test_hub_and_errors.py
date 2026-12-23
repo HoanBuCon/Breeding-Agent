@@ -3,6 +3,7 @@ import threading
 
 from helpdesk.api.errors import denial_response, status_of
 from helpdesk.api.hub import EventHub
+from helpdesk.api.routers.events import parse_last_event_id
 from helpdesk.core.errors import (
     DomainError,
     ForbiddenError,
@@ -80,8 +81,6 @@ def test_a_denial_that_hides_the_thing_is_a_404():
 
 
 def test_only_ascii_digits_make_a_resume_id():
-    from helpdesk.api.routers.events import parse_last_event_id
-
     assert parse_last_event_id("42") == 42
     assert parse_last_event_id("007") == 7
     for bad in (None, "", "\u00b2", "\u0663", "abc", "-1", "1 2", "4\n", "1" * 19):

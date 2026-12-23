@@ -14,7 +14,10 @@ const cases = [
       '<div className="-mx-7" />',
       '<div className="space-y-3.5" />',
     ],
-    valid: ['<div className="p-0.5 px-1 py-2 gap-3 m-4 pr-8 -mb-px" />', '<div className="w-72 h-5 size-10 top-5 max-w-40" />'],
+    valid: [
+      '<div className="p-0.5 px-1 py-2 gap-3 m-4 pr-8 -mb-px" />',
+      '<div className="w-72 h-5 size-10 top-5 max-w-40" />',
+    ],
   },
   {
     rule: "3-radius-scale",
@@ -67,7 +70,11 @@ const cases = [
       '<p className="text-white" />',
       '<p className="text-black" />',
     ],
-    valid: ['<p className="text-muted-foreground bg-card" />', '<p className="border-border-strong" />', 'const scale = "bg-redundant"'],
+    valid: [
+      '<p className="text-muted-foreground bg-card" />',
+      '<p className="border-border-strong" />',
+      'const scale = "bg-redundant"',
+    ],
   },
   {
     rule: "4-hex-color",
@@ -77,26 +84,46 @@ const cases = [
   {
     rule: "4-manual-dark",
     violating: ['<p className="dark:bg-card" />', '<p className="md:dark:text-foreground" />'],
-    valid: ['<p className="bg-card" />', 'const mode = "dark";', 'root.classList.toggle("dark", on)', 'const THEME = { light: 1, dark: 2 };'],
+    valid: [
+      '<p className="bg-card" />',
+      'const mode = "dark";',
+      'root.classList.toggle("dark", on)',
+      "const THEME = { light: 1, dark: 2 };",
+    ],
   },
   {
     rule: "10-caps",
-    violating: ['<h2 className="uppercase" />', '<p className="md:tracking-wide" />', '<p className="tracking-widest" />'],
-    valid: ['const text = value.toUpperCase();', '<p className="tracking-tight" />'],
+    violating: [
+      '<h2 className="uppercase" />',
+      '<p className="md:tracking-wide" />',
+      '<p className="tracking-widest" />',
+    ],
+    valid: ["const text = value.toUpperCase();", '<p className="tracking-tight" />'],
   },
   {
     rule: "5-motion",
-    violating: ['<div className="transition-all" />', '<div className="animate-bounce" />', '<div className="hover:scale-105" />', 'import { motion } from "framer-motion";', 'import "framer-motion/dom";'],
+    violating: [
+      '<div className="transition-all" />',
+      '<div className="animate-bounce" />',
+      '<div className="hover:scale-105" />',
+      'import { motion } from "framer-motion";',
+      'import "framer-motion/dom";',
+    ],
     valid: ['<div className="transition-opacity duration-150" />', '<Loader2 className="animate-spin" />'],
   },
   {
     rule: "6-emoji",
-    violating: ['<span>🚀 Nhanh</span>', 'const icon = "✅";'],
+    violating: ["<span>🚀 Nhanh</span>", 'const icon = "✅";'],
     valid: ["<span>Tiếng Việt có dấu: Ệ ở ữ ặ Ỹ</span>", "<span>Mã 1 – 2 · 3 → 4</span>"],
   },
   {
     rule: "7-marketing-copy",
-    violating: ["<h1>Chào mừng trở lại</h1>", "<button>Get started</button>", "<p>Hệ thống mạnh mẽ</p>", "<p>Lorem ipsum</p>"],
+    violating: [
+      "<h1>Chào mừng trở lại</h1>",
+      "<button>Get started</button>",
+      "<p>Hệ thống mạnh mẽ</p>",
+      "<p>Lorem ipsum</p>",
+    ],
     valid: ["<h1>Hàng đợi IT</h1>", "<button>Gửi yêu cầu</button>"],
   },
   {
@@ -106,17 +133,35 @@ const cases = [
   },
   {
     rule: "11-scroll-area",
-    violating: ['<div className="overflow-auto" />', '<div className="md:overflow-y-auto" />', '<pre className="overflow-x-scroll" />', 'style={{ overflowY: "auto" }}'],
+    violating: [
+      '<div className="overflow-auto" />',
+      '<div className="md:overflow-y-auto" />',
+      '<pre className="overflow-x-scroll" />',
+      'style={{ overflowY: "auto" }}',
+    ],
     valid: ['<div className="overflow-hidden" />', '<ScrollArea orientation="both" />'],
   },
   {
     rule: "12-side-stripe",
-    violating: ['<li className="border-l-2" />', '<a className="before:bg-brand" />', '<div className="lg:border-r-4" />'],
-    valid: ['<aside className="border-l border-border" />', '<div className="lg:border-r" />', '<button className="border-b-2" />'],
+    violating: [
+      '<li className="border-l-2" />',
+      '<a className="before:bg-brand" />',
+      '<div className="lg:border-r-4" />',
+    ],
+    valid: [
+      '<aside className="border-l border-border" />',
+      '<div className="lg:border-r" />',
+      '<button className="border-b-2" />',
+    ],
   },
   {
     rule: "9-text-opacity",
-    violating: ['<p className="opacity-50" />', '<p className="text-muted-foreground/70" />', '<p className="text-foreground/80" />', '<p className="text-sm text-primary/50" />'],
+    violating: [
+      '<p className="opacity-50" />',
+      '<p className="text-muted-foreground/70" />',
+      '<p className="text-foreground/80" />',
+      '<p className="text-sm text-primary/50" />',
+    ],
     valid: ['<p className="text-muted-foreground" />', '<p className="bg-card" />', "const opacityLabel = 1;"],
   },
 ];
@@ -151,9 +196,12 @@ describe("files with an exemption", () => {
 });
 
 describe("line-height shorthand", () => {
-  it.each(["text-sm/6", "text-xl/7", "text-base/snug-6", "text-2xl/8", "text-cell/5"])("is not an opacity on text: %s", (token) => {
-    expect(violationIds(`<p className="${token}" />`)).not.toContain("9-text-opacity");
-  });
+  it.each(["text-sm/6", "text-xl/7", "text-base/snug-6", "text-2xl/8", "text-cell/5"])(
+    "is not an opacity on text: %s",
+    (token) => {
+      expect(violationIds(`<p className="${token}" />`)).not.toContain("9-text-opacity");
+    },
+  );
 });
 
 describe("reporting", () => {

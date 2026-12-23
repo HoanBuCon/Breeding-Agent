@@ -7,7 +7,13 @@ import { apiError, controlledStream, employee, mockBackend, NEVER_ENDING, render
 const WHEN = "2026-12-16T08:00:00Z";
 
 const userMessage = (seq: number, content: string) => ({ seq, role: "user", content, created_at: WHEN });
-const assistantMessage = (seq: number, content: string) => ({ seq, role: "assistant", content, created_at: WHEN, citations: [] });
+const assistantMessage = (seq: number, content: string) => ({
+  seq,
+  role: "assistant",
+  content,
+  created_at: WHEN,
+  citations: [],
+});
 
 function chatBackend(extra: Record<string, Handler> = {}, loggedIn = true) {
   return mockBackend({
@@ -103,7 +109,8 @@ describe("stopping the wait", () => {
   it("offers a manual reload that clears the note once the answer is stored", async () => {
     let stored = false;
     const backend = chatBackend({
-      "GET /api/conversations/c1/messages": () => messagePage(stored ? [userMessage(1, "chào"), assistantMessage(2, "Xin chào.")] : []),
+      "GET /api/conversations/c1/messages": () =>
+        messagePage(stored ? [userMessage(1, "chào"), assistantMessage(2, "Xin chào.")] : []),
     });
     hangSends(backend.fetchMock);
     const user = userEvent.setup();
@@ -238,7 +245,9 @@ describe("errors by kind", () => {
   });
 
   it("shows the quota message of a rate limit with no extra action", async () => {
-    chatBackend({ "POST /api/conversations/c1/messages": () => apiError(429, "conversation_rate_limited", "Bạn gửi quá nhanh.") });
+    chatBackend({
+      "POST /api/conversations/c1/messages": () => apiError(429, "conversation_rate_limited", "Bạn gửi quá nhanh."),
+    });
     const user = userEvent.setup();
     renderApp("/chat/c1");
     await typeAndSend(user, "a");
@@ -311,7 +320,8 @@ describe("a refresh that fails", () => {
     let down = false;
     chatBackend({
       "GET /api/conversations/c1/events": () => stream.response(),
-      "GET /api/conversations/c1/messages": () => (down ? apiError(500, "internal_error", "Lỗi máy chủ") : messagePage([userMessage(1, "chào")])),
+      "GET /api/conversations/c1/messages": () =>
+        down ? apiError(500, "internal_error", "Lỗi máy chủ") : messagePage([userMessage(1, "chào")]),
     });
     renderApp("/chat/c1");
     await screen.findByText("chào");
@@ -331,7 +341,11 @@ describe("scrolling", () => {
     let top = scrollTop;
     Object.defineProperty(log, "scrollHeight", { configurable: true, get: () => 1000 });
     Object.defineProperty(log, "clientHeight", { configurable: true, get: () => 400 });
-    Object.defineProperty(log, "scrollTop", { configurable: true, get: () => top, set: (value: number) => void (top = value) });
+    Object.defineProperty(log, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => void (top = value),
+    });
   }
   const replyEvent = 'event: reply\ndata: {"type":"reply","reply":"x","ui_action":null}\n\n';
 
@@ -424,7 +438,9 @@ describe("talking to a technician", () => {
     // The ticket number in the answer is a link, so its text is spread over several elements.
     const answers = () =>
       // Each bubble starts with the name of the speaker.
-      [...document.querySelectorAll('[data-message="assistant"]')].filter((bubble) => bubble.textContent?.trim() === `Trợ lý AI${answer}`);
+      [...document.querySelectorAll('[data-message="assistant"]')].filter(
+        (bubble) => bubble.textContent?.trim() === `Trợ lý AI${answer}`,
+      );
     await press();
     expect(await screen.findByRole("link", { name: "Xem ticket INQ-000001" })).toBeInTheDocument();
     await waitFor(() => expect(answers()).toHaveLength(1));

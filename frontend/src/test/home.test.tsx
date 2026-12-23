@@ -8,7 +8,6 @@ const ASK = "Mô tả vấn đề hoặc yêu cầu";
 const HEADING = "Bạn đang cần IT giúp việc gì?";
 const PRIVATE_WORDS = "Máy in tầng 3 không in được, mã nhân viên NV0001";
 
-
 function backend(extra: Record<string, Handler> = {}) {
   return mockBackend({
     "GET /api/auth/me": () => employee,
@@ -24,26 +23,30 @@ function backend(extra: Record<string, Handler> = {}) {
 }
 
 type Calls = ReturnType<typeof mockBackend>["calls"];
-const sent = (calls: Calls) => calls.filter((call) => call.method === "POST" && call.path === "/api/conversations/c9/messages");
+const sent = (calls: Calls) =>
+  calls.filter((call) => call.method === "POST" && call.path === "/api/conversations/c9/messages");
 const opened = (calls: Calls) => calls.filter((call) => call.method === "POST" && call.path === "/api/conversations");
 const paths = (calls: Calls) => [...new Set(calls.map((call) => call.path))].sort();
 
 describe("asking from the home page", () => {
-  it.each([false, true])("opens one conversation and sends the words once, outside the address (StrictMode %s)", async (strict) => {
-    const { calls } = backend();
-    const user = userEvent.setup();
-    renderApp("/", { strict });
-    await user.type(await screen.findByRole("textbox", { name: ASK }), `${PRIVATE_WORDS}{Enter}`);
+  it.each([false, true])(
+    "opens one conversation and sends the words once, outside the address (StrictMode %s)",
+    async (strict) => {
+      const { calls } = backend();
+      const user = userEvent.setup();
+      renderApp("/", { strict });
+      await user.type(await screen.findByRole("textbox", { name: ASK }), `${PRIVATE_WORDS}{Enter}`);
 
-    await waitFor(() => expect(sent(calls)).toHaveLength(1));
-    await screen.findByLabelText("Tin nhắn");
-    expect(sent(calls)[0]?.body).toEqual({ text: PRIVATE_WORDS });
-    expect(opened(calls)).toHaveLength(1);
-    expect(router.location.pathname).toBe("/chat/c9");
-    expect(router.location.search + router.location.hash).toBe("");
-    // Nothing is left in history for a reload or the back and forward buttons to send again.
-    await waitFor(() => expect(router.location.state).toBeNull());
-  });
+      await waitFor(() => expect(sent(calls)).toHaveLength(1));
+      await screen.findByLabelText("Tin nhắn");
+      expect(sent(calls)[0]?.body).toEqual({ text: PRIVATE_WORDS });
+      expect(opened(calls)).toHaveLength(1);
+      expect(router.location.pathname).toBe("/chat/c9");
+      expect(router.location.search + router.location.hash).toBe("");
+      // Nothing is left in history for a reload or the back and forward buttons to send again.
+      await waitFor(() => expect(router.location.state).toBeNull());
+    },
+  );
 
   it("does not send again after going back and forward", async () => {
     const { calls } = backend();
@@ -73,7 +76,9 @@ describe("asking from the home page", () => {
     const { calls } = backend();
     renderApp("/chat/c9", { strict: true });
     await screen.findByLabelText("Tin nhắn");
-    await waitFor(() => expect(calls.filter((call) => call.path === "/api/conversations/c9/messages")).not.toHaveLength(0));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.path === "/api/conversations/c9/messages")).not.toHaveLength(0),
+    );
     await act(async () => void router.navigate("/"));
     await screen.findByRole("heading", { level: 1, name: HEADING });
     await act(async () => void router.navigate("/chat/c9", { state: { firstMessage: PRIVATE_WORDS } }));
@@ -143,7 +148,10 @@ describe("what the home page shows to whom", () => {
   it("asks nothing that needs a session for a visitor", async () => {
     const { calls } = backend({ "GET /api/auth/me": () => apiError(401, "not_authenticated", "Cần đăng nhập") });
     renderApp("/");
-    expect(await within(await screen.findByRole("main")).findByRole("link", { name: "Đăng nhập" })).toHaveAttribute("href", "/login");
+    expect(await within(await screen.findByRole("main")).findByRole("link", { name: "Đăng nhập" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
     expect(screen.getByRole("textbox", { name: ASK })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Xin quyền thư mục" })).toBeNull();
     expect(summary()).toBeNull();

@@ -1,0 +1,3 @@
+# Bỏ qua khi xem git blame: git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Định dạng frontend bằng Prettier
+25a6ccee86f3729d860d349802e657f4b10b737c

@@ -1,8 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { Message, MessagePage } from "@/api/types";
-import { allMessages, appendOlderPage, mergeNewestPage, nextOlderParam, olderPageParam, splitHistory, type History } from "./history";
+import {
+  allMessages,
+  appendOlderPage,
+  mergeNewestPage,
+  nextOlderParam,
+  olderPageParam,
+  splitHistory,
+  type History,
+} from "./history";
 
-const message = (seq: number) => ({ seq, role: "user", content: "x", created_at: "2026-12-16T08:00:00Z", citations: [] }) as Message;
+const message = (seq: number) =>
+  ({ seq, role: "user", content: "x", created_at: "2026-12-16T08:00:00Z", citations: [] }) as Message;
 const page = (seqs: number[], hasMore: boolean): MessagePage => ({ items: seqs.map(message), has_more: hasMore });
 
 describe("olderPageParam", () => {
@@ -32,7 +41,10 @@ describe("splitHistory", () => {
   });
 });
 
-const loaded = (...pages: MessagePage[]): History => ({ pages, pageParams: pages.map((p, i) => (i === 0 ? undefined : p.items.at(-1)!.seq + 1)) });
+const loaded = (...pages: MessagePage[]): History => ({
+  pages,
+  pageParams: pages.map((p, i) => (i === 0 ? undefined : p.items.at(-1)!.seq + 1)),
+});
 const seqsOf = (history: History) => allMessages(splitHistory(history.pages)).map((m) => m.seq);
 
 describe("mergeNewestPage", () => {

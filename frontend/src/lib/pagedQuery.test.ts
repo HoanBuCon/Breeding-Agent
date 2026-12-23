@@ -11,7 +11,13 @@ describe("keepRowsOfSameList", () => {
   });
 
   it("keeps them while only the order or the page size changes, so the control just used stays on screen", () => {
-    const keep = keepRowsOfSameList<typeof rows>({ status: "new", limit: 50, offset: 0, sort: "priority", order: "desc" });
+    const keep = keepRowsOfSameList<typeof rows>({
+      status: "new",
+      limit: 50,
+      offset: 0,
+      sort: "priority",
+      order: "desc",
+    });
     expect(keep(rows, queryOf({ status: "new", limit: 25, offset: 50 }))).toBe(rows);
     expect(keep(rows, queryOf({ status: "new", limit: 50, offset: 0, sort: "subject" }))).toBe(rows);
   });

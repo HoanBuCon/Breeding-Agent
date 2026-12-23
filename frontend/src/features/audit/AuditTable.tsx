@@ -26,7 +26,11 @@ const NARROW_COLUMN_COUNT = 4;
 const MEDIUM_COLUMN_COUNT = 7;
 
 type TableSize = "narrow" | "medium" | "wide";
-const COLUMNS: Record<TableSize, number> = { narrow: NARROW_COLUMN_COUNT, medium: MEDIUM_COLUMN_COUNT, wide: COLUMN_COUNT };
+const COLUMNS: Record<TableSize, number> = {
+  narrow: NARROW_COLUMN_COUNT,
+  medium: MEDIUM_COLUMN_COUNT,
+  wide: COLUMN_COUNT,
+};
 const DENSE_CELLS = "[&_td]:px-2 [&_th]:px-2";
 const TIGHT_CELLS = "[&_td]:px-1 [&_th]:px-1";
 const PERSON_CELL = "max-w-36 2xl:max-w-56";
@@ -34,15 +38,15 @@ const NO_VALUE = "Không có";
 
 export function OutcomeBadge({ outcome }: { outcome: AuditOutcome }) {
   const { tone, icon } = OUTCOME_APPEARANCE[outcome];
-  return (
-    <StatusMark appearance={{ tone, icon }}>{outcomeLabel(outcome)}</StatusMark>
-  );
+  return <StatusMark appearance={{ tone, icon }}>{outcomeLabel(outcome)}</StatusMark>;
 }
 
 function actorText(entry: AuditEntry): string {
   const type = actorTypeLabel(entry.actor_type);
   if (!entry.actor_code) return type;
-  return entry.actor_type === "agent" ? `${type} cho ${entry.actor_name} (${entry.actor_code})` : `${entry.actor_name} (${entry.actor_code})`;
+  return entry.actor_type === "agent"
+    ? `${type} cho ${entry.actor_name} (${entry.actor_code})`
+    : `${entry.actor_name} (${entry.actor_code})`;
 }
 
 function targetText(entry: AuditEntry): string {
@@ -80,7 +84,9 @@ function DetailsPanel({ entry, id, columns }: { entry: AuditEntry; id: string; c
           )}
           {pairs.length === 0 && <Detail label="Dữ liệu kèm theo">{NO_VALUE}</Detail>}
           {pairs.map(([key, value]) => (
-            <Detail key={key} label={key}>{detailText(value)}</Detail>
+            <Detail key={key} label={key}>
+              {detailText(value)}
+            </Detail>
           ))}
         </dl>
       </td>
@@ -100,7 +106,9 @@ function AuditRow({ entry, size, open, onToggle }: AuditRowProps) {
   const wide = size === "wide";
   const detailsId = `audit-details-${entry.id}`;
   const Chevron = open ? ChevronDown : ChevronRight;
-  const action = <TruncatedText text={actionLabel(entry.action)} className={narrow ? undefined : "max-w-40 2xl:max-w-64"} />;
+  const action = (
+    <TruncatedText text={actionLabel(entry.action)} className={narrow ? undefined : "max-w-40 2xl:max-w-64"} />
+  );
   return (
     <Fragment>
       <TableRow>
@@ -120,13 +128,21 @@ function AuditRow({ entry, size, open, onToggle }: AuditRowProps) {
             </TableCell>
           </>
         )}
-        <TableCell><OutcomeBadge outcome={entry.outcome} /></TableCell>
+        <TableCell>
+          <OutcomeBadge outcome={entry.outcome} />
+        </TableCell>
         {!narrow && (
           <>
-            {wide && <TableCell><TruncatedText text={entry.rule_ids.join(", ")} className="max-w-22 2xl:max-w-56" /></TableCell>}
+            {wide && (
+              <TableCell>
+                <TruncatedText text={entry.rule_ids.join(", ")} className="max-w-22 2xl:max-w-56" />
+              </TableCell>
+            )}
             <TableCell className="whitespace-nowrap tabular-nums">
               {entry.ticket_number && (
-                <Link to={deskTicketPath(entry.ticket_number)} className="font-medium hover:underline">{entry.ticket_number}</Link>
+                <Link to={deskTicketPath(entry.ticket_number)} className="font-medium hover:underline">
+                  {entry.ticket_number}
+                </Link>
               )}
             </TableCell>
           </>
@@ -173,7 +189,9 @@ export function AuditTable({ items, busy, order, onToggleOrder }: AuditTableProp
     <Table label="Nhật ký kiểm toán" busy={busy} className={narrow ? TIGHT_CELLS : DENSE_CELLS}>
       <thead>
         <tr>
-          <SortableTableHead direction={order} onSort={onToggleOrder} numeric={false}>Thời điểm</SortableTableHead>
+          <SortableTableHead direction={order} onSort={onToggleOrder} numeric={false}>
+            Thời điểm
+          </SortableTableHead>
           <TableHead>Tác nhân</TableHead>
           {size === "wide" && <TableHead>Kênh</TableHead>}
           {!narrow && <TableHead>Hành động</TableHead>}
@@ -181,12 +199,20 @@ export function AuditTable({ items, busy, order, onToggleOrder }: AuditTableProp
           <TableHead>Kết quả</TableHead>
           {size === "wide" && <TableHead>Quy tắc</TableHead>}
           {!narrow && <TableHead>Ticket</TableHead>}
-          <TableHead><span className="sr-only">Chi tiết</span></TableHead>
+          <TableHead>
+            <span className="sr-only">Chi tiết</span>
+          </TableHead>
         </tr>
       </thead>
       <tbody>
         {items.map((entry) => (
-          <AuditRow key={entry.id} entry={entry} size={size} open={openIds.has(entry.id)} onToggle={() => toggle(entry.id)} />
+          <AuditRow
+            key={entry.id}
+            entry={entry}
+            size={size}
+            open={openIds.has(entry.id)}
+            onToggle={() => toggle(entry.id)}
+          />
         ))}
       </tbody>
     </Table>

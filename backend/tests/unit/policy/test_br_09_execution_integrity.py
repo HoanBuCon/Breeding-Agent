@@ -1,9 +1,10 @@
 import pytest
 from policy_fakes import ALICE, OWNER, clock, decide, execute, make_ctx, make_state, system_ctx
 
+from helpdesk.models.enums import ApprovalActionType
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.base import RuleInput
-from helpdesk.policy.rules.br_09_execution_integrity import ExecutionIntegrityRule
+from helpdesk.policy.rules.br_09_execution_integrity import TARGET_LOOKUPS, ExecutionIntegrityRule
 
 
 def run(action, ctx, state):
@@ -117,7 +118,4 @@ def test_a_catalog_approval_with_changed_parameters_is_refused():
 
 
 def test_every_approval_type_has_a_target_lookup():
-    from helpdesk.models.enums import ApprovalActionType
-    from helpdesk.policy.rules.br_09_execution_integrity import TARGET_LOOKUPS
-
     assert set(TARGET_LOOKUPS) == {t.value for t in ApprovalActionType}

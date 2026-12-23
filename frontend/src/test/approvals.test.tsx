@@ -11,7 +11,12 @@ describe("approval decision", () => {
     const backend = mockBackend({
       "GET /api/auth/me": () => employee,
       "GET /api/approvals/APR-000045": () => approvalDetail,
-      "POST /api/approvals/APR-000045/decision": () => ({ approval_number: "APR-000045", approval_status: "rejected", ticket_number: "INC-000123", ticket_status: "rejected" }),
+      "POST /api/approvals/APR-000045/decision": () => ({
+        approval_number: "APR-000045",
+        approval_status: "rejected",
+        ticket_number: "INC-000123",
+        ticket_status: "rejected",
+      }),
     });
     const user = userEvent.setup();
     renderApp("/approvals/APR-000045");
@@ -28,14 +33,22 @@ describe("approval decision", () => {
     expect(await screen.findByText(/Đã ghi quyết định:/)).toHaveTextContent(
       "Đã ghi quyết định: Đã từ chối. Ticket INC-000123 ở trạng thái bị từ chối.",
     );
-    expect(backend.calls.find((call) => call.method === "POST")?.body).toEqual({ approve: false, note: "Không đủ thẩm quyền" });
+    expect(backend.calls.find((call) => call.method === "POST")?.body).toEqual({
+      approve: false,
+      note: "Không đủ thẩm quyền",
+    });
   });
 
   it("approves without a reason and puts reject on the left, approve on the right", async () => {
     const backend = mockBackend({
       "GET /api/auth/me": () => employee,
       "GET /api/approvals/APR-000045": () => approvalDetail,
-      "POST /api/approvals/APR-000045/decision": () => ({ approval_number: "APR-000045", approval_status: "executed", ticket_number: "INC-000123", ticket_status: "resolved" }),
+      "POST /api/approvals/APR-000045/decision": () => ({
+        approval_number: "APR-000045",
+        approval_status: "executed",
+        ticket_number: "INC-000123",
+        ticket_status: "resolved",
+      }),
     });
     const user = userEvent.setup();
     renderApp("/approvals/APR-000045");
@@ -53,7 +66,11 @@ describe("approval decision", () => {
   it("labels the requester's verification in plain words and shows no raw detail keys", async () => {
     mockBackend({
       "GET /api/auth/me": () => employee,
-      "GET /api/approvals/APR-000045": () => ({ ...approvalDetail, requester_verification: "session", details: { resource_code: "KT-CHUNGTU", resource_name: "Thư mục Chứng từ", odd_key: "x" } }),
+      "GET /api/approvals/APR-000045": () => ({
+        ...approvalDetail,
+        requester_verification: "session",
+        details: { resource_code: "KT-CHUNGTU", resource_name: "Thư mục Chứng từ", odd_key: "x" },
+      }),
     });
     renderApp("/approvals/APR-000045");
     await screen.findByRole("heading", { level: 1 });
@@ -64,7 +81,10 @@ describe("approval decision", () => {
   });
 
   it("shows the verification in the list as a neutral badge", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/approvals": () => approvalPage([approvalSummary], 1, 1) });
+    mockBackend({
+      "GET /api/auth/me": () => employee,
+      "GET /api/approvals": () => approvalPage([approvalSummary], 1, 1),
+    });
     renderApp("/approvals");
     const badge = await screen.findByText("Chưa xác minh");
     expect(badge).toHaveClass("bg-muted");
@@ -117,7 +137,13 @@ describe("approvals", () => {
 
 describe("approvals: pending and processed", () => {
   const processed = [
-    { ...approvalSummary, approval_number: "APR-000040", status: "rejected", action_type: "fulfil_catalog_item", ticket_subject: "Xin cấp chuột" },
+    {
+      ...approvalSummary,
+      approval_number: "APR-000040",
+      status: "rejected",
+      action_type: "fulfil_catalog_item",
+      ticket_subject: "Xin cấp chuột",
+    },
     { ...approvalSummary, approval_number: "APR-000041", status: "execution_failed" },
   ];
 
@@ -139,7 +165,9 @@ describe("approvals: pending and processed", () => {
 
   it("sends every status except pending on the processed tab, and goes back to page 1 when the tab changes", async () => {
     const queries = recordQueries((url) =>
-      url.searchParams.getAll("status").includes("approved") ? approvalPage(processed, 60) : approvalPage([approvalSummary], 60, 1),
+      url.searchParams.getAll("status").includes("approved")
+        ? approvalPage(processed, 60)
+        : approvalPage([approvalSummary], 60, 1),
     );
     backend(queries.handler);
     const user = userEvent.setup();

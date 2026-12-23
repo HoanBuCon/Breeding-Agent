@@ -19,8 +19,13 @@ describe("chat log rendering", () => {
       "GET /api/auth/me": () => employee,
       "GET /api/conversations": () => [],
       "GET /api/conversations/c1": () => ({
-        public_id: "c1", status: "active", identity_level: "unverified", started_at: "2026-12-16T08:00:00Z",
-        awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null,
+        public_id: "c1",
+        status: "active",
+        identity_level: "unverified",
+        started_at: "2026-12-16T08:00:00Z",
+        awaiting_otp: false,
+        last_event_id: 0,
+        first_unreported_event_id: null,
       }),
       "GET /api/conversations/c1/messages": () =>
         messagePage([
@@ -33,7 +38,9 @@ describe("chat log rendering", () => {
     await screen.findByText("Xin chào.");
     const settled = renders.count;
 
-    stream.send('event: ticket_status_changed\nid: 5\ndata: {"type":"ticket_status_changed","ticket_number":"INC-000123","to_status":"resolved"}\n\n');
+    stream.send(
+      'event: ticket_status_changed\nid: 5\ndata: {"type":"ticket_status_changed","ticket_number":"INC-000123","to_status":"resolved"}\n\n',
+    );
     await screen.findByText(/INC-000123/);
     stream.send('event: progress\ndata: {"type":"progress","label":"Đang tra cứu tài liệu..."}\n\n');
     await new Promise((resolve) => setTimeout(resolve, 30));

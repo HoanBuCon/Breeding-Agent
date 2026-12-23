@@ -8,6 +8,7 @@ import pytest
 
 from helpdesk.agent.llm.openai_compat import OpenAICompatProvider
 from helpdesk.agent.llm.provider import ChatMessage, ChatOptions, LLMError, ToolCall, ToolSchema
+from helpdesk.core.config import Settings
 
 SECRET = "sk-test-secret-123"
 Handler = Callable[[httpx2.Request], httpx2.Response]
@@ -260,8 +261,6 @@ def test_authorization_header_is_sent() -> None:
 
 
 def _settings(**kw: Any) -> Any:
-    from helpdesk.core.config import Settings
-
     base: dict[str, Any] = {
         "db_admin_password": "x",
         "db_owner_password": "x",

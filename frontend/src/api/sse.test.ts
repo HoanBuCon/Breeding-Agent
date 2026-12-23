@@ -45,9 +45,7 @@ describe("openConversationStream", () => {
     const seen: StreamEvent[] = [];
     const fetchMock = vi
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(
-        streamOf('event: approval_decided\nid: 7\ndata: {"outcome":"executed"}\n\n'),
-      )
+      .mockResolvedValueOnce(streamOf('event: approval_decided\nid: 7\ndata: {"outcome":"executed"}\n\n'))
       .mockResolvedValueOnce(
         streamOf('event: progress\ndata: {"step":"x"}\n\nevent: approval_decided\nid: 9\ndata: {}\n\n'),
       )

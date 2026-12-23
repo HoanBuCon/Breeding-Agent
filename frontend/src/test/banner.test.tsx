@@ -16,7 +16,15 @@ describe("room for the system banner", () => {
     mockBackend({
       "GET /api/auth/me": () => employee,
       "GET /api/conversations": () => [],
-      "GET /api/conversations/c1": () => ({ public_id: "c1", status: "active", identity_level: "session", started_at: "2026-12-16T08:00:00Z", awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null }),
+      "GET /api/conversations/c1": () => ({
+        public_id: "c1",
+        status: "active",
+        identity_level: "session",
+        started_at: "2026-12-16T08:00:00Z",
+        awaiting_otp: false,
+        last_event_id: 0,
+        first_unreported_event_id: null,
+      }),
       "GET /api/conversations/c1/messages": () => messagePage([]),
       "GET /api/conversations/c1/events": () => apiError(404, "not_found", "x"),
       "GET /api/tickets": () => ticketPage([]),

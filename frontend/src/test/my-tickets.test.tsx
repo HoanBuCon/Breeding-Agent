@@ -11,7 +11,13 @@ describe("ticket detail pages", () => {
     mockBackend({
       "GET /api/auth/me": () => staff,
       "GET /api/desk/tickets/INC-000123": () =>
-        deskTicket({ requester_verification: "session", category: "other", subcategory: "other", assigned_group: "L2_NETWORK", channel: "portal" }),
+        deskTicket({
+          requester_verification: "session",
+          category: "other",
+          subcategory: "other",
+          assigned_group: "L2_NETWORK",
+          channel: "portal",
+        }),
     });
     renderApp("/desk/INC-000123");
     const title = await screen.findByRole("heading", { level: 1, name: "Không vào được VPN từ nhà" });
@@ -31,7 +37,8 @@ describe("ticket detail pages", () => {
   it("hides the AI summary when it only repeats the description", async () => {
     mockBackend({
       "GET /api/auth/me": () => employee,
-      "GET /api/tickets/INC-000123": () => myTicket({ agent_summary: "Đã thử khởi động lại máy nhưng vẫn báo lỗi xác thực." }),
+      "GET /api/tickets/INC-000123": () =>
+        myTicket({ agent_summary: "Đã thử khởi động lại máy nhưng vẫn báo lỗi xác thực." }),
     });
     renderApp("/tickets/INC-000123");
     await screen.findByRole("heading", { level: 1 });
@@ -41,7 +48,8 @@ describe("ticket detail pages", () => {
   it("shows a different AI summary with its label", async () => {
     mockBackend({
       "GET /api/auth/me": () => employee,
-      "GET /api/tickets/INC-000123": () => myTicket({ agent_summary: "Người dùng nghi ngờ lỗi VPN", agent_summary_label: "AI tóm tắt, chưa kiểm chứng" }),
+      "GET /api/tickets/INC-000123": () =>
+        myTicket({ agent_summary: "Người dùng nghi ngờ lỗi VPN", agent_summary_label: "AI tóm tắt, chưa kiểm chứng" }),
     });
     renderApp("/tickets/INC-000123");
     const summary = await screen.findByLabelText("Tóm tắt do AI");
@@ -58,7 +66,8 @@ describe("ticket detail pages", () => {
 });
 
 describe("my tickets: pages and filter", () => {
-  const backend = (handler: Handler) => mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": handler });
+  const backend = (handler: Handler) =>
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": handler });
 
   it("reads the tickets from items and asks for the page in the address", async () => {
     const queries = recordQueries(() => ticketPage([deskSummary()], 60));
@@ -134,8 +143,16 @@ describe("my tickets: pages and filter", () => {
 describe("a rejected request on the requester's ticket", () => {
   it("shows the reason whole, and breaks a word longer than the line", async () => {
     const reason = `Xem quy định tại https://intranet.example/${"a".repeat(200)}`;
-    const decided = { event_type: "approval_decided" as const, actor_type: "employee" as const, created_at: "2026-12-16T08:00:00Z", payload: { approval_number: "APR-000046", outcome: "rejected", rejection_reason: reason } };
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets/INC-000123": () => myTicket({ status: "rejected", events: [decided] }) });
+    const decided = {
+      event_type: "approval_decided" as const,
+      actor_type: "employee" as const,
+      created_at: "2026-12-16T08:00:00Z",
+      payload: { approval_number: "APR-000046", outcome: "rejected", rejection_reason: reason },
+    };
+    mockBackend({
+      "GET /api/auth/me": () => employee,
+      "GET /api/tickets/INC-000123": () => myTicket({ status: "rejected", events: [decided] }),
+    });
     renderApp("/tickets/INC-000123");
     const note = (await screen.findByText("Lý do từ chối:")).closest("p");
     expect(note).toHaveTextContent(reason);
@@ -196,7 +213,8 @@ describe("reopening my ticket", () => {
     let status = "resolved";
     const backend = mockBackend({
       "GET /api/auth/me": () => employee,
-      "GET /api/tickets/INC-000123": () => myTicket({ status, reopen_until: status === "resolved" ? "2026-12-20T08:00:00Z" : null }),
+      "GET /api/tickets/INC-000123": () =>
+        myTicket({ status, reopen_until: status === "resolved" ? "2026-12-20T08:00:00Z" : null }),
       "POST /api/tickets/INC-000123/reopen": () => {
         status = "triaged";
         return { ticket_number: "INC-000123", status };
@@ -236,7 +254,9 @@ describe("reopening my ticket", () => {
     renderApp("/tickets/INC-000123");
     await user.click(await screen.findByRole("button", { name: "Mở lại ticket" }));
     expect(screen.getByLabelText("Lý do mở lại")).toHaveAttribute("maxlength", "300");
-    const primary = within(screen.getByRole("main")).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
+    const primary = within(screen.getByRole("main"))
+      .getAllByRole("button")
+      .filter((b) => b.classList.contains("bg-primary"));
     expect(primary.map((b) => b.textContent)).toEqual(["Gửi yêu cầu mở lại"]);
     await user.click(screen.getByRole("button", { name: "Hủy" }));
     expect(screen.queryByLabelText("Lý do mở lại")).toBeNull();

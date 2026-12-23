@@ -12,9 +12,25 @@ interface TraceFilterBarProps {
 export function TraceFilterBar({ values, firstControl, onChange }: TraceFilterBarProps) {
   return (
     <>
-      <CodeField inputRef={firstControl} label="Mã ticket" value={values.ticket} placeholder="INC-000123" onCommit={(v) => onChange("ticket", v)} />
-      <CodeField label="Mã nhân viên" value={values.employee} placeholder="NV0001" onCommit={(v) => onChange("employee", v)} />
-      <CodeField label="Mã hội thoại" value={values.conversation} placeholder="mã công khai" onCommit={(v) => onChange("conversation", v)} />
+      <CodeField
+        inputRef={firstControl}
+        label="Mã ticket"
+        value={values.ticket}
+        placeholder="INC-000123"
+        onCommit={(v) => onChange("ticket", v)}
+      />
+      <CodeField
+        label="Mã nhân viên"
+        value={values.employee}
+        placeholder="NV0001"
+        onCommit={(v) => onChange("employee", v)}
+      />
+      <CodeField
+        label="Mã hội thoại"
+        value={values.conversation}
+        placeholder="mã công khai"
+        onCommit={(v) => onChange("conversation", v)}
+      />
       <label className="flex min-h-(--control-height) items-center gap-2 pointer-coarse:min-h-11">
         <Checkbox
           checked={values.blocked === BLOCKED_ON}

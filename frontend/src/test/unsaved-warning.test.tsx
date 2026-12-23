@@ -73,7 +73,11 @@ describe("leaving with something typed and not sent", () => {
     mockBackend({
       "GET /api/auth/me": () => employee,
       "GET /api/approvals/APR-000045": () => approvalDetail,
-      "POST /api/approvals/APR-000045/decision": () => ({ approval_status: "executed", ticket_number: "INC-000123", ticket_status: "triaged" }),
+      "POST /api/approvals/APR-000045/decision": () => ({
+        approval_status: "executed",
+        ticket_number: "INC-000123",
+        ticket_status: "triaged",
+      }),
     });
     const user = userEvent.setup();
     renderApp("/approvals/APR-000045");

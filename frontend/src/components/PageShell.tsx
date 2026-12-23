@@ -11,7 +11,12 @@ interface PageShellProps {
 
 export function PageShell({ fill, growOnNarrow, children }: PageShellProps) {
   return (
-    <div className={cn(fill && "flex h-(--page-height) flex-col", fill && growOnNarrow && "max-md:h-auto max-md:min-h-(--page-height)")}>
+    <div
+      className={cn(
+        fill && "flex h-(--page-height) flex-col",
+        fill && growOnNarrow && "max-md:h-auto max-md:min-h-(--page-height)",
+      )}
+    >
       {children}
     </div>
   );

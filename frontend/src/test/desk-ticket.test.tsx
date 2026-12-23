@@ -8,7 +8,10 @@ beforeEach(() => window.localStorage.clear());
 
 describe("desk actions", () => {
   it("gives every field a visible label", async () => {
-    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new", next_statuses: ["cancelled"] }) });
+    mockBackend({
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new", next_statuses: ["cancelled"] }),
+    });
     renderApp("/desk/INC-000123");
     await screen.findByRole("heading", { level: 1 });
     for (const label of ["Ưu tiên", "Ghi chú phân loại (tùy chọn)", "Lý do hủy (tùy chọn)", "Nội dung ghi chú"]) {
@@ -18,15 +21,31 @@ describe("desk actions", () => {
       expect(field).not.toHaveAttribute("aria-label");
     }
     const headings = (level: number) => screen.getAllByRole("heading", { level }).map((h) => h.textContent);
-    expect(headings(2)).toEqual(["Lời người yêu cầu trong hội thoại (nguyên văn)", "Mô tả", "Thao tác", "Lịch sử và ghi chú nội bộ"]);
-    expect(headings(3)).toEqual(["Phân loại và xác nhận ưu tiên", "Hủy ticket", "Người xử lý", "Chuyển nhóm xử lý", "Đánh dấu trùng"]);
+    expect(headings(2)).toEqual([
+      "Lời người yêu cầu trong hội thoại (nguyên văn)",
+      "Mô tả",
+      "Thao tác",
+      "Lịch sử và ghi chú nội bộ",
+    ]);
+    expect(headings(3)).toEqual([
+      "Phân loại và xác nhận ưu tiên",
+      "Hủy ticket",
+      "Người xử lý",
+      "Chuyển nhóm xử lý",
+      "Đánh dấu trùng",
+    ]);
   });
 
   it("has one primary button on the whole page, the next step in the header, and none in the side panel", async () => {
-    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new" }) });
+    mockBackend({
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new" }),
+    });
     renderApp("/desk/INC-000123");
     await screen.findByRole("heading", { level: 1 });
-    const primary = within(screen.getByRole("main")).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
+    const primary = within(screen.getByRole("main"))
+      .getAllByRole("button")
+      .filter((b) => b.classList.contains("bg-primary"));
     expect(primary.map((b) => b.textContent)).toEqual(["Phân loại ticket"]);
     expect(primary[0]!.closest("header")).not.toBeNull();
   });
@@ -35,7 +54,9 @@ describe("desk actions", () => {
     mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket() });
     renderApp("/desk/INC-000123");
     await screen.findByRole("heading", { level: 1 });
-    const primary = within(screen.getByRole("main")).getAllByRole("button").filter((b) => b.classList.contains("bg-primary"));
+    const primary = within(screen.getByRole("main"))
+      .getAllByRole("button")
+      .filter((b) => b.classList.contains("bg-primary"));
     expect(primary.map((b) => b.getAttribute("aria-label"))).toEqual(["Cập nhật trạng thái"]);
     expect(primary[0]!.closest("aside")).not.toBeNull();
   });
@@ -55,7 +76,8 @@ describe("the summary header of a ticket", () => {
     vi.setSystemTime(new Date("2026-12-16T20:00:00Z"));
     mockBackend({
       "GET /api/auth/me": () => staff,
-      "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "triaged", sla_resolve_due: "2026-12-17T08:00:00Z", created_at: "2026-12-16T08:00:00Z" }),
+      "GET /api/desk/tickets/INC-000123": () =>
+        deskTicket({ status: "triaged", sla_resolve_due: "2026-12-17T08:00:00Z", created_at: "2026-12-16T08:00:00Z" }),
     });
     renderApp("/desk/INC-000123");
     const header = (await screen.findByRole("heading", { level: 1 })).closest("header")!;
@@ -66,7 +88,12 @@ describe("the summary header of a ticket", () => {
     expect(header).toHaveTextContent("Hạn SLA: còn 12 giờ");
     expect(header).toHaveTextContent("Người yêu cầu: Nhân viên thường (NV0001)");
     expect(header).toHaveTextContent("Người xử lý: Nhân viên IT");
-    expect(within(header).getAllByRole("button").filter((b) => b.classList.contains("bg-primary")).map((b) => b.textContent)).toEqual(["Bắt đầu xử lý"]);
+    expect(
+      within(header)
+        .getAllByRole("button")
+        .filter((b) => b.classList.contains("bg-primary"))
+        .map((b) => b.textContent),
+    ).toEqual(["Bắt đầu xử lý"]);
   });
 
   it("starts the work with one click of the primary action", async () => {
@@ -78,13 +105,16 @@ describe("the summary header of a ticket", () => {
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
     await user.click(await screen.findByRole("button", { name: "Bắt đầu xử lý" }));
-    await waitFor(() => expect(backend.calls.find((c) => c.method === "POST")?.body).toEqual({ status: "in_progress" }));
+    await waitFor(() =>
+      expect(backend.calls.find((c) => c.method === "POST")?.body).toEqual({ status: "in_progress" }),
+    );
   });
 
   it("offers to claim a ticket nobody holds, and the triage first for a new one", async () => {
     mockBackend({
       "GET /api/auth/me": () => staff,
-      "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "in_progress", assignee_code: null, assignee_name: null }),
+      "GET /api/desk/tickets/INC-000123": () =>
+        deskTicket({ status: "in_progress", assignee_code: null, assignee_name: null }),
     });
     renderApp("/desk/INC-000123");
     const header = (await screen.findByRole("heading", { level: 1 })).closest("header")!;
@@ -93,14 +123,20 @@ describe("the summary header of a ticket", () => {
   });
 
   it("has no primary action for a ticket that waits for an approval", async () => {
-    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "pending_approval" }) });
+    mockBackend({
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "pending_approval" }),
+    });
     renderApp("/desk/INC-000123");
     const header = (await screen.findByRole("heading", { level: 1 })).closest("header")!;
     expect(within(header).queryAllByRole("button")).toHaveLength(0);
   });
 
   it("moves focus to the form the primary action points at", async () => {
-    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new" }) });
+    mockBackend({
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "new" }),
+    });
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
     const scrolled = vi.fn();
@@ -124,12 +160,37 @@ describe("the summary header of a ticket", () => {
 
 describe("the timeline of a ticket", () => {
   const events = [
-    { event_type: "created", actor_type: "agent", payload: { status: "new", priority: "P2" }, created_at: "2026-12-16T08:00:00Z" },
+    {
+      event_type: "created",
+      actor_type: "agent",
+      payload: { status: "new", priority: "P2" },
+      created_at: "2026-12-16T08:00:00Z",
+    },
     { event_type: "assigned", actor_type: "staff", payload: { assignee_id: 7 }, created_at: "2026-12-16T09:00:00Z" },
-    { event_type: "status_changed", actor_type: "staff", payload: { from: "new", to: "triaged", note: "Đã gọi lại" }, created_at: "2026-12-16T10:00:00Z" },
-    { event_type: "comment", actor_type: "staff", payload: { text: "Xác minh bằng điện thoại" }, created_at: "2026-12-16T11:00:00Z" },
-    { event_type: "auto_closed", actor_type: "system", payload: { after_working_days: 3, deadline: "2026-12-20" }, created_at: "2026-12-17T08:00:00Z" },
-    { event_type: "reopened", actor_type: "employee", payload: { reason: "Vẫn lỗi" }, created_at: "2026-12-17T09:00:00Z" },
+    {
+      event_type: "status_changed",
+      actor_type: "staff",
+      payload: { from: "new", to: "triaged", note: "Đã gọi lại" },
+      created_at: "2026-12-16T10:00:00Z",
+    },
+    {
+      event_type: "comment",
+      actor_type: "staff",
+      payload: { text: "Xác minh bằng điện thoại" },
+      created_at: "2026-12-16T11:00:00Z",
+    },
+    {
+      event_type: "auto_closed",
+      actor_type: "system",
+      payload: { after_working_days: 3, deadline: "2026-12-20" },
+      created_at: "2026-12-17T08:00:00Z",
+    },
+    {
+      event_type: "reopened",
+      actor_type: "employee",
+      payload: { reason: "Vẫn lỗi" },
+      created_at: "2026-12-17T09:00:00Z",
+    },
   ];
 
   it("lists the events in order, each with time, actor and a Vietnamese sentence, and no raw value", async () => {
@@ -147,7 +208,8 @@ describe("the timeline of a ticket", () => {
     expect(within(items[3]!).getByText("Nội bộ")).toBeInTheDocument();
     expect(items[4]).toHaveTextContent("Hệ thống" + "Tự động đóng ticket sau 3 ngày làm việc không có phản hồi.");
     expect(items[5]).toHaveTextContent("Người yêu cầu" + "Mở lại ticket.");
-    for (const raw of ["assignee_id", "status_changed", "after_working_days", "deadline", "triaged"]) expect(list).not.toHaveTextContent(raw);
+    for (const raw of ["assignee_id", "status_changed", "after_working_days", "deadline", "triaged"])
+      expect(list).not.toHaveTextContent(raw);
     expect(within(items[0]!).getByText("16/12/2026 15:00").tagName).toBe("TIME");
   });
 
@@ -223,7 +285,8 @@ describe("the forms of the IT portal", () => {
     mockBackend({
       "GET /api/auth/me": () => staff,
       "GET /api/desk/tickets/INC-000123": () => deskTicket(),
-      "POST /api/desk/tickets/INC-000123/notes": () => pending.then(() => ({ ticket_number: "INC-000123", status: "in_progress" })),
+      "POST /api/desk/tickets/INC-000123/notes": () =>
+        pending.then(() => ({ ticket_number: "INC-000123", status: "in_progress" })),
     });
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
@@ -249,7 +312,8 @@ describe("the forms of the IT portal", () => {
       "GET /api/auth/me": () => staff,
       "GET /api/desk/tickets/INC-000123": () => deskTicket({ status: "in_progress" }),
       "GET /api/desk/staff": () => [],
-      "POST /api/desk/tickets/INC-000123/status": () => apiError(409, "invalid_ticket_transition", "Không thể chuyển trạng thái này."),
+      "POST /api/desk/tickets/INC-000123/status": () =>
+        apiError(409, "invalid_ticket_transition", "Không thể chuyển trạng thái này."),
     });
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
@@ -267,6 +331,8 @@ describe("the forms of the IT portal", () => {
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
     await user.type(await screen.findByLabelText(/Ghi chú đổi trạng thái/), "Đã xong{Enter}");
-    await waitFor(() => expect(backend.calls.find((c) => c.method === "POST")?.body).toEqual({ status: "pending_user", note: "Đã xong" }));
+    await waitFor(() =>
+      expect(backend.calls.find((c) => c.method === "POST")?.body).toEqual({ status: "pending_user", note: "Đã xong" }),
+    );
   });
 });

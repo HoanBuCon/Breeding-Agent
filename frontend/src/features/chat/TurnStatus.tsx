@@ -42,7 +42,15 @@ interface FailureRowProps {
   openingNew: boolean;
 }
 
-export function FailureRow({ failure, loggedIn, retrying, loginFrom, onRetry, onNewConversation, openingNew }: FailureRowProps) {
+export function FailureRow({
+  failure,
+  loggedIn,
+  retrying,
+  loginFrom,
+  onRetry,
+  onNewConversation,
+  openingNew,
+}: FailureRowProps) {
   const newButton = (
     <Button size="sm" variant="secondary" onClick={onNewConversation} loading={openingNew}>
       Mở hội thoại mới

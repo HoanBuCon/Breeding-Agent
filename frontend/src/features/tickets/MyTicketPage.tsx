@@ -5,7 +5,15 @@ import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import { AiSummary } from "@/components/AiSummary";
 import { PageShell } from "@/components/PageShell";
-import { Fact, Facts, FieldHeading, HeaderFact, PANEL_SECTION, RecordHeader, RecordLayout } from "@/components/RecordLayout";
+import {
+  Fact,
+  Facts,
+  FieldHeading,
+  HeaderFact,
+  PANEL_SECTION,
+  RecordHeader,
+  RecordLayout,
+} from "@/components/RecordLayout";
 import { DetailSkeleton, ErrorState } from "@/components/States";
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
 import { EventList } from "@/components/TicketEvents";
@@ -49,7 +57,13 @@ export function MyTicketPage() {
       facts={
         <>
           <HeaderFact label="Hạn SLA">
-            <SlaText status={data.status} due={data.sla_resolve_due} createdAt={data.created_at} breached={data.sla_breached} now={now} />
+            <SlaText
+              status={data.status}
+              due={data.sla_resolve_due}
+              createdAt={data.created_at}
+              breached={data.sla_breached}
+              now={now}
+            />
           </HeaderFact>
           <HeaderFact label="Nhóm xử lý">{groupLabel(data.assigned_group)}</HeaderFact>
         </>
@@ -70,7 +84,9 @@ export function MyTicketPage() {
       <Facts>
         {data.duplicate_of && (
           <Fact label="Trùng với">
-            <Link to={ticketPath(data.duplicate_of)} className="link">{data.duplicate_of}</Link>
+            <Link to={ticketPath(data.duplicate_of)} className="link">
+              {data.duplicate_of}
+            </Link>
           </Fact>
         )}
         <Fact label="Phân loại">{categoryText(data.category, data.subcategory)}</Fact>

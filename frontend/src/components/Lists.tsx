@@ -7,7 +7,12 @@ import { cn } from "@/lib/utils";
 /** The phone form of a table: one ruled entry per record, so nothing has to scroll sideways. */
 export function RowList({ label, busy, children }: { label: string; busy?: boolean; children: ReactNode }) {
   return (
-    <ScrollArea as="ul" aria-label={label} aria-busy={busy || undefined} className="relative flex min-h-0 flex-col border-t border-border">
+    <ScrollArea
+      as="ul"
+      aria-label={label}
+      aria-busy={busy || undefined}
+      className="relative flex min-h-0 flex-col border-t border-border"
+    >
       {children}
     </ScrollArea>
   );

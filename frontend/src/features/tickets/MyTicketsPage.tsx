@@ -52,7 +52,9 @@ function TicketTable({ tickets, busy, sort, onSort }: TicketTableProps) {
         {tickets.map((ticket) => (
           <TableRow key={ticket.number}>
             <TableCell className="whitespace-nowrap tabular-nums">
-              <RowLink to={ticketPath(ticket.number)} fullText={ticket.subject}>{ticket.number}</RowLink>
+              <RowLink to={ticketPath(ticket.number)} fullText={ticket.subject}>
+                {ticket.number}
+              </RowLink>
             </TableCell>
             <TableCell className="w-full min-w-48 max-w-0">
               <TruncatedText text={ticket.subject} />
@@ -63,8 +65,12 @@ function TicketTable({ tickets, busy, sort, onSort }: TicketTableProps) {
                 {ticket.sla_breached && <SlaBreachedBadge />}
               </div>
             </TableCell>
-            <TableCell><PriorityBadge priority={ticket.priority} /></TableCell>
-            <TableCell numeric className="whitespace-nowrap">{formatDateTime(ticket.updated_at)}</TableCell>
+            <TableCell>
+              <PriorityBadge priority={ticket.priority} />
+            </TableCell>
+            <TableCell numeric className="whitespace-nowrap">
+              {formatDateTime(ticket.updated_at)}
+            </TableCell>
           </TableRow>
         ))}
       </tbody>
@@ -84,7 +90,9 @@ function TicketRows({ tickets, busy }: { tickets: readonly TicketSummary[]; busy
             {ticket.sla_breached && <SlaBreachedBadge />}
           </span>
           <span className="line-clamp-2">{ticket.subject}</span>
-          <span className="text-xs text-muted-foreground tabular-nums">Cập nhật {formatDateTime(ticket.updated_at)}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            Cập nhật {formatDateTime(ticket.updated_at)}
+          </span>
         </RowLinkEntry>
       ))}
     </RowList>
@@ -158,7 +166,13 @@ export function MyTicketsPage() {
           />
         }
       >
-        {(items, busy) => (narrow ? <TicketRows tickets={items} busy={busy} /> : <TicketTable tickets={items} busy={busy} sort={sort} onSort={toggle} />)}
+        {(items, busy) =>
+          narrow ? (
+            <TicketRows tickets={items} busy={busy} />
+          ) : (
+            <TicketTable tickets={items} busy={busy} sort={sort} onSort={toggle} />
+          )
+        }
       </ListBody>
     </PageShell>
   );

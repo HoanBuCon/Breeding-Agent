@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 import pytest
-from api_support import ORIGIN, PASSWORD, give_account, username_of
+from api_support import ORIGIN, PASSWORD, build_harness, give_account, username_of
 from sqlalchemy import select
 
 from helpdesk.api.security import CSRF_HEADER, SESSION_COOKIE
@@ -222,8 +222,6 @@ def test_quick_login_cannot_enter_a_locked_account(api, world, owner_session):
 
 
 def test_demo_endpoints_do_not_exist_outside_demo_mode(rc, world):
-    from api_support import build_harness
-
     browser = build_harness(rc, demo_mode=False).browser()
 
     assert browser.get("/auth/demo-accounts").status_code == 404

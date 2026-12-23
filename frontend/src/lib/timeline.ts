@@ -46,14 +46,18 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
     case "created": {
       const status = text(payload, "status");
       const priority = text(payload, "priority");
-      const parts = [status && `trạng thái ${statusLabel(status)}`, priority && `ưu tiên ${priorityText(priority)}`].filter(Boolean);
+      const parts = [
+        status && `trạng thái ${statusLabel(status)}`,
+        priority && `ưu tiên ${priorityText(priority)}`,
+      ].filter(Boolean);
       return parts.length > 0 ? `Tạo ticket, ${parts.join(", ")}.` : "Tạo ticket.";
     }
     case "status_changed":
       return from && to ? `Đổi trạng thái từ ${statusLabel(from)} sang ${statusLabel(to)}.` : "Đổi trạng thái.";
     case "assigned": {
       const group = text(payload, "to_group");
-      if (group) return `Chuyển từ nhóm ${groupLabel(text(payload, "from_group"))} sang nhóm ${groupLabel(group)}, chưa có người nhận.`;
+      if (group)
+        return `Chuyển từ nhóm ${groupLabel(text(payload, "from_group"))} sang nhóm ${groupLabel(group)}, chưa có người nhận.`;
       const assignee = text(payload, "assignee_name");
       // The same event records a claim and an assignment, so the sentence holds for both.
       return assignee ? `Người xử lý mới: ${assignee}.` : "Nhận xử lý ticket.";
@@ -82,7 +86,10 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
       return "Tạm dừng đồng hồ SLA.";
     case "sla_resumed": {
       const seconds = number(payload, "paused_working_seconds");
-      const lasted = seconds === undefined ? "" : ` sau ${Math.max(1, Math.round(seconds / SECONDS_PER_HOUR))} giờ làm việc tạm dừng`;
+      const lasted =
+        seconds === undefined
+          ? ""
+          : ` sau ${Math.max(1, Math.round(seconds / SECONDS_PER_HOUR))} giờ làm việc tạm dừng`;
       return `Tiếp tục đồng hồ SLA${lasted}.`;
     }
     case "sla_breached":
@@ -101,7 +108,9 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
       return "Hủy ticket.";
     case "auto_closed": {
       const days = number(payload, "after_working_days");
-      return days === undefined ? "Tự động đóng ticket." : `Tự động đóng ticket sau ${days} ngày làm việc không có phản hồi.`;
+      return days === undefined
+        ? "Tự động đóng ticket."
+        : `Tự động đóng ticket sau ${days} ngày làm việc không có phản hồi.`;
     }
     default:
       return "Có thay đổi khác trên ticket.";
@@ -120,8 +129,13 @@ const NOTE_FIELDS: readonly { key: string; kind: string }[] = [
 ];
 
 /** The server records both the requester and the approver as `employee`; only an approver decides a request or rejects its ticket. */
-function actorOf({ event_type, actor_type, payload }: Pick<TicketEvent, "event_type" | "actor_type" | "payload">): string {
-  const byApprover = event_type === "approval_decided" || (event_type === "status_changed" && text(payload, "to") === "rejected");
+function actorOf({
+  event_type,
+  actor_type,
+  payload,
+}: Pick<TicketEvent, "event_type" | "actor_type" | "payload">): string {
+  const byApprover =
+    event_type === "approval_decided" || (event_type === "status_changed" && text(payload, "to") === "rejected");
   return actor_type === "employee" && byApprover ? "Người duyệt" : (ACTOR_LABEL[actor_type] ?? "Hệ thống");
 }
 

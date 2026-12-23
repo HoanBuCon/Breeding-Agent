@@ -8,7 +8,6 @@ import { ROUTES } from "@/lib/routes";
 import { cleanSearchText } from "@/lib/search";
 import { useFilterUpdate } from "@/lib/useSearchParam";
 
-
 /**
  * The one search box for tickets, on the header of the IT portal (UI_DESIGN 4). On the queue it changes
  * `q` and keeps the other filters; anywhere else it opens the queue with that search. It shows the

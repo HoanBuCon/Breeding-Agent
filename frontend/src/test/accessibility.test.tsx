@@ -15,8 +15,6 @@ import {
 } from "./fixtures";
 import { apiError, employee, mockBackend, NEVER_ENDING, renderApp, staff, type Handler } from "./harness";
 
-
-
 const MESSAGES = [
   { seq: 1, role: "user", content: "Quy định mật khẩu?" },
   { seq: 2, role: "assistant", content: "Tối thiểu 12 ký tự [KB-023#2]." },
@@ -118,7 +116,13 @@ const pages: PageCase[] = [
     path: "/desk",
     backend: {
       "GET /api/auth/me": () => staff,
-      "GET /api/desk/tickets": () => ({ items: [deskSummary(), deskSummary({ number: "INC-000124", sla_breached: true, status: "pending_approval", priority: "P1" })], total: 2 }),
+      "GET /api/desk/tickets": () => ({
+        items: [
+          deskSummary(),
+          deskSummary({ number: "INC-000124", sla_breached: true, status: "pending_approval", priority: "P1" }),
+        ],
+        total: 2,
+      }),
     },
     ready: "INC-000124",
   },
@@ -170,8 +174,18 @@ const pages: PageCase[] = [
         deskTicket({
           status: "triaged",
           events: [
-            { event_type: "created", actor_type: "agent", payload: { status: "new", priority: "P2" }, created_at: "2026-12-16T08:00:00Z" },
-            { event_type: "comment", actor_type: "staff", payload: { text: "Đã gọi điện" }, created_at: "2026-12-16T09:00:00Z" },
+            {
+              event_type: "created",
+              actor_type: "agent",
+              payload: { status: "new", priority: "P2" },
+              created_at: "2026-12-16T08:00:00Z",
+            },
+            {
+              event_type: "comment",
+              actor_type: "staff",
+              payload: { text: "Đã gọi điện" },
+              created_at: "2026-12-16T09:00:00Z",
+            },
           ],
         }),
     },

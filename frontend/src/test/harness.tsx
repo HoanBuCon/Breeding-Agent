@@ -2,7 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import { StrictMode, useEffect } from "react";
-import { MemoryRouter, useLocation, useNavigate, type Location, type NavigateFunction, type To } from "react-router-dom";
+import {
+  MemoryRouter,
+  useLocation,
+  useNavigate,
+  type Location,
+  type NavigateFunction,
+  type To,
+} from "react-router-dom";
 import { App } from "@/app/App";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SessionWatcher } from "@/features/auth/session";
@@ -31,7 +38,11 @@ export const employee: User = {
   department_name: "Kinh doanh",
 };
 
-export type Handler = (request: { body: unknown; url: URL; headers: Headers }) => Response | unknown | Promise<Response | unknown>;
+export type Handler = (request: {
+  body: unknown;
+  url: URL;
+  headers: Headers;
+}) => Response | unknown | Promise<Response | unknown>;
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });

@@ -12,7 +12,13 @@ export function RequesterMessages({ messages }: { messages: readonly string[] })
   return (
     <section aria-label="Lời người yêu cầu">
       <FieldHeading>Lời người yêu cầu trong hội thoại (nguyên văn)</FieldHeading>
-      <ScrollArea as="ul" size="sm" className="flex max-h-80 flex-col gap-2" tabIndex={0} aria-label="Tin nhắn của người yêu cầu">
+      <ScrollArea
+        as="ul"
+        size="sm"
+        className="flex max-h-80 flex-col gap-2"
+        tabIndex={0}
+        aria-label="Tin nhắn của người yêu cầu"
+      >
         {messages.map((message, index) => (
           <li key={index} className="rounded-md bg-muted px-3 py-2 whitespace-pre-wrap break-words">
             {message}

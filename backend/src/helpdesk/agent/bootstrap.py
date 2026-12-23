@@ -36,9 +36,9 @@ class _NoKeyProvider:
 
     def complete(
         self,
-        messages: Sequence[ChatMessage],
-        tools: Sequence[ToolSchema] = (),
-        options: ChatOptions | None = None,
+        messages: Sequence[ChatMessage],  # noqa: ARG002  # names set by ChatProvider
+        tools: Sequence[ToolSchema] = (),  # noqa: ARG002
+        options: ChatOptions | None = None,  # noqa: ARG002
     ) -> ChatResult:
         raise LLMError("LLM_API_KEY is empty", retryable=False)
 

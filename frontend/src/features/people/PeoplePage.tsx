@@ -13,7 +13,12 @@ import { EmptyState } from "@/components/States";
 import { StatusMark } from "@/components/TicketBadges";
 import type { BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
 import { Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
@@ -126,7 +131,9 @@ function PeopleTable({ items, busy, onChoose }: PeopleListProps) {
             <TableCell className="w-full min-w-32 max-w-0">
               <TruncatedText text={person.title} />
             </TableCell>
-            <TableCell className="whitespace-nowrap"><EmploymentBadge person={person} /></TableCell>
+            <TableCell className="whitespace-nowrap">
+              <EmploymentBadge person={person} />
+            </TableCell>
             <TableCell className="whitespace-nowrap">
               <PersonActions person={person} onChoose={onChoose} />
             </TableCell>
@@ -157,11 +164,21 @@ export function PeoplePage() {
 
   return (
     <PageShell fill growOnNarrow>
-      <PageHeader title="Nhân sự" description="Tiếp nhận, chuyển phòng và cho nghỉ việc. Nhân viên IT và tài khoản đặc quyền do quản trị IT xử lý nên không có ở đây.">
+      <PageHeader
+        title="Nhân sự"
+        description="Tiếp nhận, chuyển phòng và cho nghỉ việc. Nhân viên IT và tài khoản đặc quyền do quản trị IT xử lý nên không có ở đây."
+      >
         {!nothingYet && <PersonSearch inputRef={search} value={q} onChange={(value) => changeFilter({ q: value })} />}
       </PageHeader>
       {!nothingYet && (
-        <FilterChips chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []} onRemove={() => changeFilter({ q: "" })} onClear={clearFilters} fallbackFocus={search} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
+        <FilterChips
+          chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []}
+          onRemove={() => changeFilter({ q: "" })}
+          onClear={clearFilters}
+          fallbackFocus={search}
+          hideClearAll={noMatch}
+          className="px-(--page-gutter) pb-2"
+        />
       )}
       <ListBody
         list={people}
@@ -170,7 +187,13 @@ export function PeoplePage() {
         filters={{ active: filtered, subject: "nhân viên", onClear: clearFilters }}
         empty={<EmptyState title="Không có nhân viên nào bạn thao tác được." />}
       >
-        {(items, busy) => (asList ? <PeopleRows items={items} busy={busy} onChoose={setChosen} /> : <PeopleTable items={items} busy={busy} onChoose={setChosen} />)}
+        {(items, busy) =>
+          asList ? (
+            <PeopleRows items={items} busy={busy} onChoose={setChosen} />
+          ) : (
+            <PeopleTable items={items} busy={busy} onChoose={setChosen} />
+          )
+        }
       </ListBody>
       {chosen && (
         <PersonActionDialog

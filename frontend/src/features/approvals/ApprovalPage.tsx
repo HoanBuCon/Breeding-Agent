@@ -7,7 +7,15 @@ import { queryKeys } from "@/api/queryKeys";
 import { AiSummary, RequesterMessages } from "@/components/AiSummary";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PageShell } from "@/components/PageShell";
-import { Fact, Facts, FieldHeading, HeaderFact, PANEL_SECTION, RecordHeader, RecordLayout } from "@/components/RecordLayout";
+import {
+  Fact,
+  Facts,
+  FieldHeading,
+  HeaderFact,
+  PANEL_SECTION,
+  RecordHeader,
+  RecordLayout,
+} from "@/components/RecordLayout";
 import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
 import { Button } from "@/components/ui/button";
@@ -60,7 +68,8 @@ export function ApprovalPage() {
     setConfirmingReject(true);
   };
 
-  const refusal = decide.error instanceof ApiError && decide.error.code === REJECTION_REASON_ERROR ? decide.error : null;
+  const refusal =
+    decide.error instanceof ApiError && decide.error.code === REJECTION_REASON_ERROR ? decide.error : null;
   const reasonError = noteError ?? refusal?.message ?? null;
   const approval = detail.data;
   const pending = approval?.status === "pending";
@@ -71,7 +80,9 @@ export function ApprovalPage() {
     return (
       <PageShell>
         {detail.isPending && <DetailSkeleton />}
-        {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} backTo={BACK_TO.approvals} />}
+        {detail.isError && (
+          <ErrorState error={detail.error} onRetry={() => void detail.refetch()} backTo={BACK_TO.approvals} />
+        )}
       </PageShell>
     );
   }
@@ -80,7 +91,9 @@ export function ApprovalPage() {
     <>
       {pending && !decide.isSuccess && (
         <section aria-labelledby="decision-heading" className={PANEL_SECTION}>
-          <h2 id="decision-heading" tabIndex={-1} className="text-sm font-semibold outline-none">Quyết định</h2>
+          <h2 id="decision-heading" tabIndex={-1} className="text-sm font-semibold outline-none">
+            Quyết định
+          </h2>
           <FormField label="Ghi chú quyết định (bắt buộc khi từ chối)" help={NOTE_HELP} error={reasonError}>
             {(control) => (
               <Textarea
@@ -110,8 +123,8 @@ export function ApprovalPage() {
       )}
       {decide.isSuccess && (
         <p role="status" className={PANEL_SECTION}>
-          Đã ghi quyết định: {approvalStatusLabel(decide.data.approval_status)}. Ticket {decide.data.ticket_number} ở trạng thái{" "}
-          {statusLabel(decide.data.ticket_status).toLowerCase()}.
+          Đã ghi quyết định: {approvalStatusLabel(decide.data.approval_status)}. Ticket {decide.data.ticket_number} ở
+          trạng thái {statusLabel(decide.data.ticket_status).toLowerCase()}.
         </p>
       )}
       <section aria-label="Thuộc tính" className={PANEL_SECTION}>
@@ -122,7 +135,8 @@ export function ApprovalPage() {
         </Facts>
         {approval.decision_note && (
           <p className="text-cell">
-            <span className="text-muted-foreground">Ghi chú quyết định:</span> {decisionNoteText(approval.decision_note)}
+            <span className="text-muted-foreground">Ghi chú quyết định:</span>{" "}
+            {decisionNoteText(approval.decision_note)}
           </p>
         )}
       </section>
@@ -145,8 +159,14 @@ export function ApprovalPage() {
           }
           action={
             // On a phone the decision is below the request, so this leads straight to it.
-            pending && !decide.isSuccess && (
-              <Button variant="secondary" size="sm" className="lg:hidden" onClick={() => focusSection("decision-heading")}>
+            pending &&
+            !decide.isSuccess && (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="lg:hidden"
+                onClick={() => focusSection("decision-heading")}
+              >
                 Đến phần quyết định
               </Button>
             )
@@ -170,9 +190,7 @@ export function ApprovalPage() {
         <RequesterMessages messages={approval.requester_messages} />
         <div>
           <FieldHeading>Lý do của người xin (trợ lý AI ghi lại)</FieldHeading>
-          <blockquote className="whitespace-pre-wrap break-words">
-            {approval.justification}
-          </blockquote>
+          <blockquote className="whitespace-pre-wrap break-words">{approval.justification}</blockquote>
         </div>
       </div>
       <div className="grid grid-cols-1 items-start gap-4 border-t border-border pt-4 xl:grid-cols-2">
@@ -180,7 +198,11 @@ export function ApprovalPage() {
           <FieldHeading>Mô tả ticket</FieldHeading>
           <p className="whitespace-pre-wrap">{approval.ticket_description}</p>
         </div>
-        <AiSummary text={approval.ticket_summary} label={approval.ticket_summary_label} unlessSameAs={approval.ticket_description} />
+        <AiSummary
+          text={approval.ticket_summary}
+          label={approval.ticket_summary_label}
+          unlessSameAs={approval.ticket_description}
+        />
       </div>
       <ConfirmDialog
         open={confirmingReject}

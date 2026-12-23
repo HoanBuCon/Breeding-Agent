@@ -4,10 +4,13 @@ endings or file order, notices any change, and can only be replaced with a state
 import json
 from datetime import date
 from pathlib import Path
+from typing import cast
 
 import pytest
 from typer.testing import CliRunner
 
+from helpdesk.core.config import Settings
+from helpdesk.core.retrieval import RetrievalModels
 from helpdesk_eval.cli import REPOSITORY, app
 from helpdesk_eval.common.split_lock import (
     LockError,
@@ -18,6 +21,7 @@ from helpdesk_eval.common.split_lock import (
     load_lock,
     relock,
 )
+from helpdesk_eval.docqa.retrieval import DEFAULT_DATASET_DIR, run_retrieval
 from helpdesk_eval.scenarios.catalog import FrozenSplitError, ScenarioFilter, load_scenarios
 
 DAY = date(2026, 12, 16)
@@ -350,12 +354,6 @@ def test_the_cli_refuses_an_unknown_suite() -> None:
 
 
 def test_the_retrieval_report_names_the_dataset_it_ran_on(tmp_path) -> None:
-    from typing import cast
-
-    from helpdesk.core.config import Settings
-    from helpdesk.core.retrieval import RetrievalModels
-    from helpdesk_eval.docqa.retrieval import DEFAULT_DATASET_DIR, run_retrieval
-
     # A mode whose models are missing is skipped before any database access
     report = run_retrieval(
         cast(Settings, None), "dev", "hybrid", tmp_path, models=RetrievalModels()

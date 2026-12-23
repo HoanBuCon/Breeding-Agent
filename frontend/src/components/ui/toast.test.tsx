@@ -79,7 +79,9 @@ describe("toast", () => {
     for (let i = 0; i < MAX_TOASTS + 2; i += 1) open();
     expect(document.querySelectorAll("[data-toast]")).toHaveLength(MAX_TOASTS);
     const items = Array.from({ length: 5 }, (_, id) => ({ id, message: "m" }));
-    expect(items.reduce((list: { id: number; message: string }[], item) => appendToast(list, item), []).map((t) => t.id)).toEqual([2, 3, 4]);
+    expect(
+      items.reduce((list: { id: number; message: string }[], item) => appendToast(list, item), []).map((t) => t.id),
+    ).toEqual([2, 3, 4]);
   });
 
   it("has no serious accessibility violation while a toast is shown", async () => {

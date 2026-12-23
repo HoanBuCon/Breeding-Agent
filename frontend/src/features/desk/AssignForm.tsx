@@ -31,7 +31,12 @@ export function AssignForm({ ticket, me, onDone }: AssignFormProps) {
   const [chosen, setChosen] = useState("");
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLSelectElement>(null);
-  const staff = useQuery({ queryKey: queryKeys.deskStaff, queryFn: api.deskStaff, enabled: allowed, staleTime: STAFF_STALE_MS });
+  const staff = useQuery({
+    queryKey: queryKeys.deskStaff,
+    queryFn: api.deskStaff,
+    enabled: allowed,
+    staleTime: STAFF_STALE_MS,
+  });
 
   const assign = useMutation({
     mutationFn: (employeeCode: string) => api.deskAssign(number, employeeCode),
@@ -59,18 +64,35 @@ export function AssignForm({ ticket, me, onDone }: AssignFormProps) {
       </p>
     );
   }
-  if (staff.isPending) return <p role="status" className="text-muted-foreground">Đang tải danh sách nhân viên IT...</p>;
+  if (staff.isPending)
+    return (
+      <p role="status" className="text-muted-foreground">
+        Đang tải danh sách nhân viên IT...
+      </p>
+    );
   if (staff.isError) {
     return (
       <div className="flex flex-wrap items-center gap-3">
-        <p role="alert" className="text-destructive">Không tải được danh sách nhân viên IT. {describeError(staff.error)}</p>
-        <Button variant="secondary" size="sm" onClick={() => void staff.refetch()}>Thử lại</Button>
+        <p role="alert" className="text-destructive">
+          Không tải được danh sách nhân viên IT. {describeError(staff.error)}
+        </p>
+        <Button variant="secondary" size="sm" onClick={() => void staff.refetch()}>
+          Thử lại
+        </Button>
       </div>
     );
   }
 
   return (
-    <form aria-label="Giao ticket cho nhân viên IT" noValidate className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+    <form
+      aria-label="Giao ticket cho nhân viên IT"
+      noValidate
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
       <InlineError error={assign.error} />
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
@@ -88,13 +110,17 @@ export function AssignForm({ ticket, me, onDone }: AssignFormProps) {
               >
                 <option value="">Chọn nhân viên IT</option>
                 {staff.data.map((member) => (
-                  <option key={member.code} value={member.code}>{staffOptionLabel(member, ticket.assignee_code, me.employee_code)}</option>
+                  <option key={member.code} value={member.code}>
+                    {staffOptionLabel(member, ticket.assignee_code, me.employee_code)}
+                  </option>
                 ))}
               </Select>
             )}
           </FormField>
         </div>
-        <Button type="submit" variant="secondary" loading={assign.isPending}>Giao ticket</Button>
+        <Button type="submit" variant="secondary" loading={assign.isPending}>
+          Giao ticket
+        </Button>
       </div>
     </form>
   );

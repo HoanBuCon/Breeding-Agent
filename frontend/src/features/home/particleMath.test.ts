@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { addPulse, BRAND_INK, CORE, createField, dot, drawnIn, hold, MAX_STEP, particleCount, project, REACH, step, toCentre, veil, type Field, type Particle } from "./particleMath";
+import {
+  addPulse,
+  BRAND_INK,
+  CORE,
+  createField,
+  dot,
+  drawnIn,
+  hold,
+  MAX_STEP,
+  particleCount,
+  project,
+  REACH,
+  step,
+  toCentre,
+  veil,
+  type Field,
+  type Particle,
+} from "./particleMath";
 
 const SIZE = { width: 1366, height: 724 };
 

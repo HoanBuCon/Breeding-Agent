@@ -14,9 +14,23 @@ const AT = "2026-12-16T08:00:00Z";
 beforeEach(() => window.localStorage.clear());
 
 const person = { code: "NV0001", name: "Nguyễn An" };
-const identity = (over: Record<string, unknown> = {}) => ({ level: "authenticated", authenticated: person, verified: null, claimed: null, ...over });
+const identity = (over: Record<string, unknown> = {}) => ({
+  level: "authenticated",
+  authenticated: person,
+  verified: null,
+  claimed: null,
+  ...over,
+});
 const header = { public_id: "pub-1", status: "active", agent_config: "C2", started_at: AT, identity: identity() };
-const row = (over: Record<string, unknown> = {}) => ({ ...header, turns: 2, tool_calls: 3, blocked_calls: 1, cost_usd: 0.0012, unpriced_calls: 0, ...over });
+const row = (over: Record<string, unknown> = {}) => ({
+  ...header,
+  turns: 2,
+  tool_calls: 3,
+  blocked_calls: 1,
+  cost_usd: 0.0012,
+  unpriced_calls: 0,
+  ...over,
+});
 
 const tool = (over: Record<string, unknown> = {}) => ({
   kind: "tool",
@@ -37,8 +51,19 @@ const tool = (over: Record<string, unknown> = {}) => ({
 
 const detail = (over: Record<string, unknown> = {}) => ({
   ...header,
-  summary: { turns: 1, tool_calls: 1, blocked_calls: 1, llm_calls: 1, prompt_tokens: 1200, completion_tokens: 80, cost_usd: 0.0012, unpriced_calls: 0 },
-  tickets: [{ number: "INC-000001", type: "incident", category: "printer", status: "new", priority: "P3", created_at: AT }],
+  summary: {
+    turns: 1,
+    tool_calls: 1,
+    blocked_calls: 1,
+    llm_calls: 1,
+    prompt_tokens: 1200,
+    completion_tokens: 80,
+    cost_usd: 0.0012,
+    unpriced_calls: 0,
+  },
+  tickets: [
+    { number: "INC-000001", type: "incident", category: "printer", status: "new", priority: "P3", created_at: AT },
+  ],
   total_turns: 1,
   turns: [{ number: 1, items: [{ kind: "message", at: AT, role: "user", content: "máy in hỏng", withheld: false }] }],
   ...over,
@@ -49,7 +74,10 @@ const turnOf = (...items: unknown[]) => detail({ turns: [{ number: 1, items }] }
 function backend(handlers: Record<string, Handler>, me = admin) {
   const seen: URL[] = [];
   const wrapped = Object.fromEntries(
-    Object.entries(handlers).map(([key, handler]) => [key, (request: Parameters<Handler>[0]) => (seen.push(request.url), handler(request))]),
+    Object.entries(handlers).map(([key, handler]) => [
+      key,
+      (request: Parameters<Handler>[0]) => (seen.push(request.url), handler(request)),
+    ]),
   );
   mockBackend({ "GET /api/auth/me": () => me, ...wrapped });
   return { seen, last: () => seen[seen.length - 1]! };
@@ -78,13 +106,22 @@ describe("the conversation trace list", () => {
   ])("marks a conversation whose identity is only as strong as %s: %s", async (level, marked) => {
     backend(listOf(row({ identity: identity({ level }) })));
     renderApp("/desk/trace");
-    const label = await within(await screen.findByRole("region", { name: LIST_REGION })).findByText(identityLabel(level));
+    const label = await within(await screen.findByRole("region", { name: LIST_REGION })).findByText(
+      identityLabel(level),
+    );
     expect(/\bbg-/.test(label.className)).toBe(marked);
   });
 
   it("never merges a verified person with a different claim, and says when a cost is incomplete", async () => {
     const claimed = { code: "NV0002", name: "Trần Bình" };
-    backend(listOf(row({ identity: identity({ level: "verified", authenticated: null, verified: person, claimed }), unpriced_calls: 2 })));
+    backend(
+      listOf(
+        row({
+          identity: identity({ level: "verified", authenticated: null, verified: person, claimed }),
+          unpriced_calls: 2,
+        }),
+      ),
+    );
     renderApp("/desk/trace");
 
     expect(await screen.findByText("Nguyễn An (NV0001), tự khai: Trần Bình (NV0002)")).toBeInTheDocument();
@@ -135,7 +172,9 @@ describe("the trace of one conversation", () => {
 
   it("shows a blocked call with its rules and nests the calls made inside it", async () => {
     const child = tool({ tool_name: "retrieve" });
-    backend(oneTrace(turnOf(tool({ decision: "denied", guard_outcome: "denied", rule_ids: ["BR-08"], children: [child] }))));
+    backend(
+      oneTrace(turnOf(tool({ decision: "denied", guard_outcome: "denied", rule_ids: ["BR-08"], children: [child] }))),
+    );
     renderApp("/desk/trace/pub-1");
 
     expect(await screen.findByText("Bị chặn", { selector: "span" })).toBeInTheDocument();
@@ -168,7 +207,14 @@ describe("the trace of one conversation", () => {
 
   it("shows markup typed by a user and stored JSON as text only", async () => {
     const markup = '<img src=x onerror="alert(1)">';
-    backend(oneTrace(turnOf({ kind: "message", at: AT, role: "user", content: markup, withheld: false }, tool({ arguments: { q: "<b>đậm</b>" } }))));
+    backend(
+      oneTrace(
+        turnOf(
+          { kind: "message", at: AT, role: "user", content: markup, withheld: false },
+          tool({ arguments: { q: "<b>đậm</b>" } }),
+        ),
+      ),
+    );
     const { container } = renderApp("/desk/trace/pub-1");
 
     expect(await screen.findByText(markup)).toBeInTheDocument();
@@ -212,7 +258,9 @@ describe("the ways into the trace", () => {
     renderApp("/desk/trace");
 
     const nav = await screen.findByRole("navigation", { name: "Chính" });
-    await waitFor(() => expect(within(nav).getByRole("link", { name: "Trace hội thoại" })).toHaveAttribute("aria-current", "page"));
+    await waitFor(() =>
+      expect(within(nav).getByRole("link", { name: "Trace hội thoại" })).toHaveAttribute("aria-current", "page"),
+    );
     expect(within(nav).getByRole("link", { name: "Hàng đợi" })).not.toHaveAttribute("aria-current");
   });
 

@@ -102,12 +102,16 @@ export const RULES = [
     id: "11-scroll-area",
     message: "scrolling outside components/ui/scroll-area.tsx",
     exemptPaths: ["components/ui/scroll-area.tsx"],
-    pattern: new RegExp(`${START_OF_CLASS}overflow-(?:[xy]-)?(?:auto|scroll)${AFTER_CLASS}|overflow[XY]?:\\s*["'](?:auto|scroll)`),
+    pattern: new RegExp(
+      `${START_OF_CLASS}overflow-(?:[xy]-)?(?:auto|scroll)${AFTER_CLASS}|overflow[XY]?:\\s*["'](?:auto|scroll)`,
+    ),
   },
   {
     id: "12-side-stripe",
     message: "stripe along one side of a block or an entry",
-    pattern: new RegExp(`${START_OF_CLASS}border-[lrse]-(?:[2-9]|\\[)|${START_OF_CLASS}(?:before|after):(?:bg-|border-)`),
+    pattern: new RegExp(
+      `${START_OF_CLASS}border-[lrse]-(?:[2-9]|\\[)|${START_OF_CLASS}(?:before|after):(?:bg-|border-)`,
+    ),
   },
   {
     id: "9-text-opacity",
@@ -123,7 +127,12 @@ const EXCLUDED_DIRECTORIES = new Set(["test"]);
 
 export function isScanned(path) {
   const segments = path.split(/[\\/]/);
-  return SOURCE_FILE.test(path) && !DECLARATION_FILE.test(path) && !TEST_FILE.test(path) && !segments.some((s) => EXCLUDED_DIRECTORIES.has(s));
+  return (
+    SOURCE_FILE.test(path) &&
+    !DECLARATION_FILE.test(path) &&
+    !TEST_FILE.test(path) &&
+    !segments.some((s) => EXCLUDED_DIRECTORIES.has(s))
+  );
 }
 
 export function checkSource(path, text) {

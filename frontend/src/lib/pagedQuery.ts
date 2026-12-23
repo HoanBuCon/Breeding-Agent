@@ -16,7 +16,10 @@ function withoutView(filter: unknown): string {
  * or tab shows nothing old.
  */
 export function keepRowsOfSameList<Data>(filter: ListFilter) {
-  return (previous: Data | undefined, previousQuery: { queryKey: readonly unknown[] } | undefined): Data | undefined => {
+  return (
+    previous: Data | undefined,
+    previousQuery: { queryKey: readonly unknown[] } | undefined,
+  ): Data | undefined => {
     const previousFilter = previousQuery?.queryKey.at(-1);
     return previousFilter !== undefined && withoutView(previousFilter) === withoutView(filter) ? previous : undefined;
   };

@@ -2,7 +2,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const fontCss = readFileSync(join(import.meta.dirname, "../../node_modules/@fontsource-variable/inter/index.css"), "utf8");
+const fontCss = readFileSync(
+  join(import.meta.dirname, "../../node_modules/@fontsource-variable/inter/index.css"),
+  "utf8",
+);
 const appCss = readFileSync(join(import.meta.dirname, "../index.css"), "utf8");
 
 describe("self-hosted Inter", () => {

@@ -53,7 +53,10 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
 
   const awaitingOtp = otpRequested ?? conversation.data?.awaiting_otp === true;
   // The side list shows the start of the first message, which exists only after a turn.
-  const refreshList = useCallback(() => queryClient.invalidateQueries({ queryKey: queryKeys.conversations }), [queryClient]);
+  const refreshList = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: queryKeys.conversations }),
+    [queryClient],
+  );
 
   const turn = useChatTurn({
     publicId,
@@ -190,7 +193,9 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-border px-(--page-gutter) max-md:hidden">
         <h2 className="truncate text-sm font-semibold">{title || "Hội thoại mới"}</h2>
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">Bắt đầu {formatDateTime(conversation.data.started_at)}</span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          Bắt đầu {formatDateTime(conversation.data.started_at)}
+        </span>
       </div>
       <div className="relative flex min-h-0 flex-1 flex-col">
         <ScrollArea
@@ -211,7 +216,12 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
                   Không tải được tin cũ hơn. {describeError(history.olderError)}
                 </span>
               )}
-              <Button size="sm" variant="secondary" loading={history.loadingOlder} onClick={() => history.loadOlder(holdPosition)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                loading={history.loadingOlder}
+                onClick={() => history.loadOlder(holdPosition)}
+              >
                 {history.olderError ? "Thử lại" : "Xem tin cũ hơn"}
               </Button>
             </div>
@@ -247,7 +257,12 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
           )}
         </ScrollArea>
         {unseen && (
-          <Button size="sm" variant="secondary" className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md" onClick={scrollToEnd}>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md"
+            onClick={scrollToEnd}
+          >
             <ArrowDown className="size-4" aria-hidden /> Tin mới
           </Button>
         )}

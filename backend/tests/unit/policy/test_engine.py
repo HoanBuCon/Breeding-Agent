@@ -220,8 +220,6 @@ def test_deterministic():
 
 
 def test_default_rules_order_and_kinds():
-    from helpdesk.policy.rules.registry import DEFAULT_RULES
-
     ids = [f"BR-0{i}" for i in range(1, 10)] + ["BR-10", "BR-10", "BR-13", "SEC-03", "BR-04"]
     ids += ["BR-11", "BR-03"]
     assert [r.id for r in DEFAULT_RULES] == ids

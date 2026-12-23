@@ -71,7 +71,10 @@ export function usePage(pageSize: number): { page: number; offset: number; goToP
   const [param] = useSearchParam(PAGE_PARAM);
   const update = useUpdateSearchParams();
   const page = parsePage(param, pageSize);
-  const goToPage = useCallback((target: number) => update({ [PAGE_PARAM]: target <= 0 ? "" : String(target + 1) }), [update]);
+  const goToPage = useCallback(
+    (target: number) => update({ [PAGE_PARAM]: target <= 0 ? "" : String(target + 1) }),
+    [update],
+  );
   return { page, offset: page * pageSize, goToPage };
 }
 
@@ -84,7 +87,10 @@ export function useFilterUpdate(): (updates: Readonly<Record<string, string>>) =
 /** Clears the filters and returns to the first page in one URL update. */
 export function useClearFilters(names: readonly string[]): () => void {
   const update = useUpdateSearchParams();
-  return useCallback(() => update(Object.fromEntries([...names, PAGE_PARAM].map((name) => [name, ""]))), [names, update]);
+  return useCallback(
+    () => update(Object.fromEntries([...names, PAGE_PARAM].map((name) => [name, ""]))),
+    [names, update],
+  );
 }
 
 /** Which part of a list is on screen, all of it in the URL. */

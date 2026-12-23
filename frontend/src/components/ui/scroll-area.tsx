@@ -16,7 +16,14 @@ type ScrollAreaProps<T extends ElementType> = Omit<ComponentPropsWithRef<T>, "as
  * touch and screen readers work as usual; only the look of the bar is ours. Every other prop, `ref`
  * included, goes to the element named by `as`.
  */
-export function ScrollArea<T extends ElementType = "div">({ as, size = "md", orientation = "vertical", className, style, ...props }: ScrollAreaProps<T>) {
+export function ScrollArea<T extends ElementType = "div">({
+  as,
+  size = "md",
+  orientation = "vertical",
+  className,
+  style,
+  ...props
+}: ScrollAreaProps<T>) {
   const Element: ElementType = as ?? "div";
   const track = typeof size === "number" ? size : SIZES[size];
   return (

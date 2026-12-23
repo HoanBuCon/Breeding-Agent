@@ -58,7 +58,9 @@ describe("api client requests", () => {
   });
 
   it("sends every filter of a list as a query parameter, repeating status", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => json({ items: [], total: 0, pending_count: 0 }));
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => json({ items: [], total: 0, pending_count: 0 }));
     vi.stubGlobal("fetch", fetchMock);
     await api.approvals({ status: ["approved", "rejected"], limit: 25, offset: 50 });
     await api.myTickets({ status: "closed", limit: 25, offset: 25 });
@@ -89,9 +91,7 @@ describe("api client requests", () => {
   it("repeats the status filter and drops undefined query values", async () => {
     const fetchMock = stubFetch(json({ items: [], total: 0 }));
     await api.deskQueue({ status: ["new", "triaged"], priority: undefined, limit: 20 });
-    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
-      "/api/desk/tickets?status=new&status=triaged&limit=20",
-    );
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/desk/tickets?status=new&status=triaged&limit=20");
   });
 
   it("encodes path parameters", async () => {

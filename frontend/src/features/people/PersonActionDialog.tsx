@@ -30,7 +30,8 @@ function phoneProblem(value: string): string | null {
 
 function consequence(action: PersonActionName, person: Person): string {
   if (action === "onboard") {
-    const send = "Tài khoản được kích hoạt, vào nhóm mặc định của phòng, và mật khẩu tạm được gửi tới thiết bị đã đăng ký.";
+    const send =
+      "Tài khoản được kích hoạt, vào nhóm mặc định của phòng, và mật khẩu tạm được gửi tới thiết bị đã đăng ký.";
     return person.has_device
       ? send
       : "Tài khoản được kích hoạt và vào nhóm mặc định của phòng. Hồ sơ chưa có thiết bị: số bạn nhập được đăng ký làm thiết bị nhận mật khẩu tạm.";

@@ -13,7 +13,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTime } from "@/lib/format";
-import { categoryText, channelLabel, groupLabel, impactLabel, statusLabel, urgencyLabel, verificationLabel } from "@/lib/labels";
+import {
+  categoryText,
+  channelLabel,
+  groupLabel,
+  impactLabel,
+  statusLabel,
+  urgencyLabel,
+  verificationLabel,
+} from "@/lib/labels";
 import { listReturnFrom } from "@/lib/breadcrumb";
 import { focusSection } from "@/lib/focusSection";
 import { deskTicketPath, ROUTES } from "@/lib/routes";
@@ -22,8 +30,17 @@ import { DeskActions } from "./DeskActions";
 import { NoteForm } from "./NoteForm";
 import { nextDeskAction, type NextAction } from "./nextAction";
 
-
-function PrimaryAction({ action, pending, onClaim, onStart }: { action: NextAction; pending: boolean; onClaim: () => void; onStart: () => void }) {
+function PrimaryAction({
+  action,
+  pending,
+  onClaim,
+  onStart,
+}: {
+  action: NextAction;
+  pending: boolean;
+  onClaim: () => void;
+  onStart: () => void;
+}) {
   const run = () => {
     if (action.kind === "claim") onClaim();
     else if (action.kind === "start") onStart();
@@ -51,7 +68,13 @@ function Summary({ ticket, now, claimPending, startError, onClaim, onStart, clai
       facts={
         <>
           <HeaderFact label="Hạn SLA">
-            <SlaText status={ticket.status} due={ticket.sla_resolve_due} createdAt={ticket.created_at} breached={ticket.sla_breached} now={now} />
+            <SlaText
+              status={ticket.status}
+              due={ticket.sla_resolve_due}
+              createdAt={ticket.created_at}
+              breached={ticket.sla_breached}
+              now={now}
+            />
           </HeaderFact>
           <HeaderFact label="Người yêu cầu">
             {ticket.requester_name ?? "Chưa xác định"} {ticket.requester_code && `(${ticket.requester_code})`}
@@ -102,7 +125,9 @@ export function DeskTicketPage() {
   const start = useMutation({
     mutationFn: () => api.deskChangeStatus(number, "in_progress"),
     onSuccess: () => {
-      toast.show({ message: `Đã chuyển ticket ${number} sang trạng thái ${statusLabel("in_progress").toLowerCase()}.` });
+      toast.show({
+        message: `Đã chuyển ticket ${number} sang trạng thái ${statusLabel("in_progress").toLowerCase()}.`,
+      });
       refresh();
     },
   });
@@ -131,7 +156,15 @@ export function DeskTicketPage() {
     <RecordLayout
       header={header}
       panelLabel="Thao tác và thuộc tính"
-      panel={<DeskActions key={ticket.number} ticket={ticket} claim={claim} onDone={refresh} properties={<Properties ticket={ticket} />} />}
+      panel={
+        <DeskActions
+          key={ticket.number}
+          ticket={ticket}
+          claim={claim}
+          onDone={refresh}
+          properties={<Properties ticket={ticket} />}
+        />
+      }
       activity={
         <div className="flex flex-col gap-3 border-t border-border pt-4">
           <FieldHeading>Lịch sử và ghi chú nội bộ</FieldHeading>

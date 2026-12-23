@@ -13,7 +13,8 @@ const buttonVariants = cva(
         secondary: "bg-secondary text-foreground hover:bg-secondary-hover",
         ghost: "text-foreground hover:bg-accent",
         /** A destructive choice next to the primary one: said in red, without competing with it. */
-        "destructive-soft": "bg-destructive-subtle text-destructive hover:bg-destructive hover:text-destructive-foreground",
+        "destructive-soft":
+          "bg-destructive-subtle text-destructive hover:bg-destructive hover:text-destructive-foreground",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive-hover",
       },
       size: {
@@ -31,7 +32,8 @@ const buttonVariants = cva(
         // Red only once pointed at or focused: a column of red words would shout on every row.
         variant: "destructive",
         size: "row",
-        class: "bg-transparent text-foreground hover:bg-destructive-subtle hover:text-destructive focus-visible:text-destructive",
+        class:
+          "bg-transparent text-foreground hover:bg-destructive-subtle hover:text-destructive focus-visible:text-destructive",
       },
     ],
     defaultVariants: { variant: "primary", size: "default" },
@@ -43,7 +45,17 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, VariantPr
   loading?: boolean;
 }
 
-export function Button({ className, variant, size, asChild, loading, type, disabled, children, ...props }: ButtonProps) {
+export function Button({
+  className,
+  variant,
+  size,
+  asChild,
+  loading,
+  type,
+  disabled,
+  children,
+  ...props
+}: ButtonProps) {
   const classes = cn(buttonVariants({ variant, size }), className);
   if (asChild) {
     return (

@@ -16,9 +16,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.35** (2026-12-23).
+Trạng thái chung: **v0.5.36** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.36 — 2026-12-23
+- Lint chặt hơn, không đổi hành vi: ruff thêm `TID252`, `PLC0415`, `ARG`, `C901` (tối đa 15), `PERF`, `SLF`; `test_code_style.py` chặn comment đánh số và comment lịch sử công việc; frontend định dạng bằng Prettier 120 cột, kiểm trong `npm run lint`. Commit định dạng nằm trong `.git-blame-ignore-revs`.
 
 ### v0.5.35 — 2026-12-23
 - Đồng bộ tài liệu với code, không đổi code: quy trình đổi schema ghi đúng là dựng lại CSDL bằng `reset-db` (chưa có migration); ADR-018 và NFR-EXT-04 nói rõ chưa có interface nào cho hệ thống doanh nghiệp; sơ đồ phân tầng đặt `policy` dưới `services` như `import-linter` kiểm; cây thư mục mô tả theo gói thay vì từng file; BR-11 và BR-12 không còn ghi là chưa làm; FR-ACCESS-05 ghi rõ là chưa làm; đường dẫn cũ trong `eval/` sau đợt chia gói. Đầu SRS, URD, ERD, ARCHITECTURE, AGENT_AND_POLICY, WORKFLOWS, EVALUATION_PLAN không còn ghi "chờ duyệt".

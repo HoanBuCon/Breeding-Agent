@@ -3,7 +3,18 @@ import { channelLabel } from "@/lib/labels";
 import { isCode } from "@/lib/limits";
 import { actionGroupLabel, actorTypeLabel, outcomeLabel } from "./labels";
 
-export const FILTER_PARAMS = ["from", "to", "actor_type", "actor", "channel", "action", "outcome", "rule", "ticket", "conversation"] as const;
+export const FILTER_PARAMS = [
+  "from",
+  "to",
+  "actor_type",
+  "actor",
+  "channel",
+  "action",
+  "outcome",
+  "rule",
+  "ticket",
+  "conversation",
+] as const;
 export type FilterName = (typeof FILTER_PARAMS)[number];
 export type FilterValues = Record<FilterName, string>;
 

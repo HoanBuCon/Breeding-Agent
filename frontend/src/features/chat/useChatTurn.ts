@@ -28,7 +28,15 @@ interface UseChatTurnOptions {
  * "stopped" and "received" mean the agent may still be working: the answer arrives by the event
  * stream (`onReply`) or by reloading the messages.
  */
-export function useChatTurn({ publicId, messages, loadMessages, refreshMessages, onTurn, restoreText, consumeText }: UseChatTurnOptions) {
+export function useChatTurn({
+  publicId,
+  messages,
+  loadMessages,
+  refreshMessages,
+  onTurn,
+  restoreText,
+  consumeText,
+}: UseChatTurnOptions) {
   const [pending, setPending] = useState<Attempt | null>(null);
   const [failure, setFailure] = useState<{ attempt: Attempt; view: ChatErrorView } | null>(null);
   const [detached, setDetached] = useState<{ attempt: Attempt; kind: DetachedKind } | null>(null);
@@ -65,10 +73,7 @@ export function useChatTurn({ publicId, messages, loadMessages, refreshMessages,
     [publicId, onTurn, refreshMessages, restoreText, consumeText],
   );
 
-  const send = useCallback(
-    (text: string) => run({ text, seqBeforeAttempt: newestSeq(latestMessages.current) }),
-    [run],
-  );
+  const send = useCallback((text: string) => run({ text, seqBeforeAttempt: newestSeq(latestMessages.current) }), [run]);
 
   const stop = useCallback(() => {
     if (!pending) return;

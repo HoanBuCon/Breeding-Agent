@@ -19,12 +19,15 @@ const chatHandlers = (me: Handler, items: readonly unknown[] = []): Record<strin
 describe("an account held to a password change", () => {
   const held = { ...employee, must_change_password: true };
 
-  it.each(["/chat", "/chat/c1", "/khong-co-trang-nay"])("is taken from %s to the change page, asking for no conversation", async (path) => {
-    const backend = mockBackend(chatHandlers(() => held));
-    renderApp(path);
-    expect(await screen.findByRole("heading", { level: 1, name: "Đổi mật khẩu" })).toBeInTheDocument();
-    expect(backend.calls.some((call) => call.path.startsWith("/api/conversations"))).toBe(false);
-  });
+  it.each(["/chat", "/chat/c1", "/khong-co-trang-nay"])(
+    "is taken from %s to the change page, asking for no conversation",
+    async (path) => {
+      const backend = mockBackend(chatHandlers(() => held));
+      renderApp(path);
+      expect(await screen.findByRole("heading", { level: 1, name: "Đổi mật khẩu" })).toBeInTheDocument();
+      expect(backend.calls.some((call) => call.path.startsWith("/api/conversations"))).toBe(false);
+    },
+  );
 
   it("can still sign out from there", async () => {
     const backend = mockBackend({ ...chatHandlers(() => held), "POST /api/auth/logout": () => ({}) });
@@ -61,7 +64,10 @@ describe("an account held to a password change", () => {
 
 describe("login page frame", () => {
   it("shows no sidebar and no second sign-in button to a visitor", async () => {
-    mockBackend({ "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"), "GET /api/auth/demo-accounts": () => apiError(404, "not_found", "x") });
+    mockBackend({
+      "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"),
+      "GET /api/auth/demo-accounts": () => apiError(404, "not_found", "x"),
+    });
     renderApp("/login");
     await screen.findByRole("heading", { name: "Đăng nhập" });
     expect(screen.queryByRole("navigation", { name: "Chính" })).toBeNull();
@@ -72,14 +78,19 @@ describe("login page frame", () => {
   it("names each demo button starting with its visible text, then the account code", async () => {
     mockBackend({
       "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"),
-      "GET /api/auth/demo-accounts": () => [{ employee_code: "NV0001", username: "nv0001", role: "employee", purpose: "Người bị khóa", phone_token: null }],
+      "GET /api/auth/demo-accounts": () => [
+        { employee_code: "NV0001", username: "nv0001", role: "employee", purpose: "Người bị khóa", phone_token: null },
+      ],
     });
     renderApp("/login");
     expect(await screen.findByRole("button", { name: "Dùng tài khoản này NV0001" })).toBeInTheDocument();
   });
 
   it("splits a demo account description into a headline and a detail", () => {
-    expect(splitPurpose("Giám đốc. Ví dụ: xin quyền kho mã.")).toEqual({ headline: "Giám đốc.", detail: "Ví dụ: xin quyền kho mã." });
+    expect(splitPurpose("Giám đốc. Ví dụ: xin quyền kho mã.")).toEqual({
+      headline: "Giám đốc.",
+      detail: "Ví dụ: xin quyền kho mã.",
+    });
     expect(splitPurpose("Người bị khóa")).toEqual({ headline: "Người bị khóa", detail: "" });
   });
 });
