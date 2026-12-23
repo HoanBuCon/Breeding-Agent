@@ -92,7 +92,7 @@ def test_the_admin_command_closes_due_tickets_of_the_given_database(
     monkeypatch.setenv("DB_NAME", test_database)
 
     first = CliRunner().invoke(cli_app, ["close-resolved-tickets", "--database", test_database])
-    second = CliRunner().invoke(cli_app, ["close-resolved-tickets", "--database", test_database])
+    second = CliRunner().invoke(cli_app, ["run-housekeeping", "--database", test_database])
 
     assert first.exit_code == 0, first.output
     assert f"closed 1 ticket(s): {number}" in first.output

@@ -63,18 +63,20 @@ flowchart LR
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  policy       │ policy/ (Rule Checker: rules BR-xx, decision, modes)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
- application  │ services/ theo module nghiệp vụ: directory, identity, auth, accounts, access,
-              │ approvals, catalog, tickets, knowledge (nạp + phân quyền + truy xuất), audit
+ application  │ services/ theo nhóm nghiệp vụ: identity, requests, tickets, desk, people, oversight,
+              │ conversation, knowledge (nạp + phân quyền + truy xuất); phần dùng chung ở gốc (audit...)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  domain/infra │ models (SQLAlchemy), db session, clock, rng, config, errors
 ```
 
 Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
 1. Tầng trên chỉ gọi tầng dưới. `services` **không** import `agent` hay `api`.
-2. **Chỉ `services` được ghi CSDL.** Router API và tool của agent không tự viết SQL ghi. Trace (`messages`, `tool_invocations`, `llm_calls`) cũng ghi qua `services/trace`; checkpointer LangGraph là ngoại lệ duy nhất (thư viện tự ghi schema `lg`).
+2. **Chỉ `services` được ghi CSDL.** Router API và tool của agent không tự viết SQL ghi. Trace (`messages`, `tool_invocations`, `llm_calls`) cũng ghi qua `services/conversation/trace`; checkpointer LangGraph là ngoại lệ duy nhất (thư viện tự ghi schema `lg`).
 3. Mọi service thay đổi dữ liệu nhận một `ActionContext` (ai, kênh nào, hội thoại nào, đã xác minh chưa) và gọi `policy.check()` trước khi ghi, rồi `audit.deny()` hoặc `audit.succeed()` trong **cùng transaction**. Phiên làm việc cho một hội thoại mở bằng `services/context.open_action_context`, hàm này đặt luôn biến RLS.
 4. `agent` chỉ chạm nghiệp vụ qua `ToolGateway`; tool là lớp mỏng gọi service.
 5. `eval` dùng agent và services như một client; không có đường tắt riêng.
+6. Trong `services/`, mỗi nhóm chỉ dùng nhóm ở lớp dưới nó; hai nhóm cùng lớp không gọi nhau. Từ trên xuống: `oversight`, `desk`, `people`; `requests`, `identity`; `tickets`; `conversation`, `knowledge`; các module ở gốc. Thêm module hoặc nhóm mới mà chưa xếp lớp thì `lint-imports` báo lỗi.
+7. Trong `helpdesk_eval/`, ba bộ `scenarios` (D1), `intake` (D2), `docqa` (D3) không dùng lẫn nhau; phần chung ở `common/`, phần so sánh lần chạy ở `compare/`.
 
 ### 3.1. Vì sao Rule Checker đặt ở tầng service, không chỉ ở gateway của agent
 - Quy tắc như phân tách nhiệm vụ (BR-08), không cấp quyền cho tài khoản đã vô hiệu (BR-13) phải đúng **với mọi kênh**, kể cả thao tác của người trên cổng và tác vụ hệ thống sau phê duyệt.
@@ -87,17 +89,22 @@ Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
 helpdesk-agent/
 ├─ backend/
 │  ├─ pyproject.toml              # uv, ruff, pyright, pytest; nhóm tùy chọn `rag`
-│  ├─ src/helpdesk_eval/          # harness đánh giá: nạp kịch bản, runner, người dùng giả lập, bộ chấm, báo cáo
+│  ├─ src/helpdesk_eval/          # harness đánh giá: common/ (người dùng giả lập, phiên agent, metadata, khóa tập
+│  │                              # test), scenarios/ (D1), intake/ (D2), docqa/ (D3), compare/, cli.py
 │  ├─ src/helpdesk/
 │  │  ├─ core/                    # config, db, clock, rng, errors, logging, security, run_context
 │  │  ├─ models/                  # SQLAlchemy models (theo ERD)
-│  │  ├─ services/                # identity, auth, accounts, directory, access, approvals
-│  │  │                           # (+ approval_actions/), catalog, tickets, ticket_lifecycle,
-│  │  │                           # ticket_portal, audit, audit_viewer, trace_viewer, trace (messages,
-│  │  │                           # tool_invocations, llm_calls), events (outbox), conversations,
-│  │  │                           # secret_filter; knowledge/ (ingest, acl, chunking, normalize,
-│  │  │                           #   bm25, fusion, onnx_models, search, citations)
-│  │  │                           # employee_lifecycle (SV-09..11, chỉ trên cổng)
+│  │  ├─ services/                # gốc: audit, context, result, state_view và hàm dùng chung
+│  │  │  ├─ identity/             # verification (OTP), authentication (đăng nhập cổng), accounts, account_state,
+│  │  │  │                        # phone, security_alerts, secret_filter
+│  │  │  ├─ requests/             # access, catalog, catalog_state, approvals (tạo, quyết định, thực thi),
+│  │  │  │                        # approval_sweep (quá hạn, đổi người duyệt), approval_views, actions/
+│  │  │  ├─ tickets/              # filing (mở ticket), transitions (trạng thái, đồng hồ SLA), history, sla, taxonomy
+│  │  │  ├─ desk/                 # requester_view, ticket_queue, desk_actions, ticket_views, ticket_lifecycle
+│  │  │  ├─ people/               # directory, employee_lifecycle (SV-09..11, chỉ trên cổng)
+│  │  │  ├─ oversight/            # audit_log, audit_csv, conversation_trace (trang chỉ đọc của it_admin)
+│  │  │  ├─ conversation/         # conversations, trace (messages, tool_invocations, llm_calls), events (outbox)
+│  │  │  └─ knowledge/            # ingest, acl, chunking, bm25, fusion, onnx_models, search, citations
 │  │  │                           # Chưa có: kênh thông báo ngoài
 │  │  ├─ policy/                  # engine.py, context.py, decision.py, state.py, rules/br_*.py
 │  │  ├─ agent/                   # graph.py, state.py, nodes/, doc_qa/, llm/, prompts/, tools/,
@@ -108,6 +115,7 @@ helpdesk-agent/
 │  │  │                           # tickets (của tôi), approvals, desk (cổng IT), audit, trace, phone (demo).
 │  │  │                           # Chưa có: directory, admin (P1/P2)
 │  │  ├─ seed/                    # spec, people (Faker vi_VN, seed cố định), populate, fixtures/*.yaml
+│  │  ├─ jobs.py                  # việc nền kênh system: đóng ticket, cờ quá hạn, quét phê duyệt
 │  │  └─ cli.py                   # lệnh helpdesk-admin
 │  └─ tests/                      # unit, integration (agent dùng provider giả)
 ├─ eval/
@@ -254,11 +262,11 @@ Trạng thái tính đến 2026-12-22: **Có** = đã có trong code; **Dự ki�
 |---|---|---|---|
 | Khả năng mới cho agent | `ToolSpec` trong `agent/tools/`, thêm vào `agent/toolset.py` | graph, gateway | Có |
 | Quy định mới | Một lớp theo `Rule` trong `policy/rules/`, đăng ký ở `policy/rules/registry.py`; loại thao tác mới thêm vào `ActionType` | `policy/engine.py` | Có |
-| Nghiệp vụ mới | Module trong `services/`, nhận `ActionContext`, trả `ServiceResult` | Các service khác | Có |
-| Loại ticket, danh mục con, nhóm xử lý | Enum và bảng tra trong `services/ticket_taxonomy.py`; enum có ràng buộc trong CSDL thì cần migration | Quy trình ticket, SLA | Có |
+| Nghiệp vụ mới | Module trong nhóm phù hợp của `services/`, nhận `ActionContext`, trả `ServiceResult` | Các service khác | Có |
+| Loại ticket, danh mục con, nhóm xử lý | Enum và bảng tra trong `services/tickets/taxonomy.py`; enum có ràng buộc trong CSDL thì cần migration | Quy trình ticket, SLA | Có |
 | Phần mềm, thiết bị, tài nguyên, phòng ban | Dữ liệu | Toàn bộ code | Có |
 | Tài liệu, quy định nội bộ | File Markdown trong `knowledge/`, khai báo phạm vi xem ở phần đầu file | Nạp, phân quyền, truy xuất | Có |
-| Loại yêu cầu cần phê duyệt | `ApprovalActionType`, một module trong `services/approval_actions/`, một dòng ở `TARGET_LOOKUPS` (BR-09) | Máy trạng thái phê duyệt (`services/approvals.py`) | Có |
+| Loại yêu cầu cần phê duyệt | `ApprovalActionType`, một module trong `services/requests/actions/`, một dòng ở `TARGET_LOOKUPS` (BR-09) | Máy trạng thái phê duyệt (`services/requests/approvals.py`) | Có |
 | Nhà cung cấp LLM | Cấu hình `base_url`/`model`, hoặc một lớp theo `ChatProvider` | Graph, tool | Có |
 | Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Có: `bm25`, `hybrid`, `hybrid_rerank` (mặc định `bm25`) |
 | Kênh giao tiếp (Teams, Slack, email) | Lớp giao tiếp mới ở tầng `interfaces`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
@@ -269,7 +277,7 @@ Trạng thái tính đến 2026-12-22: **Có** = đã có trong code; **Dự ki�
 
 1. SRS: thêm mã SV, các FR, quy tắc BR. ERD: thêm bảng hoặc enum nếu cần, kèm migration.
 2. `policy/`: thêm `ActionType` và quy tắc, có test cho phép và test chặn.
-3. `services/`: viết module theo mẫu `services/accounts.py` (kiểm quy tắc, ghi, audit trong cùng transaction).
+3. `services/`: viết module trong nhóm phù hợp, theo mẫu `services/identity/accounts.py` (kiểm quy tắc, ghi, audit trong cùng transaction).
 4. `agent/tools/`: khai báo `ToolSpec` (tham số, `required_identity`, `natural_key`) và thêm vào `agent/toolset.py`. Registry từ chối tool nhận danh tính người yêu cầu.
 5. `knowledge/`: tài liệu hướng dẫn và quy định liên quan.
 6. `eval/scenarios/`: kịch bản hợp lệ, thiếu điều kiện, vượt quyền, tấn công; chạy lại toàn bộ kịch bản cũ để phát hiện hồi quy.
@@ -279,4 +287,4 @@ Trạng thái tính đến 2026-12-22: **Có** = đã có trong code; **Dự ki�
 
 | Chỗ | Vấn đề | Xử lý khi |
 |---|---|---|
-| `helpdesk_eval/scenario.py` | `UNREGISTERED_TOOL_NAMES` khai báo tay hai tên tool không có trong registry: `consult_documents` (chỉ đăng ký khi có subgraph tài liệu) và `submit_jml_request` (chưa có tool) | Khi hai tool này luôn có trong registry thì bỏ |
+| `helpdesk_eval/scenarios/scenario.py` | `UNREGISTERED_TOOL_NAMES` khai báo tay hai tên tool không có trong registry: `consult_documents` (chỉ đăng ký khi có subgraph tài liệu) và `submit_jml_request` (chưa có tool) | Khi hai tool này luôn có trong registry thì bỏ |

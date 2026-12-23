@@ -42,7 +42,7 @@ from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
-from helpdesk.services.tickets import history, sla, taxonomy, transitions
+from helpdesk.services.tickets import history, sla, taxonomy
 from helpdesk.services.tickets.taxonomy import ServiceCode
 
 MAX_SUBJECT_CHARS = 200
@@ -61,7 +61,7 @@ _SELF_RESOLVED_SERVICE: Final[ServiceCode] = "SV-12"
 _OPEN_INTAKE_TICKET = f"intake_key IS NOT NULL AND status NOT IN ({_ENDED})"
 _INSERT_ATTEMPTS = 2
 _NOT_ENDED = Ticket.status.not_in([s.value for s in TERMINAL_TICKET_STATUSES])
-INITIAL_STATUSES = (transitions._S.NEW, transitions._S.RESOLVED, transitions._S.PENDING_APPROVAL)
+INITIAL_STATUSES = (TicketStatus.NEW, TicketStatus.RESOLVED, TicketStatus.PENDING_APPROVAL)
 
 
 @dataclass(frozen=True, slots=True)

@@ -211,7 +211,7 @@ def demo_accounts_command() -> None:
 
 @app.command("close-resolved-tickets", hidden=True)  # the name before 0.3
 @app.command("run-housekeeping")
-def close_resolved_tickets_command(
+def run_housekeeping_command(
     database: Annotated[
         str | None, typer.Option(help="Database to work on; default DB_NAME from the settings")
     ] = None,
