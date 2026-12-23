@@ -1,4 +1,12 @@
-import type { ApprovalsFilter, AuditFilter, DeskFilter, MyTicketsFilter, PeopleFilter, SecurityHoldsFilter, TraceFilter } from "./types";
+import type {
+  ApprovalsFilter,
+  AuditFilter,
+  DeskFilter,
+  MyTicketsFilter,
+  PeopleFilter,
+  SecurityHoldsFilter,
+  TraceFilter,
+} from "./types";
 
 type Page = { limit: number; offset: number };
 

@@ -44,7 +44,12 @@ export const deskTicket = (overrides: Record<string, unknown> = {}) => ({
 
 export const myTicket = (overrides: Record<string, unknown> = {}) => {
   return {
-    ...deskSummary({ requester_code: undefined, requester_name: undefined, assignee_code: undefined, assignee_name: undefined }),
+    ...deskSummary({
+      requester_code: undefined,
+      requester_name: undefined,
+      assignee_code: undefined,
+      assignee_name: undefined,
+    }),
     duplicate_of: null,
     reopen_until: null,
     can_cancel: false,

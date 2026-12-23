@@ -23,7 +23,6 @@ function backend(handler: Handler, me = admin) {
   return { ...result, seen, last: () => seen[seen.length - 1]! };
 }
 
-
 describe("the audit log page", () => {
   it("shows an entry with readable labels, the outcome, the rules and a link to the ticket", async () => {
     backend(() =>
@@ -75,7 +74,11 @@ describe("the audit log page", () => {
   });
 
   it("leaves the ticket link out of a row without a ticket", async () => {
-    backend(() => auditPage([auditEntry({ ticket_number: null, action: "auth.login", target_type: "employee", target_ref: "NV0001" })]));
+    backend(() =>
+      auditPage([
+        auditEntry({ ticket_number: null, action: "auth.login", target_type: "employee", target_ref: "NV0001" }),
+      ]),
+    );
     renderApp("/desk/audit");
     const region = await screen.findByRole("region", { name: LOG_REGION });
     expect(within(region).queryByRole("link")).toBeNull();
@@ -83,7 +86,9 @@ describe("the audit log page", () => {
   });
 
   it("opens the details of a row as a list of keys and values and closes it again", async () => {
-    backend(() => auditPage([auditEntry({ details: { reason: "đã quá hạn", nested: { a: 1 } }, conversation_public_id: "pub-7" })]));
+    backend(() =>
+      auditPage([auditEntry({ details: { reason: "đã quá hạn", nested: { a: 1 } }, conversation_public_id: "pub-7" })]),
+    );
     const user = userEvent.setup();
     renderApp("/desk/audit");
     const toggle = await screen.findByRole("button", { name: "Chi tiết bản ghi 41" });
@@ -148,7 +153,9 @@ describe("filters of the audit log", () => {
 
   it("reads every filter from the address", async () => {
     const { last } = backend(() => auditPage([auditEntry()], 1));
-    renderApp("/desk/audit?actor_type=agent&actor=NV0001&channel=agent&action=ticket.&outcome=denied&rule=BR-08&ticket=INC-000123&conversation=pub-7");
+    renderApp(
+      "/desk/audit?actor_type=agent&actor=NV0001&channel=agent&action=ticket.&outcome=denied&rule=BR-08&ticket=INC-000123&conversation=pub-7",
+    );
     await screen.findByRole("region", { name: LOG_REGION });
     const query = Object.fromEntries(last().searchParams);
     expect(query).toMatchObject({
@@ -301,7 +308,9 @@ describe("accessibility of the audit log", () => {
 
   it.each(["light", "dark"])("has no serious or critical violation with a row open in %s mode", async (mode) => {
     window.localStorage.setItem("theme-mode", mode);
-    backend(() => auditPage([auditEntry({ outcome: "denied", rule_ids: ["BR-08"] }), auditEntry({ id: 42, outcome: "error" })], 2));
+    backend(() =>
+      auditPage([auditEntry({ outcome: "denied", rule_ids: ["BR-08"] }), auditEntry({ id: 42, outcome: "error" })], 2),
+    );
     const user = userEvent.setup();
     const { container } = renderApp("/desk/audit?outcome=denied");
     await user.click(await screen.findByRole("button", { name: "Chi tiết bản ghi 41" }));

@@ -71,38 +71,41 @@ describe("a list keeps focus and rows while the next page loads", () => {
     },
   ];
 
-  it.each(lists)("$name: the pager button keeps focus, the old rows stay, and the range waits for the new page", async (list) => {
-    const second = gate();
-    mockBackend({
-      "GET /api/auth/me": () => list.user,
-      [list.api]: async ({ url }) => {
-        if (url.searchParams.get("offset") === "25") {
-          await second.opened;
-          return list.page([list.row(2)], 50);
-        }
-        return list.page([list.row(1)], 50);
-      },
-    });
-    const user = userEvent.setup();
-    renderApp(list.path);
-    await screen.findByText("Ticket số 1");
-    const next = screen.getByRole("button", { name: "Trang sau" });
-    await user.click(next);
-    expect(screen.getByText("Đang tải...")).toBeInTheDocument();
-    expect(screen.queryByText(/trong tổng/)).toBeNull();
-    expect(screen.getByText("Ticket số 1")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: list.region })).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("button", { name: "Trang sau" })).toBe(next);
-    expect(document.activeElement).toBe(next);
+  it.each(lists)(
+    "$name: the pager button keeps focus, the old rows stay, and the range waits for the new page",
+    async (list) => {
+      const second = gate();
+      mockBackend({
+        "GET /api/auth/me": () => list.user,
+        [list.api]: async ({ url }) => {
+          if (url.searchParams.get("offset") === "25") {
+            await second.opened;
+            return list.page([list.row(2)], 50);
+          }
+          return list.page([list.row(1)], 50);
+        },
+      });
+      const user = userEvent.setup();
+      renderApp(list.path);
+      await screen.findByText("Ticket số 1");
+      const next = screen.getByRole("button", { name: "Trang sau" });
+      await user.click(next);
+      expect(screen.getByText("Đang tải...")).toBeInTheDocument();
+      expect(screen.queryByText(/trong tổng/)).toBeNull();
+      expect(screen.getByText("Ticket số 1")).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: list.region })).toHaveAttribute("aria-busy", "true");
+      expect(screen.getByRole("button", { name: "Trang sau" })).toBe(next);
+      expect(document.activeElement).toBe(next);
 
-    second.open();
-    expect(await screen.findByText("Ticket số 2")).toBeInTheDocument();
-    expect(screen.queryByText("Ticket số 1")).toBeNull();
-    expect(screen.getByText("26–50 trong tổng 50")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: list.region })).not.toHaveAttribute("aria-busy");
-    expect(next).toHaveAttribute("aria-disabled", "true");
-    expect(document.activeElement).toBe(next);
-  });
+      second.open();
+      expect(await screen.findByText("Ticket số 2")).toBeInTheDocument();
+      expect(screen.queryByText("Ticket số 1")).toBeNull();
+      expect(screen.getByText("26–50 trong tổng 50")).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: list.region })).not.toHaveAttribute("aria-busy");
+      expect(next).toHaveAttribute("aria-disabled", "true");
+      expect(document.activeElement).toBe(next);
+    },
+  );
 
   it.each([
     {
@@ -112,7 +115,8 @@ describe("a list keeps focus and rows while the next page loads", () => {
       user: employee,
       page: (items: unknown[]) => ticketPage(items, 40),
       oldRow: deskSummary({ subject: "Dòng của bộ lọc cũ" }),
-      change: (user: ReturnType<typeof userEvent.setup>) => user.selectOptions(screen.getByLabelText("Trạng thái"), "closed"),
+      change: (user: ReturnType<typeof userEvent.setup>) =>
+        user.selectOptions(screen.getByLabelText("Trạng thái"), "closed"),
       filtered: (url: URL) => url.searchParams.has("status"),
     },
     {
@@ -132,7 +136,8 @@ describe("a list keeps focus and rows while the next page loads", () => {
       user: staff,
       page: (items: unknown[]) => ({ items, total: 40 }),
       oldRow: deskSummary({ subject: "Dòng của bộ lọc cũ" }),
-      change: (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("checkbox", { name: "Của tôi" })),
+      change: (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(screen.getByRole("checkbox", { name: "Của tôi" })),
       filtered: (url: URL) => url.searchParams.has("mine"),
     },
     {
@@ -170,7 +175,10 @@ describe("a list keeps focus and rows while the next page loads", () => {
 
 describe("the scroll area of a table", () => {
   it("is the containing block of the hidden text in its rows, so that text cannot stretch the page", async () => {
-    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": () => ({ items: [deskSummary()], total: 1 }) });
+    mockBackend({
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets": () => ({ items: [deskSummary()], total: 1 }),
+    });
     renderApp("/desk");
     const region = await screen.findByRole("region", { name: "Danh sách ticket trong hàng đợi" });
     expect(region.querySelector(".sr-only")).not.toBeNull();
@@ -178,9 +186,11 @@ describe("the scroll area of a table", () => {
   });
 });
 
-const deskBackend = (handler: Handler) => mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": handler });
+const deskBackend = (handler: Handler) =>
+  mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": handler });
 
-const myBackend = (handler: Handler) => mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": handler });
+const myBackend = (handler: Handler) =>
+  mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": handler });
 
 const header = (name: string) => screen.getByRole("columnheader", { name });
 
@@ -226,20 +236,25 @@ describe("sorting a table", () => {
     expect(queries.last().searchParams.get("offset")).toBe("0");
   });
 
-  it.each(["sort=assignee_name&order=desc", "sort=constructor", "sort=id%3Bdrop", "order=desc"])("ignores %s in the address", async (query) => {
-    const queries = recordQueries(() => ticketPage([deskSummary()], 1));
-    deskBackend(queries.handler);
-    renderApp(`/desk?${query}`);
-    await screen.findByRole("region", { name: "Danh sách ticket trong hàng đợi" });
-    expect(queries.last().searchParams.has("sort")).toBe(false);
-    expect(queries.last().searchParams.has("order")).toBe(false);
-  });
+  it.each(["sort=assignee_name&order=desc", "sort=constructor", "sort=id%3Bdrop", "order=desc"])(
+    "ignores %s in the address",
+    async (query) => {
+      const queries = recordQueries(() => ticketPage([deskSummary()], 1));
+      deskBackend(queries.handler);
+      renderApp(`/desk?${query}`);
+      await screen.findByRole("region", { name: "Danh sách ticket trong hàng đợi" });
+      expect(queries.last().searchParams.has("sort")).toBe(false);
+      expect(queries.last().searchParams.has("order")).toBe(false);
+    },
+  );
 
   it("keeps the table and the focus on the header button while the sorted rows are on their way", async () => {
     let release: (() => void) | undefined;
     const sorted = new Promise<void>((resolve) => (release = resolve));
     const queries = recordQueries((url) =>
-      url.searchParams.has("sort") ? sorted.then(() => ticketPage([deskSummary({ number: "INC-000999" })], 1)) : ticketPage([deskSummary()], 1),
+      url.searchParams.has("sort")
+        ? sorted.then(() => ticketPage([deskSummary({ number: "INC-000999" })], 1))
+        : ticketPage([deskSummary()], 1),
     );
     deskBackend(queries.handler);
     const user = userEvent.setup();
@@ -264,7 +279,13 @@ describe("sorting a table", () => {
     const user = userEvent.setup();
     renderApp("/tickets");
     await screen.findByRole("region", { name: "Danh sách ticket của tôi" });
-    expect(screen.getAllByRole("columnheader").map((th) => th.textContent)).toEqual(["Mã", "Tiêu đề", "Trạng thái", "Ưu tiên", "Cập nhật"]);
+    expect(screen.getAllByRole("columnheader").map((th) => th.textContent)).toEqual([
+      "Mã",
+      "Tiêu đề",
+      "Trạng thái",
+      "Ưu tiên",
+      "Cập nhật",
+    ]);
     await user.click(within(header("Tiêu đề")).getByRole("button"));
     await waitFor(() => expect(header("Tiêu đề")).toHaveAttribute("aria-sort", "ascending"));
     expect(queries.last().searchParams.get("sort")).toBe("subject");
@@ -292,7 +313,11 @@ describe("rows per page", () => {
     renderApp(`${path}?page=3`);
     await screen.findByText("51–75 trong tổng 120");
     const select = screen.getByLabelText("Số dòng mỗi trang");
-    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["25", "50", "100"]);
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["25", "50", "100"]);
     await user.selectOptions(select, "100");
     await screen.findByText("1–100 trong tổng 120");
     expect(queries.last().searchParams.get("limit")).toBe("100");
@@ -303,13 +328,16 @@ describe("rows per page", () => {
     expect(queries.last().searchParams.get("limit")).toBe("25");
   });
 
-  it.each(["size=7", "size=1000", "size=abc", "size=-25"])("asks for 25 rows when the address says %s", async (query) => {
-    const queries = recordQueries(() => ticketPage([deskSummary()], 60));
-    deskBackend(queries.handler);
-    renderApp(`/desk?${query}`);
-    await screen.findByText("1–25 trong tổng 60");
-    expect(queries.last().searchParams.get("limit")).toBe("25");
-  });
+  it.each(["size=7", "size=1000", "size=abc", "size=-25"])(
+    "asks for 25 rows when the address says %s",
+    async (query) => {
+      const queries = recordQueries(() => ticketPage([deskSummary()], 60));
+      deskBackend(queries.handler);
+      renderApp(`/desk?${query}`);
+      await screen.findByText("1–25 trong tổng 60");
+      expect(queries.last().searchParams.get("limit")).toBe("25");
+    },
+  );
 
   it("is offered on the approvals too", async () => {
     const queries = recordQueries(() => approvalPage([approvalSummary], 80));
@@ -330,13 +358,11 @@ describe("filters in force", () => {
     deskBackend(() => ticketPage([deskSummary()], 1));
     renderApp(FILTERED);
     const chips = await screen.findByRole("list", { name: "Bộ lọc đang áp dụng" });
-    expect(within(chips).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "Trạng thái: Đang xử lý",
-      "Ưu tiên: P1 (khẩn cấp)",
-      "Nhóm: L1",
-      "Từ khóa: vpn",
-      "Của tôi",
-    ]);
+    expect(
+      within(chips)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Trạng thái: Đang xử lý", "Ưu tiên: P1 (khẩn cấp)", "Nhóm: L1", "Từ khóa: vpn", "Của tôi"]);
     for (const name of ["Trạng thái: Đang xử lý", "Ưu tiên: P1 (khẩn cấp)", "Nhóm: L1", "Từ khóa: vpn", "Của tôi"]) {
       expect(within(chips).getByRole("button", { name: `Xóa bộ lọc ${name}` })).toBeInTheDocument();
     }

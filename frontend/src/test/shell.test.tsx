@@ -48,7 +48,11 @@ describe("application frame", () => {
   });
 
   it("offers the account menu with a way to sign out", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]), "POST /api/auth/logout": () => ({}) });
+    mockBackend({
+      "GET /api/auth/me": () => employee,
+      "GET /api/tickets": () => ticketPage([]),
+      "POST /api/auth/logout": () => ({}),
+    });
     const user = userEvent.setup();
     renderApp("/tickets");
     await user.click(await screen.findByRole("button", { name: /Tài khoản Nhân viên thường/ }));
@@ -84,7 +88,10 @@ describe("a page that crashes while rendering", () => {
 
 describe("malformed address", () => {
   it("renders the page and does not crash on a broken percent escape", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets/%E0%A4%A": () => apiError(404, "not_found", "x") });
+    mockBackend({
+      "GET /api/auth/me": () => employee,
+      "GET /api/tickets/%E0%A4%A": () => apiError(404, "not_found", "x"),
+    });
     renderApp("/tickets/%E0%A4%A");
     expect(await screen.findByRole("heading", { name: "Không tìm thấy" })).toBeInTheDocument();
     expect(screen.queryByText("Đã xảy ra lỗi")).toBeNull();
@@ -118,7 +125,8 @@ describe("list states", () => {
     let calls = 0;
     mockBackend({
       "GET /api/auth/me": () => staff,
-      "GET /api/desk/tickets": () => (++calls === 1 ? apiError(500, "internal", "lỗi") : { items: [deskSummary()], total: 1 }),
+      "GET /api/desk/tickets": () =>
+        ++calls === 1 ? apiError(500, "internal", "lỗi") : { items: [deskSummary()], total: 1 },
     });
     const user = userEvent.setup();
     renderApp("/desk");
@@ -159,7 +167,10 @@ describe("list states", () => {
     const row = screen.getByRole("link", { name: "INC-000123" }).closest("tr")!;
     expect(within(row).getAllByRole("link")).toHaveLength(1);
     fireEvent.focus(within(row).getByRole("link"));
-    expect((await screen.findAllByText(`${longSubject}. Người yêu cầu: Nhân viên thường. Người xử lý: Nhân viên IT.`)).length).toBeGreaterThan(0);
+    expect(
+      (await screen.findAllByText(`${longSubject}. Người yêu cầu: Nhân viên thường. Người xử lý: Nhân viên IT.`))
+        .length,
+    ).toBeGreaterThan(0);
   });
 
   it("marks a ticket past its SLA with text, and aligns date columns to the right", async () => {
@@ -194,12 +205,11 @@ describe("bottom navigation on a phone", () => {
   it("shows four entries, keeps the approval count in sight and puts the rest under 'Thêm'", async () => {
     const user = userEvent.setup();
     const nav = await openAt("/approvals", admin);
-    expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
-      "/",
-      "/chat",
-      "/approvals",
-      "/desk",
-    ]);
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/", "/chat", "/approvals", "/desk"]);
     expect(within(nav).getByRole("link", { name: /Phê duyệt/ })).toHaveTextContent("3 yêu cầu chờ duyệt");
     const more = within(nav).getByRole("button", { name: "Thêm" });
     expect(more.querySelector(".bg-selected")).toBeNull();
@@ -286,7 +296,10 @@ describe("a wide table", () => {
     [1280, "table"],
   ])("at %i px is a %s", async (width, form) => {
     vi.stubGlobal("matchMedia", matchMediaAt(width));
-    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": () => ticketPage([deskSummary({ number: "INC-000001" })]) });
+    mockBackend({
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets": () => ticketPage([deskSummary({ number: "INC-000001" })]),
+    });
     renderApp("/desk");
     expect(await screen.findByRole("link", { name: /INC-000001/ })).toBeInTheDocument();
     expect(screen.queryAllByRole("table")).toHaveLength(form === "table" ? 1 : 0);

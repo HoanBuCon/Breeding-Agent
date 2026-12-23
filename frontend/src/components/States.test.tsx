@@ -49,7 +49,11 @@ describe("error and forbidden states", () => {
   ])("a %i answer gets its own block with a way back and no retry button", (status, code, title) => {
     render(
       <MemoryRouter>
-        <ErrorState error={new ApiError(status, code, "x")} onRetry={vi.fn()} backTo={{ to: "/desk", label: "Về hàng đợi" }} />
+        <ErrorState
+          error={new ApiError(status, code, "x")}
+          onRetry={vi.fn()}
+          backTo={{ to: "/desk", label: "Về hàng đợi" }}
+        />
       </MemoryRouter>,
     );
     expect(screen.getByRole("heading", { name: title })).toBeInTheDocument();
@@ -71,7 +75,10 @@ describe("error and forbidden states", () => {
   it("gives a way back from a page the user may not see", () => {
     render(
       <MemoryRouter>
-        <RestrictedState title="Khu vực này chỉ dành cho nhân viên IT." backTo={{ to: "/chat", label: "Quay lại chat" }} />
+        <RestrictedState
+          title="Khu vực này chỉ dành cho nhân viên IT."
+          backTo={{ to: "/chat", label: "Quay lại chat" }}
+        />
       </MemoryRouter>,
     );
     expect(screen.getByRole("link", { name: "Quay lại chat" })).toHaveAttribute("href", "/chat");

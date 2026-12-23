@@ -49,7 +49,9 @@ export function AuditLogPage() {
         actions={
           !nothingYet && (
             <>
-              <span id="audit-export-note" className="text-xs text-muted-foreground">Theo bộ lọc hiện tại, tối đa {EXPORT_MAX_ROWS.toLocaleString("vi-VN")} dòng.</span>
+              <span id="audit-export-note" className="text-xs text-muted-foreground">
+                Theo bộ lọc hiện tại, tối đa {EXPORT_MAX_ROWS.toLocaleString("vi-VN")} dòng.
+              </span>
               <Button asChild variant="secondary">
                 <a href={exportUrl} download aria-describedby="audit-export-note">
                   <Download className="size-4" aria-hidden />
@@ -62,12 +64,23 @@ export function AuditLogPage() {
       >
         {!nothingYet && (
           <FilterPanel active={chips.length}>
-            <AuditFilterBar values={values} firstControl={firstControl} onChange={(name: FilterName, value) => changeFilter({ [name]: value })} />
+            <AuditFilterBar
+              values={values}
+              firstControl={firstControl}
+              onChange={(name: FilterName, value) => changeFilter({ [name]: value })}
+            />
           </FilterPanel>
         )}
       </PageHeader>
       {!nothingYet && (
-        <FilterChips chips={chips} onRemove={(id) => changeFilter({ [id]: "" })} onClear={clearFilters} fallbackFocus={firstControl} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
+        <FilterChips
+          chips={chips}
+          onRemove={(id) => changeFilter({ [id]: "" })}
+          onClear={clearFilters}
+          fallbackFocus={firstControl}
+          hideClearAll={noMatch}
+          className="px-(--page-gutter) pb-2"
+        />
       )}
       <ListBody
         list={log}
@@ -77,7 +90,14 @@ export function AuditLogPage() {
         backTo={BACK_TO.desk}
         empty={<EmptyState title="Nhật ký còn trống." hint="Chưa có thao tác nào được ghi lại." />}
       >
-        {(items, busy) => <AuditTable items={items} busy={busy} order={order} onToggleOrder={() => changeFilter({ order: order === "asc" ? "" : ASCENDING })} />}
+        {(items, busy) => (
+          <AuditTable
+            items={items}
+            busy={busy}
+            order={order}
+            onToggleOrder={() => changeFilter({ order: order === "asc" ? "" : ASCENDING })}
+          />
+        )}
       </ListBody>
     </PageShell>
   );

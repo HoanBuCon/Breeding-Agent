@@ -31,7 +31,10 @@ function Breadcrumb() {
           return (
             <Fragment key={crumb.label}>
               {index > 0 && <li aria-hidden>/</li>}
-              <li aria-current={current ? "page" : undefined} className={current ? "font-medium text-foreground tabular-nums" : undefined}>
+              <li
+                aria-current={current ? "page" : undefined}
+                className={current ? "font-medium text-foreground tabular-nums" : undefined}
+              >
                 {crumb.to ? (
                   <Link to={crumb.to} className="link inline-flex min-h-6 items-center">
                     {crumb.label}
@@ -57,7 +60,10 @@ export function RecordHeader({ subject, badges, facts, action }: RecordHeaderPro
   const header = useRef<HTMLElement>(null);
   useStickyScrollPadding(header);
   return (
-    <header ref={header} className="z-10 flex flex-col gap-1 border-b border-border bg-background px-(--page-gutter) py-2 md:sticky md:top-(--header-height)">
+    <header
+      ref={header}
+      className="z-10 flex flex-col gap-1 border-b border-border bg-background px-(--page-gutter) py-2 md:sticky md:top-(--header-height)"
+    >
       <Breadcrumb />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="line-clamp-2 min-w-0 flex-1 basis-80 text-lg font-semibold" title={subject}>
@@ -94,7 +100,10 @@ export function RecordLayout({ header, panel, panelLabel, activity, children }: 
       {header}
       <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]">
         <div className={MAIN_COLUMN}>{children}</div>
-        <aside aria-label={panelLabel} className="border-t border-border chrome-panel lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:border-l">
+        <aside
+          aria-label={panelLabel}
+          className="border-t border-border chrome-panel lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:border-l"
+        >
           {panel}
         </aside>
         {activity && <div className={MAIN_COLUMN}>{activity}</div>}

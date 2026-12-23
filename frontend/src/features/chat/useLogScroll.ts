@@ -15,7 +15,16 @@ interface LogContent {
 }
 
 /** Moves the message log as its content changes: to the end for a reader who is there, or who just wrote; otherwise it only flags what is new. */
-export function useLogScroll({ size, progress, awaitingOtp, detached, hasFailure, sending, oldestSeq, loadingOlder }: LogContent) {
+export function useLogScroll({
+  size,
+  progress,
+  awaitingOtp,
+  detached,
+  hasFailure,
+  sending,
+  oldestSeq,
+  loadingOlder,
+}: LogContent) {
   const logRef = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
   const olderAnchor = useRef<{ height: number; top: number } | null>(null);

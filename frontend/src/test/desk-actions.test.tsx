@@ -39,29 +39,34 @@ async function chooseStatus(user: ReturnType<typeof userEvent.setup>, value: str
     await user.click(screen.getByLabelText(/Ghi chú đổi trạng thái/));
     await user.paste(note);
   }
-  await user.click(within(screen.getByRole("form", { name: "Đổi trạng thái" })).getByRole("button", { name: "Cập nhật trạng thái" }));
+  await user.click(
+    within(screen.getByRole("form", { name: "Đổi trạng thái" })).getByRole("button", { name: "Cập nhật trạng thái" }),
+  );
 }
 
 describe("a move that cannot be undone", () => {
   it.each([
     ["closed", "Đóng ticket INC-000123?", "Đóng ticket", /Ticket đã đóng không mở lại được.*tạo ticket mới/],
     ["cancelled", "Hủy ticket INC-000123?", "Hủy ticket", /Ticket đã hủy không mở lại được.*tạo ticket mới/],
-  ])("asks first for %s, names the action and the ticket, and sends once on confirming", async (status, title, confirm, consequence) => {
-    const backend = deskBackend(deskTicket());
-    const user = userEvent.setup();
-    renderApp("/desk/INC-000123");
-    await chooseStatus(user, status, "Đã báo người yêu cầu");
+  ])(
+    "asks first for %s, names the action and the ticket, and sends once on confirming",
+    async (status, title, confirm, consequence) => {
+      const backend = deskBackend(deskTicket());
+      const user = userEvent.setup();
+      renderApp("/desk/INC-000123");
+      await chooseStatus(user, status, "Đã báo người yêu cầu");
 
-    const dialog = await screen.findByRole("dialog", { name: title });
-    expect(dialog).toHaveTextContent(consequence);
-    expect(within(dialog).getByText("Đã báo người yêu cầu")).toBeInTheDocument();
-    expect(posts(backend)).toHaveLength(0);
+      const dialog = await screen.findByRole("dialog", { name: title });
+      expect(dialog).toHaveTextContent(consequence);
+      expect(within(dialog).getByText("Đã báo người yêu cầu")).toBeInTheDocument();
+      expect(posts(backend)).toHaveLength(0);
 
-    await user.click(within(dialog).getByRole("button", { name: confirm }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(posts(backend)).toHaveLength(1);
-    expect(posts(backend)[0]?.body).toEqual({ status, note: "Đã báo người yêu cầu" });
-  });
+      await user.click(within(dialog).getByRole("button", { name: confirm }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(posts(backend)).toHaveLength(1);
+      expect(posts(backend)[0]?.body).toEqual({ status, note: "Đã báo người yêu cầu" });
+    },
+  );
 
   it("sends nothing and keeps what was typed when IT goes back", async () => {
     const backend = deskBackend(deskTicket());
@@ -78,7 +83,9 @@ describe("a move that cannot be undone", () => {
   it("cannot be confirmed twice while the request runs", async () => {
     let finish!: () => void;
     const pending = new Promise<void>((resolve) => (finish = resolve));
-    const backend = deskBackend(deskTicket(), { "POST /api/desk/tickets/INC-000123/status": () => pending.then(() => done) });
+    const backend = deskBackend(deskTicket(), {
+      "POST /api/desk/tickets/INC-000123/status": () => pending.then(() => done),
+    });
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
     await chooseStatus(user, "closed");
@@ -93,7 +100,8 @@ describe("a move that cannot be undone", () => {
 
   it("closes the dialog on a server error, shows the error at the form and keeps the data", async () => {
     deskBackend(deskTicket(), {
-      "POST /api/desk/tickets/INC-000123/status": () => apiError(409, "invalid_ticket_transition", "Không thể chuyển trạng thái này."),
+      "POST /api/desk/tickets/INC-000123/status": () =>
+        apiError(409, "invalid_ticket_transition", "Không thể chuyển trạng thái này."),
     });
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
@@ -111,7 +119,11 @@ describe("a move that cannot be undone", () => {
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
     const select = await screen.findByLabelText("Trạng thái mới");
-    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["Đang xử lý", "Đã hủy"]);
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Đang xử lý", "Đã hủy"]);
     await user.click(screen.getByRole("button", { name: "Cập nhật trạng thái" }));
     await waitFor(() => expect(posts(backend)[0]?.body).toMatchObject({ status: "in_progress" }));
   });
@@ -150,8 +162,12 @@ describe("the result of an IT action", () => {
   });
 
   it("says the work started, once, from the header", async () => {
-    await toastAfter(deskTicket({ status: "triaged" }), (user) => user.click(screen.getByRole("button", { name: "Bắt đầu xử lý" })));
-    await waitFor(() => expect(toasts().getAllByText("Đã chuyển ticket INC-000123 sang trạng thái đang xử lý.")).toHaveLength(1));
+    await toastAfter(deskTicket({ status: "triaged" }), (user) =>
+      user.click(screen.getByRole("button", { name: "Bắt đầu xử lý" })),
+    );
+    await waitFor(() =>
+      expect(toasts().getAllByText("Đã chuyển ticket INC-000123 sang trạng thái đang xử lý.")).toHaveLength(1),
+    );
   });
 
   it("names the priority that was confirmed", async () => {
@@ -164,9 +180,15 @@ describe("the result of an IT action", () => {
   it("names the status that was set", async () => {
     await toastAfter(deskTicket(), async (user) => {
       await user.selectOptions(screen.getByLabelText("Trạng thái mới"), "pending_user");
-      await user.click(within(screen.getByRole("form", { name: "Đổi trạng thái" })).getByRole("button", { name: "Cập nhật trạng thái" }));
+      await user.click(
+        within(screen.getByRole("form", { name: "Đổi trạng thái" })).getByRole("button", {
+          name: "Cập nhật trạng thái",
+        }),
+      );
     });
-    await waitFor(() => expect(toasts().getAllByText("Đã chuyển ticket INC-000123 sang trạng thái chờ người yêu cầu.")).toHaveLength(1));
+    await waitFor(() =>
+      expect(toasts().getAllByText("Đã chuyển ticket INC-000123 sang trạng thái chờ người yêu cầu.")).toHaveLength(1),
+    );
   });
 
   it("says the note was added", async () => {
@@ -195,7 +217,10 @@ describe("the queue table", () => {
   it("cuts long names and keeps the full name for a screen reader and for the row tooltip", async () => {
     mockBackend({
       "GET /api/auth/me": () => staff,
-      "GET /api/desk/tickets": () => ({ items: [deskSummary({ requester_name: long, assignee_name: `${long} IT` })], total: 1 }),
+      "GET /api/desk/tickets": () => ({
+        items: [deskSummary({ requester_name: long, assignee_name: `${long} IT` })],
+        total: 1,
+      }),
     });
     renderApp("/desk");
     const table = await screen.findByRole("region", { name: "Danh sách ticket trong hàng đợi" });
@@ -209,7 +234,10 @@ describe("the queue table", () => {
   it("opens the tooltip of the row link on focus with the title and both people", async () => {
     mockBackend({
       "GET /api/auth/me": () => staff,
-      "GET /api/desk/tickets": () => ({ items: [deskSummary({ requester_name: "An", assignee_name: null })], total: 1 }),
+      "GET /api/desk/tickets": () => ({
+        items: [deskSummary({ requester_name: "An", assignee_name: null })],
+        total: 1,
+      }),
     });
     renderApp("/desk");
     const link = await screen.findByRole("link", { name: NUMBER });
@@ -222,14 +250,19 @@ describe("the queue table", () => {
 
 describe("giving a ticket to someone", () => {
   const form = () => screen.findByRole("form", { name: "Giao ticket cho nhân viên IT" });
-  const assignPosts = (backend: ReturnType<typeof mockBackend>) => posts(backend).filter((call) => call.path.endsWith("/assign"));
+  const assignPosts = (backend: ReturnType<typeof mockBackend>) =>
+    posts(backend).filter((call) => call.path.endsWith("/assign"));
 
   it("lists IT staff, marks the signed-in user and the holder, and sends the chosen code once", async () => {
     const backend = deskBackend(deskTicket({ assignee_code: "NV0100", assignee_name: "Nhân viên IT" }));
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
     const select = within(await form()).getByLabelText("Giao cho");
-    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual([
       "Chọn nhân viên IT",
       "Nhân viên IT (NV0100) - bạn, đang giữ",
       "Trần Văn An (NV0101)",
@@ -256,12 +289,18 @@ describe("giving a ticket to someone", () => {
   });
 
   it("will not give a ticket to the person who already holds it", async () => {
-    const backend = deskBackend(deskTicket({ assignee_code: "NV0101", assignee_name: "Trần Văn An" }), {}, { ...staff, role: "it_admin" });
+    const backend = deskBackend(
+      deskTicket({ assignee_code: "NV0101", assignee_name: "Trần Văn An" }),
+      {},
+      { ...staff, role: "it_admin" },
+    );
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
     await user.selectOptions(within(await form()).getByLabelText("Giao cho"), "NV0101");
     await user.click(screen.getByRole("button", { name: "Giao ticket" }));
-    expect(screen.getByLabelText("Giao cho")).toHaveAccessibleDescription("Ticket đang do người này giữ. Hãy chọn người khác.");
+    expect(screen.getByLabelText("Giao cho")).toHaveAccessibleDescription(
+      "Ticket đang do người này giữ. Hãy chọn người khác.",
+    );
     expect(assignPosts(backend)).toHaveLength(0);
   });
 
@@ -281,13 +320,19 @@ describe("giving a ticket to someone", () => {
   it("tells an agent who holds a colleague's ticket and who can move it, and offers no form", async () => {
     const backend = deskBackend(deskTicket({ assignee_code: "NV0101", assignee_name: "Trần Văn An" }));
     renderApp("/desk/INC-000123");
-    expect(await screen.findByText("Ticket đang do Trần Văn An giữ. Chỉ Trần Văn An hoặc quản trị IT giao lại được.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Ticket đang do Trần Văn An giữ. Chỉ Trần Văn An hoặc quản trị IT giao lại được."),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("form", { name: "Giao ticket cho nhân viên IT" })).toBeNull();
     expect(backend.calls.some((call) => call.path === "/api/desk/staff")).toBe(false);
   });
 
   it("lets the IT admin move a colleague's ticket", async () => {
-    const backend = deskBackend(deskTicket({ assignee_code: "NV0101", assignee_name: "Trần Văn An" }), {}, { ...staff, employee_code: "NV0102", role: "it_admin" });
+    const backend = deskBackend(
+      deskTicket({ assignee_code: "NV0101", assignee_name: "Trần Văn An" }),
+      {},
+      { ...staff, employee_code: "NV0102", role: "it_admin" },
+    );
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
     await user.selectOptions(within(await form()).getByLabelText("Giao cho"), "NV0100");
@@ -327,7 +372,8 @@ describe("giving a ticket to someone", () => {
 
   it("shows a refusal of the server inline, keeps the choice and raises no toast", async () => {
     deskBackend(deskTicket(), {
-      "POST /api/desk/tickets/INC-000123/assign": () => apiError(409, "already_assigned", "Ticket đã có người nhận xử lý."),
+      "POST /api/desk/tickets/INC-000123/assign": () =>
+        apiError(409, "already_assigned", "Ticket đã có người nhận xử lý."),
     });
     const user = userEvent.setup();
     renderApp("/desk/INC-000123");
@@ -392,7 +438,9 @@ describe("the requester's own words", () => {
   it("shows them to IT, and no empty box when there was no conversation", async () => {
     deskBackend(deskTicket());
     const { unmount } = renderApp("/desk/INC-000123");
-    expect(await screen.findByRole("region", { name: "Lời người yêu cầu" })).toHaveTextContent("VPN của em không vào được từ sáng");
+    expect(await screen.findByRole("region", { name: "Lời người yêu cầu" })).toHaveTextContent(
+      "VPN của em không vào được từ sáng",
+    );
     unmount();
 
     deskBackend(deskTicket({ requester_messages: [] }));

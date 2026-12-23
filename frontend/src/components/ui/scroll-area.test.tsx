@@ -27,7 +27,14 @@ describe("ScrollArea", () => {
     const ref = createRef<HTMLUListElement>();
     const scrolled = vi.fn();
     render(
-      <ScrollArea as="ul" ref={ref} aria-label="Danh sách" tabIndex={0} onScroll={scrolled} style={{ maxHeight: "10rem" }}>
+      <ScrollArea
+        as="ul"
+        ref={ref}
+        aria-label="Danh sách"
+        tabIndex={0}
+        onScroll={scrolled}
+        style={{ maxHeight: "10rem" }}
+      >
         <li>một</li>
       </ScrollArea>,
     );

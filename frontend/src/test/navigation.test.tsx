@@ -3,7 +3,17 @@ import userEvent from "@testing-library/user-event";
 import { lazy, Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { approvalDetail, approvalPage, approvalSummary, conversationItem, deskSummary, deskTicket, messagePage, myTicket, ticketPage } from "./fixtures";
+import {
+  approvalDetail,
+  approvalPage,
+  approvalSummary,
+  conversationItem,
+  deskSummary,
+  deskTicket,
+  messagePage,
+  myTicket,
+  ticketPage,
+} from "./fixtures";
 import { apiError, employee, mockBackend, NEVER_ENDING, renderApp, staff } from "./harness";
 
 afterEach(() => vi.restoreAllMocks());
@@ -75,7 +85,10 @@ describe("sidebar active mark", () => {
   });
 
   it("colors the pending-approval count in the brand colour, not as an error", async () => {
-    mockBackend({ "GET /api/auth/me": () => ({ ...employee, pending_approvals: 2 }), "GET /api/tickets": () => ticketPage([]) });
+    mockBackend({
+      "GET /api/auth/me": () => ({ ...employee, pending_approvals: 2 }),
+      "GET /api/tickets": () => ticketPage([]),
+    });
     renderApp("/tickets");
     const link = await screen.findByRole("link", { name: "Phê duyệt 2 yêu cầu chờ duyệt" });
     const count = within(link).getByText("2");
@@ -85,7 +98,10 @@ describe("sidebar active mark", () => {
 
   it("keeps the count in the link name when the sidebar is collapsed and on the bottom bar", async () => {
     window.localStorage.setItem("sidebar-collapsed", "true");
-    mockBackend({ "GET /api/auth/me": () => ({ ...employee, pending_approvals: 2 }), "GET /api/tickets": () => ticketPage([]) });
+    mockBackend({
+      "GET /api/auth/me": () => ({ ...employee, pending_approvals: 2 }),
+      "GET /api/tickets": () => ticketPage([]),
+    });
     const collapsed = renderApp("/tickets");
     expect(await screen.findByRole("link", { name: "Phê duyệt, 2 yêu cầu chờ duyệt" })).toBeInTheDocument();
     collapsed.unmount();
@@ -136,7 +152,15 @@ describe("narrow screens", () => {
     mockBackend({
       "GET /api/auth/me": () => employee,
       "GET /api/conversations": () => [conversationItem],
-      "GET /api/conversations/c1": () => ({ public_id: "c1", status: "active", identity_level: "unverified", started_at: conversationItem.started_at, awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null }),
+      "GET /api/conversations/c1": () => ({
+        public_id: "c1",
+        status: "active",
+        identity_level: "unverified",
+        started_at: conversationItem.started_at,
+        awaiting_otp: false,
+        last_event_id: 0,
+        first_unreported_event_id: null,
+      }),
       "GET /api/conversations/c1/messages": () => messagePage([]),
       "GET /api/conversations/c1/events": NEVER_ENDING,
     });
@@ -169,7 +193,10 @@ describe("missing and forbidden pages", () => {
   });
 
   it("keeps the retry for a server error", async () => {
-    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets/INC-1": () => apiError(500, "internal", "x") });
+    mockBackend({
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets/INC-1": () => apiError(500, "internal", "x"),
+    });
     renderApp("/desk/INC-1");
     expect(await screen.findByRole("button", { name: "Thử lại" })).toBeInTheDocument();
   });
@@ -217,7 +244,8 @@ describe("IT desk visibility", () => {
   });
 });
 
-const crumbLink = (name: string) => within(screen.getByRole("navigation", { name: "Đường dẫn" })).getByRole("link", { name });
+const crumbLink = (name: string) =>
+  within(screen.getByRole("navigation", { name: "Đường dẫn" })).getByRole("link", { name });
 
 describe("the way back to the list", () => {
   it("keeps the filters, the page and the order of the IT queue", async () => {

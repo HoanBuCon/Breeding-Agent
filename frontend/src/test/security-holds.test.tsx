@@ -53,7 +53,9 @@ describe("releasing a security hold", () => {
     await user.click(within(dialog).getByRole("button", { name: "Mở khóa tài khoản" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(releases(calls)[0]).toMatchObject({ body: { verification_note: "Gọi số nội bộ đã đăng ký", reset_password: false } });
+    expect(releases(calls)[0]).toMatchObject({
+      body: { verification_note: "Gọi số nội bộ đã đăng ký", reset_password: false },
+    });
     expect(screen.getByRole("region", { name: "Thông báo" })).toHaveTextContent("Đã mở khóa tài khoản NV0030.");
     expect(await screen.findByText("Không có tài khoản nào đang bị giữ.")).toBeInTheDocument();
   });

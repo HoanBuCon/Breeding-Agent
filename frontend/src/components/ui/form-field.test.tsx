@@ -4,7 +4,11 @@ import { FormField } from "./form-field";
 import { Input } from "./input";
 
 const field = (props: { help?: string; error?: string | null }) =>
-  render(<FormField label="Ghi chú" {...props}>{(control) => <Input {...control} />}</FormField>);
+  render(
+    <FormField label="Ghi chú" {...props}>
+      {(control) => <Input {...control} />}
+    </FormField>,
+  );
 
 describe("FormField", () => {
   it("joins nothing to a field that has neither help nor error", () => {
@@ -29,7 +33,9 @@ describe("FormField", () => {
 
   it("reads the help first and the error after it, and announces only the error", () => {
     field({ help: "Người yêu cầu sẽ đọc được.", error: "Hãy nhập ghi chú." });
-    expect(screen.getByLabelText("Ghi chú")).toHaveAccessibleDescription("Người yêu cầu sẽ đọc được. Hãy nhập ghi chú.");
+    expect(screen.getByLabelText("Ghi chú")).toHaveAccessibleDescription(
+      "Người yêu cầu sẽ đọc được. Hãy nhập ghi chú.",
+    );
     expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(screen.getByRole("alert")).toHaveTextContent("Hãy nhập ghi chú.");
   });

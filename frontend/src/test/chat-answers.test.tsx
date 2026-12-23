@@ -10,7 +10,13 @@ afterEach(() => vi.restoreAllMocks());
 
 const WHEN = "2026-12-16T08:00:00Z";
 
-const message = (seq: number, role: "user" | "assistant", content: string) => ({ seq, role, content, created_at: WHEN, citations: [] });
+const message = (seq: number, role: "user" | "assistant", content: string) => ({
+  seq,
+  role,
+  content,
+  created_at: WHEN,
+  citations: [],
+});
 
 const chatHandlers = (me: Handler, items: readonly unknown[] = []): Record<string, Handler> => ({
   "GET /api/auth/me": me,
@@ -36,7 +42,9 @@ describe("ticket numbers in an answer", () => {
       "Số ticket là INC-000001. Xem (REQ-000002) và **INQ-000003**, INC-000004\n\n- INC-000005\n\n## REQ-000006\n\n> INC-000007",
     );
     expect(hrefs(container)).toEqual(
-      ["INC-000001", "REQ-000002", "INQ-000003", "INC-000004", "INC-000005", "REQ-000006", "INC-000007"].map((n) => `/tickets/${n}`),
+      ["INC-000001", "REQ-000002", "INQ-000003", "INC-000004", "INC-000005", "REQ-000006", "INC-000007"].map(
+        (n) => `/tickets/${n}`,
+      ),
     );
     expect(container.textContent).toContain("(REQ-000002)");
     expect(container.textContent).toContain("INC-000001.");
@@ -57,7 +65,7 @@ describe("ticket numbers in an answer", () => {
   });
 
   it("keep raw HTML as text and citations as labels", () => {
-    const { container } = show('<b>INC-000001</b> [KB-023#2] INC-000002');
+    const { container } = show("<b>INC-000001</b> [KB-023#2] INC-000002");
     expect(container.querySelector("b")).toBeNull();
     expect(container.querySelectorAll("[data-citation]")).toHaveLength(1);
     expect(hrefs(container)).toContain("/tickets/INC-000002");
@@ -73,7 +81,10 @@ describe("ticket numbers in an answer", () => {
     expect(hrefs(byDefault.container)).toEqual([]);
   });
 
-  const items = [message(1, "user", "Ticket INC-000001 của tôi sao rồi?"), message(2, "assistant", "Ticket INC-000001 đang xử lý.")];
+  const items = [
+    message(1, "user", "Ticket INC-000001 của tôi sao rồi?"),
+    message(2, "assistant", "Ticket INC-000001 đang xử lý."),
+  ];
 
   it("link from the loaded history, in the assistant's message only, for a signed-in reader", async () => {
     mockBackend(chatHandlers(() => employee, items));
@@ -115,7 +126,13 @@ describe("chat: sources of an answer", () => {
   const history = (citations: unknown[]) =>
     messagePage([
       { seq: 1, role: "user", content: "Quy định mật khẩu?", created_at: "2026-12-16T08:00:00Z", citations: [] },
-      { seq: 2, role: "assistant", content: "Tối thiểu 12 ký tự [KB-023#2] và đổi định kỳ [CS-001#1].", created_at: "2026-12-16T08:00:03Z", citations },
+      {
+        seq: 2,
+        role: "assistant",
+        content: "Tối thiểu 12 ký tự [KB-023#2] và đổi định kỳ [CS-001#1].",
+        created_at: "2026-12-16T08:00:03Z",
+        citations,
+      },
     ]);
 
   it("names the document and section for a source the viewer may see, and lists it under the answer", async () => {

@@ -13,9 +13,12 @@ describe("parseSort", () => {
     expect(parseSort("priority", "sideways", KEYS)).toEqual({ key: "priority", order: "asc" });
   });
 
-  it.each(["", "subject", "PRIORITY", "constructor", "__proto__", "priority ", "id;drop"])("ignores the key %j", (key) => {
-    expect(parseSort(key, "desc", KEYS)).toBeNull();
-  });
+  it.each(["", "subject", "PRIORITY", "constructor", "__proto__", "priority ", "id;drop"])(
+    "ignores the key %j",
+    (key) => {
+      expect(parseSort(key, "desc", KEYS)).toBeNull();
+    },
+  );
 });
 
 describe("nextSort", () => {
@@ -35,7 +38,9 @@ describe("nextSort", () => {
 describe("useSort", () => {
   const setup = (initial: string) =>
     renderHook(() => ({ sorting: useSort(KEYS), params: useSearchParams()[0] }), {
-      wrapper: ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[initial]}>{children}</MemoryRouter>,
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <MemoryRouter initialEntries={[initial]}>{children}</MemoryRouter>
+      ),
     });
 
   it("keeps the sort in the address and returns to the first page with each change", () => {

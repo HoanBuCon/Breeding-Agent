@@ -25,7 +25,15 @@ interface MessageFormProps {
 }
 
 /** Where the person writes to the assistant, or asks for a technician. */
-export function MessageForm({ draft, onDraftChange, sending, busy, onSend, handoffPending, onHandoff }: MessageFormProps) {
+export function MessageForm({
+  draft,
+  onDraftChange,
+  sending,
+  busy,
+  onSend,
+  handoffPending,
+  onHandoff,
+}: MessageFormProps) {
   const [emptyError, setEmptyError] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
 
@@ -69,7 +77,14 @@ export function MessageForm({ draft, onDraftChange, sending, busy, onSend, hando
             <UserRound className="size-4" aria-hidden /> Gặp kỹ thuật viên
           </Button>
           <Tooltip content={SEND_LABEL}>
-            <Button type="submit" size="icon" className="rounded-full" aria-label={SEND_LABEL} loading={sending} disabled={busy}>
+            <Button
+              type="submit"
+              size="icon"
+              className="rounded-full"
+              aria-label={SEND_LABEL}
+              loading={sending}
+              disabled={busy}
+            >
               {!sending && <ArrowUp className="size-4" aria-hidden />}
             </Button>
           </Tooltip>

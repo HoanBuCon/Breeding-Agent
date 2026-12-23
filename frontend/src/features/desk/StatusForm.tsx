@@ -73,32 +73,76 @@ export function StatusForm({ ticket, onDone }: { ticket: DeskTicket; onDone: () 
   return (
     <>
       {!finished && (locked || status) && (
-        <form aria-labelledby="status-heading" noValidate className={PANEL_SECTION} onSubmit={(event) => { event.preventDefault(); submitStatus(); }}>
-          <h3 id="status-heading" tabIndex={-1} className="text-cell font-semibold outline-none">{statusTitle}</h3>
+        <form
+          aria-labelledby="status-heading"
+          noValidate
+          className={PANEL_SECTION}
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitStatus();
+          }}
+        >
+          <h3 id="status-heading" tabIndex={-1} className="text-cell font-semibold outline-none">
+            {statusTitle}
+          </h3>
           {locked ? (
             <p className="text-muted-foreground">Ticket đang chờ phê duyệt; chỉ kết quả phê duyệt mới chuyển được.</p>
           ) : (
             <>
               <InlineError error={changeStatus.error} />
-              {isNew && <p className="text-muted-foreground">Dùng khi người yêu cầu không còn cần hỗ trợ. Ticket trùng thì dùng mục Đánh dấu trùng.</p>}
+              {isNew && (
+                <p className="text-muted-foreground">
+                  Dùng khi người yêu cầu không còn cần hỗ trợ. Ticket trùng thì dùng mục Đánh dấu trùng.
+                </p>
+              )}
               {!isNew && (
                 <div className="flex items-end gap-2">
                   <div className="min-w-0 flex-1">
                     <FormField label="Trạng thái mới" hideLabel>
                       {(control) => (
-                        <Select {...control} className="w-full" value={status} onChange={(e) => setChosenStatus(e.target.value as TicketStatus)}>
-                          {ticket.next_statuses.map((value) => <option key={value} value={value}>{statusLabel(value)}</option>)}
+                        <Select
+                          {...control}
+                          className="w-full"
+                          value={status}
+                          onChange={(e) => setChosenStatus(e.target.value as TicketStatus)}
+                        >
+                          {ticket.next_statuses.map((value) => (
+                            <option key={value} value={value}>
+                              {statusLabel(value)}
+                            </option>
+                          ))}
                         </Select>
                       )}
                     </FormField>
                   </div>
-                  <Button type="submit" variant={statusIsNext ? "primary" : "secondary"} aria-label="Cập nhật trạng thái" loading={changeStatus.isPending}>Cập nhật</Button>
+                  <Button
+                    type="submit"
+                    variant={statusIsNext ? "primary" : "secondary"}
+                    aria-label="Cập nhật trạng thái"
+                    loading={changeStatus.isPending}
+                  >
+                    Cập nhật
+                  </Button>
                 </div>
               )}
               <FormField label={isNew ? "Lý do hủy" : "Ghi chú đổi trạng thái"} optional hideLabel>
-                {(control) => <Input {...control} value={statusNote} maxLength={NOTE_MAX_CHARS} placeholder={isNew ? "Lý do hủy (tùy chọn)" : "Ghi chú đổi trạng thái (tùy chọn)"} onChange={(e) => setStatusNote(e.target.value)} />}
+                {(control) => (
+                  <Input
+                    {...control}
+                    value={statusNote}
+                    maxLength={NOTE_MAX_CHARS}
+                    placeholder={isNew ? "Lý do hủy (tùy chọn)" : "Ghi chú đổi trạng thái (tùy chọn)"}
+                    onChange={(e) => setStatusNote(e.target.value)}
+                  />
+                )}
               </FormField>
-              {isNew && <div><Button type="submit" variant="secondary" loading={changeStatus.isPending}>Hủy ticket</Button></div>}
+              {isNew && (
+                <div>
+                  <Button type="submit" variant="secondary" loading={changeStatus.isPending}>
+                    Hủy ticket
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </form>
@@ -117,7 +161,9 @@ export function StatusForm({ ticket, onDone }: { ticket: DeskTicket; onDone: () 
           onConfirm={() => status && changeStatus.mutate(status)}
         >
           {statusNote.trim() !== "" && (
-            <blockquote className="whitespace-pre-wrap break-words rounded-md bg-muted p-2">{statusNote.trim()}</blockquote>
+            <blockquote className="whitespace-pre-wrap break-words rounded-md bg-muted p-2">
+              {statusNote.trim()}
+            </blockquote>
           )}
         </ConfirmDialog>
       )}

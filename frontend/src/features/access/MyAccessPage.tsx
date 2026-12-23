@@ -70,15 +70,24 @@ function AccessTable({ items, onRevoke }: { items: MyAccess[]; onRevoke: (access
           <TableRow key={`${access.group_code}-${access.resource_code}`}>
             <TableCell>
               {nameOf(access)}
-              <span className="block text-xs text-muted-foreground md:hidden">{access.resource_code ?? access.group_code}</span>
+              <span className="block text-xs text-muted-foreground md:hidden">
+                {access.resource_code ?? access.group_code}
+              </span>
             </TableCell>
             <TableCell className={WIDE_ONLY}>{access.resource_code ?? access.group_code}</TableCell>
-            <TableCell className={WIDE_ONLY}>{access.resource_type ? subcategoryLabel(access.resource_type) : "Nhóm phòng ban"}</TableCell>
+            <TableCell className={WIDE_ONLY}>
+              {access.resource_type ? subcategoryLabel(access.resource_type) : "Nhóm phòng ban"}
+            </TableCell>
             <TableCell className={WIDE_ONLY}>{labelFrom(SOURCE_LABEL, access.granted_via)}</TableCell>
             <TableCell className={`${WIDE_ONLY} tabular-nums`}>{formatDateTime(access.granted_at)}</TableCell>
             <TableCell>
               {access.removable ? (
-                <Button variant="destructive" size="row" aria-label={`Gỡ quyền ${access.resource_code}`} onClick={() => onRevoke(access)}>
+                <Button
+                  variant="destructive"
+                  size="row"
+                  aria-label={`Gỡ quyền ${access.resource_code}`}
+                  onClick={() => onRevoke(access)}
+                >
                   Gỡ quyền
                 </Button>
               ) : (
@@ -97,12 +106,17 @@ export function MyAccessPage() {
   const mine = useQuery({ queryKey: queryKeys.myAccess, queryFn: api.myAccess });
   return (
     <PageShell>
-      <PageHeader title="Quyền của tôi" description="Các nhóm và tài nguyên bạn đang có. Quyền mặc định của phòng và toàn công ty không tự gỡ được." />
+      <PageHeader
+        title="Quyền của tôi"
+        description="Các nhóm và tài nguyên bạn đang có. Quyền mặc định của phòng và toàn công ty không tự gỡ được."
+      />
       {mine.isPending && <TableSkeleton columns={6} />}
       {mine.isError && <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />}
       {mine.data?.length === 0 && <EmptyState title="Bạn chưa có quyền nào." />}
       {mine.data && mine.data.length > 0 && <AccessTable items={mine.data} onRevoke={setRevoking} />}
-      {revoking?.resource_code && <RevokeDialog access={revoking} code={revoking.resource_code} onClose={() => setRevoking(null)} />}
+      {revoking?.resource_code && (
+        <RevokeDialog access={revoking} code={revoking.resource_code} onClose={() => setRevoking(null)} />
+      )}
     </PageShell>
   );
 }

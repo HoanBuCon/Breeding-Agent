@@ -42,7 +42,15 @@ describe("chat list and empty state", () => {
         { ...conversationItem, public_id: "c2", preview: "" },
         { ...conversationItem, public_id: "c3", preview: "" },
       ],
-      "GET /api/conversations/c2": () => ({ public_id: "c2", status: "active", identity_level: "unverified", started_at: conversationItem.started_at, awaiting_otp: false, last_event_id: 0, first_unreported_event_id: null }),
+      "GET /api/conversations/c2": () => ({
+        public_id: "c2",
+        status: "active",
+        identity_level: "unverified",
+        started_at: conversationItem.started_at,
+        awaiting_otp: false,
+        last_event_id: 0,
+        first_unreported_event_id: null,
+      }),
       "GET /api/conversations/c2/messages": () => messagePage([]),
       "GET /api/conversations/c2/events": NEVER_ENDING,
     });
@@ -176,7 +184,7 @@ describe("chat", () => {
           {
             seq: 2,
             role: "assistant",
-            content: '[bấm](javascript:alert(1)) ![x](https://evil.example/p.png) <img src=x onerror=alert(1)>',
+            content: "[bấm](javascript:alert(1)) ![x](https://evil.example/p.png) <img src=x onerror=alert(1)>",
             created_at: "2026-12-16T08:00:01Z",
           },
         ]),

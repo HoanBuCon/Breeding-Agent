@@ -3,7 +3,13 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { apiError, employee, mockBackend, renderApp } from "./harness";
 
-const hr = { ...employee, employee_code: "NV0301", full_name: "Chuyên viên Nhân sự", role: "hr", can_manage_people: true };
+const hr = {
+  ...employee,
+  employee_code: "NV0301",
+  full_name: "Chuyên viên Nhân sự",
+  role: "hr",
+  can_manage_people: true,
+};
 const alice = {
   employee_code: "NV0001",
   full_name: "Nguyễn Văn A",
@@ -44,7 +50,8 @@ const defaultGroup = {
 
 beforeEach(() => window.localStorage.clear());
 
-const posts = (calls: { method: string; path: string; body: unknown }[]) => calls.filter((call) => call.method === "POST");
+const posts = (calls: { method: string; path: string; body: unknown }[]) =>
+  calls.filter((call) => call.method === "POST");
 
 describe("navigation", () => {
   it("offers the people page only to HR and department heads", async () => {
@@ -125,7 +132,10 @@ describe("people operations", () => {
   it("keeps the dialog open with the reason when the server refuses", async () => {
     mockBackend({
       "GET /api/auth/me": () => hr,
-      "GET /api/people": () => ({ items: [{ ...alice, actions: ["onboard"], employment_status: "pre_hire", has_device: false }], total: 1 }),
+      "GET /api/people": () => ({
+        items: [{ ...alice, actions: ["onboard"], employment_status: "pre_hire", has_device: false }],
+        total: 1,
+      }),
       "POST /api/people/NV0001/onboard": () => apiError(409, "no_registered_device", "Hồ sơ chưa có thiết bị."),
     });
     const user = userEvent.setup();
@@ -191,7 +201,11 @@ describe("onboarding", () => {
 
 describe("my access", () => {
   it("is reached from the account menu", async () => {
-    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/access/mine": () => [], "GET /api/tickets": () => ({ items: [], total: 0 }) });
+    mockBackend({
+      "GET /api/auth/me": () => employee,
+      "GET /api/access/mine": () => [],
+      "GET /api/tickets": () => ({ items: [], total: 0 }),
+    });
     const user = userEvent.setup();
     renderApp("/tickets");
 

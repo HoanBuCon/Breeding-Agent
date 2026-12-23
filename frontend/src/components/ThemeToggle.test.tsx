@@ -14,7 +14,9 @@ function stubSystemTheme(prefersDark: boolean) {
     addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
     removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
   }));
-  return { change: (matches: boolean) => listeners.forEach((listener) => listener({ matches } as MediaQueryListEvent)) };
+  return {
+    change: (matches: boolean) => listeners.forEach((listener) => listener({ matches } as MediaQueryListEvent)),
+  };
 }
 
 beforeEach(() => {
@@ -44,7 +46,11 @@ describe("theme switching", () => {
     stubSystemTheme(false);
     renderToggle();
     await userEvent.setup().click(screen.getByRole("button", { name: "Chế độ hiển thị" }));
-    expect((await screen.findAllByRole("menuitemradio")).map((item) => item.textContent)).toEqual(["Sáng", "Tối", "Theo hệ thống"]);
+    expect((await screen.findAllByRole("menuitemradio")).map((item) => item.textContent)).toEqual([
+      "Sáng",
+      "Tối",
+      "Theo hệ thống",
+    ]);
   });
 
   it("starts from the system preference and marks it as chosen", async () => {

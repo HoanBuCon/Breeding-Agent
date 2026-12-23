@@ -15,7 +15,10 @@ export function DropdownMenuContent({ className, ...props }: ComponentProps<type
       <MenuPrimitive.Content
         align="end"
         sideOffset={4}
-        className={cn("z-50 min-w-48 rounded-md border border-border bg-surface-raised p-1 text-foreground shadow-md", className)}
+        className={cn(
+          "z-50 min-w-48 rounded-md border border-border bg-surface-raised p-1 text-foreground shadow-md",
+          className,
+        )}
         {...props}
       />
     </MenuPrimitive.Portal>
@@ -26,7 +29,11 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
   return <MenuPrimitive.Item className={cn(itemClass, className)} {...props} />;
 }
 
-export function DropdownMenuRadioItem({ className, children, ...props }: ComponentProps<typeof MenuPrimitive.RadioItem>) {
+export function DropdownMenuRadioItem({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof MenuPrimitive.RadioItem>) {
   return (
     <MenuPrimitive.RadioItem className={cn(itemClass, "pl-8", className)} {...props}>
       <MenuPrimitive.ItemIndicator className="absolute left-2 inline-flex size-4 items-center justify-center">
@@ -38,7 +45,9 @@ export function DropdownMenuRadioItem({ className, children, ...props }: Compone
 }
 
 export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof MenuPrimitive.Label>) {
-  return <MenuPrimitive.Label className={cn("px-2 py-1 text-xs font-medium text-muted-foreground", className)} {...props} />;
+  return (
+    <MenuPrimitive.Label className={cn("px-2 py-1 text-xs font-medium text-muted-foreground", className)} {...props} />
+  );
 }
 
 export function DropdownMenuSeparator({ className, ...props }: ComponentProps<typeof MenuPrimitive.Separator>) {

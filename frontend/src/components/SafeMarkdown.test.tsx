@@ -23,7 +23,9 @@ function show(text: string, citations?: readonly Citation[]) {
 
 describe("SafeMarkdown", () => {
   it("does not turn raw HTML into elements", () => {
-    const { container } = show('Xin chào <script>window.pwned=1</script><img src="https://evil.example/x.png" onerror="x()"><b>đậm</b>');
+    const { container } = show(
+      'Xin chào <script>window.pwned=1</script><img src="https://evil.example/x.png" onerror="x()"><b>đậm</b>',
+    );
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("b")).toBeNull();
@@ -65,7 +67,14 @@ describe("SafeMarkdown", () => {
 describe("keepOnlyAllowed (urlTransform of react-markdown)", () => {
   it("keeps in-app paths and empties everything else", () => {
     expect(keepOnlyAllowed("/tickets/INC-000123")).toBe("/tickets/INC-000123");
-    for (const url of ["javascript:alert(1)", "https://evil.example", "//evil.example", "data:text/html,x", "mailto:a@b.c", ""]) {
+    for (const url of [
+      "javascript:alert(1)",
+      "https://evil.example",
+      "//evil.example",
+      "data:text/html,x",
+      "mailto:a@b.c",
+      "",
+    ]) {
       expect(keepOnlyAllowed(url)).toBe("");
     }
   });
@@ -101,7 +110,10 @@ describe("sourceTitle", () => {
 describe("SafeMarkdown citations the viewer may see", () => {
   it("names the document and section on the label of a known source, and only the code on an unknown one", () => {
     const { container } = show("Đủ 12 ký tự [KB-023#2] và đổi định kỳ [CS-001#1].", [source()]);
-    expect(container.querySelector("[data-citation='KB-023#2']")).toHaveAttribute("title", "Chính sách mật khẩu - Độ dài tối thiểu");
+    expect(container.querySelector("[data-citation='KB-023#2']")).toHaveAttribute(
+      "title",
+      "Chính sách mật khẩu - Độ dài tối thiểu",
+    );
     const unknown = container.querySelector("[data-citation='CS-001#1']");
     expect(unknown).toHaveAttribute("title", "CS-001#1");
     expect(unknown).toHaveTextContent("CS-001 · mục 1");
@@ -122,7 +134,9 @@ describe("SafeMarkdown citations the viewer may see", () => {
   });
 
   it("never makes a link or an image out of a citation, even when the title looks like a URL", () => {
-    const { container } = show("[KB-023#2]", [source({ document_title: "https://evil.example/x", heading: "javascript:alert(1)" })]);
+    const { container } = show("[KB-023#2]", [
+      source({ document_title: "https://evil.example/x", heading: "javascript:alert(1)" }),
+    ]);
     expect(container.querySelector("a")).toBeNull();
     expect(container.querySelector("img")).toBeNull();
     expect(container.textContent).toBe("KB-023 · mục 2");
@@ -135,6 +149,9 @@ describe("SafeMarkdown citations the viewer may see", () => {
         <SafeMarkdown text="Trả lời [KB-023#2]" citations={[source({ document_title: "Tên mới" })]} />
       </MemoryRouter>,
     );
-    expect(container.querySelector("[data-citation='KB-023#2']")).toHaveAttribute("title", "Tên mới - Độ dài tối thiểu");
+    expect(container.querySelector("[data-citation='KB-023#2']")).toHaveAttribute(
+      "title",
+      "Tên mới - Độ dài tối thiểu",
+    );
   });
 });

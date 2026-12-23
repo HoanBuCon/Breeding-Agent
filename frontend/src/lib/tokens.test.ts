@@ -18,7 +18,18 @@ const TEXT = 4.5;
 const UI = 3;
 
 const SURFACES = ["background", "card", "chrome", "muted", "accent", "popover", "surface-raised", "selected", "field"];
-const TEXT_SURFACES = ["background", "card", "chrome", "muted", "accent", "selected", "field", "field-hover", "field-focus", "field-focus-on-chrome"];
+const TEXT_SURFACES = [
+  "background",
+  "card",
+  "chrome",
+  "muted",
+  "accent",
+  "selected",
+  "field",
+  "field-hover",
+  "field-focus",
+  "field-focus-on-chrome",
+];
 const STATUS_ROLES = ["success", "warning", "destructive", "info"];
 
 type Pair = [foreground: string, background: string, minimum: number];
@@ -75,7 +86,9 @@ describe.each(Object.keys(modes) as (keyof typeof modes)[])("%s theme contrast",
     // Everything but the brand yellow and the three status colours, primary, selection and focus included.
     const coloured = /^(brand$|success|warning|destructive)/;
     const greys = Object.keys(tokens).filter((name) => !coloured.test(name));
-    expect(greys).toEqual(expect.arrayContaining(["primary", "primary-hover", "selected", "ring", "info", "info-subtle"]));
+    expect(greys).toEqual(
+      expect.arrayContaining(["primary", "primary-hover", "selected", "ring", "info", "info-subtle"]),
+    );
     for (const name of greys) {
       const hex = tokens[name]!;
       expect(new Set([hex.slice(1, 3), hex.slice(3, 5), hex.slice(5, 7)]).size, `token ${name} ${hex}`).toBe(1);
@@ -97,7 +110,11 @@ describe("theme token sets", () => {
 
 describe("height of a full page", () => {
   it("leaves room for the header and the banner, and for the bottom bar where there is one", () => {
-    expect(css).toMatch(/:root\s*\{[^}]*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--banner-height\)\);/);
-    expect(css).toMatch(/\[data-bottom-nav\]\s*\{\s*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--banner-height\) - var\(--bottom-nav-height\)\);/);
+    expect(css).toMatch(
+      /:root\s*\{[^}]*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--banner-height\)\);/,
+    );
+    expect(css).toMatch(
+      /\[data-bottom-nav\]\s*\{\s*--page-height:\s*calc\(100dvh - var\(--header-height\) - var\(--banner-height\) - var\(--bottom-nav-height\)\);/,
+    );
   });
 });

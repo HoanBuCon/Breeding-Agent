@@ -6,16 +6,33 @@ describe("noticeFromEvent", () => {
     const notice = noticeFromEvent({
       name: "approval_decided",
       id: "5",
-      data: { approval_number: "APR-000045", outcome: "executed", ticket_number: "INC-000123", item_name: "Chuột", note: "Đã duyệt" },
+      data: {
+        approval_number: "APR-000045",
+        outcome: "executed",
+        ticket_number: "INC-000123",
+        item_name: "Chuột",
+        note: "Đã duyệt",
+      },
     });
-    expect(notice).toMatchObject({ kind: "approval", outcome: "executed", subject: "Chuột", ticketNumber: "INC-000123", key: "5" });
+    expect(notice).toMatchObject({
+      kind: "approval",
+      outcome: "executed",
+      subject: "Chuột",
+      ticketNumber: "INC-000123",
+      key: "5",
+    });
   });
 
   it("carries the rejection reason as its own field, and only for a rejection", () => {
     const rejected = noticeFromEvent({
       name: "approval_decided",
       id: "6",
-      data: { approval_number: "APR-000046", outcome: "rejected", ticket_number: "INC-000124", rejection_reason: "Không đúng phòng ban" },
+      data: {
+        approval_number: "APR-000046",
+        outcome: "rejected",
+        ticket_number: "INC-000124",
+        rejection_reason: "Không đúng phòng ban",
+      },
     });
     expect(rejected).toMatchObject({ outcome: "rejected", rejectionReason: "Không đúng phòng ban" });
     const executed = noticeFromEvent({

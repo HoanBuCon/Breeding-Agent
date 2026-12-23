@@ -115,10 +115,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-export function openConversationStream(
-  publicId: string,
-  options: ConversationStreamOptions,
-): ConversationStream {
+export function openConversationStream(publicId: string, options: ConversationStreamOptions): ConversationStream {
   const controller = new AbortController();
   const sleep = options.sleep ?? wait;
   let lastId: string | null = null;

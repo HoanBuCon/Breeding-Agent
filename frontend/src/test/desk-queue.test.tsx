@@ -7,9 +7,12 @@ import { employee, type Handler, mockBackend, recordQueries, renderApp, staff } 
 beforeEach(() => window.localStorage.clear());
 
 describe("IT queue: search, mine and pages", () => {
-  const backend = (handler: Handler) => mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": handler });
+  const backend = (handler: Handler) =>
+    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": handler });
   const queue = (url: URL) =>
-    url.searchParams.has("q") || url.searchParams.has("mine") ? { items: [], total: 0 } : { items: [deskSummary()], total: 60 };
+    url.searchParams.has("q") || url.searchParams.has("mine")
+      ? { items: [], total: 0 }
+      : { items: [deskSummary()], total: 60 };
 
   it("does not search on every key, only when the form is submitted", async () => {
     const queries = recordQueries(() => ({ items: [deskSummary()], total: 1 }));
@@ -47,7 +50,9 @@ describe("IT queue: search, mine and pages", () => {
     expect(screen.getByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" })).toHaveAttribute("maxlength", "100");
     await user.clear(screen.getByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" }));
     await user.paste("b".repeat(150));
-    expect((screen.getByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" }) as HTMLInputElement).value).toHaveLength(100);
+    expect(
+      (screen.getByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" }) as HTMLInputElement).value,
+    ).toHaveLength(100);
   });
 
   it("never sends a control character, even one that came from the address", async () => {
@@ -112,7 +117,12 @@ describe("IT queue: search, mine and pages", () => {
     await user.click(screen.getAllByRole("button", { name: "Xóa bộ lọc" })[0]!);
     await screen.findByText("1–25 trong tổng 60");
     const sent = queries.last().searchParams;
-    expect([sent.has("q"), sent.has("mine"), sent.has("status"), sent.get("offset")]).toEqual([false, false, false, "0"]);
+    expect([sent.has("q"), sent.has("mine"), sent.has("status"), sent.get("offset")]).toEqual([
+      false,
+      false,
+      false,
+      "0",
+    ]);
     expect(screen.getByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" })).toHaveValue("");
     expect(screen.getByRole("checkbox", { name: "Của tôi" })).not.toBeChecked();
   });
@@ -166,14 +176,20 @@ describe("the search field", () => {
   });
 });
 
-const deskBackend = (handler: Handler) => mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": handler });
+const deskBackend = (handler: Handler) =>
+  mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": handler });
 
 describe("the columns of the IT queue", () => {
   it("has the columns of the design in order, and names requester and assignee", async () => {
     deskBackend(() =>
       ticketPage(
         [
-          deskSummary({ requester_name: "Nguyễn Thị Thu", requester_code: "NV0007", assignee_name: null, assignee_code: null }),
+          deskSummary({
+            requester_name: "Nguyễn Thị Thu",
+            requester_code: "NV0007",
+            assignee_name: null,
+            assignee_code: null,
+          }),
           deskSummary({ number: "INC-000124", requester_name: null, requester_code: null }),
         ],
         2,
@@ -205,7 +221,11 @@ describe("the columns of the IT queue", () => {
     deskBackend(() =>
       ticketPage(
         [
-          deskSummary({ number: "INC-000001", sla_resolve_due: "2026-12-17T08:00:00Z", created_at: "2026-12-16T08:00:00Z" }),
+          deskSummary({
+            number: "INC-000001",
+            sla_resolve_due: "2026-12-17T08:00:00Z",
+            created_at: "2026-12-16T08:00:00Z",
+          }),
           deskSummary({ number: "INC-000002", sla_resolve_due: "2026-12-16T08:00:00Z", sla_breached: true }),
           deskSummary({ number: "INC-000003", status: "resolved", sla_resolve_due: "2026-12-10T08:00:00Z" }),
           deskSummary({ number: "INC-000004", status: "pending_user", sla_resolve_due: "2026-12-10T08:00:00Z" }),
@@ -223,7 +243,8 @@ describe("the columns of the IT queue", () => {
   });
 });
 
-const myBackend = (handler: Handler) => mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": handler });
+const myBackend = (handler: Handler) =>
+  mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": handler });
 
 describe("the search box of the header", () => {
   it("is on the header of IT staff only, and the queue has no box of its own", async () => {

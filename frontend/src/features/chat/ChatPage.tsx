@@ -63,7 +63,11 @@ export function ChatPage() {
         <div className="flex items-center gap-2 border-b border-border bg-chrome px-(--page-gutter) py-2">
           <label className="flex min-w-0 flex-1 items-center gap-2">
             <span className="sr-only">Hội thoại</span>
-            <Select className="w-full" value={publicId ?? ""} onChange={(e) => e.target.value && navigate(conversationPath(e.target.value))}>
+            <Select
+              className="w-full"
+              value={publicId ?? ""}
+              onChange={(e) => e.target.value && navigate(conversationPath(e.target.value))}
+            >
               <option value="">Chọn hội thoại cũ</option>
               {conversations.map((item) => (
                 <option key={item.public_id} value={item.public_id}>
@@ -99,7 +103,9 @@ export function ChatPage() {
                     <span className={cn("block truncate", !item.preview && "text-muted-foreground")}>
                       {item.preview || NEW_CONVERSATION_LABEL}
                     </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">{formatDateTime(item.started_at)}</span>
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {formatDateTime(item.started_at)}
+                    </span>
                   </Link>
                 </li>
               ))}
@@ -109,7 +115,12 @@ export function ChatPage() {
       )}
       <section className="min-h-0 min-w-0 flex-1" aria-label="Hội thoại">
         {publicId ? (
-          <ConversationView key={publicId} publicId={publicId} loggedIn={loggedIn} title={conversations.find((item) => item.public_id === publicId)?.preview} />
+          <ConversationView
+            key={publicId}
+            publicId={publicId}
+            loggedIn={loggedIn}
+            title={conversations.find((item) => item.public_id === publicId)?.preview}
+          />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
             <p className="max-w-prose text-muted-foreground">

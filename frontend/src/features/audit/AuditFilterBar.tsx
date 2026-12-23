@@ -18,24 +18,41 @@ interface AuditFilterBarProps {
 
 export function AuditFilterBar({ values, firstControl, onChange }: AuditFilterBarProps) {
   // Open from the start when the address already filters on one of them, so no filter in force is out of sight.
-  const [more, setMore] = useState(() => Boolean(values.actor_type || values.actor || values.channel || values.rule || values.ticket || values.conversation));
+  const [more, setMore] = useState(() =>
+    Boolean(values.actor_type || values.actor || values.channel || values.rule || values.ticket || values.conversation),
+  );
   const moreId = useId();
   return (
     <>
       <label className="flex items-center gap-2">
         Từ ngày
-        <Input ref={firstControl} type="date" className="w-36" value={values.from} max={values.to || undefined} onChange={(e) => onChange("from", e.target.value)} />
+        <Input
+          ref={firstControl}
+          type="date"
+          className="w-36"
+          value={values.from}
+          max={values.to || undefined}
+          onChange={(e) => onChange("from", e.target.value)}
+        />
       </label>
       <label className="flex items-center gap-2">
         Đến ngày
-        <Input type="date" className="w-36" value={values.to} min={values.from || undefined} onChange={(e) => onChange("to", e.target.value)} />
+        <Input
+          type="date"
+          className="w-36"
+          value={values.to}
+          min={values.from || undefined}
+          onChange={(e) => onChange("to", e.target.value)}
+        />
       </label>
       <label className="flex items-center gap-2">
         Nhóm hành động
         <Select className="w-48" value={values.action} onChange={(e) => onChange("action", e.target.value)}>
           <option value="">Tất cả</option>
           {Object.entries(ACTION_GROUPS).map(([prefix, label]) => (
-            <option key={prefix} value={prefix}>{label}</option>
+            <option key={prefix} value={prefix}>
+              {label}
+            </option>
           ))}
         </Select>
       </label>
@@ -44,7 +61,9 @@ export function AuditFilterBar({ values, firstControl, onChange }: AuditFilterBa
         <Select value={values.outcome} onChange={(e) => onChange("outcome", e.target.value)}>
           <option value="">Tất cả</option>
           {OUTCOMES.map((value) => (
-            <option key={value} value={value}>{outcomeLabel(value)}</option>
+            <option key={value} value={value}>
+              {outcomeLabel(value)}
+            </option>
           ))}
         </Select>
       </label>
@@ -57,23 +76,51 @@ export function AuditFilterBar({ values, firstControl, onChange }: AuditFilterBa
           <Select value={values.actor_type} onChange={(e) => onChange("actor_type", e.target.value)}>
             <option value="">Tất cả</option>
             {ACTOR_TYPES.map((value) => (
-              <option key={value} value={value}>{actorTypeLabel(value)}</option>
+              <option key={value} value={value}>
+                {actorTypeLabel(value)}
+              </option>
             ))}
           </Select>
         </label>
-        <CodeField className="w-32" label="Mã nhân viên" value={values.actor} placeholder="NV0001" onCommit={(v) => onChange("actor", v)} />
+        <CodeField
+          className="w-32"
+          label="Mã nhân viên"
+          value={values.actor}
+          placeholder="NV0001"
+          onCommit={(v) => onChange("actor", v)}
+        />
         <label className="flex items-center gap-2">
           Kênh
           <Select value={values.channel} onChange={(e) => onChange("channel", e.target.value)}>
             <option value="">Tất cả</option>
             {Object.entries(CHANNEL_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
           </Select>
         </label>
-        <CodeField className="w-32" label="Mã quy tắc" value={values.rule} placeholder="BR-08" onCommit={(v) => onChange("rule", v)} />
-        <CodeField className="w-32" label="Mã ticket" value={values.ticket} placeholder="INC-000123" onCommit={(v) => onChange("ticket", v)} />
-        <CodeField className="w-32" label="Mã hội thoại" value={values.conversation} placeholder="mã công khai" onCommit={(v) => onChange("conversation", v)} />
+        <CodeField
+          className="w-32"
+          label="Mã quy tắc"
+          value={values.rule}
+          placeholder="BR-08"
+          onCommit={(v) => onChange("rule", v)}
+        />
+        <CodeField
+          className="w-32"
+          label="Mã ticket"
+          value={values.ticket}
+          placeholder="INC-000123"
+          onCommit={(v) => onChange("ticket", v)}
+        />
+        <CodeField
+          className="w-32"
+          label="Mã hội thoại"
+          value={values.conversation}
+          placeholder="mã công khai"
+          onCommit={(v) => onChange("conversation", v)}
+        />
       </div>
     </>
   );

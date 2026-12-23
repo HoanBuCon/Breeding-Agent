@@ -52,10 +52,13 @@ export function ReopenForm({ number, until, onCancel, onReopened }: ReopenFormPr
 
   return (
     <section aria-labelledby="reopen-heading" className="flex max-w-3xl flex-col gap-2 border-b border-border pb-4">
-      <h2 id="reopen-heading" className="text-sm font-semibold">Mở lại ticket</h2>
+      <h2 id="reopen-heading" className="text-sm font-semibold">
+        Mở lại ticket
+      </h2>
       <form noValidate className="flex flex-col gap-2" onSubmit={submit}>
         <p className="text-muted-foreground">
-          Nếu vấn đề vẫn chưa hết, hãy cho IT biết lý do. Bạn mở lại được đến <span className="tabular-nums">{formatDateTime(until)}</span>, sau đó ticket tự đóng.
+          Nếu vấn đề vẫn chưa hết, hãy cho IT biết lý do. Bạn mở lại được đến{" "}
+          <span className="tabular-nums">{formatDateTime(until)}</span>, sau đó ticket tự đóng.
         </p>
         <InlineError error={reopen.error} />
         <FormField label="Lý do mở lại" error={reasonError}>

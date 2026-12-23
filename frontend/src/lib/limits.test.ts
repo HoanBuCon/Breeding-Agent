@@ -42,7 +42,11 @@ describe("limits shared with the server", () => {
 
   it("caps the search text of every list as the server does", () => {
     const rules = queryRules("q");
-    expect(rules.map(({ path }) => path).sort()).toEqual(["/api/desk/security-holds", "/api/desk/tickets", "/api/people"]);
+    expect(rules.map(({ path }) => path).sort()).toEqual([
+      "/api/desk/security-holds",
+      "/api/desk/tickets",
+      "/api/people",
+    ]);
     for (const { rule } of rules) expect(rule.maxLength).toBe(limits.SEARCH_MAX_CHARS);
   });
 

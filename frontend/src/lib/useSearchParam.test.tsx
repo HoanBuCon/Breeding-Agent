@@ -22,7 +22,9 @@ const wrap = (initial: string) =>
 
 describe("query-string hooks", () => {
   it("reads and writes one value", () => {
-    const { result } = renderHook(() => ({ value: useSearchParam("status"), params: useSearchParams()[0] }), { wrapper: wrap("/?status=new") });
+    const { result } = renderHook(() => ({ value: useSearchParam("status"), params: useSearchParams()[0] }), {
+      wrapper: wrap("/?status=new"),
+    });
     expect(result.current.value[0]).toBe("new");
     act(() => result.current.value[1]("closed"));
     expect(result.current.params.get("status")).toBe("closed");
@@ -31,7 +33,9 @@ describe("query-string hooks", () => {
   });
 
   it("sets and removes several values at once", () => {
-    const { result } = renderHook(() => ({ update: useUpdateSearchParams(), params: useSearchParams()[0] }), { wrapper: wrap("/?page=4") });
+    const { result } = renderHook(() => ({ update: useUpdateSearchParams(), params: useSearchParams()[0] }), {
+      wrapper: wrap("/?page=4"),
+    });
     act(() => result.current.update({ priority: "P2", page: "" }));
     expect(result.current.params.get("priority")).toBe("P2");
     expect(result.current.params.has("page")).toBe(false);
@@ -45,9 +49,12 @@ describe("parsePage", () => {
     expect(parsePage("40", 25)).toBe(39);
   });
 
-  it.each(["", "abc", "0", "-3", "2.5", "1e3", " 2", "2 ", "0x10", "+2", "NaN", "٣"])("falls back to the first page for %j", (value) => {
-    expect(parsePage(value, 25)).toBe(0);
-  });
+  it.each(["", "abc", "0", "-3", "2.5", "1e3", " 2", "2 ", "0x10", "+2", "NaN", "٣"])(
+    "falls back to the first page for %j",
+    (value) => {
+      expect(parsePage(value, 25)).toBe(0);
+    },
+  );
 
   it("never lets the offset pass what the server accepts", () => {
     for (const value of ["40001", "999999999", "99999999999999999999999"]) {
@@ -67,7 +74,9 @@ describe("paging in the URL", () => {
   });
 
   it("writes the page from 1 and drops the parameter for the first page", () => {
-    const { result } = renderHook(() => ({ paging: usePage(25), params: useSearchParams()[0] }), { wrapper: wrap("/?status=new") });
+    const { result } = renderHook(() => ({ paging: usePage(25), params: useSearchParams()[0] }), {
+      wrapper: wrap("/?status=new"),
+    });
     act(() => result.current.paging.goToPage(3));
     expect(result.current.params.get("page")).toBe("4");
     expect(result.current.params.get("status")).toBe("new");
@@ -76,7 +85,9 @@ describe("paging in the URL", () => {
   });
 
   it("returns to the first page when a filter changes, in the same update", () => {
-    const { result } = renderHook(() => ({ change: useFilterUpdate(), params: useSearchParams()[0] }), { wrapper: wrap("/?page=5&q=a") });
+    const { result } = renderHook(() => ({ change: useFilterUpdate(), params: useSearchParams()[0] }), {
+      wrapper: wrap("/?page=5&q=a"),
+    });
     act(() => result.current.change({ status: "closed" }));
     expect(result.current.params.get("status")).toBe("closed");
     expect(result.current.params.has("page")).toBe(false);
@@ -104,7 +115,9 @@ describe("rows per page", () => {
   });
 
   it("is kept in the address, returns to the first page and drops the parameter for the default", () => {
-    const { result } = renderHook(() => ({ size: usePageSize(), params: useSearchParams()[0] }), { wrapper: wrap("/?status=new&page=3") });
+    const { result } = renderHook(() => ({ size: usePageSize(), params: useSearchParams()[0] }), {
+      wrapper: wrap("/?status=new&page=3"),
+    });
     act(() => result.current.size.setPageSize(100));
     expect(result.current.params.get("size")).toBe("100");
     expect(result.current.params.has("page")).toBe(false);

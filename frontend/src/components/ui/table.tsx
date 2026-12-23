@@ -12,7 +12,12 @@ import { Tooltip } from "./tooltip";
  * the height its list page leaves (`PageShell fill`) and no more. `relative` keeps the absolutely
  * positioned `sr-only` text of the rows inside it, or that text stretches the whole page; `busy` marks rows that are about to be replaced.
  */
-export function Table({ className, label, busy, ...props }: HTMLAttributes<HTMLTableElement> & { label: string; busy?: boolean }) {
+export function Table({
+  className,
+  label,
+  busy,
+  ...props
+}: HTMLAttributes<HTMLTableElement> & { label: string; busy?: boolean }) {
   return (
     <ScrollArea
       orientation="both"
@@ -33,7 +38,11 @@ export function Table({ className, label, busy, ...props }: HTMLAttributes<HTMLT
   );
 }
 
-export function TableHead({ className, numeric, ...props }: ThHTMLAttributes<HTMLTableCellElement> & { numeric?: boolean }) {
+export function TableHead({
+  className,
+  numeric,
+  ...props
+}: ThHTMLAttributes<HTMLTableCellElement> & { numeric?: boolean }) {
   return (
     <th
       scope="col"
@@ -84,10 +93,7 @@ interface TableCellProps extends TdHTMLAttributes<HTMLTableCellElement> {
 
 export function TableCell({ className, numeric, ...props }: TableCellProps) {
   return (
-    <td
-      className={cn("px-3 text-cell", numeric ? "text-right tabular-nums" : "text-left", className)}
-      {...props}
-    />
+    <td className={cn("px-3 text-cell", numeric ? "text-right tabular-nums" : "text-left", className)} {...props} />
   );
 }
 

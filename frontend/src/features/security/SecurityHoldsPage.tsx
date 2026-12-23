@@ -18,7 +18,15 @@ import { ReleaseHoldDialog } from "./ReleaseHoldDialog";
 const FILTER_PARAMS = ["q"] as const;
 const WIDE_ONLY = "max-md:hidden";
 
-function HoldsTable({ items, busy, onRelease }: { items: SecurityHold[]; busy: boolean; onRelease: (account: SecurityHold) => void }) {
+function HoldsTable({
+  items,
+  busy,
+  onRelease,
+}: {
+  items: SecurityHold[];
+  busy: boolean;
+  onRelease: (account: SecurityHold) => void;
+}) {
   return (
     <Table label="Tài khoản đang bị giữ vì lý do bảo mật" busy={busy}>
       <thead>
@@ -48,7 +56,12 @@ function HoldsTable({ items, busy, onRelease }: { items: SecurityHold[]; busy: b
             <TableCell className={WIDE_ONLY}>{account.username}</TableCell>
             <TableCell className={WIDE_ONLY}>{account.is_privileged ? "Có" : "Không"}</TableCell>
             <TableCell>
-              <Button variant="ghost" size="row" aria-label={`Mở khóa tài khoản ${account.employee_code}`} onClick={() => onRelease(account)}>
+              <Button
+                variant="ghost"
+                size="row"
+                aria-label={`Mở khóa tài khoản ${account.employee_code}`}
+                onClick={() => onRelease(account)}
+              >
                 Mở khóa
               </Button>
             </TableCell>
@@ -78,11 +91,21 @@ export function SecurityHoldsPage() {
 
   return (
     <PageShell fill growOnNarrow>
-      <PageHeader title="Tài khoản bị giữ" description="Các tài khoản đang bị khóa vì lý do bảo mật. Trợ lý AI không mở được; chỉ quản trị IT mở sau khi xác minh đúng người.">
+      <PageHeader
+        title="Tài khoản bị giữ"
+        description="Các tài khoản đang bị khóa vì lý do bảo mật. Trợ lý AI không mở được; chỉ quản trị IT mở sau khi xác minh đúng người."
+      >
         {!nothingYet && <PersonSearch inputRef={search} value={q} onChange={(value) => changeFilter({ q: value })} />}
       </PageHeader>
       {!nothingYet && (
-        <FilterChips chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []} onRemove={() => changeFilter({ q: "" })} onClear={clearFilters} fallbackFocus={search} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
+        <FilterChips
+          chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []}
+          onRemove={() => changeFilter({ q: "" })}
+          onClear={clearFilters}
+          fallbackFocus={search}
+          hideClearAll={noMatch}
+          className="px-(--page-gutter) pb-2"
+        />
       )}
       <ListBody
         list={holds}
@@ -90,7 +113,12 @@ export function SecurityHoldsPage() {
         paging={paging}
         filters={{ active: filtered, subject: "tài khoản", onClear: clearFilters }}
         backTo={BACK_TO.desk}
-        empty={<EmptyState title="Không có tài khoản nào đang bị giữ." hint="Khi một tài khoản bị khóa vì lý do bảo mật, nó sẽ hiện ở đây." />}
+        empty={
+          <EmptyState
+            title="Không có tài khoản nào đang bị giữ."
+            hint="Khi một tài khoản bị khóa vì lý do bảo mật, nó sẽ hiện ở đây."
+          />
+        }
       >
         {(items, busy) => <HoldsTable items={items} busy={busy} onRelease={setReleasing} />}
       </ListBody>

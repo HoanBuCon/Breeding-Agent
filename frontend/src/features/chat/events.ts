@@ -32,7 +32,10 @@ export function noticeFromEvent(event: StreamEvent): Notice | null {
   const key = event.id ?? `${event.name}-${JSON.stringify(event.data)}`;
   const data = event.data;
   if (event.name === "approval_decided") {
-    const outcome = data.outcome === "executed" || data.outcome === "rejected" || data.outcome === "execution_failed" ? data.outcome : "unknown";
+    const outcome =
+      data.outcome === "executed" || data.outcome === "rejected" || data.outcome === "execution_failed"
+        ? data.outcome
+        : "unknown";
     return {
       key,
       kind: "approval",

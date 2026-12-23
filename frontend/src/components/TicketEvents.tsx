@@ -10,7 +10,10 @@ export function EventList({ events }: { events: readonly TicketEvent[] }) {
       {events.map((event, index) => {
         const entry = describeEvent(event);
         return (
-          <li key={`${event.created_at}-${index}`} className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <li
+            key={`${event.created_at}-${index}`}
+            className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]"
+          >
             <time dateTime={event.created_at} className="w-36 text-muted-foreground tabular-nums max-sm:text-xs">
               {formatDateTime(event.created_at)}
             </time>
@@ -20,7 +23,10 @@ export function EventList({ events }: { events: readonly TicketEvent[] }) {
               {entry.internal && <Badge>Nội bộ</Badge>}
             </div>
             {entry.notes.map((note) => (
-              <p key={note.kind} className="max-w-3xl text-secondary-foreground whitespace-pre-wrap break-words sm:col-start-2">
+              <p
+                key={note.kind}
+                className="max-w-3xl text-secondary-foreground whitespace-pre-wrap break-words sm:col-start-2"
+              >
                 <span className="font-medium">{note.kind}: </span>
                 {note.text}
               </p>

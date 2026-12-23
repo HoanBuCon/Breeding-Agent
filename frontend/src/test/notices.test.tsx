@@ -32,7 +32,11 @@ describe("server codes are not shown to people", () => {
 
 describe("a ticket status notice", () => {
   const card = (data: Record<string, unknown>) => {
-    const notice = noticeFromEvent({ id: "1", name: "ticket_status_changed", data: { ticket_number: "INC-000001", ...data } });
+    const notice = noticeFromEvent({
+      id: "1",
+      name: "ticket_status_changed",
+      data: { ticket_number: "INC-000001", ...data },
+    });
     return render(<MemoryRouter>{notice && <NoticeCard notice={notice} />}</MemoryRouter>).container;
   };
 
@@ -44,7 +48,11 @@ describe("a ticket status notice", () => {
   });
 
   it("says nothing about a status that did not move, only the news", () => {
-    const container = card({ from_status: "cancelled", to_status: "cancelled", note: "Yêu cầu gốc đã được giải quyết." });
+    const container = card({
+      from_status: "cancelled",
+      to_status: "cancelled",
+      note: "Yêu cầu gốc đã được giải quyết.",
+    });
     expect(container).toHaveTextContent("Cập nhật về INC-000001Yêu cầu gốc đã được giải quyết.");
     expect(container).not.toHaveTextContent("chuyển sang");
     expect(container).not.toHaveTextContent("Đã hủy");
@@ -73,6 +81,8 @@ describe("history entries written for the requester", () => {
   });
 
   it("keeps a first request as it was", () => {
-    expect(entry("approval_requested", { approval_number: "APR-000045" }).sentence).toBe("Gửi yêu cầu phê duyệt APR-000045.");
+    expect(entry("approval_requested", { approval_number: "APR-000045" }).sentence).toBe(
+      "Gửi yêu cầu phê duyệt APR-000045.",
+    );
   });
 });

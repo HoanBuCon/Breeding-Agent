@@ -18,7 +18,5 @@ export function isAllowedLink(href: string | undefined): href is string {
     return false;
   }
   if (parsed.origin !== PROBE_ORIGIN) return false;
-  return INTERNAL_ROUTES.some(
-    (route) => parsed.pathname === route || parsed.pathname.startsWith(`${route}/`),
-  );
+  return INTERNAL_ROUTES.some((route) => parsed.pathname === route || parsed.pathname.startsWith(`${route}/`));
 }

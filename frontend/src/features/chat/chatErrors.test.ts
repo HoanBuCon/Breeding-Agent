@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "@/api/client";
 import { attemptAnswered, chatErrorView, isAbort, newestSeq, serverHasAttempt } from "./chatErrors";
 
-const message = (seq: number, role: string) => ({ seq, role, content: "x", created_at: "2026-12-16T08:00:00Z" }) as never;
+const message = (seq: number, role: string) =>
+  ({ seq, role, content: "x", created_at: "2026-12-16T08:00:00Z" }) as never;
 
 describe("chatErrorView", () => {
   it("offers a retry when the network is gone", () => {

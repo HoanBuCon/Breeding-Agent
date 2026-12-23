@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { decideScroll, isNearBottom } from "./scroll";
 
-const metrics = (distanceFromEnd: number) => ({ scrollHeight: 1000, clientHeight: 400, scrollTop: 600 - distanceFromEnd });
+const metrics = (distanceFromEnd: number) => ({
+  scrollHeight: 1000,
+  clientHeight: 400,
+  scrollTop: 600 - distanceFromEnd,
+});
 
 describe("isNearBottom", () => {
   it("follows at exactly 80 px from the end", () => expect(isNearBottom(metrics(80))).toBe(true));

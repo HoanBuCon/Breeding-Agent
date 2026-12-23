@@ -58,8 +58,7 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     request<User>("POST", "/auth/change-password", { body: { current_password, new_password } }),
   demoAccounts: () => request<DemoAccount[]>("GET", "/auth/demo-accounts"),
-  demoLogin: (employee_code: string) =>
-    request<User>("POST", "/auth/demo-login", { body: { employee_code } }),
+  demoLogin: (employee_code: string) => request<User>("POST", "/auth/demo-login", { body: { employee_code } }),
 
   openConversation: () => request<Conversation>("POST", "/conversations"),
   listConversations: () => request<ConversationListItem[]>("GET", "/conversations"),
@@ -70,8 +69,7 @@ export const api = {
   sendMessage: (id: string, text: string, signal?: AbortSignal) =>
     request<Turn>("POST", `/conversations/${enc(id)}/messages`, { body: { text }, signal }),
   // The code goes only here, never through sendMessage (FR-CHAT-02).
-  submitOtp: (id: string, code: string) =>
-    request<Turn>("POST", `/conversations/${enc(id)}/otp`, { body: { code } }),
+  submitOtp: (id: string, code: string) => request<Turn>("POST", `/conversations/${enc(id)}/otp`, { body: { code } }),
   handoff: (id: string) => request<Handoff>("POST", `/conversations/${enc(id)}/handoff`),
 
   myTickets: (filter: MyTicketsFilter) => request<TicketPage>("GET", "/tickets", { query: filter }),
@@ -86,11 +84,9 @@ export const api = {
   decide: (number: string, approve: boolean, note?: string) =>
     request<Decision>("POST", `/approvals/${enc(number)}/decision`, { body: { approve, note } }),
 
-  deskQueue: (filter: DeskFilter) =>
-    request<DeskTicketPage>("GET", "/desk/tickets", { query: filter }),
+  deskQueue: (filter: DeskFilter) => request<DeskTicketPage>("GET", "/desk/tickets", { query: filter }),
   deskTicket: (number: string) => request<DeskTicket>("GET", `/desk/tickets/${enc(number)}`),
-  deskClaim: (number: string) =>
-    request<TicketAction>("POST", `/desk/tickets/${enc(number)}/claim`),
+  deskClaim: (number: string) => request<TicketAction>("POST", `/desk/tickets/${enc(number)}/claim`),
   deskTriage: (number: string, priority?: Priority, note?: string) =>
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/triage`, {
       body: { priority, note },
@@ -123,7 +119,9 @@ export const api = {
       body: phoneNumber ? { phone_number: phoneNumber } : undefined,
     }),
   transfer: (employeeCode: string, departmentCode: string) =>
-    request<Transferred>("POST", `/people/${enc(employeeCode)}/transfer`, { body: { department_code: departmentCode } }),
+    request<Transferred>("POST", `/people/${enc(employeeCode)}/transfer`, {
+      body: { department_code: departmentCode },
+    }),
   offboard: (employeeCode: string) => request<Offboarded>("POST", `/people/${enc(employeeCode)}/offboard`),
   myAccess: () => request<MyAccess[]>("GET", "/access/mine"),
   revokeAccess: (resourceCode: string) => request<AccessRevoked>("POST", `/access/${enc(resourceCode)}/revoke`),

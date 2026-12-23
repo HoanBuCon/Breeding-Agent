@@ -19,7 +19,10 @@ export const Bubble = memo(function Bubble({ role, content, citations = NO_CITAT
   const mine = role === "user";
   return (
     <div className={cn("flex", mine ? "justify-end" : "justify-start")}>
-      <div data-message={role} className={cn("min-h-10", mine ? "max-w-lg rounded-md bg-muted px-3 py-2" : "w-full min-w-0")}>
+      <div
+        data-message={role}
+        className={cn("min-h-10", mine ? "max-w-lg rounded-md bg-muted px-3 py-2" : "w-full min-w-0")}
+      >
         {role === "assistant" ? (
           <>
             <p className="flex items-center gap-1 text-xs font-semibold text-secondary-foreground">

@@ -52,12 +52,24 @@ describe("label tables", () => {
     expect(translate(undefined)).toBe(UNKNOWN_LABEL);
   });
 
-  it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])("never resolves %s to something from Object.prototype", (key) => {
-    for (const translate of [verificationLabel, channelLabel, groupLabel, impactLabel, urgencyLabel, roleLabel, statusLabel, approvalStatusLabel]) {
-      expect(translate(key)).toBe(UNKNOWN_LABEL);
-    }
-    expect(approvalDetailLabel(key)).toBe("Thông tin thêm");
-  });
+  it.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+    "never resolves %s to something from Object.prototype",
+    (key) => {
+      for (const translate of [
+        verificationLabel,
+        channelLabel,
+        groupLabel,
+        impactLabel,
+        urgencyLabel,
+        roleLabel,
+        statusLabel,
+        approvalStatusLabel,
+      ]) {
+        expect(translate(key)).toBe(UNKNOWN_LABEL);
+      }
+      expect(approvalDetailLabel(key)).toBe("Thông tin thêm");
+    },
+  );
 
   it("names category and subcategory in Vietnamese", () => {
     expect(categoryText("other", "other")).toBe("Khác / Khác");
@@ -94,7 +106,14 @@ describe("formatDateTime", () => {
 
 describe("approval labels", () => {
   it("covers every status and action type of the API, with a Vietnamese label for each", () => {
-    expect([...APPROVAL_STATUSES].sort()).toEqual(["approved", "executed", "execution_failed", "expired", "pending", "rejected"]);
+    expect([...APPROVAL_STATUSES].sort()).toEqual([
+      "approved",
+      "executed",
+      "execution_failed",
+      "expired",
+      "pending",
+      "rejected",
+    ]);
     for (const status of APPROVAL_STATUSES) {
       expect(approvalStatusLabel(status)).toBe(APPROVAL_STATUS_LABEL[status]);
       expect(approvalStatusLabel(status)).not.toBe(UNKNOWN_LABEL);
@@ -117,6 +136,12 @@ describe("approval labels", () => {
 
   it("lists as processed every status except pending", () => {
     expect(PROCESSED_APPROVAL_STATUSES).not.toContain("pending");
-    expect([...PROCESSED_APPROVAL_STATUSES].sort()).toEqual(["approved", "executed", "execution_failed", "expired", "rejected"]);
+    expect([...PROCESSED_APPROVAL_STATUSES].sort()).toEqual([
+      "approved",
+      "executed",
+      "execution_failed",
+      "expired",
+      "rejected",
+    ]);
   });
 });

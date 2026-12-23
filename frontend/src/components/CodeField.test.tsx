@@ -9,7 +9,9 @@ describe("CodeField", () => {
   function setup(value = "") {
     const onCommit = vi.fn();
     const inputRef = createRef<HTMLInputElement>();
-    render(<CodeField label="Mã ticket" value={value} placeholder="INC-000123" inputRef={inputRef} onCommit={onCommit} />);
+    render(
+      <CodeField label="Mã ticket" value={value} placeholder="INC-000123" inputRef={inputRef} onCommit={onCommit} />,
+    );
     return { onCommit, inputRef, field: screen.getByLabelText("Mã ticket"), user: userEvent.setup() };
   }
 

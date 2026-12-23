@@ -17,10 +17,21 @@ import { approvalPath, BACK_TO } from "@/lib/routes";
 import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useFilterUpdate, useListPaging, useSearchParam } from "@/lib/useSearchParam";
 
-
 const TABS = [
-  { id: "pending", label: "Chờ duyệt", status: ["pending"], empty: "Không có yêu cầu nào đang chờ bạn phê duyệt.", hint: "Yêu cầu mới sẽ xuất hiện ở đây và trên thanh điều hướng." },
-  { id: "done", label: "Đã xử lý", status: PROCESSED_APPROVAL_STATUSES, empty: "Bạn chưa xử lý yêu cầu nào.", hint: "Yêu cầu đã duyệt, từ chối hoặc hết hạn sẽ xuất hiện ở đây." },
+  {
+    id: "pending",
+    label: "Chờ duyệt",
+    status: ["pending"],
+    empty: "Không có yêu cầu nào đang chờ bạn phê duyệt.",
+    hint: "Yêu cầu mới sẽ xuất hiện ở đây và trên thanh điều hướng.",
+  },
+  {
+    id: "done",
+    label: "Đã xử lý",
+    status: PROCESSED_APPROVAL_STATUSES,
+    empty: "Bạn chưa xử lý yêu cầu nào.",
+    hint: "Yêu cầu đã duyệt, từ chối hoặc hết hạn sẽ xuất hiện ở đây.",
+  },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -37,7 +48,11 @@ function ApprovalTabs({ active, onChange }: { active: TabId; onChange: (tab: Tab
     document.getElementById(`approvals-tab-${next.id}`)?.focus();
   };
   return (
-    <div role="tablist" aria-label="Trạng thái yêu cầu" className="flex shrink-0 gap-4 border-b border-border px-(--page-gutter)">
+    <div
+      role="tablist"
+      aria-label="Trạng thái yêu cầu"
+      className="flex shrink-0 gap-4 border-b border-border px-(--page-gutter)"
+    >
       {TABS.map((tab, index) => {
         const selected = tab.id === active;
         return (
@@ -83,7 +98,8 @@ function ApprovalRows({ label, items, busy }: ApprovalsProps) {
           </span>
           <span className="line-clamp-2">{item.ticket_subject}</span>
           <span className="text-xs text-muted-foreground">
-            {item.requester_name} ({item.requester_code}), {verificationLabel(item.requester_verification).toLowerCase()}, gửi {formatDateTime(item.created_at)}
+            {item.requester_name} ({item.requester_code}),{" "}
+            {verificationLabel(item.requester_verification).toLowerCase()}, gửi {formatDateTime(item.created_at)}
           </span>
         </RowLinkEntry>
       ))}
@@ -122,10 +138,18 @@ function ApprovalTable({ label, items, busy }: ApprovalsProps) {
             </TableCell>
             <TableCell className="whitespace-nowrap">
               {/* Signing in is the usual case; a weaker level is what the approver should notice. */}
-              {item.requester_verification === "session" ? verificationLabel(item.requester_verification) : <Badge>{verificationLabel(item.requester_verification)}</Badge>}
+              {item.requester_verification === "session" ? (
+                verificationLabel(item.requester_verification)
+              ) : (
+                <Badge>{verificationLabel(item.requester_verification)}</Badge>
+              )}
             </TableCell>
-            <TableCell><ApprovalStatusBadge status={item.status} /></TableCell>
-            <TableCell numeric className="whitespace-nowrap">{formatDateTime(item.created_at)}</TableCell>
+            <TableCell>
+              <ApprovalStatusBadge status={item.status} />
+            </TableCell>
+            <TableCell numeric className="whitespace-nowrap">
+              {formatDateTime(item.created_at)}
+            </TableCell>
           </TableRow>
         ))}
       </tbody>
@@ -151,9 +175,26 @@ export function ApprovalsPage() {
     <PageShell fill growOnNarrow>
       <PageHeader title="Yêu cầu phê duyệt" />
       <ApprovalTabs active={tab.id} onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id })} />
-      <div role="tabpanel" id="approvals-panel" className="flex min-h-0 flex-1 flex-col" aria-labelledby={`approvals-tab-${tab.id}`}>
-        <ListBody list={approvals} columns={7} paging={paging} backTo={BACK_TO.approvals} empty={<EmptyState title={tab.empty} hint={tab.hint} />}>
-          {(items, busy) => (asList ? <ApprovalRows label={label} items={items} busy={busy} /> : <ApprovalTable label={label} items={items} busy={busy} />)}
+      <div
+        role="tabpanel"
+        id="approvals-panel"
+        className="flex min-h-0 flex-1 flex-col"
+        aria-labelledby={`approvals-tab-${tab.id}`}
+      >
+        <ListBody
+          list={approvals}
+          columns={7}
+          paging={paging}
+          backTo={BACK_TO.approvals}
+          empty={<EmptyState title={tab.empty} hint={tab.hint} />}
+        >
+          {(items, busy) =>
+            asList ? (
+              <ApprovalRows label={label} items={items} busy={busy} />
+            ) : (
+              <ApprovalTable label={label} items={items} busy={busy} />
+            )
+          }
         </ListBody>
       </div>
     </PageShell>

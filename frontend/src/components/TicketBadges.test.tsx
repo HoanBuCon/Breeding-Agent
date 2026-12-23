@@ -1,6 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { APPROVAL_STATUS_APPEARANCE, ApprovalStatusBadge, PriorityBadge, STATUS_APPEARANCE, StatusBadge } from "./TicketBadges";
+import {
+  APPROVAL_STATUS_APPEARANCE,
+  ApprovalStatusBadge,
+  PriorityBadge,
+  STATUS_APPEARANCE,
+  StatusBadge,
+} from "./TicketBadges";
 import { APPROVAL_STATUS_LABEL, APPROVAL_STATUSES, STATUS_LABEL, STATUSES } from "@/lib/labels";
 
 describe("StatusBadge", () => {
@@ -97,7 +103,9 @@ describe("ApprovalStatusBadge", () => {
     ["expired", "text-muted-foreground"],
   ])("puts the colour of %s on its icon", (status, colour) => {
     render(<ApprovalStatusBadge status={status} />);
-    expect(screen.getByText(APPROVAL_STATUS_LABEL[status as keyof typeof APPROVAL_STATUS_LABEL]).querySelector("svg")).toHaveClass(colour);
+    expect(
+      screen.getByText(APPROVAL_STATUS_LABEL[status as keyof typeof APPROVAL_STATUS_LABEL]).querySelector("svg"),
+    ).toHaveClass(colour);
   });
 
   it("shows a neutral label, not the raw key, for an unknown status", () => {

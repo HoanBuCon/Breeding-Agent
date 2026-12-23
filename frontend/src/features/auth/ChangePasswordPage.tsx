@@ -11,12 +11,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { PASSWORD_FIELD_MAX_CHARS } from "@/lib/limits";
-import {
-  WEAK_PASSWORD_CODE,
-  WRONG_CURRENT_PASSWORD_CODE,
-  confirmProblem,
-  newPasswordProblem,
-} from "./passwordRules";
+import { WEAK_PASSWORD_CODE, WRONG_CURRENT_PASSWORD_CODE, confirmProblem, newPasswordProblem } from "./passwordRules";
 import { useMe } from "./session";
 import { focusField, useValidatedForm } from "./useValidatedForm";
 

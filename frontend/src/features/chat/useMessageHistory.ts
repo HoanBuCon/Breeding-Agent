@@ -3,7 +3,15 @@ import { useCallback, useMemo, useState } from "react";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { MessagePage } from "@/api/types";
-import { allMessages, appendOlderPage, mergeNewestPage, nextOlderParam, olderPageParam, splitHistory, type History } from "./history";
+import {
+  allMessages,
+  appendOlderPage,
+  mergeNewestPage,
+  nextOlderParam,
+  olderPageParam,
+  splitHistory,
+  type History,
+} from "./history";
 
 interface OlderPageRequest {
   beforeSeq: number;
@@ -14,7 +22,13 @@ interface OlderPageRequest {
 /** The stored messages of a conversation: the newest page, kept fresh, and the older ones on request. `enabled` once the conversation is known to exist. */
 export function useMessageHistory(publicId: string, enabled: boolean) {
   const queryClient = useQueryClient();
-  const messages = useInfiniteQuery<MessagePage, Error, History, ReturnType<typeof queryKeys.messages>, number | undefined>({
+  const messages = useInfiniteQuery<
+    MessagePage,
+    Error,
+    History,
+    ReturnType<typeof queryKeys.messages>,
+    number | undefined
+  >({
     queryKey: queryKeys.messages(publicId),
     queryFn: ({ pageParam }) => api.listMessages(publicId, pageParam),
     initialPageParam: undefined as number | undefined,
@@ -25,7 +39,9 @@ export function useMessageHistory(publicId: string, enabled: boolean) {
   // Joined into what is loaded, not refetched page by page: older pages stay, and no hole opens.
   const loadMessages = useCallback(async () => {
     const fresh = await api.listMessages(publicId);
-    const merged = queryClient.setQueryData<History>(queryKeys.messages(publicId), (current) => mergeNewestPage(current, fresh));
+    const merged = queryClient.setQueryData<History>(queryKeys.messages(publicId), (current) =>
+      mergeNewestPage(current, fresh),
+    );
     return allMessages(splitHistory(merged?.pages));
   }, [queryClient, publicId]);
   const [refreshError, setRefreshError] = useState<unknown>(null);
@@ -42,7 +58,10 @@ export function useMessageHistory(publicId: string, enabled: boolean) {
     mutationFn: ({ beforeSeq }: OlderPageRequest) => api.listMessages(publicId, beforeSeq),
     onSuccess: (page, { beforeSeq, onArrive }) => {
       onArrive();
-      queryClient.setQueryData<History>(queryKeys.messages(publicId), (current) => current && appendOlderPage(current, page, beforeSeq));
+      queryClient.setQueryData<History>(
+        queryKeys.messages(publicId),
+        (current) => current && appendOlderPage(current, page, beforeSeq),
+      );
     },
   });
 

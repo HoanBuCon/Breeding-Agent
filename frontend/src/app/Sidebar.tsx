@@ -1,8 +1,27 @@
-import { CheckSquare, House, LayoutList, ListTree, MessageSquare, MoreHorizontal, PanelLeftClose, PanelLeftOpen, ScrollText, ShieldAlert, Ticket, Users, type LucideIcon } from "lucide-react";
+import {
+  CheckSquare,
+  House,
+  LayoutList,
+  ListTree,
+  MessageSquare,
+  MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ScrollText,
+  ShieldAlert,
+  Ticket,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { HomeLink } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip } from "@/components/ui/tooltip";
 import { IT_ADMIN_ROLE, useMe } from "@/features/auth/session";
@@ -22,7 +41,6 @@ interface NavItem {
 /** Named blocks of the menu; a name is shown only when the person has more than one of them. */
 type NavGroup = "Việc của tôi" | "Hỗ trợ IT" | "Quản trị";
 
-
 type NavLayout = "expanded" | "collapsed" | "bottom";
 
 /** Chosen from the path, not from NavLink: a Tooltip around NavLink replaces its className function and the active mark is lost. */
@@ -41,8 +59,7 @@ function CountBadge({ count, layout }: { count: number; layout: NavLayout }) {
         layout === "expanded" ? "ml-auto" : "absolute top-0.5 right-0.5",
       )}
     >
-      {count}{" "}
-      <span className="sr-only">{PENDING_APPROVALS_TEXT}</span>
+      {count} <span className="sr-only">{PENDING_APPROVALS_TEXT}</span>
     </span>
   );
 }
@@ -56,7 +73,8 @@ function isItemActive(item: NavItem, pathname: string): boolean {
   return isActivePath(pathname, item.to) && !item.exceptUnder?.some((path) => isActivePath(pathname, path));
 }
 
-const BOTTOM_ENTRY = "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-center text-xs leading-tight text-secondary-foreground hover:bg-accent";
+const BOTTOM_ENTRY =
+  "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-center text-xs leading-tight text-secondary-foreground hover:bg-accent";
 /** The current entry is told by its fill, its weight and `aria-current`; on the phone bar the fill is only behind the icon. */
 const ACTIVE_ENTRY = "bg-selected font-medium text-foreground hover:bg-selected";
 const ACTIVE_BOTTOM_ENTRY = "font-medium text-foreground";
@@ -79,16 +97,20 @@ function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
       aria-label={layout === "collapsed" ? collapsedName(item) : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11",
+        layout === "bottom"
+          ? BOTTOM_ENTRY
+          : "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11",
         layout === "collapsed" && "justify-center",
         active && (layout === "bottom" ? ACTIVE_BOTTOM_ENTRY : ACTIVE_ENTRY),
       )}
     >
-      {layout === "bottom" ? <BottomIcon icon={Icon} active={active} /> : <Icon className="size-4 shrink-0" aria-hidden />}
+      {layout === "bottom" ? (
+        <BottomIcon icon={Icon} active={active} />
+      ) : (
+        <Icon className="size-4 shrink-0" aria-hidden />
+      )}
       {layout !== "collapsed" && (
-        <span className={layout === "bottom" ? "line-clamp-2" : "truncate"}>
-          {item.label}
-        </span>
+        <span className={layout === "bottom" ? "line-clamp-2" : "truncate"}>{item.label}</span>
       )}{" "}
       {item.badge ? <CountBadge count={item.badge} layout={layout} /> : null}
     </Link>
@@ -122,7 +144,14 @@ function useNavItems(): NavItem[] {
       { to: ROUTES.tickets, label: "Ticket", icon: Ticket, group: mine },
       { to: ROUTES.approvals, label: "Phê duyệt", icon: CheckSquare, badge: me.pending_approvals, group: mine },
     );
-    if (me.is_it_staff) items.push({ to: ROUTES.desk, label: "Hàng đợi", icon: LayoutList, exceptUnder: [ROUTES.audit, ROUTES.securityHolds, ROUTES.trace], group: "Hỗ trợ IT" });
+    if (me.is_it_staff)
+      items.push({
+        to: ROUTES.desk,
+        label: "Hàng đợi",
+        icon: LayoutList,
+        exceptUnder: [ROUTES.audit, ROUTES.securityHolds, ROUTES.trace],
+        group: "Hỗ trợ IT",
+      });
     if (me.can_manage_people) items.push({ to: ROUTES.people, label: "Nhân sự", icon: Users, group: admin });
     if (me.role === IT_ADMIN_ROLE) {
       items.push(
@@ -153,8 +182,18 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
   return (
-    <aside className={cn("sticky top-0 flex h-dvh shrink-0 flex-col border-r border-border bg-chrome", collapsed ? "w-12 pointer-coarse:w-16" : "w-48")}>
-      <div className={cn("flex shrink-0 items-center gap-1", collapsed ? "flex-col px-2 py-2" : "h-(--header-height) justify-between px-3")}>
+    <aside
+      className={cn(
+        "sticky top-0 flex h-dvh shrink-0 flex-col border-r border-border bg-chrome",
+        collapsed ? "w-12 pointer-coarse:w-16" : "w-48",
+      )}
+    >
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-1",
+          collapsed ? "flex-col px-2 py-2" : "h-(--header-height) justify-between px-3",
+        )}
+      >
         <HomeLink nameHidden={collapsed} />
         <Tooltip content={toggleLabel} side="right">
           <Button variant="ghost" size="icon" aria-label={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}>
@@ -171,7 +210,10 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
                   {group}
                 </p>
               )}
-              <ul aria-labelledby={named && group && !collapsed ? `nav-${group}` : undefined} className="flex flex-col gap-1">
+              <ul
+                aria-labelledby={named && group && !collapsed ? `nav-${group}` : undefined}
+                className="flex flex-col gap-1"
+              >
                 {items.map((item) => (
                   <NavItemLink key={item.to} item={item} layout={layout} />
                 ))}
@@ -198,8 +240,7 @@ function MoreMenu({ items }: { items: NavItem[] }) {
       <DropdownMenu>
         <DropdownMenuTrigger className={cn(BOTTOM_ENTRY, current && ACTIVE_BOTTOM_ENTRY)}>
           <BottomIcon icon={MoreHorizontal} active={current !== undefined} />
-          <span>Thêm</span>{" "}
-          {current ? <span className="sr-only">, đang ở {current.label}</span> : null}
+          <span>Thêm</span> {current ? <span className="sr-only">, đang ở {current.label}</span> : null}
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top">
           {items.map((item) => (

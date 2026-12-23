@@ -45,7 +45,9 @@ function longChat(all: () => Stored[], pageSize: number, extra: Record<string, H
 }
 
 const shownSeqs = () =>
-  [...document.querySelectorAll("[data-message]")].map((bubble) => Number(/tin (\d+)/.exec(bubble.textContent ?? "")?.[1]));
+  [...document.querySelectorAll("[data-message]")].map((bubble) =>
+    Number(/tin (\d+)/.exec(bubble.textContent ?? "")?.[1]),
+  );
 const loads = (backend: ReturnType<typeof mockBackend>) =>
   backend.calls.filter((call) => call.method === "GET" && call.path === "/api/conversations/c1/messages").length;
 
@@ -112,7 +114,8 @@ describe("loading older messages", () => {
     let failing = true;
     longChat(() => history(8), 3, {
       "GET /api/conversations/c1/messages": (request) => {
-        if (failing && request.url.searchParams.has("before_seq")) return apiError(500, "internal_error", "Sự cố máy chủ.");
+        if (failing && request.url.searchParams.has("before_seq"))
+          return apiError(500, "internal_error", "Sự cố máy chủ.");
         return pagesOf(() => history(8), 3)(request);
       },
     });
@@ -148,9 +151,16 @@ describe("the reading position", () => {
   /** A log whose height follows its bubbles, so a prepend moves the content as a browser would. */
   function fakeLayout(log: HTMLElement, scrollTop: number) {
     let top = scrollTop;
-    Object.defineProperty(log, "scrollHeight", { configurable: true, get: () => log.querySelectorAll("[data-message]").length * BUBBLE_PX });
+    Object.defineProperty(log, "scrollHeight", {
+      configurable: true,
+      get: () => log.querySelectorAll("[data-message]").length * BUBBLE_PX,
+    });
     Object.defineProperty(log, "clientHeight", { configurable: true, get: () => VIEW_PX });
-    Object.defineProperty(log, "scrollTop", { configurable: true, get: () => top, set: (value: number) => void (top = value) });
+    Object.defineProperty(log, "scrollTop", {
+      configurable: true,
+      get: () => top,
+      set: (value: number) => void (top = value),
+    });
   }
 
   it("stays on the message being read when older ones are added above, with no jump to the end", async () => {
@@ -236,7 +246,13 @@ describe("the reading position", () => {
 describe("a message that arrives while older pages are loaded", () => {
   const append = (all: Stored[], upTo: number) => {
     for (let seq = all.length + 1; seq <= upTo; seq++) {
-      all.push({ seq, role: seq % 2 === 1 ? "user" : "assistant", content: `tin ${seq}`, created_at: WHEN, citations: [] });
+      all.push({
+        seq,
+        role: seq % 2 === 1 ? "user" : "assistant",
+        content: `tin ${seq}`,
+        created_at: WHEN,
+        citations: [],
+      });
     }
   };
   const replyEvent = 'event: reply\ndata: {"type":"reply","reply":"x","ui_action":null}\n\n';
@@ -304,7 +320,10 @@ describe("sending in a conversation longer than one page", () => {
     const all = windowOfThree();
     const backend = longChat(() => all, 3, {
       "POST /api/conversations/c1/messages": () => {
-        all.push({ seq: 6, role: "user", content: "tin 6", created_at: WHEN, citations: [] }, { seq: 7, role: "assistant", content: "tin 7", created_at: WHEN, citations: [] });
+        all.push(
+          { seq: 6, role: "user", content: "tin 6", created_at: WHEN, citations: [] },
+          { seq: 7, role: "assistant", content: "tin 7", created_at: WHEN, citations: [] },
+        );
         return { reply: "ok", ui_action: null };
       },
     });
@@ -343,7 +362,9 @@ describe("sending in a conversation longer than one page", () => {
 
   it("sends again after a lost request the server never got, in the same long conversation", async () => {
     const all = windowOfThree();
-    const backend = longChat(() => all, 3, { "POST /api/conversations/c1/messages": () => ({ reply: "ok", ui_action: null }) });
+    const backend = longChat(() => all, 3, {
+      "POST /api/conversations/c1/messages": () => ({ reply: "ok", ui_action: null }),
+    });
     const original = backend.fetchMock.getMockImplementation()!;
     let failNext = true;
     backend.fetchMock.mockImplementation((input, init) => {
@@ -357,7 +378,9 @@ describe("sending in a conversation longer than one page", () => {
     renderApp("/chat/c1");
     await user.type(await screen.findByLabelText("Tin nhắn"), "tin 6{Enter}");
     await user.click(await screen.findByRole("button", { name: "Thử lại" }));
-    await waitFor(() => expect(backend.calls.filter((c) => c.method === "POST" && c.path.endsWith("/messages"))).toHaveLength(1));
+    await waitFor(() =>
+      expect(backend.calls.filter((c) => c.method === "POST" && c.path.endsWith("/messages"))).toHaveLength(1),
+    );
     await waitFor(() => expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull());
   });
 
@@ -369,7 +392,9 @@ describe("sending in a conversation longer than one page", () => {
     backend.fetchMock.mockImplementation((input, init) => {
       if (String(input).endsWith("/messages") && init?.method === "POST") {
         all.push({ seq: 6, role: "user", content: "tin 6", created_at: WHEN, citations: [] });
-        return new Promise<Response>((_, reject) => init.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
+        return new Promise<Response>((_, reject) =>
+          init.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))),
+        );
       }
       return original(input, init);
     });

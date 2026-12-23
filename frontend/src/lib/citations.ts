@@ -1,9 +1,7 @@
 /** Citations in agent answers: `[CODE#n]`, several in one bracket separated by `,` or `;`.
  * Same shape as backend `agent/nodes/citations.py` (BR-20); anything else stays as written. */
 
-export type CitationPart =
-  | { kind: "text"; value: string }
-  | { kind: "citation"; refs: Citation[] };
+export type CitationPart = { kind: "text"; value: string } | { kind: "citation"; refs: Citation[] };
 
 export interface Citation {
   ref: string;

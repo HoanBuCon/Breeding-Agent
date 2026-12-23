@@ -36,7 +36,10 @@ describe("breadcrumbFor", () => {
 describe("the way back to the list", () => {
   it("leads the list crumb to the filtered list the user came from", () => {
     const state = { from: "/desk?status=new&page=2&sort=priority" };
-    expect(breadcrumbFor("/desk/INC-000001", state)[0]).toEqual({ label: "Hàng đợi", to: "/desk?status=new&page=2&sort=priority" });
+    expect(breadcrumbFor("/desk/INC-000001", state)[0]).toEqual({
+      label: "Hàng đợi",
+      to: "/desk?status=new&page=2&sort=priority",
+    });
     expect(breadcrumbFor("/tickets/INC-000001", { from: "/tickets?status=resolved" })[0]).toEqual({
       label: "Ticket",
       to: "/tickets?status=resolved",

@@ -44,7 +44,15 @@ export function NoteForm({ number, onDone }: { number: string; onDone: () => voi
   };
 
   return (
-    <form aria-label="Ghi chú nội bộ" noValidate className="flex flex-col gap-1" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+    <form
+      aria-label="Ghi chú nội bộ"
+      noValidate
+      className="flex flex-col gap-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
       <InlineError error={add.error} />
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -67,7 +75,9 @@ export function NoteForm({ number, onDone }: { number: string; onDone: () => voi
             )}
           </FormField>
         </div>
-        <Button type="submit" variant="secondary" aria-label="Thêm ghi chú nội bộ" loading={add.isPending}>Thêm ghi chú</Button>
+        <Button type="submit" variant="secondary" aria-label="Thêm ghi chú nội bộ" loading={add.isPending}>
+          Thêm ghi chú
+        </Button>
       </div>
     </form>
   );

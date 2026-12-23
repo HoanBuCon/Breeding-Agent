@@ -50,7 +50,9 @@ export function AskBox({ suggestions }: { suggestions: readonly Suggestion[] }) 
 
   // Words the person typed are never replaced: a second suggestion replaces the first, typed text is added to.
   const fill = (text: string) => {
-    setDraft((current) => (current === "" || suggestions.some((item) => item.text === current) ? text : `${current}\n${text}`));
+    setDraft((current) =>
+      current === "" || suggestions.some((item) => item.text === current) ? text : `${current}\n${text}`,
+    );
     setEmpty(false);
     field.current?.focus();
   };

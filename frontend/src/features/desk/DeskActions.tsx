@@ -40,13 +40,19 @@ export function DeskActions({ ticket, claim, onDone, properties }: DeskActionsPr
       <StatusForm ticket={ticket} onDone={onDone} />
 
       {finished ? (
-        <p className={`${PANEL_SECTION} text-muted-foreground`}>Ticket đã kết thúc nên không nhận hay đổi trạng thái được nữa; vẫn thêm được ghi chú nội bộ.</p>
+        <p className={`${PANEL_SECTION} text-muted-foreground`}>
+          Ticket đã kết thúc nên không nhận hay đổi trạng thái được nữa; vẫn thêm được ghi chú nội bộ.
+        </p>
       ) : (
         <section aria-labelledby="claim-heading" className={PANEL_SECTION}>
           <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-            <h3 id="claim-heading" className="text-cell font-semibold">Người xử lý</h3>
+            <h3 id="claim-heading" className="text-cell font-semibold">
+              Người xử lý
+            </h3>
             {ticket.assignee_code === null && (
-              <Button variant="secondary" size="sm" loading={claim.isPending} onClick={() => claim.mutate()}>Nhận ticket này</Button>
+              <Button variant="secondary" size="sm" loading={claim.isPending} onClick={() => claim.mutate()}>
+                Nhận ticket này
+              </Button>
             )}
           </div>
           <InlineError error={claim.error} />

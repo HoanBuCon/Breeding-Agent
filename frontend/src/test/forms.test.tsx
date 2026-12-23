@@ -74,7 +74,9 @@ describe("login form", () => {
   });
 
   it("shows a refusal of the server at the top of the form, above the fields", async () => {
-    loginBackend({ "POST /api/auth/login": () => apiError(401, "invalid_credentials", "Sai tên đăng nhập hoặc mật khẩu.") });
+    loginBackend({
+      "POST /api/auth/login": () => apiError(401, "invalid_credentials", "Sai tên đăng nhập hoặc mật khẩu."),
+    });
     const user = userEvent.setup();
     renderApp("/login");
     await user.type(await screen.findByLabelText("Tên đăng nhập"), "nv0001");
@@ -118,7 +120,9 @@ describe("change password form", () => {
     renderApp("/change-password");
     await fill(user, "matkhaucu123", "matkhaucu123", "khac-hoan-toan");
     await user.click(screen.getByRole("button", { name: "Đổi mật khẩu" }));
-    expect(screen.getByLabelText("Mật khẩu mới")).toHaveAccessibleDescription("Mật khẩu mới phải khác mật khẩu hiện tại.");
+    expect(screen.getByLabelText("Mật khẩu mới")).toHaveAccessibleDescription(
+      "Mật khẩu mới phải khác mật khẩu hiện tại.",
+    );
     expect(screen.getByLabelText("Nhập lại mật khẩu mới")).toHaveAccessibleDescription(/chưa khớp/);
   });
 
@@ -129,7 +133,9 @@ describe("change password form", () => {
     await fill(user, "matkhaucu123", "nv0001-moi-123", "nv0001-moi-123");
     await user.click(screen.getByRole("button", { name: "Đổi mật khẩu" }));
     await waitFor(() =>
-      expect(screen.getByLabelText("Mật khẩu mới")).toHaveAccessibleDescription("Mật khẩu mới không được chứa tên đăng nhập."),
+      expect(screen.getByLabelText("Mật khẩu mới")).toHaveAccessibleDescription(
+        "Mật khẩu mới không được chứa tên đăng nhập.",
+      ),
     );
     expect(screen.getByLabelText("Mật khẩu mới")).toHaveFocus();
   });
@@ -165,7 +171,13 @@ describe("rejecting an approval", () => {
       "GET /api/auth/me": () => employee,
       "GET /api/approvals/APR-000045": () => approvalDetail,
       "POST /api/approvals/APR-000045/decision":
-        decision ?? (() => ({ approval_number: "APR-000045", approval_status: "rejected", ticket_number: "INC-000123", ticket_status: "rejected" })),
+        decision ??
+        (() => ({
+          approval_number: "APR-000045",
+          approval_status: "rejected",
+          ticket_number: "INC-000123",
+          ticket_status: "rejected",
+        })),
     });
   }
   const openDialog = async (user: ReturnType<typeof userEvent.setup>, reason: string) => {
@@ -206,7 +218,9 @@ describe("rejecting an approval", () => {
     const user = userEvent.setup();
     renderApp("/approvals/APR-000045");
     const field = await screen.findByLabelText(/Ghi chú quyết định/);
-    expect(field).toHaveAccessibleDescription(/Người yêu cầu sẽ đọc được lý do từ chối\. Ghi chú khi phê duyệt không được gửi cho người yêu cầu\./);
+    expect(field).toHaveAccessibleDescription(
+      /Người yêu cầu sẽ đọc được lý do từ chối\. Ghi chú khi phê duyệt không được gửi cho người yêu cầu\./,
+    );
     await user.click(screen.getByRole("button", { name: "Từ chối yêu cầu" }));
     expect(field).toHaveAccessibleDescription(/Người yêu cầu sẽ đọc được lý do từ chối.*Hãy nhập lý do từ chối\./);
   });
@@ -243,9 +257,21 @@ describe("rejecting an approval", () => {
     await user.click(confirm);
     await user.keyboard("{Escape}");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    const sent = backend.fetchMock.mock.calls.filter(([input, init]) => String(input).endsWith("/decision") && init?.method === "POST");
+    const sent = backend.fetchMock.mock.calls.filter(
+      ([input, init]) => String(input).endsWith("/decision") && init?.method === "POST",
+    );
     expect(sent).toHaveLength(1);
-    release(new Response(JSON.stringify({ approval_number: "APR-000045", approval_status: "rejected", ticket_number: "INC-000123", ticket_status: "rejected" }), { status: 200 }));
+    release(
+      new Response(
+        JSON.stringify({
+          approval_number: "APR-000045",
+          approval_status: "rejected",
+          ticket_number: "INC-000123",
+          ticket_status: "rejected",
+        }),
+        { status: 200 },
+      ),
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -256,11 +282,18 @@ describe("rejecting an approval", () => {
     const dialog = await openDialog(user, "x");
     await user.click(within(dialog).getByRole("button", { name: "Từ chối yêu cầu" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByLabelText(/Ghi chú quyết định/)).toHaveAccessibleDescription(/Cần ghi lý do khi từ chối yêu cầu\./);
+    expect(screen.getByLabelText(/Ghi chú quyết định/)).toHaveAccessibleDescription(
+      /Cần ghi lý do khi từ chối yêu cầu\./,
+    );
   });
 
   it("approves at once, with no confirmation", async () => {
-    const backend = approvalBackend(() => ({ approval_number: "APR-000045", approval_status: "executed", ticket_number: "INC-000123", ticket_status: "resolved" }));
+    const backend = approvalBackend(() => ({
+      approval_number: "APR-000045",
+      approval_status: "executed",
+      ticket_number: "INC-000123",
+      ticket_status: "resolved",
+    }));
     const user = userEvent.setup();
     renderApp("/approvals/APR-000045");
     await user.click(await screen.findByRole("button", { name: "Phê duyệt yêu cầu" }));

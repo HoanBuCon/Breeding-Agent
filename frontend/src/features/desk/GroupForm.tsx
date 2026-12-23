@@ -47,16 +47,35 @@ export function GroupForm({ ticket, onDone }: { ticket: DeskTicket; onDone: () =
   };
 
   return (
-    <form aria-labelledby="group-heading" noValidate className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      <h3 id="group-heading" className="sr-only">Chuyển nhóm xử lý</h3>
+    <form
+      aria-labelledby="group-heading"
+      noValidate
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <h3 id="group-heading" className="sr-only">
+        Chuyển nhóm xử lý
+      </h3>
       <p className="text-muted-foreground">
         Nhóm hiện tại: {groupLabel(ticket.assigned_group)}. Chuyển nhóm thì ticket chưa có người nhận.
       </p>
       <InlineError error={change.error} />
       <FormField label="Nhóm mới">
         {(control) => (
-          <Select {...control} className="w-full" value={group} onChange={(event) => setChosen(event.target.value as Group)}>
-            {others.map((value) => <option key={value} value={value}>{groupLabel(value)}</option>)}
+          <Select
+            {...control}
+            className="w-full"
+            value={group}
+            onChange={(event) => setChosen(event.target.value as Group)}
+          >
+            {others.map((value) => (
+              <option key={value} value={value}>
+                {groupLabel(value)}
+              </option>
+            ))}
           </Select>
         )}
       </FormField>
@@ -74,7 +93,11 @@ export function GroupForm({ ticket, onDone }: { ticket: DeskTicket; onDone: () =
           />
         )}
       </FormField>
-      <div><Button type="submit" variant="secondary" loading={change.isPending}>Chuyển nhóm</Button></div>
+      <div>
+        <Button type="submit" variant="secondary" loading={change.isPending}>
+          Chuyển nhóm
+        </Button>
+      </div>
     </form>
   );
 }

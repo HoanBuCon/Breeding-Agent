@@ -14,7 +14,11 @@ const ORDER_PARAM = "order";
 const DESCENDING = "desc";
 
 /** A key the list does not offer is ignored, so a stale or hand-edited address shows the default order. */
-export function parseSort<Key extends string>(sort: string, order: string, allowed: readonly Key[]): SortState<Key> | null {
+export function parseSort<Key extends string>(
+  sort: string,
+  order: string,
+  allowed: readonly Key[],
+): SortState<Key> | null {
   const key = allowed.find((candidate) => candidate === sort);
   return key === undefined ? null : { key, order: order === DESCENDING ? "desc" : "asc" };
 }
@@ -26,7 +30,9 @@ export function nextSort<Key extends string>(current: SortState<Key> | null, key
 }
 
 /** The sort of a list as it is kept in the URL; a change returns to the first page. */
-export function useSort<Key extends string>(allowed: readonly Key[]): { sort: SortState<Key> | null; toggle: (key: Key) => void } {
+export function useSort<Key extends string>(
+  allowed: readonly Key[],
+): { sort: SortState<Key> | null; toggle: (key: Key) => void } {
   const [params] = useSearchParams();
   const update = useUpdateSearchParams();
   const sort = parseSort(params.get(SORT_PARAM) ?? "", params.get(ORDER_PARAM) ?? "", allowed);

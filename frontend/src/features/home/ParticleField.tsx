@@ -1,5 +1,17 @@
 import { useEffect, useRef } from "react";
-import { addPulse, BRAND_INK, createField, dot, hold, project, step, toCentre, veil, type Field, type Point } from "./particleMath";
+import {
+  addPulse,
+  BRAND_INK,
+  createField,
+  dot,
+  hold,
+  project,
+  step,
+  toCentre,
+  veil,
+  type Field,
+  type Point,
+} from "./particleMath";
 
 const MAX_PIXEL_RATIO = 2;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
