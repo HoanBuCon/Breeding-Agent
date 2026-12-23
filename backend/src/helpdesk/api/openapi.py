@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import FastAPI
 from pydantic.json_schema import models_json_schema
 
-from helpdesk.api.schemas import STREAM_EVENT_MODELS
+from helpdesk.api.schemas.events import STREAM_EVENT_MODELS
 
 EVENTS_PATH = "/api/conversations/{public_id}/events"
 _REF_TEMPLATE = "#/components/schemas/{model}"

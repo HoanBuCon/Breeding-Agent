@@ -34,7 +34,7 @@ from helpdesk.api.routers import (
     tickets,
     trace,
 )
-from helpdesk.api.schemas import ErrorResponse, Health
+from helpdesk.api.schemas.common import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
 from helpdesk.api.web import FRONTEND_DIST, serve_frontend
 from helpdesk.core.logging import configure_logging

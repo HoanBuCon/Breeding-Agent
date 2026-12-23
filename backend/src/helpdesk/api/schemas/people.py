@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from helpdesk.api.schemas import NO_CONTROL_CHARACTERS, Body
+from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS, Body
 from helpdesk.models.enums import (
     AccountStatus,
     EmploymentStatus,

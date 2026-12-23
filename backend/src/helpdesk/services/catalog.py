@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.db import lock_employee_quota
-from helpdesk.core.errors import DomainError
+from helpdesk.core.errors import DomainError, InvalidInputError
 from helpdesk.models.catalog import CatalogItem, CatalogRequest
 from helpdesk.models.enums import (
     STAFF_ROLES,
@@ -82,7 +82,7 @@ def search_catalog(
     equal the query come first. Raises DomainError for a blank query."""
     query = query[:MAX_QUERY_CHARS]
     if not tokenize(query):
-        raise DomainError("invalid_query", "Cần nhập tên hoặc mã món để tìm.")
+        raise InvalidInputError("invalid_query", "Cần nhập tên hoặc mã món để tìm.")
     statement = select(CatalogItem).order_by(CatalogItem.code)
     if kind is not None:
         statement = statement.where(CatalogItem.kind == kind.value)

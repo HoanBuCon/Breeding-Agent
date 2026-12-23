@@ -7,18 +7,16 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Query, Request
 
 from helpdesk.api.deps import Admin, Core, portal_context, transaction
-from helpdesk.api.schemas import NO_CONTROL_CHARACTERS
-from helpdesk.api.schemas_trace import TraceDetail, TraceList
+from helpdesk.api.params import CODE_PATTERN, DEFAULT_PAGE_SIZE, MAX_CODE_CHARS, Limit, Offset
+from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS
+from helpdesk.api.schemas.trace import TraceDetail, TraceList
 from helpdesk.services import trace_viewer
-from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE
 from helpdesk.services.trace_viewer import TraceFilter
 
 router = APIRouter(prefix="/desk/trace", tags=["trace"])
 
-MAX_CODE_CHARS = 64
-_CODE_PATTERN = r"^[A-Za-z0-9._-]+$"
 
-Code = Annotated[str | None, Query(max_length=MAX_CODE_CHARS, pattern=_CODE_PATTERN)]
+Code = Annotated[str | None, Query(max_length=MAX_CODE_CHARS, pattern=CODE_PATTERN)]
 
 
 @router.get("", operation_id="trace_list", response_model=TraceList)
@@ -32,8 +30,8 @@ def list_conversations(
         str | None, Query(max_length=MAX_CODE_CHARS, pattern=NO_CONTROL_CHARACTERS)
     ] = None,
     blocked: Annotated[bool, Query(description="Only those with a call a rule stopped")] = False,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    limit: Limit = DEFAULT_PAGE_SIZE,
+    offset: Offset = 0,
 ):
     """Conversations, newest first."""
     flt = TraceFilter(ticket, employee, conversation, blocked)
@@ -49,8 +47,8 @@ def get_trace(
     core: Core,
     user: Admin,
     public_id: Annotated[str, Path(max_length=MAX_CODE_CHARS, pattern=NO_CONTROL_CHARACTERS)],
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = trace_viewer.DEFAULT_TURNS_PER_PAGE,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    limit: Limit = trace_viewer.DEFAULT_TURNS_PER_PAGE,
+    offset: Offset = 0,
 ):
     """The timeline of one conversation, a page of turns at a time, oldest first."""
     with transaction(core) as session:

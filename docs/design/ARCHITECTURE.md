@@ -103,7 +103,7 @@ helpdesk-agent/
 │  │  ├─ agent/                   # graph.py, state.py, nodes/, doc_qa/, llm/, prompts/, tools/,
 │  │  │                           # toolset.py, gateway.py, spotlight.py, runtime.py, checkpoint.py
 │  │  ├─ api/                     # app.py (create_app, app), deps.py, security.py (cookie, CSRF), errors.py,
-│  │  │                           # hub.py (tiến trình lượt chạy → SSE), web.py, schemas.py, config.py;
+│  │  │                           # hub.py (tiến trình lượt chạy → SSE), web.py, params.py, schemas/, config.py;
 │  │  │                           # routers/: auth, conversations (gửi tin, OTP, gặp kỹ thuật viên), events (SSE),
 │  │  │                           # tickets (của tôi), approvals, desk (cổng IT), audit, trace, phone (demo).
 │  │  │                           # Chưa có: directory, admin (P1/P2)

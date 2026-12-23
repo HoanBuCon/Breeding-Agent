@@ -12,7 +12,7 @@ import time
 import uuid
 from dataclasses import dataclass
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 from itsdangerous import BadData, URLSafeSerializer, URLSafeTimedSerializer
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -36,6 +36,15 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 _SESSION_SALT = "helpdesk/session/v1"
 _CONVERSATIONS_SALT = "helpdesk/conversation-cookie/v1"
 _CLIENT_SALT = "helpdesk/client-cookie/v1"
+
+
+def set_http_only_cookie(
+    response: Response, name: str, value: str, *, max_age: int, secure: bool
+) -> None:
+    """The one way this application sets a cookie: never readable by a script."""
+    response.set_cookie(
+        name, value, max_age=max_age, httponly=True, samesite="lax", secure=secure, path="/"
+    )
 
 
 @dataclass(frozen=True, slots=True)

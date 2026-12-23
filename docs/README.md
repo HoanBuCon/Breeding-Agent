@@ -16,9 +16,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.30** (2026-12-23).
+Trạng thái chung: **v0.5.31** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.31 — 2026-12-23
+- Tầng API: mã HTTP suy từ lớp lỗi trong `core/errors.py` thay vì tên mã lỗi; tham số dùng chung ở `api/params.py`; `api/schemas.py`, `schemas_people.py`, `schemas_trace.py` chuyển thành gói `api/schemas/` chia theo router (HO cũ còn ghi đường dẫn trước đó). API ghi đúng giới hạn 500 ký tự của ghi chú phê duyệt, trước đây ghi 1.000. Sửa ARCHITECTURE mục 3.
 
 ### v0.5.30 — 2026-12-23
 - Gom khung dùng chung ở service và agent, không đổi hành vi: ngữ cảnh có RLS mở ở một chỗ (`services/context.open_action_context`), kết quả của quy tắc ghi audit qua `audit.deny` và `audit.succeed`, trạng thái tài khoản đổi ở `services/account_state.py`. Sửa ARCHITECTURE mục 3.

@@ -10,9 +10,16 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from helpdesk.api.schemas import ErrorBody, ErrorResponse
+from helpdesk.api.schemas.common import ErrorBody, ErrorResponse
 from helpdesk.api.security import REQUEST_ID_HEADER, route_label
-from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
+from helpdesk.core.errors import (
+    DomainError,
+    ForbiddenError,
+    InvalidInputError,
+    NotFoundError,
+    RateLimitedError,
+    UnauthenticatedError,
+)
 from helpdesk.policy.decision import Decision
 
 logger = logging.getLogger(__name__)
@@ -20,30 +27,21 @@ logger = logging.getLogger(__name__)
 INTERNAL_MESSAGE = "Hệ thống gặp sự cố. Vui lòng thử lại sau."
 VALIDATION_MESSAGE = "Dữ liệu gửi lên không hợp lệ."
 
-_UNAUTHENTICATED_CODES = frozenset({"not_authenticated"})
-_RATE_LIMIT_CODES = frozenset(
-    {"conversation_rate_limited", "turn_limit_reached", "ticket_rate_limited"}
+# First match wins; anything else is a conflict with the current state.
+_STATUS_BY_CLASS: tuple[tuple[type[DomainError], int], ...] = (
+    (NotFoundError, 404),
+    (ForbiddenError, 403),
+    (UnauthenticatedError, 401),
+    (RateLimitedError, 429),
+    (InvalidInputError, 422),
 )
-_INVALID_PREFIXES = ("invalid_", "weak_")
-# Named like input errors but about the state of the thing, so the request itself was fine.
-_STATE_CONFLICT_CODES = frozenset({"invalid_ticket_transition", "invalid_ticket_status"})
 # A denial that says the thing does not exist for this caller must look like any other 404.
 _HIDDEN_DENIALS = frozenset({"approval_not_found", "actor_not_approver"})
 _CONFLICT_DENIALS = frozenset({"approval_not_pending"})
 
 
 def status_of(error: DomainError) -> int:
-    if isinstance(error, NotFoundError):
-        return 404
-    if isinstance(error, ForbiddenError):
-        return 403
-    if error.code in _UNAUTHENTICATED_CODES:
-        return 401
-    if error.code in _RATE_LIMIT_CODES:
-        return 429
-    if error.code.startswith(_INVALID_PREFIXES) and error.code not in _STATE_CONFLICT_CODES:
-        return 422
-    return 409
+    return next((status for kind, status in _STATUS_BY_CLASS if isinstance(error, kind)), 409)
 
 
 def error_response(status: int, code: str, message: str) -> JSONResponse:

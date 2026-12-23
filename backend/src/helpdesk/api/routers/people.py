@@ -1,14 +1,12 @@
 """Joiner, mover and leaver (SV-09..11). Any logged-in person may knock: BR-11 in the service
 decides who may act, so a refused attempt is audited."""
 
-from typing import Annotated
-
-from fastapi import APIRouter, Path, Query, Request
+from fastapi import APIRouter, Request
 
 from helpdesk.api.deps import Core, LoggedIn, portal_context, transaction
 from helpdesk.api.errors import denial_response
-from helpdesk.api.schemas import NO_CONTROL_CHARACTERS
-from helpdesk.api.schemas_people import (
+from helpdesk.api.params import DEFAULT_PAGE_SIZE, EmployeeCodePath, Limit, Offset, PersonSearch
+from helpdesk.api.schemas.people import (
     DepartmentOut,
     OffboardedOut,
     OnboardedOut,
@@ -19,12 +17,8 @@ from helpdesk.api.schemas_people import (
     TransferRequest,
 )
 from helpdesk.services import employee_lifecycle
-from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE
 
 router = APIRouter(prefix="/people", tags=["people"])
-
-MAX_SEARCH_CHARS = 100
-EmployeeCodePath = Annotated[str, Path(max_length=20, pattern=NO_CONTROL_CHARACTERS)]
 
 
 @router.get("", operation_id="people_list", response_model=PeoplePage)
@@ -32,16 +26,9 @@ def list_people(
     request: Request,
     core: Core,
     user: LoggedIn,
-    q: Annotated[
-        str | None,
-        Query(
-            max_length=MAX_SEARCH_CHARS,
-            pattern=NO_CONTROL_CHARACTERS,
-            description="Part of the employee code or the name",
-        ),
-    ] = None,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    q: PersonSearch = None,
+    limit: Limit = DEFAULT_PAGE_SIZE,
+    offset: Offset = 0,
 ):
     """The people the caller may act on: everyone for HR, their department for a head."""
     with transaction(core) as session:

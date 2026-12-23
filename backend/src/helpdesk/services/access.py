@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock, local_iso
 from helpdesk.core.db import lock_employee_quota
-from helpdesk.core.errors import DomainError, NotFoundError
+from helpdesk.core.errors import DomainError, InvalidInputError, NotFoundError
 from helpdesk.models.access import Group, GroupMembership, Resource
 from helpdesk.models.enums import (
     USABLE_ACCOUNT_STATUSES,
@@ -66,7 +66,7 @@ def search_resources(session: Session, query: str) -> list[dict[str, Any]]:
     equal the query come first."""
     query = query[:MAX_QUERY_CHARS]
     if not tokenize(query):
-        raise DomainError("invalid_query", "Cần nhập tên hoặc mã tài nguyên để tìm.")
+        raise InvalidInputError("invalid_query", "Cần nhập tên hoặc mã tài nguyên để tìm.")
     rows = session.execute(
         select(Resource, Department.name)
         .outerjoin(Department, Department.id == Resource.department_id)

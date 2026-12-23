@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from helpdesk.api.schemas_people import OnboardRequest
+from helpdesk.api.schemas.people import OnboardRequest
 
 
 @pytest.mark.parametrize(

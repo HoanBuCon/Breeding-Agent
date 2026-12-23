@@ -7,7 +7,8 @@ from fastapi import APIRouter, Query, Request
 
 from helpdesk.api.deps import Core, LoggedIn, portal_context, transaction
 from helpdesk.api.errors import denial_response
-from helpdesk.api.schemas import (
+from helpdesk.api.params import DEFAULT_PAGE_SIZE, Limit, Offset
+from helpdesk.api.schemas.tickets import (
     MyTicketOut,
     ReopenedTicketOut,
     ReopenRequest,
@@ -17,7 +18,7 @@ from helpdesk.api.schemas import (
 )
 from helpdesk.models.enums import TicketStatus
 from helpdesk.services import ticket_lifecycle, ticket_portal
-from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE, SortOrder
+from helpdesk.services.paging import SortOrder
 
 router = APIRouter(prefix="/tickets", tags=["tickets"])
 
@@ -35,8 +36,8 @@ def list_my_tickets(
     order: Annotated[SortOrder, Query(description="Direction of ``sort``; ignored without it")] = (
         SortOrder.ASC
     ),
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    limit: Limit = DEFAULT_PAGE_SIZE,
+    offset: Offset = 0,
 ):
     """My tickets, newest first unless ``sort`` is given: one page with the total that matches
     ``status``."""

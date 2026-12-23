@@ -3,12 +3,20 @@ services check it again."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query, Request
+from fastapi import APIRouter, Query, Request
 
 from helpdesk.api.deps import Admin, Core, Staff, portal_context, transaction
 from helpdesk.api.errors import denial_response
-from helpdesk.api.schemas import (
-    NO_CONTROL_CHARACTERS,
+from helpdesk.api.params import (
+    DEFAULT_PAGE_SIZE,
+    MAX_SEARCH_CHARS,
+    EmployeeCodePath,
+    Limit,
+    Offset,
+    PersonSearch,
+)
+from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS
+from helpdesk.api.schemas.desk import (
     AddNoteRequest,
     AssignTicketRequest,
     ChangeGroupRequest,
@@ -22,16 +30,14 @@ from helpdesk.api.schemas import (
     SecurityHoldOut,
     SecurityHoldPage,
     StaffMemberOut,
-    TicketActionOut,
     TriageRequest,
 )
+from helpdesk.api.schemas.tickets import TicketActionOut
 from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
 from helpdesk.services import accounts, ticket_portal
-from helpdesk.services.paging import MAX_PAGE_OFFSET, MAX_PAGE_SIZE, SortOrder
+from helpdesk.services.paging import SortOrder
 
 router = APIRouter(prefix="/desk", tags=["desk"])
-
-MAX_SEARCH_CHARS = 100
 
 
 @router.get("/tickets", operation_id="desk_queue", response_model=DeskTicketPage)
@@ -58,8 +64,8 @@ def queue(
     order: Annotated[SortOrder, Query(description="Direction of ``sort``; ignored without it")] = (
         SortOrder.ASC
     ),
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    limit: Limit = DEFAULT_PAGE_SIZE,
+    offset: Offset = 0,
 ):
     """The queue, most urgent first unless ``sort`` is given. Without ``status``: every ticket
     not closed, rejected or cancelled. ``q`` is plain text (case is ignored, ``%`` and ``_`` are
@@ -222,16 +228,9 @@ def security_holds(
     request: Request,
     core: Core,
     user: Admin,
-    q: Annotated[
-        str | None,
-        Query(
-            max_length=MAX_SEARCH_CHARS,
-            pattern=NO_CONTROL_CHARACTERS,
-            description="Part of the employee code or the name",
-        ),
-    ] = None,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
-    offset: Annotated[int, Query(ge=0, le=MAX_PAGE_OFFSET)] = 0,
+    q: PersonSearch = None,
+    limit: Limit = DEFAULT_PAGE_SIZE,
+    offset: Offset = 0,
 ):
     """Accounts locked for security reasons, for ``it_admin`` (FR-ACC-03)."""
     with transaction(core) as session:
@@ -248,7 +247,7 @@ def security_holds(
     response_model=ReleasedHoldOut,
 )
 def release_security_hold(
-    employee_code: Annotated[str, Path(max_length=20, pattern=NO_CONTROL_CHARACTERS)],
+    employee_code: EmployeeCodePath,
     body: ReleaseHoldRequest,
     request: Request,
     core: Core,

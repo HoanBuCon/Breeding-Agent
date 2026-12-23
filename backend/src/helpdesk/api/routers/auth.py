@@ -15,15 +15,15 @@ from helpdesk.api.deps import (
     transaction,
 )
 from helpdesk.api.errors import error_response
-from helpdesk.api.schemas import (
+from helpdesk.api.schemas.auth import (
     ChangePasswordRequest,
     DemoAccountOut,
     DemoLoginRequest,
     LoginRequest,
     UserOut,
 )
-from helpdesk.api.security import SESSION_COOKIE, SessionClaims
-from helpdesk.core.errors import DomainError
+from helpdesk.api.security import SESSION_COOKIE, SessionClaims, set_http_only_cookie
+from helpdesk.core.errors import UnauthenticatedError
 from helpdesk.core.security import demo_phone_token
 from helpdesk.models.enums import EmployeeRole
 from helpdesk.policy.context import ActionContext
@@ -61,14 +61,12 @@ def _require_demo(core: AppCore) -> None:
 
 
 def _set_session_cookie(response: Response, core: AppCore, claims: SessionClaims) -> None:
-    response.set_cookie(
+    set_http_only_cookie(
+        response,
         SESSION_COOKIE,
         core.sessions.encode(claims),
         max_age=core.api.session_max_age_seconds,
-        httponly=True,
-        samesite="lax",
         secure=core.api.cookie_secure,
-        path="/",
     )
 
 
@@ -203,7 +201,7 @@ def change_password(
             return error_response(*_PASSWORD_REFUSALS[result.status])
         refreshed = load_user(session, user.employee_id, result.password_stamp)
         if refreshed is None:
-            raise DomainError("not_authenticated", "Phiên đăng nhập không còn hiệu lực.")
+            raise UnauthenticatedError("not_authenticated", "Phiên đăng nhập không còn hiệu lực.")
         _set_session_cookie(
             response, core, SessionClaims(refreshed.employee_id, refreshed.password_stamp)
         )

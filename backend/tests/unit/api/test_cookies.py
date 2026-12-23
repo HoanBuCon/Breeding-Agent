@@ -1,8 +1,12 @@
+import pytest
+from fastapi import Response
+
 from helpdesk.api.security import (
     MAX_COOKIE_CONVERSATIONS,
     ConversationCookie,
     SessionClaims,
     SessionCodec,
+    set_http_only_cookie,
 )
 
 SECRET = "unit-test-secret-" + "k" * 32
@@ -68,3 +72,15 @@ def test_a_tampered_conversation_cookie_gives_nothing():
     value = codec.add(None, "id1", "token")
 
     assert codec.decode(value[:-2] + "xx") == {}
+
+
+@pytest.mark.parametrize("secure", [True, False])
+def test_a_cookie_is_secure_when_the_deployment_says_so(secure):
+    response = Response()
+
+    set_http_only_cookie(response, "c", "v", max_age=60, secure=secure)
+
+    header = response.headers["set-cookie"].lower()
+    assert ("secure" in header) is secure
+    assert "httponly" in header
+    assert "path=/" in header

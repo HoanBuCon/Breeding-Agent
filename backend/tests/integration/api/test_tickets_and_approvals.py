@@ -139,6 +139,19 @@ def test_someone_who_is_not_the_approver_cannot_decide_and_nothing_changes(
     assert not owner_session.scalars(select(GroupMembership)).all()
 
 
+def test_the_api_promises_the_note_length_the_service_takes(api, world, rc, owner_session):
+    filed = file_access_request(rc, owner_session, world)
+    owner = api.browser_of(world.owner)
+    url = f"/approvals/{filed.approval_number}/decision"
+
+    too_long = owner.post(url, {"approve": True, "note": "x" * 501})
+    longest = owner.post(url, {"approve": True, "note": "x" * 500})
+
+    assert too_long.status_code == 422
+    assert too_long.json()["error"]["code"] == "invalid_request"
+    assert longest.status_code == 200
+
+
 def test_a_request_is_decided_once(api, world, rc, owner_session):
     filed = file_access_request(rc, owner_session, world)
     owner = api.browser_of(world.owner)

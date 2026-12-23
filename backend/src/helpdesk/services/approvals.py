@@ -30,7 +30,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock, local_iso
-from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
+from helpdesk.core.errors import DomainError, ForbiddenError, InvalidInputError, NotFoundError
 from helpdesk.models.enums import (
     ApprovalActionType,
     ApprovalStatus,
@@ -94,9 +94,9 @@ def clean_justification(justification: str) -> str:
     """The requester's own words, only trimmed. Raises DomainError when blank or too long."""
     cleaned = justification.strip()
     if not cleaned:
-        raise DomainError("invalid_justification", "Cần nêu lý do của yêu cầu.")
+        raise InvalidInputError("invalid_justification", "Cần nêu lý do của yêu cầu.")
     if len(cleaned) > MAX_JUSTIFICATION_CHARS:
-        raise DomainError(
+        raise InvalidInputError(
             "invalid_justification", f"Lý do dài quá {MAX_JUSTIFICATION_CHARS} ký tự."
         )
     return cleaned
@@ -507,7 +507,7 @@ def _check_note(note: str | None) -> str | None:
     if note is None or not note.strip():
         return None
     if len(note) > MAX_NOTE_CHARS:
-        raise DomainError("invalid_note", f"Ghi chú dài quá {MAX_NOTE_CHARS} ký tự.")
+        raise InvalidInputError("invalid_note", f"Ghi chú dài quá {MAX_NOTE_CHARS} ký tự.")
     return note.strip()
 
 
@@ -569,7 +569,7 @@ def decide(
     if now >= approval.expires_at:
         raise DomainError("approval_expired", "Yêu cầu phê duyệt đã quá hạn, không thể xử lý.")
     if not approve and cleaned_note is None:
-        raise DomainError("invalid_rejection_reason", "Cần ghi lý do khi từ chối yêu cầu.")
+        raise InvalidInputError("invalid_rejection_reason", "Cần ghi lý do khi từ chối yêu cầu.")
     ticket = session.get_one(Ticket, approval.ticket_id)
     if ticket.status != TicketStatus.PENDING_APPROVAL.value:
         raise DomainError(

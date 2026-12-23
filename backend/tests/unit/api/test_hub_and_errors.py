@@ -3,7 +3,14 @@ import threading
 
 from helpdesk.api.errors import denial_response, status_of
 from helpdesk.api.hub import EventHub
-from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
+from helpdesk.core.errors import (
+    DomainError,
+    ForbiddenError,
+    InvalidInputError,
+    NotFoundError,
+    RateLimitedError,
+    UnauthenticatedError,
+)
 from helpdesk.policy.decision import Decision
 
 
@@ -57,10 +64,10 @@ def test_a_subscriber_whose_loop_has_closed_is_skipped():
 def test_domain_errors_map_to_distinct_statuses():
     assert status_of(NotFoundError("x", "m")) == 404
     assert status_of(ForbiddenError("x", "m")) == 403
-    assert status_of(DomainError("not_authenticated", "m")) == 401
-    assert status_of(DomainError("turn_limit_reached", "m")) == 429
-    assert status_of(DomainError("invalid_note", "m")) == 422
-    assert status_of(DomainError("weak_password", "m")) == 422
+    assert status_of(UnauthenticatedError("x", "m")) == 401
+    assert status_of(RateLimitedError("x", "m")) == 429
+    assert status_of(InvalidInputError("x", "m")) == 422
+    # The name of the code plays no part.
     assert status_of(DomainError("invalid_ticket_transition", "m")) == 409
     assert status_of(DomainError("already_assigned", "m")) == 409
 

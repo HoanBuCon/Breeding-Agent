@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query
 
 from helpdesk.api.deps import Core
-from helpdesk.api.schemas import PhoneMessageOut, PhoneOut
+from helpdesk.api.schemas.phone import PhoneMessageOut, PhoneOut
 from helpdesk.models.enums import DeviceMessageKind
 from helpdesk.services import phone
 
