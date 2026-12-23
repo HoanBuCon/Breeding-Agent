@@ -945,7 +945,7 @@ def q05(env: Env) -> None:
     q = "Q5"
     inner = loop_graph()
 
-    # (1) separate counting: outer 12 iterations x inner 20 steps each (limit 25)
+    # separate counting: outer 12 iterations x inner 20 steps each (limit 25)
     def call_inner_explicit(state: SLoop) -> None:
         inner.invoke({"n": 0, "target": 20}, {"recursion_limit": 25})
 
@@ -959,7 +959,7 @@ def q05(env: Env) -> None:
         "without error",
     )
 
-    # (2) inner exceeds its own limit
+    # inner exceeds its own limit
     def call_inner_too_long(state: SLoop) -> None:
         inner.invoke({"n": 0, "target": 30}, {"recursion_limit": 25})
 
@@ -978,7 +978,7 @@ def q05(env: Env) -> None:
     except Exception as exc:
         rec(q, "FAIL", "inner recursion error surfaced as a different type", short(exc))
 
-    # (3) inner invoked WITHOUT explicit config: does it inherit outer's limit?
+    # inner invoked WITHOUT explicit config: does it inherit outer's limit?
     def call_inner_inherit(state: SLoop) -> None:
         inner.invoke({"n": 0, "target": 10})
 
@@ -1005,7 +1005,7 @@ def q05(env: Env) -> None:
         rec(q, "INFO", "default recursion_limit is >= 10000 steps (no error at 10000)")
     except GraphRecursionError:
         rec(q, "INFO", "default recursion_limit is lower than 10000 (error raised)")
-    # (4) exact count at limit 40
+    # exact count at limit 40
     seen: list[int] = []
     g40 = loop_graph(None, lambda s: seen.append(s.get("n", 0)))
     with suppress(GraphRecursionError):
@@ -1017,7 +1017,7 @@ def q05(env: Env) -> None:
         f"node ran {len(seen)} times",
     )
 
-    # (5) state of the thread after GraphRecursionError, repair with update_state
+    # state of the thread after GraphRecursionError, repair with update_state
     class SA(TypedDict, total=False):
         messages: Annotated[list[AnyMessage], add_messages]
 

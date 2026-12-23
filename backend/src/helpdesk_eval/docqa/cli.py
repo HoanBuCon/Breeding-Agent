@@ -85,7 +85,7 @@ def docqa(
         DocqaSetup(
             settings=settings,
             template=template,
-            agent_provider=lambda sample: agent_llm,
+            agent_provider=lambda _sample: agent_llm,
             started_at=SystemClock().now(),
             prices=prices,
             repository=REPOSITORY,

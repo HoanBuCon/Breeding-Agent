@@ -1,10 +1,11 @@
 from api_support import add_phone, build_harness
 from identity_rows import phone_otp
+from sqlalchemy import select
 from test_conversations import CLAIM, open_anonymous, unlock_world
 
 from helpdesk.agent.llm.fake import text_reply
 from helpdesk.core.security import demo_phone_token, hash_token
-from helpdesk.models.org import DeviceMessage
+from helpdesk.models.org import DeviceMessage, RegisteredDevice
 
 
 def secret_of(rc) -> str:
@@ -38,10 +39,6 @@ def test_the_phone_of_a_device_lists_its_messages_in_order(api, world, rc, owner
     token = add_phone(
         owner_session, world.alice, secret=secret_of(rc), registered_at=rc.clock.now()
     )
-    from sqlalchemy import select
-
-    from helpdesk.models.org import RegisteredDevice
-
     device = owner_session.scalars(select(RegisteredDevice)).one()
     for body in ("Mã xác minh của bạn: 111111", "Mã xác minh của bạn: 222222"):
         owner_session.add(
@@ -62,10 +59,6 @@ def test_the_phone_of_a_device_lists_its_messages_in_order(api, world, rc, owner
 
 
 def test_an_unknown_token_and_a_deactivated_device_look_the_same(api, world, rc, owner_session):
-    from sqlalchemy import select
-
-    from helpdesk.models.org import RegisteredDevice
-
     token = add_phone(
         owner_session, world.alice, secret=secret_of(rc), registered_at=rc.clock.now()
     )

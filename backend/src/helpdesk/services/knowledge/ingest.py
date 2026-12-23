@@ -192,8 +192,10 @@ def _parse_binary_files(
             parsed.append(parse_binary_document(relative, path.read_bytes(), meta))
         except KnowledgeFormatError as error:
             problems.append(str(error))
-    for listed in sorted(catalog.listed_paths - found):
-        problems.append(f"{CATALOG_FILE}:{listed}: {_why_not_a_source(directory, listed)}")
+    problems.extend(
+        f"{CATALOG_FILE}:{listed}: {_why_not_a_source(directory, listed)}"
+        for listed in sorted(catalog.listed_paths - found)
+    )
     return parsed
 
 
@@ -225,11 +227,11 @@ def _check_references(session: Session, documents: list[ParsedDocument]) -> None
     employees = set(session.scalars(select(Employee.code)))
     problems: list[str] = []
     for document in documents:
-        for principal in document.meta.principals:
-            if principal.principal_type == "department" and principal.value not in departments:
-                problems.append(
-                    f"{document.source_path}: audience department {principal.value} does not exist"
-                )
+        problems.extend(
+            f"{document.source_path}: audience department {principal.value} does not exist"
+            for principal in document.meta.principals
+            if principal.principal_type == "department" and principal.value not in departments
+        )
         owner = document.meta.owner
         if owner is not None and owner not in employees:
             problems.append(f"{document.source_path}: owner {owner} is not an employee code")

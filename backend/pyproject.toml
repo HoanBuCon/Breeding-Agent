@@ -53,11 +53,23 @@ target-version = "py312"
 
 [tool.ruff.lint]
 # DTZ bans naive datetime.now()/utcnow(): time must come from core.clock.Clock
-select = ["E", "F", "I", "UP", "B", "DTZ", "S", "SIM", "RUF"]
+select = ["E", "F", "I", "UP", "B", "DTZ", "S", "SIM", "RUF", "TID252", "PLC0415", "ARG", "C901", "PERF", "SLF"]
 ignore = ["RUF001", "RUF002", "RUF003"] # Vietnamese text triggers the ambiguous-character rules
 
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S105", "S106", "ARG", "SLF"]
+# The packages of the optional rag group are imported only when a model is loaded (ADR-019)
+"src/helpdesk/services/knowledge/onnx_models.py" = ["PLC0415"]
+# python-docx has no public access to numbering and merged cells
+"src/helpdesk/services/knowledge/docx_reader.py" = ["SLF001"]
+# One-off experiments kept as evidence for the ADRs
+"../scripts/spikes/**" = ["PLC0415", "ARG", "C901", "PERF", "SLF"]
 
 [tool.pyright]
 include = ["src", "tests"]

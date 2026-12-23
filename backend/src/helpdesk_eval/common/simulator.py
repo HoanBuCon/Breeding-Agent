@@ -65,7 +65,10 @@ class ScriptedUser:
         self._position = 0
         self.cost_usd = 0.0
 
-    def next_action(self, observation: Observation) -> UserAction:
+    def next_action(
+        self,
+        observation: Observation,  # noqa: ARG002  # name set by SimulatedUser
+    ) -> UserAction:
         if self._position >= len(self._steps):
             return Finish()
         step = self._steps[self._position]

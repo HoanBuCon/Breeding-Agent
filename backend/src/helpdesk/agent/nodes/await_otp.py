@@ -35,7 +35,7 @@ def verification_event(status: str) -> SystemMessage:
     return SystemMessage(system_event(_EVENT_KIND, _event_text(status)))
 
 
-def await_otp(state: AgentState) -> dict[str, Any]:
+def await_otp(state: AgentState) -> dict[str, Any]:  # noqa: ARG001  # name set by LangGraph
     """Nothing is written before ``interrupt``: the node starts again from its first line when
     the server resumes the thread, and the resume value is chosen by the server alone.
 

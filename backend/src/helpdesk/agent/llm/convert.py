@@ -105,8 +105,10 @@ def _assistant_calls(message: AIMessage) -> tuple[ToolCall, ...]:
         else:
             text = json.dumps(call["args"], ensure_ascii=False)
         calls.append(ToolCall(cid, call["name"], text))
-    for bad in message.invalid_tool_calls:
-        calls.append(ToolCall(bad["id"] or "", bad["name"] or "", bad["args"] or ""))
+    calls.extend(
+        ToolCall(bad["id"] or "", bad["name"] or "", bad["args"] or "")
+        for bad in message.invalid_tool_calls
+    )
     order: list[str] = message.additional_kwargs.get(ORDER_KEY, [])
     if order:
         position = {cid: i for i, cid in enumerate(order)}

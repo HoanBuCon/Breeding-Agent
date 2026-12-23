@@ -14,6 +14,7 @@ SOURCES = sorted(
 )
 DIVIDER = re.compile(r"[-=*~#_]{3,}")
 OPEN_WORK = re.compile(r"\b(TODO|FIXME|XXX|HACK)\b")
+WORK_HISTORY = re.compile(r"^#\s*\(\d+\)|\breview fix\b", re.IGNORECASE)
 DECORATIVE_RANGES = (
     (0x2190, 0x21FF),  # arrows
     (0x2500, 0x27BF),  # box drawing, shapes, dingbats
@@ -37,7 +38,7 @@ def test_comments_are_clean(path: Path) -> None:
     problems = [
         f"line {line}: {comment}"
         for line, comment in _comments(path)
-        if DIVIDER.search(comment) or OPEN_WORK.search(comment)
+        if DIVIDER.search(comment) or OPEN_WORK.search(comment) or WORK_HISTORY.search(comment)
     ]
     problems += [
         f"line {number}: decorative character"

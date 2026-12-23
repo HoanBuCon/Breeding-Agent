@@ -298,14 +298,14 @@ def _selected_samples(samples: list[Sample], ids: list[str], limit: int | None) 
 def _runner(settings: Settings, template: str, simulator_model: str) -> Runner:
     prices, agent_llm, simulator_llm = _providers(settings, simulator_model)
 
-    def make_user(scenario: Scenario, phone: Phone | None, repeat_index: int) -> SimulatedUser:
+    def make_user(scenario: Scenario, phone: Phone | None, _repeat_index: int) -> SimulatedUser:
         return LLMUser(simulator_llm, scenario.persona, phone, model=simulator_model, prices=prices)
 
     return Runner(
         RunnerSetup(
             settings=settings,
             template=template,
-            agent_provider=lambda scenario, repeat_index: agent_llm,
+            agent_provider=lambda _scenario, _repeat_index: agent_llm,
             make_user=make_user,
             started_at=SystemClock().now(),
             prices=prices,
@@ -330,7 +330,7 @@ def _intake_runner(
         IntakeSetup(
             settings=settings,
             template=template,
-            agent_provider=lambda sample: agent_llm,
+            agent_provider=lambda _sample: agent_llm,
             make_user=make_user,
             started_at=SystemClock().now(),
             prices=prices,

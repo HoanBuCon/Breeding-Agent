@@ -13,6 +13,7 @@ from helpdesk.core.errors import DomainError
 from helpdesk.models.documents import Document, DocumentChunk
 from helpdesk.services.knowledge import ingest
 from helpdesk.services.knowledge.ingest import CHUNKS_PER_EMBED_CALL, embed_chunks, ingest_knowledge
+from helpdesk.services.knowledge.markdown import parse_markdown
 from helpdesk.services.text_normalize import normalize
 
 pytestmark = pytest.mark.db
@@ -145,8 +146,6 @@ def test_the_chunking_version_was_raised_when_the_title_entered_the_searchable_t
 def test_a_stored_content_hash_depends_on_the_chunking_version(
     owner_session: Session, knowledge: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from helpdesk.services.knowledge.markdown import parse_markdown
-
     document = parse_markdown("kb.md", (knowledge / "kb-001.md").read_text(encoding="utf-8"))
     before = ingest.content_hash(document)
     monkeypatch.setattr(ingest, "CHUNKING_VERSION", ingest.CHUNKING_VERSION + 1)

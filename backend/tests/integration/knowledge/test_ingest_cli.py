@@ -93,8 +93,6 @@ def reset_database(settings: Settings, monkeypatch: pytest.MonkeyPatch):
 def test_reset_db_loads_the_real_knowledge_store_unless_empty(
     settings: Settings, reset_database: str
 ) -> None:
-    from helpdesk.core.db import make_engine
-
     runner = CliRunner()
     full = runner.invoke(app, ["reset-db", "--database", reset_database, "--yes"])
     assert full.exit_code == 0, full.output

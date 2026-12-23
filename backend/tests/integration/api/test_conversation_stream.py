@@ -9,7 +9,7 @@ from helpdesk.agent.llm.fake import text_reply
 from helpdesk.api.deps import OwnedConversation
 from helpdesk.api.routers.events import event_stream
 from helpdesk.models.conversations import ConversationEvent
-from helpdesk.services.conversation import events
+from helpdesk.services.conversation import conversations, events
 
 
 def read_stream(browser, public_id, **headers) -> str:
@@ -104,8 +104,6 @@ def test_progress_published_to_the_hub_is_streamed(api, world, owner_session, rc
 
     async def watch() -> list[str]:
         with rc.session_factory() as session:
-            from helpdesk.services.conversation import conversations
-
             row = conversations.find_by_public_id(session, filed.public_id)
             assert row is not None
             owned = OwnedConversation(row.id, row.public_id, row.status)

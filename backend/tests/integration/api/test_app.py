@@ -1,4 +1,5 @@
 from api_support import ORIGIN, build_harness
+from fastapi.testclient import TestClient
 
 from helpdesk.api.app import app as production_app
 from helpdesk.api.app import create_app
@@ -21,8 +22,6 @@ def test_the_module_level_app_builds_without_a_database():
 
 
 def test_a_request_before_startup_is_not_ready():
-    from fastapi.testclient import TestClient
-
     unready = TestClient(create_app(), raise_server_exceptions=False)
 
     assert unready.get("/api/health").status_code == 503

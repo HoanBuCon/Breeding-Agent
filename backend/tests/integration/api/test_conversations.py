@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from api_support import build_harness, give_account
 from identity_rows import add_device, phone_otp
@@ -5,6 +7,7 @@ from sqlalchemy import select
 
 from helpdesk.agent.llm.fake import text_reply, tool_call_reply
 from helpdesk.api.security import CONVERSATIONS_COOKIE
+from helpdesk.core.db import conversation_lock
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import Conversation, Message
 from helpdesk.models.itsm import Ticket
@@ -104,8 +107,6 @@ def test_my_conversations_lists_only_my_own(api, world):
 
 
 def test_an_anonymous_source_may_open_five_conversations_an_hour(api, world, frozen_clock):
-    from datetime import timedelta
-
     browser = api.browser()
     for _ in range(conversation_service.ANONYMOUS_CONVERSATIONS_PER_SOURCE):
         assert browser.post("/conversations").status_code == 201
@@ -374,8 +375,6 @@ def test_an_anonymous_source_gets_three_handoff_tickets_an_hour(api, world):
 
 
 def test_a_request_on_a_busy_conversation_answers_busy_instead_of_waiting(rc, world):
-    from helpdesk.core.db import conversation_lock
-
     harness = build_harness(rc, api_settings={"conversation_lock_timeout_seconds": 0.2})
     browser = harness.browser()
     public_id = open_anonymous(browser)
@@ -405,8 +404,6 @@ def test_the_turn_limit_is_checked_while_the_conversation_lock_is_held(rc, world
     original = conversation_service.assert_turn_available
 
     def spy(session, conversation):
-        from helpdesk.core.db import conversation_lock
-
         try:
             with conversation_lock(rc.engine, conversation.id, timeout=0.05):
                 seen.append(False)
