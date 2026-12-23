@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy.orm import Session, sessionmaker
 
 from helpdesk.core.clock import Clock
+from helpdesk.core.errors import DomainError
 from helpdesk.core.integrations import (
     REFERENCE_FIELD,
     STATUS_FIELD,
@@ -81,6 +82,14 @@ def push_tickets(
             push.stop(SyncState.FAILED, error.message)
         except _Conflict as conflict:
             push.stop(SyncState.CONFLICT, str(conflict))
+        except DomainError as error:
+            if error.code == "worker_lock_lost":
+                raise
+            push.retry_later(error.message)
+        except Exception as error:
+            # One ticket that trips a defect must not stop the others; the trace is in the log.
+            logger.exception("ticket %s not copied", ticket_id)
+            push.retry_later(type(error).__name__)
 
 
 class _Push:

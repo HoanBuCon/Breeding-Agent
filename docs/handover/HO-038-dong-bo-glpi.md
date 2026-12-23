@@ -29,7 +29,7 @@
 - `switch-desk` mặc định không chuyển khi còn ticket xung đột; `--accept-conflicts` cho phép chuyển và để nguyên các ticket đó.
 
 ## 4. Kiểm chứng
-- Test backend theo ba nhóm: 3957 passed, 1 skipped (symlink trên Windows), sau đó thêm 3 test. `ruff`, `pyright` sạch, `lint-imports` giữ đủ 7 hợp đồng.
+- Test backend theo ba nhóm: 3963 passed, 1 skipped (symlink trên Windows). `ruff`, `pyright` sạch, `lint-imports` giữ đủ 7 hợp đồng.
 - Thử làm sai code: người viết báo khoảng 44 điều kiện chiều đi và 40 điều kiện chiều về, sau khi bổ sung test đều đỏ. Lượt thử độc lập khi review tìm thêm 4 chỗ test còn xanh, đã thêm test. Còn hai chỗ làm sai không đổi kết quả quan sát được: kiểm lại trạng thái giữ khi áp thay đổi, và không cho con trỏ thời gian lùi.
 - Chạy thật với GLPI 12.0.3, dữ liệu giả lập, không gọi LLM:
 

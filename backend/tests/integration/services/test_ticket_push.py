@@ -13,6 +13,7 @@ from sync_rows import SyncWorld, build_sync_world, file_ticket, move, requester_
 from ticket_rows import agent_ctx
 
 from helpdesk.core.db import make_session_factory
+from helpdesk.core.errors import DomainError
 from helpdesk.core.integrations import (
     NoteKind,
     OutboundTicket,
@@ -354,6 +355,31 @@ def test_one_refused_ticket_does_not_stop_twenty_others(
     sync.run()
     assert len(sync.sink.tickets) == 20
     assert sync_of(owner_session, broken).state == "synced"
+
+
+@pytest.mark.parametrize(
+    ("error", "reported"),
+    [(AttributeError("x"), "AttributeError"), (DomainError("odd", "Dữ liệu lạ"), "Dữ liệu lạ")],
+)
+def test_a_defect_on_one_ticket_postpones_only_that_ticket(
+    sync: Sync, owner_session: Session, world: SyncWorld, error: Exception, reported: str
+) -> None:
+    broken = file_ticket(owner_session, world, subject="broken")
+    others = [file_ticket(owner_session, world, subject=f"other {i}") for i in range(3)]
+    sync.sink.hook = _fail("create", broken.number, error)
+
+    sync.run()
+
+    assert all(len(sync.sink.by_reference(ticket.number)) == 1 for ticket in others)
+    row = sync_of(owner_session, broken)
+    assert (row.state, row.attempts, row.last_error) == ("pending", 1, reported)
+    assert row.next_attempt_at is not None and row.next_attempt_at > world.clock.now()
+
+    sync.sink.hook = lambda _operation, _key, _phase: None
+    sync.later()
+    sync.run()
+
+    assert len(sync.sink.by_reference(broken.number)) == 1
 
 
 def test_a_temporary_failure_waits_longer_each_time_and_at_least_thirty_seconds(

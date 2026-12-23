@@ -192,7 +192,7 @@ class DeskSwitch:
             query = query.where(
                 or_(
                     Ticket.status.not_in(_FINAL),
-                    SyncState.CONFLICT.value == records.EFFECTIVE_STATE,
+                    records.EFFECTIVE_STATE.in_([SyncState.CONFLICT.value]),
                 )
             )
         with self._sessions() as session:
