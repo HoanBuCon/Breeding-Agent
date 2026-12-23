@@ -18,9 +18,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..022: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.42** (2026-12-24).
+Trạng thái chung: **v0.5.43** (2026-12-24).
 
 ## Nhật ký thay đổi
+
+### v0.5.43 — 2026-12-24
+- Thực thi hai bước cho mở khóa, đặt lại mật khẩu, cấp quyền và thực thi phê duyệt cấp quyền (FR-EXE-01..07), mới chạy với bản giả của hệ thống danh tính: interface `DirectoryAdapter`, bảng `external_operations` (migration 0005), trạng thái `waiting` của `tool_invocations`, `granted_via=directory`. Cập nhật ERD, ADR-017, AGENT_AND_POLICY, FR-EXE-05. Bàn giao HO-039.
 
 ### v0.5.42 — 2026-12-24
 - HO-038: đồng bộ ticket hai chiều với GLPI (FR-INT-01..14, FR-PLT-06): adapter, worker, trang tình trạng đồng bộ, trả lời trên ticket, cổng IT chỉ xem, `switch-desk`. Đặc tả tích hợp mục 6 thêm `--accept-conflicts`. Cập nhật ERD, ARCHITECTURE, INTEGRATION, INSTALL, USER_GUIDE.

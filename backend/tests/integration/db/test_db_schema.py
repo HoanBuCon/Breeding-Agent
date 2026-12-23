@@ -111,6 +111,11 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
     },
     "ticket_comment_sync": {"ticket_id", "event_id", "external_comment_id", "created_at"},
     "worker_job_state": {"name", "started_at", "finished_at", "error", "cursor"},
+    "external_operations": {
+        "kind", "employee_id", "account_id", "target_code", "params", "context", "decision",
+        "state", "attempts", "next_attempt_at", "last_error", "command_sent",
+        "tool_invocation_id", "approval_id", "created_at", "finished_at",
+    },
 }
 # fmt: on
 

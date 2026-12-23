@@ -15,6 +15,7 @@ from helpdesk.core.rng import Rng
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
+from helpdesk.services.result import PendingChange, RefreshCopy
 
 Access = Literal["read", "write", "meta"]
 RequiredIdentity = Literal["anon", "otp", "login"]
@@ -44,6 +45,8 @@ class ToolEnv:
     clock: Clock
     rng: Rng
     settings: Settings
+    # Set when accounts live in an external system: handlers pass it to the service
+    external: RefreshCopy | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +58,8 @@ class ToolOutcome:
 
     ``trace`` is recorded in ``tool_invocations.result`` and never shown to the model: it would
     stay in the conversation history and cost tokens on every later step.
+
+    ``pending`` is a change the rules allowed that an external system still has to make.
     """
 
     status: str
@@ -63,10 +68,12 @@ class ToolOutcome:
     ui_action: str | None = None
     prompt_tokens: int = 0
     trace: dict[str, Any] = field(default_factory=dict)
+    pending: PendingChange | None = None
 
 
 Handler = Callable[[ToolEnv, Any], ToolOutcome]
 NaturalKey = Callable[[ActionContext, Any], str | None]
+AccountOf = Callable[[ActionContext], int | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +89,9 @@ class ToolSpec:
     retrieves_documents: bool = False
     # Parameters that name the TARGET of the action, not the requester (ADR-006 exceptions)
     allowed_identity_params: frozenset[str] = frozenset()
+    # Whose external account must be read before this tool decides; None when the tool never
+    # depends on the external account system
+    account_of: AccountOf | None = None
 
 
 def _property_names(schema: Any) -> Iterator[str]:

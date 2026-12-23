@@ -23,6 +23,7 @@ from helpdesk.models.access import Group, GroupMembership, Resource
 from helpdesk.models.enums import (
     USABLE_ACCOUNT_STATUSES,
     ApprovalActionType,
+    ExternalOperationKind,
     GrantedVia,
     GroupKind,
     TicketCategory,
@@ -34,9 +35,10 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit
+from helpdesk.services.context import require_local_identity
 from helpdesk.services.fuzzy_match import matching_rows
 from helpdesk.services.requests import approvals
-from helpdesk.services.result import ServiceResult
+from helpdesk.services.result import PendingChange, RefreshCopy, ServiceResult
 from helpdesk.services.state_view import SqlStateView
 from helpdesk.services.text_normalize import normalize, tokenize
 from helpdesk.services.tickets.filing import MAX_SUBJECT_CHARS, TicketDraft, open_own_ticket
@@ -151,6 +153,7 @@ def revoke_own_access(
     """SV-05: the logged-in employee leaves the access group of one resource, with a ticket that
     is already ``resolved``. Raises NotFoundError for an unknown resource and DomainError when
     they do not hold it (a second click included) or it is a default group."""
+    require_local_identity(session)
     code = resource_code.strip().upper()
     requester = ctx.authenticated_employee_id
     if requester is not None:
@@ -276,7 +279,7 @@ def _already_a_member(
     )
 
 
-def _grant_now(
+def record_grant(
     session: Session,
     ctx: ActionContext,
     clock: Clock,
@@ -285,6 +288,7 @@ def _grant_now(
     account: Account,
     justification: str,
 ) -> ServiceResult:
+    """Grant a resource that needs no approval: the membership, the ticket and the audit row."""
     ticket = open_own_ticket(
         session,
         ctx,
@@ -375,8 +379,10 @@ def request_access(
     justification: str,
     policy: PolicyEngine,
     clock: Clock,
+    external: RefreshCopy | None = None,
 ) -> ServiceResult:
-    """SV-03 / SV-04 for the effective employee of the context.
+    """SV-03 / SV-04 for the effective employee of the context. With an ``external`` account
+    system a grant that needs no approval is returned as a change still to be made.
 
     ``data["result"]`` is ``granted``, ``already_has_access``, ``pending_approval`` or
     ``already_pending``. Raises DomainError for a blank or oversized justification and for an
@@ -387,6 +393,8 @@ def request_access(
     requester = ctx.effective_employee_id
     if requester is not None:
         lock_employee_quota(session, requester)
+    if external is not None:
+        external(session)
     action = Action(type=ActionType.REQUEST_ACCESS, resource_code=code)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome not in ("allow", "needs_approval") or requester is None:
@@ -406,5 +414,18 @@ def request_access(
     if _is_member(session, account, resource):
         return _already_a_member(session, ctx, clock, decision, resource)
     if decision.outcome == "allow":
-        return _grant_now(session, ctx, clock, decision, resource, account, reason)
+        if external is None:
+            return record_grant(session, ctx, clock, decision, resource, account, reason)
+        return ServiceResult(
+            decision,
+            pending=PendingChange(
+                ExternalOperationKind.GRANT_ACCESS,
+                requester,
+                account.id,
+                ctx,
+                decision,
+                target_code=resource.code,
+                params={"justification": reason},
+            ),
+        )
     return _ask_approver(session, ctx, clock, decision, resource, account, reason)

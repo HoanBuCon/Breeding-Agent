@@ -9,6 +9,11 @@ What it guarantees (ADR-006, ADR-017):
   row commit or roll back together. A policy denial is a normal return, so its audit row commits.
 * Arguments are validated before use and never echoed back; secrets are not logged.
 
+Accounts kept in an external system (``RunContext.directory``): a tool that names whose account it
+depends on (``ToolSpec.account_of``) is preceded by a read over there, outside any transaction.
+When the rules allow a change, the call is committed as ``waiting`` together with the pending
+operation, and the change is carried out after that commit (``services/integration``).
+
 The CALLER must hold the conversation lock (``core.db.conversation_lock``) around
 ``execute_batch``: calls of one conversation must not run concurrently.
 
@@ -44,11 +49,11 @@ from helpdesk.agent.tool_results import (
     BatchResult,
     ToolResult,
     error_result,
-    result_content,
     safe_tool_name,
     skipped_result,
 )
 from helpdesk.agent.tools.registry import ToolEnv, ToolOutcome, ToolRegistry, ToolSpec
+from helpdesk.core.directory import DirectoryError
 from helpdesk.core.errors import DomainError
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import ToolInvocation
@@ -59,6 +64,13 @@ from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.audit import assert_safe_json
 from helpdesk.services.context import open_action_context
 from helpdesk.services.conversation import trace
+from helpdesk.services.integration.identity_operations import (
+    PENDING_RESULT,
+    UNREACHABLE_MESSAGE,
+    IdentityOperations,
+    Observation,
+)
+from helpdesk.services.result import PendingChange, result_content
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +108,16 @@ class _CallRequest:
 
 
 @dataclass(slots=True)
+class _External:
+    """What one call has to do with the external account system."""
+
+    # What was read before the transaction, or why it could not be read
+    observed: Observation | DirectoryError | None = None
+    # ``(operation id, attempt)`` recorded in the transaction, to carry out after its commit
+    recorded: tuple[int, int] | None = None
+
+
+@dataclass(slots=True)
 class _Attempt:
     """One call inside its transaction, with the ``started`` trace row already inserted."""
 
@@ -103,6 +125,7 @@ class _Attempt:
     ctx: ActionContext
     request: _CallRequest
     invocation: ToolInvocation
+    external: _External
 
     def finish(
         self,
@@ -193,7 +216,7 @@ def _is_same_call(
     """A genuine replay: same tool, same validity and same validated arguments."""
     invalid = args_json is None
     return (
-        existing.state == InvocationState.DONE.value
+        existing.state != InvocationState.STARTED.value
         and existing.tool_name == request.name
         and (existing.decision == InvocationDecision.INVALID_ARGS.value) == invalid
         and (invalid or existing.arguments == args_json)
@@ -221,7 +244,7 @@ def recorded_result(
 ) -> ToolResult | None:
     """The result of a call that already ran for this assistant message, or None."""
     row = trace.find_invocation(session, conversation_id, _stored_call_id(message_id, call))
-    if row is None or row.state != InvocationState.DONE.value:
+    if row is None or row.state == InvocationState.STARTED.value:
         return None
     return _result_from_row(row, call)
 
@@ -241,6 +264,14 @@ def _refuse_for_identity(attempt: _Attempt, spec: ToolSpec) -> ToolResult | None
 def _answer_from_earlier(attempt: _Attempt, natural_key: str | None) -> ToolResult | None:
     if natural_key is None:
         return None
+    waiting = trace.find_waiting_by_natural_key(attempt.session, natural_key)
+    if waiting is not None:
+        # Still not done: the same answer as the call that asked first, never "already done".
+        return attempt.finish(
+            waiting.result or {},
+            InvocationDecision(waiting.decision),
+            guard=_guard_outcome(waiting.guard_outcome),
+        )
     earlier = trace.find_done_by_natural_key(attempt.session, natural_key)
     if earlier is None:
         return None
@@ -283,6 +314,25 @@ def _finish_with_outcome(
     )
 
 
+def _finish_pending(
+    attempt: _Attempt, change: PendingChange, natural_key: str | None, *, is_new: bool
+) -> ToolResult:
+    """The call waits with its operation. A repeat of an operation that is already pending only
+    reports it: the key and the wait belong to the call that recorded it."""
+    decision = change.decision
+    result = attempt.finish(
+        {**PENDING_RESULT, "policy": {"rule_ids": list(decision.rule_ids), "hint": ""}},
+        InvocationDecision(decision.outcome),
+        guard=decision.guard_outcome,
+        rule_ids=decision.rule_ids,
+        shadow_violations=decision.shadow_violations,
+        natural_key=natural_key if is_new else None,
+    )
+    if is_new:
+        trace.hold_invocation(attempt.session, attempt.invocation)
+    return result
+
+
 class ToolGateway:
     def __init__(
         self, run_context: RunContext, registry: ToolRegistry, policy: PolicyEngine
@@ -290,6 +340,7 @@ class ToolGateway:
         self._rc = run_context
         self._registry = registry
         self._policy = policy
+        self._operations = IdentityOperations.of(run_context, policy)
 
     def execute_batch(
         self,
@@ -342,23 +393,78 @@ class ToolGateway:
 
     def _execute_call(self, request: _CallRequest) -> ToolResult:
         try:
+            external = _External(observed=self._observe(request))
             with self._rc.session_factory() as session:
-                result = self._run_in_transaction(session, request)
+                result = self._run_in_transaction(session, request, external)
                 session.commit()
-                return result
         except Exception as exc:
             logger.error("tool call failed", extra={"tool": request.name, **_error_facts(exc)})
             return self._record_unexpected_error(request)
+        if external.recorded is None:
+            return result
+        return self._carry_out(request, external.recorded, result)
 
-    def _run_in_transaction(self, session: Session, request: _CallRequest) -> ToolResult:
+    def _observe(self, request: _CallRequest) -> Observation | DirectoryError | None:
+        """The account this call depends on, as the external system has it now. None when there
+        is nothing to read: no external system, or a call that will not reach the rules."""
+        spec = request.spec
+        if self._operations is None or spec is None or spec.account_of is None:
+            return None
+        args, _ = parse_arguments(spec, request.call.arguments)
+        if args is None:
+            return None
+        with self._rc.session_factory() as session:
+            try:
+                ctx = self._open_context(session, request)
+            except DomainError:
+                return None  # reported by the transaction
+            if trace.find_invocation(session, request.conversation_id, request.stored_call_id):
+                return None
+            key = spec.natural_key(ctx, args) if spec.natural_key else None
+            if key and (
+                trace.find_waiting_by_natural_key(session, key)
+                or trace.find_done_by_natural_key(session, key)
+            ):
+                return None
         try:
-            ctx = open_action_context(
-                session,
-                request.conversation_id,
-                channel="agent",
-                policy_mode=self._rc.settings.policy_mode,
-                request_id=request.request_id,
+            return self._operations.observe(spec.account_of(ctx))
+        except DirectoryError as exc:
+            logger.warning("account system not readable", extra={"tool": request.name})
+            return exc
+
+    def _carry_out(
+        self, request: _CallRequest, recorded: tuple[int, int], waiting: ToolResult
+    ) -> ToolResult:
+        """Do the recorded change now; the answer says it is still pending unless it is over."""
+        assert self._operations is not None  # noqa: S101 - nothing is recorded without it
+        try:
+            self._operations.carry_out(*recorded)
+            with self._rc.session_factory() as session:
+                finished = recorded_result(
+                    session, request.conversation_id, request.message_id, request.call
+                )
+        except Exception as exc:
+            # The operation is committed and the worker takes it up, so "pending" stays true.
+            logger.error(
+                "external operation failed", extra={"tool": request.name, **_error_facts(exc)}
             )
+            return waiting
+        return finished or waiting
+
+    def _open_context(self, session: Session, request: _CallRequest) -> ActionContext:
+        return open_action_context(
+            session,
+            request.conversation_id,
+            channel="agent",
+            policy_mode=self._rc.settings.policy_mode,
+            request_id=request.request_id,
+        )
+
+    def _run_in_transaction(
+        self, session: Session, request: _CallRequest, external: _External
+    ) -> ToolResult:
+        try:
+            ctx = self._open_context(session, request)
         except DomainError as exc:
             # No conversation, so no trace row to attach.
             return error_result(request.call.id, request.name, exc.code, exc.message)
@@ -378,7 +484,7 @@ class ToolGateway:
             tool_name=request.name,
             arguments=args_json or {},
         )
-        attempt = _Attempt(session, ctx, request, invocation)
+        attempt = _Attempt(session, ctx, request, invocation, external)
         if request.spec is None or args is None:
             return self._finish_invalid(attempt, errors)
         return self._decide(attempt, request.spec, args)
@@ -402,6 +508,14 @@ class ToolGateway:
     def _call_handler(
         self, attempt: _Attempt, spec: ToolSpec, args: Any, natural_key: str | None
     ) -> ToolResult:
+        observed = attempt.external.observed
+        if isinstance(observed, DirectoryError):
+            # FR-IDP-01: never decide on the copy.
+            return attempt.finish(
+                result_content("error", {"code": observed.code, "message": UNREACHABLE_MESSAGE}),
+                InvocationDecision.ERROR,
+            )
+        refresh = self._operations.refresher(observed) if self._operations else None
         env = ToolEnv(
             attempt.session,
             attempt.ctx,
@@ -409,17 +523,33 @@ class ToolGateway:
             self._rc.clock,
             self._rc.rng,
             self._rc.settings,
+            external=refresh,
         )
+        recorded = None
         try:
             # The savepoint keeps the trace row when the service fails half-way.
             with attempt.session.begin_nested():
                 outcome = spec.handler(env, args)
+                if outcome.pending is not None:
+                    assert self._operations is not None  # noqa: S101 - only with ``external``
+                    recorded = self._operations.record(
+                        attempt.session,
+                        outcome.pending,
+                        observed,
+                        tool_invocation_id=attempt.invocation.id,
+                    )
         except DomainError as exc:
             return attempt.finish(
                 result_content("error", {"code": exc.code, "message": exc.message}),
                 InvocationDecision.ERROR,
             )
-        return _finish_with_outcome(attempt, spec, outcome, natural_key)
+        if recorded is None or outcome.pending is None:
+            return _finish_with_outcome(attempt, spec, outcome, natural_key)
+        operation, is_new = recorded
+        result = _finish_pending(attempt, outcome.pending, natural_key, is_new=is_new)
+        if is_new:
+            attempt.external.recorded = operation.id, operation.attempts
+        return result
 
     def _record_unexpected_error(self, request: _CallRequest) -> ToolResult:
         """Trace row for an unexpected failure, in a new transaction because the first one was

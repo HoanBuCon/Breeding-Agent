@@ -213,7 +213,7 @@ sequenceDiagram
 | FR-EXE-02 | Bảng `external_operations`: mã, loại, đối tượng, trạng thái (`pending`, `done`, `failed`), số lần thử, liên kết tới lời gọi tool hoặc phê duyệt. Mỗi phê duyệt tối đa một thao tác | Hai tiến trình cùng thực thi: một dòng |
 | FR-EXE-03 | Không lưu mật khẩu trong bảng này. Làm tiếp SV-01 thì sinh mật khẩu mới và đặt lại từ đầu | 60 lần dừng giữa chừng: không ai mất cả hai mật khẩu |
 | FR-EXE-04 | Còn `pending` thì chưa báo thành công. Gọi lại cùng thao tác nhận kết quả của thao tác đang chờ, không tạo thao tác mới | LLM gọi lặp: một thao tác |
-| FR-EXE-05 | Trước khi làm tiếp, kiểm lại quy tắc trên trạng thái mới. Riêng SV-01 đã gửi lệnh đặt mật khẩu thì phải làm cho xong | Người bị khóa bảo mật giữa chừng: không mở khóa |
+| FR-EXE-05 | Trước khi làm tiếp, kiểm lại quy tắc trên trạng thái mới. Riêng SV-01 đã gửi lệnh đặt mật khẩu thì phải làm cho xong; thay đổi đã gửi và đã thấy ở hệ thống ngoài thì chỉ ghi lại | Người bị khóa bảo mật giữa chừng: không mở khóa |
 | FR-EXE-06 | Quá 5 lần thử thì thành `failed`, tạo ticket cho IT_ADMIN và báo người yêu cầu | Tắt Keycloak lâu: có ticket, không lặp vô hạn |
 | FR-EXE-07 | Ở chế độ `simulated`, mọi bước nằm trong một giao dịch như hiện nay | Audit, trace và kết quả tool trùng bản v0.3.0 trên bộ kiểm hồi quy |
 

@@ -3,13 +3,14 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from helpdesk.core.config import PolicyMode
+from helpdesk.core.config import IdentityProvider, PolicyMode
 from helpdesk.core.db import set_rls_context
 from helpdesk.core.errors import DomainError, ForbiddenError, UnauthenticatedError
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import ConversationStatus, EmployeeRole, EmploymentStatus
 from helpdesk.models.org import Department, Employee
 from helpdesk.policy.context import ActionContext, Channel, IdentityLevel
+from helpdesk.services.state_view import stored_identity_provider
 
 
 def _active_employee(session: Session, employee_id: int | None) -> tuple[Employee, str] | None:
@@ -48,17 +49,19 @@ def build_action_context(
     channel: Channel,
     policy_mode: PolicyMode,
     request_id: str,
+    require_active: bool = True,
 ) -> ActionContext:
     """Fresh context for one action (AGENT_AND_POLICY section 3.1).
 
     Fail closed: a logged-in or verified employee who is no longer ``active`` counts as nobody.
     ``claimed_employee_id`` is copied for shadow-mode evaluation only; it never sets the level,
-    department or role.
+    department or role. ``require_active=False`` is for finishing a change that was authorised
+    while the conversation was open.
     """
     conversation = session.get(Conversation, conversation_id)
     if conversation is None:
         raise DomainError("conversation_not_found", "Không tìm thấy hội thoại.")
-    if conversation.status != ConversationStatus.ACTIVE.value:
+    if require_active and conversation.status != ConversationStatus.ACTIVE.value:
         raise DomainError("conversation_not_active", "Hội thoại đã kết thúc.")
 
     authenticated = _active_employee(session, conversation.authenticated_employee_id)
@@ -110,6 +113,16 @@ def open_action_context(
 def system_context(ctx: ActionContext) -> ActionContext:
     """The context for what the system does by itself as a consequence of ``ctx``."""
     return ActionContext(channel="system", policy_mode=ctx.policy_mode, request_id=ctx.request_id)
+
+
+def require_local_identity(session: Session) -> None:
+    """For what cannot yet be done on an external account system: refuse, rather than change only
+    the copy in this database."""
+    if stored_identity_provider(session) != IdentityProvider.SIMULATED.value:
+        raise DomainError(
+            "identity_external",
+            "Thao tác này chưa làm được khi tài khoản do hệ thống bên ngoài giữ.",
+        )
 
 
 def require_admin(ctx: ActionContext, message: str) -> None:

@@ -12,6 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from helpdesk.api.schemas.common import ErrorBody, ErrorResponse
 from helpdesk.api.security import REQUEST_ID_HEADER, route_label
+from helpdesk.core.directory import TemporaryDirectoryError
 from helpdesk.core.errors import (
     DomainError,
     ForbiddenError,
@@ -34,6 +35,7 @@ _STATUS_BY_CLASS: tuple[tuple[type[DomainError], int], ...] = (
     (UnauthenticatedError, 401),
     (RateLimitedError, 429),
     (InvalidInputError, 422),
+    (TemporaryDirectoryError, 503),
 )
 # A denial that says the thing does not exist for this caller must look like any other 404.
 _HIDDEN_DENIALS = frozenset({"approval_not_found", "actor_not_approver"})

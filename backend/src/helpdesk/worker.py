@@ -13,12 +13,16 @@ from sqlalchemy.orm import Session, sessionmaker
 from helpdesk.core.clock import Clock
 from helpdesk.core.config import Settings, TicketDesk
 from helpdesk.core.db import WorkerLock
+from helpdesk.core.directory import DirectoryAdapter
 from helpdesk.core.errors import DomainError
+from helpdesk.core.rng import Rng, SystemRng
 from helpdesk.integrations.glpi import GlpiTicketSink
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.integration.cycle import JOB_NAME, sync_tickets
+from helpdesk.services.integration.identity_operations import IdentityOperations
 
 CYCLE_SECONDS = 30.0
+IDENTITY_JOB_NAME = "identity_operations"
 
 logger = logging.getLogger(__name__)
 
@@ -43,11 +47,29 @@ class WorkerLockLostError(DomainError):
 
 
 def configured_jobs(
-    settings: Settings, session_factory: sessionmaker[Session], clock: Clock
+    settings: Settings,
+    session_factory: sessionmaker[Session],
+    clock: Clock,
+    *,
+    directory: DirectoryAdapter | None = None,
+    rng: Rng | None = None,
 ) -> list[WorkerJob]:
-    """The jobs the selected integrations need. The default systems need none."""
-    if settings.ticket_desk is not TicketDesk.GLPI:
-        return []
+    """The jobs the selected integrations need. The default systems need none. ``directory`` is
+    the adapter of an external account system, whose unfinished operations are taken up."""
+    jobs = []
+    if directory is not None:
+        identity = IdentityOperations(
+            session_factory, clock, rng or SystemRng(), PolicyEngine(clock), directory
+        )
+        jobs.append(WorkerJob(IDENTITY_JOB_NAME, identity.resume_due))
+    if settings.ticket_desk is TicketDesk.GLPI:
+        jobs.append(_ticket_sync_job(settings, session_factory, clock))
+    return jobs
+
+
+def _ticket_sync_job(
+    settings: Settings, session_factory: sessionmaker[Session], clock: Clock
+) -> WorkerJob:
     sink = GlpiTicketSink(settings)
     policy = PolicyEngine(clock)
 
@@ -61,7 +83,7 @@ def configured_jobs(
             policy_mode=settings.policy_mode,
         )
 
-    return [WorkerJob(JOB_NAME, sync)]
+    return WorkerJob(JOB_NAME, sync)
 
 
 class Worker:

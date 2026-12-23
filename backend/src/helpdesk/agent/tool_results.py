@@ -2,11 +2,11 @@
 
 import json
 import re
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from helpdesk.agent.llm.provider import ToolCall
+from helpdesk.services.result import result_content
 
 MAX_TOOL_NAME_CHARS = 64
 _UNSAFE_NAME_CHARS = re.compile(r"[^A-Za-z0-9_.-]")
@@ -38,19 +38,6 @@ class BatchResult:
     ui_action: str | None  # first ui_action requested by a result, for example "otp_input"
     doc_calls_used: int = 0  # document lookups that ran
     prompt_tokens: int = 0  # sum over the results
-
-
-def result_content(
-    status: str,
-    data: dict[str, Any] | None = None,
-    rule_ids: Sequence[str] = (),
-    hint: str = "",
-) -> dict[str, Any]:
-    return {
-        "status": status,
-        "data": data or {},
-        "policy": {"rule_ids": list(rule_ids), "hint": hint},
-    }
 
 
 def safe_tool_name(name: str) -> str:

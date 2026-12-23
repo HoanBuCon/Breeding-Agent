@@ -2237,7 +2237,7 @@
           "approvals"
         ],
         "summary": "Decide",
-        "description": "Approve or reject, with an optional note. Someone who is not the approver gets 404.",
+        "description": "Approve or reject, with an optional note. Someone who is not the approver gets 404.\n\nWith accounts in an external system an approved access is carried out after the decision is\ncommitted; the answer then says ``approved`` when the system has not confirmed it yet.",
         "operationId": "approvals_decide",
         "parameters": [
           {
@@ -7338,7 +7338,8 @@
           "self_service",
           "approval",
           "jml",
-          "portal"
+          "portal",
+          "directory"
         ],
         "title": "GrantedVia"
       },

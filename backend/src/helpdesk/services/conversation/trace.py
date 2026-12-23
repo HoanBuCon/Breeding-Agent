@@ -196,9 +196,9 @@ def finish_invocation(
     natural_key: str | None = None,
     latency_ms: int | None = None,
 ) -> ToolInvocation:
-    """Turn a ``started`` row into ``done``. Decision and guard outcome are mandatory here
-    because the table allows them to be NULL only while the row is ``started``."""
-    if invocation.state != InvocationState.STARTED.value:
+    """Turn a ``started`` or ``waiting`` row into ``done``. Decision and guard outcome are
+    mandatory here because the table allows them to be NULL only while the row is ``started``."""
+    if invocation.state == InvocationState.DONE.value:
         raise ValueError("invocation is already finished")
     if guard_outcome not in _GUARD_OUTCOMES:
         raise ValueError(f"unknown guard outcome {guard_outcome!r}")
@@ -215,6 +215,13 @@ def finish_invocation(
     return invocation
 
 
+def hold_invocation(session: Session, invocation: ToolInvocation) -> None:
+    """Mark a finished row as waiting for an external system: its result says so, and
+    ``finish_invocation`` replaces it when the change is over."""
+    invocation.state = InvocationState.WAITING.value
+    session.flush()
+
+
 def find_invocation(
     session: Session, conversation_id: int, tool_call_id: str
 ) -> ToolInvocation | None:
@@ -227,9 +234,20 @@ def find_invocation(
 
 
 def find_done_by_natural_key(session: Session, natural_key: str) -> ToolInvocation | None:
+    return _find_by_natural_key(session, natural_key, InvocationState.DONE)
+
+
+def find_waiting_by_natural_key(session: Session, natural_key: str) -> ToolInvocation | None:
+    """The call that holds this key while an external system has not made its change."""
+    return _find_by_natural_key(session, natural_key, InvocationState.WAITING)
+
+
+def _find_by_natural_key(
+    session: Session, natural_key: str, state: InvocationState
+) -> ToolInvocation | None:
     return session.execute(
         select(ToolInvocation).where(
             ToolInvocation.natural_key == natural_key,
-            ToolInvocation.state == InvocationState.DONE.value,
+            ToolInvocation.state == state.value,
         )
     ).scalar_one_or_none()

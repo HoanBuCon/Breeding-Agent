@@ -438,6 +438,9 @@ export interface paths {
         /**
          * Decide
          * @description Approve or reject, with an optional note. Someone who is not the approver gets 404.
+         *
+         *     With accounts in an external system an approved access is carried out after the decision is
+         *     committed; the answer then says ``approved`` when the system has not confirmed it yet.
          */
         post: operations["approvals_decide"];
         delete?: never;
@@ -1603,7 +1606,7 @@ export interface components {
          * GrantedVia
          * @enum {string}
          */
-        GrantedVia: "seed" | "self_service" | "approval" | "jml" | "portal";
+        GrantedVia: "seed" | "self_service" | "approval" | "jml" | "portal" | "directory";
         /** HandoffOut */
         HandoffOut: {
             /** Reply */

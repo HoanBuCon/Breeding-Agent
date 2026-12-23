@@ -24,6 +24,7 @@ from helpdesk.api.schemas.approvals import (
 )
 from helpdesk.core.errors import NotFoundError
 from helpdesk.models.enums import ApprovalStatus
+from helpdesk.services.integration.identity_operations import IdentityOperations
 from helpdesk.services.requests import approval_views, approvals
 
 router = APIRouter(prefix="/approvals", tags=["approvals"])
@@ -99,7 +100,15 @@ def get_approval(number: str, request: Request, core: Core, user: LoggedIn):
 
 @router.post("/{number}/decision", operation_id="approvals_decide", response_model=DecisionOut)
 def decide(number: str, body: DecisionRequest, request: Request, core: Core, user: LoggedIn):
-    """Approve or reject, with an optional note. Someone who is not the approver gets 404."""
+    """Approve or reject, with an optional note. Someone who is not the approver gets 404.
+
+    With accounts in an external system an approved access is carried out after the decision is
+    committed; the answer then says ``approved`` when the system has not confirmed it yet."""
+    external = IdentityOperations.of(core.rc, core.policy)
+    observation = (
+        external.observe_approval(number, user.employee_id) if external and body.approve else None
+    )
+    recorded = None
     with transaction(core) as session:
         approval_id = approvals.approval_id_by_number(session, number)
         if approval_id is None:
@@ -118,11 +127,21 @@ def decide(number: str, body: DecisionRequest, request: Request, core: Core, use
             note=body.note,
             policy=core.policy,
             clock=core.rc.clock,
+            external=external.refresher(observation) if external else None,
         )
+        if external and result.pending:
+            operation, _ = external.record(
+                session, result.pending, observation, approval_id=approval_id
+            )
+            recorded = operation.id, operation.attempts
         if not is_approver:
             # decide() still ran so the attempt is audited, but whatever it answered (pending,
             # already decided, expired) must not tell a stranger that the number exists.
             return error_response(404, "approval_not_found", "Không tìm thấy yêu cầu phê duyệt.")
         if not result.ok:
             return denial_response(result.decision)
-        return DecisionOut.model_validate(result.data)
+    if external and recorded:
+        external.carry_out(*recorded)
+        with transaction(core) as session:
+            return DecisionOut.model_validate(approvals.decision_data(session, approval_id))
+    return DecisionOut.model_validate(result.data)

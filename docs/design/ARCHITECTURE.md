@@ -108,7 +108,7 @@ helpdesk-agent/
 │  │  │  ├─ desk/                 # hàng đợi và thao tác của IT, ticket phía người yêu cầu, vòng đời ticket
 │  │  │  ├─ people/               # danh bạ, tiếp nhận, chuyển phòng, nghỉ việc (SV-09..11, chỉ trên cổng)
 │  │  │  ├─ oversight/            # trang chỉ đọc của it_admin: nhật ký, trace hội thoại
-│  │  │  ├─ integration/          # đồng bộ ticket: đọc về, đẩy đi, xung đột, chuyển nơi xử lý
+│  │  │  ├─ integration/          # đồng bộ ticket (đọc về, đẩy đi, xung đột, chuyển nơi xử lý); thao tác tài khoản hai bước
 │  │  │  ├─ conversation/         # hội thoại, trace, outbox thông báo
 │  │  │  └─ knowledge/            # nạp tài liệu, phân quyền, truy xuất, trích dẫn
 │  │  ├─ integrations/            # adapter của từng hệ thống ngoài (GLPI)
@@ -273,6 +273,7 @@ Trạng thái tính đến 2026-12-23: **Có** = đã có trong code; **Dự ki�
 | Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Có: `bm25`, `hybrid`, `hybrid_rerank` (mặc định `bm25`) |
 | Kênh giao tiếp (Teams, Slack, email) | Module mới ngang hàng với `api/` và `cli.py`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
 | Hệ thống ticket bên ngoài | Adapter theo `TicketSink` (`core/integrations.py`) trong `integrations/`, lắp ở `worker.py`. Quy ước: [INTEGRATION.md](INTEGRATION.md) | Rule Checker, agent, `services/integration` | Có: GLPI (HO-038) |
+| Hệ thống tài khoản bên ngoài | Adapter theo `DirectoryAdapter` (`core/directory.py`); thực thi hai bước ở `services/integration/identity_operations.py` (ADR-021) | Rule Checker, schema tool, prompt, graph | Chưa: mới có interface và bản giả trong test |
 | Hệ thống danh tính (Keycloak, AD) | Interface riêng, theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4, 5 | Rule Checker, agent | Dự kiến cho Keycloak; hệ thống khác ngoài phạm vi |
 | Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho D1, D2, D3 |
 

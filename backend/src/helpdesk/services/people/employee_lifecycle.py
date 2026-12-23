@@ -42,6 +42,7 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit
+from helpdesk.services.context import require_local_identity
 from helpdesk.services.identity import account_state
 from helpdesk.services.identity.accounts import issue_temporary_password
 from helpdesk.services.identity.verification import active_device
@@ -330,6 +331,7 @@ def onboard(
     a temporary password to the registered device (never returned). A profile without a device
     needs ``phone_number``, which is registered here. Raises DomainError for a profile that is not
     ``pre_hire`` (a second click included), and for a missing or unwanted phone number."""
+    require_local_identity(session)
     action = ActionType.ONBOARD_EMPLOYEE
     decision, subject = _check(session, ctx, action, employee_code, policy=policy, clock=clock)
     if decision.outcome != "allow" or subject is None:
@@ -371,6 +373,7 @@ def transfer(
     """SV-10: move an active employee. The groups of the old department, its resources included,
     are removed; company-wide ones and grants from other departments stay. Raises DomainError for
     the current department (a second click included) and for a department head."""
+    require_local_identity(session)
     action = ActionType.TRANSFER_EMPLOYEE
     decision, subject = _check(session, ctx, action, employee_code, policy=policy, clock=clock)
     if decision.outcome != "allow" or subject is None:
@@ -508,6 +511,7 @@ def offboard(
     remove every group and deactivate their devices. Raises DomainError while they still head a
     department or own a resource or catalogue item, when there is nothing left to remove (a second
     click included) and when the BR-12 check after the change fails."""
+    require_local_identity(session)
     action = ActionType.OFFBOARD_EMPLOYEE
     decision, subject = _check(session, ctx, action, employee_code, policy=policy, clock=clock)
     if decision.outcome != "allow" or subject is None:

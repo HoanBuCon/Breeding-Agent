@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Index,
     Integer,
     SmallInteger,
     UniqueConstraint,
@@ -27,7 +28,14 @@ from helpdesk.models.base import (
     one_of,
     zero_default,
 )
-from helpdesk.models.enums import IdentityProvider, SyncConflictKind, SyncState, TicketDesk
+from helpdesk.models.enums import (
+    ExternalOperationKind,
+    ExternalOperationState,
+    IdentityProvider,
+    SyncConflictKind,
+    SyncState,
+    TicketDesk,
+)
 
 INTEGRATION_STATE_ID = 1
 
@@ -58,6 +66,50 @@ class IntegrationState(Base):
 @event.listens_for(IntegrationState.__table__, "after_create")
 def _insert_default_row(table, connection, **_kwargs) -> None:
     connection.execute(insert(table))
+
+
+class ExternalOperation(IdMixin, Base):
+    """A change of an external system that the rules allowed (FR-EXE-02). Never holds a
+    password."""
+
+    __tablename__ = "external_operations"
+    __table_args__ = (
+        one_of("kind", ExternalOperationKind),
+        one_of("state", ExternalOperationState),
+        UniqueConstraint("tool_invocation_id"),
+        UniqueConstraint("approval_id"),
+        CheckConstraint("attempts >= 0", name="attempts_non_negative"),
+        # One pending change of a kind for one person and target (FR-EXE-04).
+        Index(
+            "uq_external_operations_pending",
+            "kind",
+            "employee_id",
+            "target_code",
+            unique=True,
+            postgresql_where=text(f"state = '{ExternalOperationState.PENDING}'"),
+        ),
+    )
+
+    kind: Mapped[str]
+    employee_id: Mapped[int] = fk("employees.id")
+    account_id: Mapped[int] = fk("accounts.id")
+    # What is changed besides the account (a resource code), else empty
+    target_code: Mapped[str] = mapped_column(server_default=text("''"))
+    params: Mapped[Any] = mapped_column(JSONB, server_default=empty_json_object())
+    # The ``ActionContext`` and ``Decision`` that authorised the change
+    context: Mapped[Any] = mapped_column(JSONB)
+    decision: Mapped[Any] = mapped_column(JSONB)
+    state: Mapped[str] = mapped_column(server_default=text(f"'{ExternalOperationState.PENDING}'"))
+    attempts: Mapped[int] = mapped_column(Integer, server_default=zero_default())
+    # While pending: whoever acts on it holds it until this moment
+    next_attempt_at: Mapped[datetime]
+    last_error: Mapped[str | None]
+    # A command that changes the account may have reached the external system
+    command_sent: Mapped[bool] = mapped_column(server_default=false_default())
+    tool_invocation_id: Mapped[int | None] = fk("tool_invocations.id", nullable=True)
+    approval_id: Mapped[int | None] = fk("approval_requests.id", nullable=True)
+    created_at: Mapped[datetime]
+    finished_at: Mapped[datetime | None]
 
 
 class TicketSync(IdMixin, Base):

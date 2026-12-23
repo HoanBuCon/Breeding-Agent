@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from sqlalchemy import Connection, Engine, select
 
-from helpdesk.core.config import Settings
+from helpdesk.core.config import IdentityProvider, Settings
 from helpdesk.core.errors import DomainError
 from helpdesk.models.integration import IntegrationState
 from helpdesk.models.upgrade import current_revision, head_revision, is_known_revision
@@ -60,7 +60,16 @@ def check_integration_state(connection: Connection, settings: Settings) -> str |
         for name, stored, configured, how in pairs
         if stored != configured
     ]
-    return " ".join(differences) or None
+    return " ".join(differences) or _missing_adapter(settings)
+
+
+def _missing_adapter(settings: Settings) -> str | None:
+    if settings.identity_provider is IdentityProvider.SIMULATED:
+        return None
+    return (
+        f"IDENTITY_PROVIDER={settings.identity_provider}: bản này chưa có adapter cho hệ thống đó "
+        f"nên chưa khởi động được. Đặt IDENTITY_PROVIDER={IdentityProvider.SIMULATED}."
+    )
 
 
 # In order: a later check may rely on what an earlier one established.

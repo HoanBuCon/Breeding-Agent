@@ -59,9 +59,12 @@ def _request_access(env: ToolEnv, args: RequestAccessArgs) -> ToolOutcome:
         justification=args.justification,
         policy=env.policy,
         clock=env.clock,
+        external=env.external,
     )
     status = "ok" if result.ok else result.decision.outcome
-    return ToolOutcome(status=status, data=result.data, decision=result.decision)
+    return ToolOutcome(
+        status=status, data=result.data, decision=result.decision, pending=result.pending
+    )
 
 
 SEARCH_RESOURCES = ToolSpec(
@@ -92,6 +95,7 @@ REQUEST_ACCESS = ToolSpec(
     handler=_request_access,
     access="write",
     required_identity="login",
+    account_of=lambda ctx: ctx.effective_employee_id,
 )
 
 LIST_MY_ACCESS = ToolSpec(

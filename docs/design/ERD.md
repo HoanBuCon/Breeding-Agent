@@ -127,7 +127,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 |---|---|---|
 | group_id, account_id | FK | UNIQUE(group_id, account_id) |
 | granted_at | DATETIME | |
-| granted_via | TEXT | `seed` \| `self_service` \| `approval` \| `jml` \| `portal` |
+| granted_via | TEXT | `seed` \| `self_service` \| `approval` \| `jml` \| `portal` \| `directory` (thấy ở hệ thống tài khoản bên ngoài, không có căn cứ cấp ở Core) |
 | source_ticket_id | FK tickets NULL | |
 | expires_at | DATETIME NULL | FR-ACCESS-05 (P2) |
 
@@ -308,7 +308,7 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 |---|---|---|
 | conversation_id, message_id | FK | `message_id` trỏ tới message assistant chứa tool call (đã ghi trước khi gateway chạy) |
 | tool_call_id | TEXT | UNIQUE cùng `conversation_id` — khóa idempotency kỹ thuật (ADR-017) |
-| state | TEXT | `started` \| `done` — dòng `started` được INSERT rồi service chạy **trong cùng transaction**, cập nhật `done` trước commit |
+| state | TEXT | `started` \| `waiting` \| `done` — dòng `started` được INSERT rồi service chạy **trong cùng transaction**, cập nhật `done` trước commit. `waiting`: thao tác ra hệ thống ngoài đã được phép và đang chờ (`external_operations`); `result` lúc đó nói rõ chưa hoàn tất |
 | natural_key | TEXT NULL | Khóa idempotency nghiệp vụ của tool ghi (ví dụ `reset_password:<conv>:<emp>`); trùng → `already_done`. Chỉ ghi khi thao tác có hiệu lực |
 | parent_invocation_id | FK tool_invocations NULL | Lời gọi truy xuất bên trong subgraph `doc_qa` trỏ về lời gọi `consult_documents` |
 | tool_name | TEXT | |
@@ -409,6 +409,24 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | finished_at | DATETIME NULL | Trống khi đang chạy hoặc bị ngắt |
 | error | TEXT NULL | Lỗi chung của lần chạy, ví dụ không tới được hệ thống ngoài |
 | cursor | DATETIME NULL | Thời điểm của thay đổi bên ngoài mới nhất đã đọc hết, theo đồng hồ bên kia; lần đọc sau lùi 2 phút |
+
+**external_operations** (thay đổi ở hệ thống tài khoản bên ngoài đã được quy tắc cho phép, FR-EXE-02; trống khi `IDENTITY_PROVIDER=simulated`; `helpdesk_app` `SELECT, INSERT, UPDATE`)
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| kind | TEXT | `unlock_account` \| `reset_password` \| `grant_access` \| `execute_approval` |
+| employee_id, account_id | FK | Đích của thao tác |
+| target_code | TEXT | Mã tài nguyên, hoặc rỗng |
+| params | JSON | Không bí mật: lý do xin quyền, lý do khóa trước đó. Không bao giờ có mật khẩu |
+| context, decision | JSON | `ActionContext` và quyết định đã cho phép thao tác |
+| state | TEXT | `pending` \| `done` \| `failed` |
+| attempts | INT | Số lần đã nhận làm; mỗi lần ghi đều kiểm lại số này nên người đã bị thay thế không ghi được gì |
+| next_attempt_at | DATETIME | Khi `pending`: người đang làm giữ đến lúc này; sau đó worker nhận |
+| last_error | TEXT NULL | Mã lỗi |
+| command_sent | BOOL | Đã có thể gửi lệnh làm đổi tài khoản |
+| tool_invocation_id, approval_id | FK NULL, UNIQUE | Nguồn của thao tác |
+| created_at, finished_at | DATETIME | |
+
+Tối đa một thao tác `pending` cho mỗi (`kind`, `employee_id`, `target_code`).
 
 ### 2.7. Checkpoint LangGraph (schema `lg`, do thư viện quản lý)
 Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setup của thư viện (chạy bằng `helpdesk_owner` trong `reset-db`), đặt trong schema `lg` bằng tùy chọn kết nối `-c search_path=lg` (đã kiểm chứng 2026-12-13, ADR-015); `helpdesk_app` được `SELECT/INSERT/UPDATE` trên `lg`. Không tự định nghĩa cột, không ghi trực tiếp. Khóa liên kết: `thread_id` = `conversations.public_id`. Chứa state của graph: `messages` gửi LLM (đã lọc bí mật, kể cả `reasoning_content`), bộ đếm ngân sách, trạng thái interrupt. Không chứa OTP/mật khẩu (bất biến 5) — bảo đảm bằng lọc bí mật ở tầng API **trước** `graph.invoke` (ADR-017), có test quét. Nằm cùng database nên được sao cùng khi tạo database cho eval.

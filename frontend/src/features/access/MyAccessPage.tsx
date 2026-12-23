@@ -19,6 +19,7 @@ const SOURCE_LABEL: LabelTable = {
   approval: "Được phê duyệt",
   jml: "Nhân sự",
   portal: "IT cấp",
+  directory: "Có sẵn trên hệ thống tài khoản",
 };
 
 function nameOf(access: MyAccess): string {
