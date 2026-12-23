@@ -34,6 +34,7 @@ import type {
   LockedAccountPage,
   LockedAccountsFilter,
   StaffMember,
+  SyncConflictPage,
   SyncOverview,
   SyncRetried,
   SyncTicketPage,
@@ -92,6 +93,9 @@ export const api = {
   decide: (number: string, approve: boolean, note?: string) =>
     request<Decision>("POST", `/approvals/${enc(number)}/decision`, { body: { approve, note } }),
 
+  replyMyTicket: (number: string, text: string) =>
+    request<TicketAction>("POST", `/tickets/${enc(number)}/reply`, { body: { text } }),
+
   deskQueue: (filter: DeskFilter) => request<DeskTicketPage>("GET", "/desk/tickets", { query: filter }),
   deskTicket: (number: string) => request<DeskTicket>("GET", `/desk/tickets/${enc(number)}`),
   deskClaim: (number: string) => request<TicketAction>("POST", `/desk/tickets/${enc(number)}/claim`),
@@ -122,6 +126,7 @@ export const api = {
 
   syncOverview: () => request<SyncOverview>("GET", "/desk/sync"),
   syncTickets: (filter: SyncTicketsFilter) => request<SyncTicketPage>("GET", "/desk/sync/tickets", { query: filter }),
+  syncConflicts: (filter: PageFilter) => request<SyncConflictPage>("GET", "/desk/sync/conflicts", { query: filter }),
   retrySync: (number: string) => request<SyncRetried>("POST", `/desk/sync/tickets/${enc(number)}/retry`),
   retryFailedSync: () => request<SyncRetried>("POST", "/desk/sync/retry"),
 

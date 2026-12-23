@@ -228,6 +228,25 @@ def test_a_conflict_blocks_until_it_is_accepted(switching: Switching) -> None:
     assert switching.desk() == "core"
 
 
+def test_an_ended_ticket_reopened_over_there_blocks_too(switching: Switching) -> None:
+    ticket = switching.tickets()["working"]
+    switching.to(GLPI)
+    there = switching.sink.id_of(ticket.number)
+    switching.sink.tech_set(there, status="closed")
+    sync_tickets(
+        switching.factory, switching.world.clock, switching.sink, switching.policy, lambda: None
+    )
+    assert switching.status(ticket) == "closed"
+    switching.world.clock.advance(MINUTE)
+    switching.sink.tech_set(there, status="working")
+
+    blocked = switching.to(CORE)
+
+    assert not blocked.changed
+    assert [d.ticket_number for d in blocked.differences] == [ticket.number]
+    assert switching.to(CORE, accept_conflicts=True).changed
+
+
 @pytest.mark.parametrize("direction", ["to_glpi", "to_core"])
 def test_dying_at_every_external_call_of_a_switch_and_running_it_again(
     switching: Switching, direction: str

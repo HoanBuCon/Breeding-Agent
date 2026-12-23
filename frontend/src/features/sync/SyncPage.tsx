@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { describeError } from "@/api/client";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
@@ -13,6 +13,7 @@ import { useToast } from "@/components/ui/toast";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { BACK_TO } from "@/lib/routes";
 import { useFilterUpdate, useListPaging, useSearchParam } from "@/lib/useSearchParam";
+import { ConflictHistory } from "./ConflictHistory";
 import { RetryFailedDialog } from "./RetryFailedDialog";
 import { SYNC_STATE } from "./states";
 import { SyncRunSummary } from "./SyncRunSummary";
@@ -20,13 +21,25 @@ import { SyncTable } from "./SyncTable";
 
 const REFRESH_MS = 30_000;
 
-type View = "all" | SyncState;
-const VIEWS: readonly View[] = ["all", "pending", "failed", "conflict", "synced"];
+type TicketView = "all" | SyncState;
+/** `history` is what was recorded over time; `conflict` is the tickets held right now. */
+type View = TicketView | "history";
+const VIEWS: readonly View[] = ["all", "pending", "failed", "conflict", "synced", "skipped", "history"];
 
-const viewLabel = (view: View) => (view === "all" ? "Tất cả" : SYNC_STATE[view].label);
+function viewLabel(view: View): string {
+  if (view === "all") return "Tất cả";
+  return view === "history" ? "Lịch sử xung đột" : SYNC_STATE[view].label;
+}
 
-const countOf = (overview: SyncOverview, view: View) =>
-  view === "all" ? overview.pending + overview.synced + overview.failed + overview.conflict : overview[view];
+function countOf(overview: SyncOverview, view: View): number {
+  if (view === "history") return overview.recorded_conflicts;
+  if (view !== "all") return overview[view];
+  return overview.pending + overview.synced + overview.failed + overview.conflict + overview.skipped;
+}
+
+/** Only an installation that switched over has tickets that were left behind. */
+const tabsOf = (overview: SyncOverview, active: View) =>
+  VIEWS.filter((view) => view !== "skipped" || overview.skipped > 0 || active === "skipped");
 
 /** The API filters on one state at a time, so the page opens on what needs a person first. */
 function viewNeedingAttention(overview: SyncOverview): View {
@@ -34,12 +47,13 @@ function viewNeedingAttention(overview: SyncOverview): View {
   return overview.conflict > 0 ? "conflict" : "all";
 }
 
-const EMPTY_TITLE: Record<View, string> = {
+const EMPTY_TITLE: Record<TicketView, string> = {
   all: "Chưa có ticket nào để đồng bộ.",
   pending: "Không có ticket nào đang chờ.",
   failed: "Không có ticket nào bị lỗi.",
   conflict: "Không có ticket nào xung đột.",
   synced: "Chưa có ticket nào đồng bộ xong.",
+  skipped: "Không có ticket nào được để lại.",
 };
 
 function useRetryTicket() {
@@ -53,7 +67,35 @@ function useRetryTicket() {
   });
 }
 
-function TicketsOfView({ view }: { view: View }) {
+const RETRY_BUTTONS = 'button[aria-label^="Thử lại ticket"]';
+
+/**
+ * A retried ticket loses its button, and often its row. Focus then moves to the ticket if it is still
+ * listed, else to the retry now in its place, else to the tab, so the keyboard user is not thrown back
+ * to the start of the page.
+ */
+function useFocusAfterRetry(view: TicketView, items: SyncTicketPage["items"] | undefined) {
+  const pressed = useRef<{ number: string; index: number } | null>(null);
+  useEffect(() => {
+    const retried = pressed.current;
+    const panel = document.getElementById("sync-panel");
+    if (!retried || !items || !panel) return;
+    const buttons = Array.from(panel.querySelectorAll<HTMLButtonElement>(RETRY_BUTTONS));
+    if (buttons.some((button) => button.ariaLabel === `Thử lại ticket ${retried.number}`)) return;
+    pressed.current = null;
+    if (document.activeElement !== document.body) return;
+    const sameTicket = Array.from(panel.querySelectorAll("a")).find((link) => link.textContent === retried.number);
+    const next = buttons[Math.min(retried.index, buttons.length - 1)];
+    (sameTicket ?? next ?? document.getElementById(`sync-tab-${view}`))?.focus();
+  }, [items, view]);
+  return (number: string) => {
+    const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(RETRY_BUTTONS));
+    const index = buttons.findIndex((button) => button.ariaLabel === `Thử lại ticket ${number}`);
+    pressed.current = { number, index: Math.max(index, 0) };
+  };
+}
+
+function TicketsOfView({ view }: { view: TicketView }) {
   const paging = useListPaging();
   const filter: SyncTicketsFilter = {
     state: view === "all" ? undefined : view,
@@ -67,6 +109,7 @@ function TicketsOfView({ view }: { view: View }) {
     refetchInterval: REFRESH_MS,
   });
   const retry = useRetryTicket();
+  const rememberPlace = useFocusAfterRetry(view, tickets.data?.items);
   return (
     <>
       {retry.isError && (
@@ -86,7 +129,10 @@ function TicketsOfView({ view }: { view: View }) {
             items={items}
             busy={busy}
             retrying={retry.isPending ? retry.variables : null}
-            onRetry={retry.mutate}
+            onRetry={(number) => {
+              rememberPlace(number);
+              retry.mutate(number);
+            }}
           />
         )}
       </ListBody>
@@ -136,7 +182,7 @@ export function SyncPage() {
           <TabList
             label="Trạng thái đồng bộ"
             prefix="sync"
-            tabs={VIEWS.map((id) => ({ id, label: `${viewLabel(id)} (${countOf(data, id)})` }))}
+            tabs={tabsOf(data, view).map((id) => ({ id, label: `${viewLabel(id)} (${countOf(data, id)})` }))}
             active={view}
             onChange={(id) => changeFilter({ state: id })}
           />
@@ -146,7 +192,7 @@ export function SyncPage() {
             aria-labelledby={`sync-tab-${view}`}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <TicketsOfView key={view} view={view} />
+            {view === "history" ? <ConflictHistory /> : <TicketsOfView key={view} view={view} />}
           </div>
         </>
       )}

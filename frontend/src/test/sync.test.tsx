@@ -20,6 +20,8 @@ const overview = (overrides: Record<string, unknown> = {}) => ({
   synced: 20,
   failed: 2,
   conflict: 1,
+  skipped: 0,
+  recorded_conflicts: 4,
   ...overrides,
 });
 
@@ -251,5 +253,99 @@ describe("the sync page", () => {
     expect(await tab(/^Lỗi \(0\)/)).toHaveAttribute("aria-selected", "true");
     expect(list.seen.length).toBeGreaterThan(asked);
     expect(list.last().searchParams.get("state")).toBe("failed");
+  });
+
+  it("counts the tickets left behind in the total and offers their tab only when there are some", async () => {
+    backend({}, { skipped: 5 });
+    renderApp("/desk/sync");
+    expect(await tab(/^Tất cả \(31\)/)).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Không đồng bộ (5)" })).toBeInTheDocument();
+  });
+
+  it("has no tab for tickets left behind when there are none", async () => {
+    backend();
+    renderApp("/desk/sync");
+    await tab(/^Tất cả/);
+    expect(screen.queryByRole("tab", { name: /^Không đồng bộ/ })).toBeNull();
+  });
+
+  const conflict = (kind: string, core_value: string | null, external_value: string | null, n: number) => ({
+    ticket_number: `INC-00000${n}`,
+    subject: `Tiêu đề ${n}`,
+    kind,
+    core_value,
+    external_value,
+    created_at: "2026-12-16T08:00:00Z",
+  });
+
+  it("lists what was recorded apart from the tickets held now, in words", async () => {
+    const history = recordQueries(() => ({
+      items: [
+        conflict("both_changed", "P2", "P1", 1),
+        conflict("changed_after_end", "closed", "working", 2),
+        conflict("deleted_over_there", "pending_user", null, 3),
+      ],
+      total: 3,
+    }));
+    const { calls } = backend({ "GET /api/desk/sync/conflicts": history.handler }, { skipped: 2 });
+    const user = userEvent.setup();
+    renderApp("/desk/sync");
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.at(-1)).toHaveTextContent("Lịch sử xung đột (4)");
+    expect(calls.some((call) => call.path === "/api/desk/sync/conflicts")).toBe(false);
+
+    await user.click(tabs.at(-1)!);
+
+    const table = await screen.findByRole("table");
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("Hai bên cùng đổi, lấy theo bên ngoài");
+    expect(within(rows[0]!).getByRole("cell", { name: "P2 (cao)" })).toBeInTheDocument();
+    expect(within(rows[0]!).getByRole("cell", { name: "P1 (khẩn cấp)" })).toBeInTheDocument();
+    expect(rows[0]).toHaveTextContent("16/12/2026 15:00");
+    expect(within(rows[1]!).getByRole("cell", { name: "Đã đóng" })).toBeInTheDocument();
+    expect(within(rows[1]!).getByRole("cell", { name: "Đang xử lý" })).toBeInTheDocument();
+    expect(within(rows[2]!).getByRole("cell", { name: "Không có" })).toBeInTheDocument();
+    expect(rows[2]).toHaveTextContent("Bị xóa ở hệ thống bên ngoài");
+    expect(within(rows[0]!).getByRole("link", { name: "INC-000001" })).toHaveAttribute("href", "/desk/INC-000001");
+    expect(history.last().searchParams.get("limit")).toBe("25");
+    expect(router.location.search).toBe("?state=history");
+    expect(screen.queryByRole("button", { name: /^Thử lại ticket/ })).toBeNull();
+  });
+
+  const retryNumber = (n: number) => `Thử lại ticket INC-00000${n}`;
+
+  it.each([
+    ["the retry now in its place", [1, 2], () => screen.getByRole("button", { name: retryNumber(2) })],
+    ["the tab when no row is left", [1], () => screen.getByRole("tab", { name: /^Lỗi/ })],
+  ])("moves focus from a row that left the list to %s", async (_, numbers, target) => {
+    let items = numbers.map((n) => row(`INC-00000${n}`));
+    backend({
+      "GET /api/desk/sync/tickets": () => ({ items, total: items.length }),
+      [RETRY_ONE]: () => {
+        items = items.slice(1);
+        return { retried: 1 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp("/desk/sync");
+    await user.click(await screen.findByRole("button", { name: retryNumber(1) }));
+    await waitFor(() => expect(target()).toHaveFocus());
+  });
+
+  it("moves focus to the ticket whose row stays without a retry", async () => {
+    let state = "failed";
+    let attempts = 1;
+    backend({
+      "GET /api/desk/sync/tickets": () => ({ items: [row("INC-000001", { state, attempts })], total: 1 }),
+      [RETRY_ONE]: () => {
+        state = "pending";
+        attempts = 0;
+        return { retried: 1 };
+      },
+    });
+    const user = userEvent.setup();
+    renderApp("/desk/sync?state=all");
+    await user.click(await screen.findByRole("button", { name: retryNumber(1) }));
+    await waitFor(() => expect(screen.getByRole("link", { name: "INC-000001" })).toHaveFocus());
   });
 });

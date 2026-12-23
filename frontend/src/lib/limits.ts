@@ -4,6 +4,7 @@ export const MESSAGE_MAX_CHARS = 4000;
 export const NOTE_MAX_CHARS = 1000;
 export const DECISION_NOTE_MAX_CHARS = 500;
 export const REOPEN_REASON_MAX_CHARS = 300;
+export const REPLY_MAX_CHARS = 1000;
 export const GROUP_REASON_MAX_CHARS = 300;
 export const VERIFICATION_NOTE_MAX_CHARS = 500;
 export const TICKET_NUMBER_MAX_CHARS = 20;

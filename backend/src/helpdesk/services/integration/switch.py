@@ -9,7 +9,7 @@ already copied are never created a second time.
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from helpdesk.core.clock import Clock
@@ -188,7 +188,13 @@ class DeskSwitch:
             )
         ).order_by(Ticket.id)
         if not (include_closed and to_external):
-            query = query.where(Ticket.status.not_in(_FINAL))
+            # An ended ticket is left out, unless the other side worked on it again.
+            query = query.where(
+                or_(
+                    Ticket.status.not_in(_FINAL),
+                    SyncState.CONFLICT.value == records.EFFECTIVE_STATE,
+                )
+            )
         with self._sessions() as session:
             rows = session.execute(query).all()
         compared = 0

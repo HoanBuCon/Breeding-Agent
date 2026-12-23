@@ -46,6 +46,7 @@ export const queryKeys = {
   lockedAccountList: (filter: LockedAccountsFilter) => ["locked-accounts", filter] as const,
 
   sync: ["sync"] as const,
+  syncConflicts: (filter: PageFilter) => ["sync", "conflicts", filter] as const,
   syncOverview: ["sync", "overview"] as const,
   syncTickets: (filter: SyncTicketsFilter) => ["sync", "tickets", filter] as const,
 

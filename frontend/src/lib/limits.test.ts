@@ -29,6 +29,7 @@ describe("limits shared with the server", () => {
     ["NOTE_MAX_CHARS", "ChangeStatusRequest", "note"],
     ["DECISION_NOTE_MAX_CHARS", "DecisionRequest", "note"],
     ["REOPEN_REASON_MAX_CHARS", "ReopenRequest", "reason"],
+    ["REPLY_MAX_CHARS", "ReplyRequest", "text"],
     ["GROUP_REASON_MAX_CHARS", "ChangeGroupRequest", "reason"],
     ["VERIFICATION_NOTE_MAX_CHARS", "UnlockRequest", "verification_note"],
     ["TICKET_NUMBER_MAX_CHARS", "LinkDuplicateRequest", "parent_number"],

@@ -48,6 +48,7 @@ import { useSort, type SortState } from "@/lib/sort";
 import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useNow } from "@/lib/useNow";
 import { useClearFilters, useFilterUpdate, useListPaging, useSearchParam } from "@/lib/useSearchParam";
+import { EXTERNAL_DESK_NOTICE, useExternalDesk } from "./externalDesk";
 
 const FILTER_PARAMS = ["status", "priority", "group", "q", "mine"] as const;
 type FilterName = (typeof FILTER_PARAMS)[number];
@@ -152,6 +153,7 @@ export function DeskQueuePage() {
   const clearFilters = useClearFilters(FILTER_PARAMS);
   const firstControl = useRef<HTMLSelectElement>(null);
   const now = useNow();
+  const readOnly = useExternalDesk();
 
   const filter: DeskFilter = {
     q: q || undefined,
@@ -177,7 +179,7 @@ export function DeskQueuePage() {
 
   return (
     <PageShell fill growOnNarrow>
-      <PageHeader title="Hàng đợi">
+      <PageHeader title="Hàng đợi" description={readOnly ? EXTERNAL_DESK_NOTICE : undefined}>
         {!nothingYet && (
           <FilterPanel active={chips.length}>
             <FilterBar
