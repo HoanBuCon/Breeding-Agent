@@ -5,10 +5,10 @@ import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { MySortKey, MyTicketsFilter, TicketPage, TicketStatus, TicketSummary } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
-import { Pager } from "@/components/Pager";
+import { ListBody, emptinessOf } from "@/components/ListBody";
 import { RowLinkEntry, RowList } from "@/components/Lists";
-import { PageHeader, PageShell } from "@/components/Shared";
-import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
+import { PageHeader, PageShell } from "@/components/PageShell";
+import { EmptyState } from "@/components/States";
 import { PriorityBadge, SlaBreachedBadge, StatusBadge } from "@/components/TicketBadges";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
@@ -19,7 +19,7 @@ import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { BACK_TO, ROUTES, ticketPath } from "@/lib/routes";
 import { useSort, type SortState } from "@/lib/sort";
 import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
-import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
+import { useClearFilters, useFilterUpdate, useListPaging, useSearchParam } from "@/lib/useSearchParam";
 
 const FILTER_PARAMS = ["status"];
 const SORT_KEYS = ["number", "subject", "status", "priority", "updated_at"] as const satisfies readonly MySortKey[];
@@ -93,8 +93,7 @@ function TicketRows({ tickets, busy }: { tickets: readonly TicketSummary[]; busy
 
 export function MyTicketsPage() {
   const [status] = useSearchParam("status");
-  const { pageSize, setPageSize } = usePageSize();
-  const { page, offset, goToPage } = usePage(pageSize);
+  const paging = useListPaging();
   const { sort, toggle } = useSort(SORT_KEYS);
   const changeFilter = useFilterUpdate();
   const clearFilters = useClearFilters(FILTER_PARAMS);
@@ -104,22 +103,20 @@ export function MyTicketsPage() {
     status: (status || undefined) as TicketStatus | undefined,
     sort: sort?.key,
     order: sort?.order,
-    limit: pageSize,
-    offset,
+    limit: paging.pageSize,
+    offset: paging.offset,
   };
   const tickets = useQuery({
     queryKey: queryKeys.myTickets(filter),
     queryFn: () => api.myTickets(filter),
     placeholderData: keepRowsOfSameList<TicketPage>(filter),
   });
-  const total = tickets.data?.total ?? 0;
-  const items = tickets.data?.items ?? [];
-  const hasNothingYet = tickets.isSuccess && total === 0 && !status;
-  const noMatch = tickets.isSuccess && total === 0 && Boolean(status);
+  const filtered = Boolean(status);
+  const { nothingYet, noMatch } = emptinessOf(tickets, filtered);
   return (
     <PageShell fill>
       <PageHeader title="Ticket">
-        {!hasNothingYet && (
+        {!nothingYet && (
           <label className="flex items-center gap-2 text-cell">
             Trạng thái
             <Select ref={statusSelect} value={status} onChange={(e) => changeFilter({ status: e.target.value })}>
@@ -133,7 +130,7 @@ export function MyTicketsPage() {
           </label>
         )}
       </PageHeader>
-      {!hasNothingYet && (
+      {!nothingYet && (
         <FilterChips
           chips={status ? [{ id: "status", label: `Trạng thái: ${statusLabel(status)}` }] : []}
           onRemove={() => changeFilter({ status: "" })}
@@ -143,25 +140,26 @@ export function MyTicketsPage() {
           className="px-(--page-gutter) pb-2"
         />
       )}
-      {tickets.isPending && <TableSkeleton columns={5} />}
-      {tickets.isError && <ErrorState error={tickets.error} onRetry={() => void tickets.refetch()} backTo={BACK_TO.tickets} />}
-      {noMatch && <NoMatchState subject="ticket" onClear={clearFilters} />}
-      {hasNothingYet && (
-        <EmptyState
-          title="Bạn chưa có yêu cầu nào."
-          hint="Hãy mô tả vấn đề trong khung chat để bắt đầu."
-          action={
-            <Button asChild>
-              <Link to={ROUTES.chat}>Mở khung chat</Link>
-            </Button>
-          }
-        />
-      )}
-      {items.length > 0 &&
-        (narrow ? <TicketRows tickets={items} busy={tickets.isPlaceholderData} /> : <TicketTable tickets={items} busy={tickets.isPlaceholderData} sort={sort} onSort={toggle} />)}
-      {tickets.isSuccess && (
-        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={tickets.isPlaceholderData} className="mt-auto" />
-      )}
+      <ListBody
+        list={tickets}
+        columns={5}
+        paging={paging}
+        filters={{ active: filtered, subject: "ticket", onClear: clearFilters }}
+        backTo={BACK_TO.tickets}
+        empty={
+          <EmptyState
+            title="Bạn chưa có yêu cầu nào."
+            hint="Hãy mô tả vấn đề trong khung chat để bắt đầu."
+            action={
+              <Button asChild>
+                <Link to={ROUTES.chat}>Mở khung chat</Link>
+              </Button>
+            }
+          />
+        }
+      >
+        {(items, busy) => (narrow ? <TicketRows tickets={items} busy={busy} /> : <TicketTable tickets={items} busy={busy} sort={sort} onSort={toggle} />)}
+      </ListBody>
     </PageShell>
   );
 }

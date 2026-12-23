@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
-import { PageHeader, PageShell } from "@/components/Shared";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";

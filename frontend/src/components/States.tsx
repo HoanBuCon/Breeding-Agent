@@ -89,7 +89,7 @@ export function NoMatchState({ subject, onClear }: { subject: string; onClear: (
   );
 }
 
-interface BackTo {
+export interface BackTo {
   to: string;
   label: string;
 }

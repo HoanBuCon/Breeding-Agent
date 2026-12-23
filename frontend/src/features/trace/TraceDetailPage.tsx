@@ -4,8 +4,9 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { TraceDetail } from "@/api/types";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import { Pager } from "@/components/Pager";
-import { HeaderFact, PageHeader, PageShell } from "@/components/Shared";
+import { HeaderFact } from "@/components/RecordLayout";
 import { DetailSkeleton, ErrorState } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { listReturnFrom } from "@/lib/breadcrumb";
@@ -13,7 +14,7 @@ import { formatDateTime } from "@/lib/format";
 import { categoryLabel, priorityLabel, statusLabel } from "@/lib/labels";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { deskTicketPath, ROUTES } from "@/lib/routes";
-import { usePage, usePageSize } from "@/lib/useSearchParam";
+import { useListPaging } from "@/lib/useSearchParam";
 import { IdentityBadge, identityText } from "./Identity";
 import { conversationStatusLabel, formatCost, formatCount } from "./labels";
 import { TimelineEntry } from "./TraceTimeline";
@@ -58,8 +59,7 @@ function Summary({ trace }: { trace: TraceDetail }) {
 export function TraceDetailPage() {
   const { publicId = "" } = useParams();
   const back = listReturnFrom(useLocation().state, ROUTES.trace) ?? ROUTES.trace;
-  const { pageSize, setPageSize } = usePageSize();
-  const { page, offset, goToPage } = usePage(pageSize);
+  const { page, pageSize, offset, goToPage, setPageSize } = useListPaging();
   const request = { publicId, limit: pageSize, offset };
   const query = useQuery({
     queryKey: queryKeys.traceDetail(request),

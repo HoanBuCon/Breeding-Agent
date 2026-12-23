@@ -3,15 +3,19 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { DeskTicket } from "@/api/types";
-import { AiSummary, EventList, Fact, Facts, FieldHeading, HeaderFact, PageShell, RecordHeader, RecordLayout, RequesterMessages } from "@/components/Shared";
+import { AiSummary, RequesterMessages } from "@/components/AiSummary";
+import { PageShell } from "@/components/PageShell";
+import { Fact, Facts, FieldHeading, HeaderFact, RecordHeader, RecordLayout } from "@/components/RecordLayout";
 import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
+import { EventList } from "@/components/TicketEvents";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTime } from "@/lib/format";
 import { categoryText, channelLabel, groupLabel, impactLabel, statusLabel, urgencyLabel, verificationLabel } from "@/lib/labels";
 import { listReturnFrom } from "@/lib/breadcrumb";
+import { focusSection } from "@/lib/focusSection";
 import { deskTicketPath, ROUTES } from "@/lib/routes";
 import { useNow } from "@/lib/useNow";
 import { DeskActions } from "./DeskActions";
@@ -23,12 +27,7 @@ function PrimaryAction({ action, pending, onClaim, onStart }: { action: NextActi
   const run = () => {
     if (action.kind === "claim") onClaim();
     else if (action.kind === "start") onStart();
-    else {
-      const heading = document.getElementById(action.target);
-      // Focus alone scrolls just far enough to show the heading, which leaves its form below the fold.
-      heading?.focus({ preventScroll: true });
-      heading?.scrollIntoView?.({ block: "start" });
-    }
+    else focusSection(action.target);
   };
   return (
     <Button loading={pending} onClick={run}>

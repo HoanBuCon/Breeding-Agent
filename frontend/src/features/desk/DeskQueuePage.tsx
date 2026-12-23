@@ -4,10 +4,11 @@ import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { AssignedGroup, DeskFilter, DeskSortKey, DeskTicketPage, DeskTicketSummary, Priority, TicketStatus } from "@/api/types";
 import { FilterChips, type FilterChip } from "@/components/FilterChips";
-import { Pager } from "@/components/Pager";
+import { FilterPanel } from "@/components/FilterPanel";
+import { ListBody, emptinessOf } from "@/components/ListBody";
 import { RowLinkEntry, RowList } from "@/components/Lists";
-import { FilterPanel, PageHeader, PageShell } from "@/components/Shared";
-import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
+import { PageHeader, PageShell } from "@/components/PageShell";
+import { EmptyState } from "@/components/States";
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
 import { Checkbox, Select } from "@/components/ui/input";
 import { RowLink, SortableTableHead, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
@@ -20,7 +21,7 @@ import { cleanSearchText } from "@/lib/search";
 import { useSort, type SortState } from "@/lib/sort";
 import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useNow } from "@/lib/useNow";
-import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
+import { useClearFilters, useFilterUpdate, useListPaging, useSearchParam } from "@/lib/useSearchParam";
 
 const FILTER_PARAMS = ["status", "priority", "group", "q", "mine"] as const;
 type FilterName = (typeof FILTER_PARAMS)[number];
@@ -110,8 +111,7 @@ export function DeskQueuePage() {
   const asList = useMediaQuery(LIST_QUERY);
   const q = cleanSearchText(qParam);
   const mine = mineParam === MINE_ON;
-  const { pageSize, setPageSize } = usePageSize();
-  const { page, offset, goToPage } = usePage(pageSize);
+  const paging = useListPaging();
   const { sort, toggle } = useSort(SORT_KEYS);
   const changeFilter = useFilterUpdate();
   const clearFilters = useClearFilters(FILTER_PARAMS);
@@ -126,8 +126,8 @@ export function DeskQueuePage() {
     group: (group || undefined) as AssignedGroup | undefined,
     sort: sort?.key,
     order: sort?.order,
-    limit: pageSize,
-    offset,
+    limit: paging.pageSize,
+    offset: paging.offset,
   };
   const queue = useQuery({
     queryKey: queryKeys.deskQueue(filter),
@@ -138,15 +138,12 @@ export function DeskQueuePage() {
   const filters: Filters = { status, priority, group, q, mine };
   const chips = chipsOf(filters);
   const filtered = chips.length > 0;
-  const total = queue.data?.total ?? 0;
-  const items = queue.data?.items ?? [];
-  const hasNothingYet = queue.isSuccess && total === 0 && !filtered;
-  const noMatch = queue.isSuccess && total === 0 && filtered;
+  const { nothingYet, noMatch } = emptinessOf(queue, filtered);
 
   return (
     <PageShell fill growOnNarrow>
       <PageHeader title="Hàng đợi">
-        {!hasNothingYet && (
+        {!nothingYet && (
           <FilterPanel active={chips.length}>
             <FilterBar
               status={status}
@@ -159,7 +156,7 @@ export function DeskQueuePage() {
           </FilterPanel>
         )}
       </PageHeader>
-      {!hasNothingYet && (
+      {!nothingYet && (
         <FilterChips
           chips={chips}
           onRemove={(id) => changeFilter({ [id]: "" })}
@@ -169,19 +166,16 @@ export function DeskQueuePage() {
           className="px-(--page-gutter) pb-2"
         />
       )}
-      {queue.isPending && <TableSkeleton columns={SORT_KEYS.length + 3} />}
-      {queue.isError && <ErrorState error={queue.error} onRetry={() => void queue.refetch()} backTo={BACK_TO.desk} />}
-      {noMatch && <NoMatchState subject="ticket" onClear={clearFilters} />}
-      {hasNothingYet && <EmptyState title="Hàng đợi trống." hint="Chưa có ticket nào cần xử lý." />}
-      {items.length > 0 &&
-        (asList ? (
-          <QueueRows items={items} busy={queue.isPlaceholderData} now={now} />
-        ) : (
-          <QueueTable items={items} busy={queue.isPlaceholderData} sort={sort} onSort={toggle} now={now} />
-        ))}
-      {queue.isSuccess && (
-        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={queue.isPlaceholderData} className="mt-auto" />
-      )}
+      <ListBody
+        list={queue}
+        columns={SORT_KEYS.length + 3}
+        paging={paging}
+        filters={{ active: filtered, subject: "ticket", onClear: clearFilters }}
+        backTo={BACK_TO.desk}
+        empty={<EmptyState title="Hàng đợi trống." hint="Chưa có ticket nào cần xử lý." />}
+      >
+        {(items, busy) => (asList ? <QueueRows items={items} busy={busy} now={now} /> : <QueueTable items={items} busy={busy} sort={sort} onSort={toggle} now={now} />)}
+      </ListBody>
     </PageShell>
   );
 }

@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import { StrictMode, useEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate, type Location, type NavigateFunction, type To } from "react-router-dom";
-import { App } from "@/App";
+import { App } from "@/app/App";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SessionWatcher } from "@/features/auth/session";
 import type { User } from "@/api/types";

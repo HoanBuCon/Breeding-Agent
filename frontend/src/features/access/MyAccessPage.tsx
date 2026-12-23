@@ -4,7 +4,7 @@ import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { MyAccess } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { PageHeader, PageShell } from "@/components/Shared";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import { EmptyState, ErrorState, InlineError, TableSkeleton } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Table, TableCell, TableHead, TableRow } from "@/components/ui/table";

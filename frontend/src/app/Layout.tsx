@@ -6,7 +6,7 @@ import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { HomeLink } from "@/components/BrandMark";
-import { BottomNav, Sidebar } from "@/components/Sidebar";
+import { BottomNav, Sidebar } from "@/app/Sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import {

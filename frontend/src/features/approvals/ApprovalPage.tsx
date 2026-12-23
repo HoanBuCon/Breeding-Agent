@@ -4,14 +4,17 @@ import { useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
+import { AiSummary, RequesterMessages } from "@/components/AiSummary";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { AiSummary, Fact, Facts, FieldHeading, HeaderFact, PageShell, PANEL_SECTION, RecordHeader, RecordLayout, RequesterMessages } from "@/components/Shared";
+import { PageShell } from "@/components/PageShell";
+import { Fact, Facts, FieldHeading, HeaderFact, PANEL_SECTION, RecordHeader, RecordLayout } from "@/components/RecordLayout";
 import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { focusSection } from "@/lib/focusSection";
 import { errorFieldText, formatDateTime } from "@/lib/format";
 import {
   approvalDetailLabel,
@@ -55,12 +58,6 @@ export function ApprovalPage() {
       return;
     }
     setConfirmingReject(true);
-  };
-
-  const goToDecision = () => {
-    const heading = document.getElementById("decision-heading");
-    heading?.focus({ preventScroll: true });
-    heading?.scrollIntoView?.({ block: "start" });
   };
 
   const refusal = decide.error instanceof ApiError && decide.error.code === REJECTION_REASON_ERROR ? decide.error : null;
@@ -149,7 +146,7 @@ export function ApprovalPage() {
           action={
             // On a phone the decision is below the request, so this leads straight to it.
             pending && !decide.isSuccess && (
-              <Button variant="secondary" size="sm" className="lg:hidden" onClick={goToDecision}>
+              <Button variant="secondary" size="sm" className="lg:hidden" onClick={() => focusSection("decision-heading")}>
                 Đến phần quyết định
               </Button>
             )

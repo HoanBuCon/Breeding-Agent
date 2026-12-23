@@ -86,3 +86,10 @@ export function useClearFilters(names: readonly string[]): () => void {
   const update = useUpdateSearchParams();
   return useCallback(() => update(Object.fromEntries([...names, PAGE_PARAM].map((name) => [name, ""]))), [names, update]);
 }
+
+/** Which part of a list is on screen, all of it in the URL. */
+export function useListPaging() {
+  const { pageSize, setPageSize } = usePageSize();
+  return { pageSize, setPageSize, ...usePage(pageSize) };
+}
+export type ListPaging = ReturnType<typeof useListPaging>;

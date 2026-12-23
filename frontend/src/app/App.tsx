@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { Layout } from "@/components/Layout";
+import { Layout } from "@/app/Layout";
 import { PageLoading } from "@/components/States";
 import { BannerLayout } from "@/components/SystemBanner";
 import { ToastProvider } from "@/components/ui/toast";
@@ -12,12 +12,13 @@ import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireIt, RequireItAdmin, RequireUser } from "@/features/auth/session";
 import { ChatPage } from "@/features/chat/ChatPage";
 import { HomePage } from "@/features/home/HomePage";
-import { MyTicketPage, MyTicketsPage } from "@/features/tickets/TicketsPages";
+import { MyTicketPage } from "@/features/tickets/MyTicketPage";
+import { MyTicketsPage } from "@/features/tickets/MyTicketsPage";
 import { ROUTES } from "@/lib/routes";
 
 // The IT portal and the phone simulator are loaded on first visit: most users never open them.
-const DeskQueuePage = lazy(() => import("@/features/desk/DeskPages").then((pages) => ({ default: pages.DeskQueuePage })));
-const DeskTicketPage = lazy(() => import("@/features/desk/DeskPages").then((pages) => ({ default: pages.DeskTicketPage })));
+const DeskQueuePage = lazy(() => import("@/features/desk/DeskQueuePage").then((page) => ({ default: page.DeskQueuePage })));
+const DeskTicketPage = lazy(() => import("@/features/desk/DeskTicketPage").then((page) => ({ default: page.DeskTicketPage })));
 const AuditLogPage = lazy(() => import("@/features/audit/AuditLogPage").then((page) => ({ default: page.AuditLogPage })));
 const TraceListPage = lazy(() => import("@/features/trace/TraceListPage").then((page) => ({ default: page.TraceListPage })));
 const TraceDetailPage = lazy(() => import("@/features/trace/TraceDetailPage").then((page) => ({ default: page.TraceDetailPage })));

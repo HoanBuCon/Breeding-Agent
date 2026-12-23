@@ -23,4 +23,13 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // app -> features -> components, lib, api: a shared part never knows who uses it.
+    files: ["src/{components,lib,api}/**/*.{ts,tsx}"],
+    rules: { "no-restricted-imports": ["error", { patterns: [{ regex: "^(@/|(\\.\\./)+)(features|app)/", message: "Shared code must not import a feature or the app shell." }] }] },
+  },
+  {
+    files: ["src/features/**/*.{ts,tsx}"],
+    rules: { "no-restricted-imports": ["error", { patterns: [{ regex: "^(@/|(\\.\\./)+)app/", message: "A feature must not import the app shell." }] }] },
+  },
 );
