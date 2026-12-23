@@ -72,7 +72,7 @@ flowchart LR
 Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
 1. Tầng trên chỉ gọi tầng dưới. `services` **không** import `agent` hay `api`.
 2. **Chỉ `services` được ghi CSDL.** Router API và tool của agent không tự viết SQL ghi. Trace (`messages`, `tool_invocations`, `llm_calls`) cũng ghi qua `services/trace`; checkpointer LangGraph là ngoại lệ duy nhất (thư viện tự ghi schema `lg`).
-3. Mọi service thay đổi dữ liệu nhận một `ActionContext` (ai, kênh nào, hội thoại nào, đã xác minh chưa) và gọi `policy.check()` trước khi ghi, rồi `audit.record()` trong **cùng transaction**.
+3. Mọi service thay đổi dữ liệu nhận một `ActionContext` (ai, kênh nào, hội thoại nào, đã xác minh chưa) và gọi `policy.check()` trước khi ghi, rồi `audit.deny()` hoặc `audit.succeed()` trong **cùng transaction**. Phiên làm việc cho một hội thoại mở bằng `services/context.open_action_context`, hàm này đặt luôn biến RLS.
 4. `agent` chỉ chạm nghiệp vụ qua `ToolGateway`; tool là lớp mỏng gọi service.
 5. `eval` dùng agent và services như một client; không có đường tắt riêng.
 

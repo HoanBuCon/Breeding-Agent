@@ -447,7 +447,7 @@ def change_status(
     elif paused_after and not paused_before:
         _pause_clock(session, ctx, ticket, now)
     _apply_timestamps(session, ctx, ticket, current, to, now, reopen_reason)
-    if to not in FINAL_TICKET_STATUSES and (_overdue_while_running(ticket, now)):
+    if to not in FINAL_TICKET_STATUSES and _overdue_while_running(ticket, now):
         _flag_breach(session, ctx, ticket, now)
     payload: dict[str, Any] = {"from": current.value, "to": to.value, **(details or {})}
     if note:

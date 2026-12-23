@@ -1,9 +1,6 @@
 """BR-13: nobody gets access through a disabled account or while not an active employee."""
 
-from helpdesk.models.enums import (
-    AccountStatus,
-    EmploymentStatus,
-)
+from helpdesk.models.enums import AccountStatus, EmploymentStatus
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block

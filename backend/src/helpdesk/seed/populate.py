@@ -16,12 +16,7 @@ from helpdesk.core.errors import DomainError
 from helpdesk.core.security import Secret, demo_phone_token, hash_password, hash_token
 from helpdesk.models.access import Group, GroupMembership, Resource
 from helpdesk.models.catalog import CatalogItem
-from helpdesk.models.enums import (
-    USABLE_ACCOUNT_STATUSES,
-    DeviceKind,
-    GrantedVia,
-    GroupKind,
-)
+from helpdesk.models.enums import USABLE_ACCOUNT_STATUSES, DeviceKind, GrantedVia, GroupKind
 from helpdesk.models.org import Account, Department, Employee, RegisteredDevice
 from helpdesk.seed.people import assign_usernames, generate_people
 from helpdesk.seed.spec import COMMON_GROUP, Fixtures, PersonSpec, dept_group_code, load_fixtures

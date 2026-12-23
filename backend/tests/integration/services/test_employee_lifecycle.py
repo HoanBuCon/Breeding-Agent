@@ -17,7 +17,7 @@ from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account, Department, DeviceMessage, Employee, RegisteredDevice
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.seed.spec import COMMON_GROUP
-from helpdesk.services import access, auth, employee_lifecycle
+from helpdesk.services import access, account_state, auth, employee_lifecycle
 from helpdesk.services.accounts import TEMP_PASSWORD_PREFIX
 
 
@@ -305,7 +305,7 @@ def test_br_12_rolls_everything_back_when_a_group_stays(pw, run, owner_session, 
 
 
 def test_br_12_rolls_back_when_the_account_stays_enabled(pw, run, owner_session, monkeypatch):
-    monkeypatch.setattr(employee_lifecycle, "_disable_account", lambda *args: None)
+    monkeypatch.setattr(account_state, "disable", lambda *args: None)
 
     with pytest.raises(DomainError) as raised:
         run(employee_lifecycle.offboard, pw.hr, "NV0001")

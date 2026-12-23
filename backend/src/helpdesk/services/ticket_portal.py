@@ -265,11 +265,11 @@ def queue(
     if mine:
         conditions.append(Ticket.assignee_id == staff_id)
     if text is not None and text.strip():
-        wanted = text.strip()
+        part = text.strip()
         conditions.append(
             or_(
-                Ticket.number.icontains(wanted, autoescape=True),
-                Ticket.subject.icontains(wanted, autoescape=True),
+                Ticket.number.icontains(part, autoescape=True),
+                Ticket.subject.icontains(part, autoescape=True),
             )
         )
     total = session.execute(
