@@ -6,12 +6,14 @@ from datetime import timedelta
 
 import pytest
 from fake_sink import FakeSink
+from identity_rows import add_challenge
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 from sync_rows import SyncWorld, build_sync_world, file_ticket, move, sync_of
 
 from helpdesk.core.db import make_session_factory
 from helpdesk.core.integrations import Assignee, ExternalAccount
+from helpdesk.core.security import hmac_code
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import Priority, TicketEventType, TicketStatus
 from helpdesk.models.integration import TicketSyncConflict
@@ -384,6 +386,41 @@ def test_an_employee_who_is_not_it_staff_is_never_the_assignee(desk: Desk) -> No
     desk.cycle()
 
     assert desk.reload(ticket).assignee_id is None
+
+
+def test_it_staff_who_left_are_not_the_assignee(desk: Desk) -> None:
+    carol = desk.world.company.carol
+    desk.session.add(
+        Account(employee_id=carol.id, username="carol.it", password_hash="x", status="active")
+    )
+    carol.employment_status = "terminated"
+    desk.session.commit()
+    desk.sink.accounts["4"] = ExternalAccount("carol.it", None)
+    ticket, external_id = desk.filed()
+
+    desk.sink.tech_assign(external_id, Assignee("4", "Kỹ thuật viên"))
+    desk.cycle()
+
+    assert desk.reload(ticket).assignee_id is None
+
+
+def test_a_live_code_in_a_reply_is_hidden_on_a_ticket_without_a_conversation(desk: Desk) -> None:
+    ticket, external_id = desk.filed()
+    challenge = add_challenge(
+        desk.session,
+        conversation_id=ticket.conversation_id,
+        employee_id=desk.world.company.alice.id,
+        expires_at=desk.clock.now() + timedelta(minutes=5),
+    )
+    challenge.code_hash = hmac_code(SECRET, "483920", challenge.id, challenge.conversation_id)
+    ticket.conversation_id = None
+    desk.session.commit()
+
+    desk.reply(ticket, "mã của tôi 483920")
+    desk.cycle()
+
+    (note,) = desk.sink.tickets[external_id].notes.values()
+    assert note.text == "mã của tôi [đã ẩn]"
 
 
 def test_a_public_comment_is_copied_once_and_a_quoted_mark_stays_a_comment(desk: Desk) -> None:

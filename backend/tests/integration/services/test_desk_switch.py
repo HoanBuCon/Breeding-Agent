@@ -149,8 +149,9 @@ def test_nothing_is_recorded_when_a_change_does_not_stick(switching: Switching) 
     assert (switching.desk(), len(switching.switches())) == ("core", 2)
 
 
+@pytest.mark.parametrize(("field", "value"), [("priority", "P1"), ("status", "solved")])
 def test_every_ticket_is_compared_again_before_the_switch_is_recorded(
-    switching: Switching,
+    switching: Switching, field: str, value: str
 ) -> None:
     tickets = switching.tickets()
     changed: list[str] = []
@@ -163,7 +164,7 @@ def test_every_ticket_is_compared_again_before_the_switch_is_recorded(
                 )
             if copied == 3:
                 changed.append(key)
-                switching.sink.tickets[key].fields["priority"] = "P1"
+                switching.sink.tickets[key].fields[field] = value
 
     switching.sink.hook = technician_between_copy_and_comparison
 
