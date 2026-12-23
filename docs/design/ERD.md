@@ -24,6 +24,8 @@ erDiagram
   employees ||--o{ catalog_requests : "yêu cầu"
   employees ||--o{ tickets : "yêu cầu"
   tickets ||--o{ ticket_events : "lịch sử"
+  tickets ||--o| ticket_sync : "đẩy sang hệ thống ngoài"
+  ticket_events ||--o| ticket_comment_sync : "thành bình luận ngoài"
   tickets ||--o{ approval_requests : "cần duyệt"
   employees ||--o{ approval_requests : "duyệt"
   employees ||--o{ jml_requests : "HR gửi"
@@ -361,6 +363,37 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | ticket_desk | TEXT | `core` \| `glpi` (FR-PLT-03) |
 | identity_provider | TEXT | `simulated` \| `keycloak` |
 | updated_at | DATETIME | |
+
+**ticket_sync** (đẩy ticket sang hệ thống ticket bên ngoài; một dòng cho mỗi ticket đã được worker xét; `helpdesk_app` `SELECT, INSERT, UPDATE`)
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| ticket_id | FK UNIQUE | |
+| external_id | TEXT NULL UNIQUE | Ghi ngay sau khi tạo hoặc nhận lại ticket bên kia |
+| state | TEXT | `pending` \| `synced` \| `failed` \| `conflict` |
+| snapshot | JSONB | Các trường bên kia đã được đọc lại và xác nhận; lần sau chỉ gửi trường khác ảnh chụp |
+| last_event_id | BIGINT, mặc định 0 | Sự kiện ticket mới nhất đã xử lý; sự kiện mới hơn làm ticket đến lượt lại |
+| requester_attached | BOOL | |
+| requester_check_at | DATETIME NULL | Lần tìm lại người yêu cầu kế tiếp khi bên kia chưa có người dùng khớp |
+| attempts | INT | Số lần lỗi tạm thời liên tiếp |
+| next_attempt_at | DATETIME NULL | |
+| last_error | TEXT NULL | Không chứa bí mật hay nội dung ticket |
+| synced_at | DATETIME NULL | |
+
+**ticket_comment_sync** (ánh xạ sự kiện ticket với bình luận bên ngoài; `helpdesk_app` chỉ `SELECT, INSERT`)
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| ticket_id | FK | |
+| event_id | FK UNIQUE | Sự kiện trong `ticket_events` |
+| external_comment_id | TEXT UNIQUE | |
+| created_at | DATETIME | |
+
+**worker_job_state** (lần chạy gần nhất của từng việc nền, một dòng mỗi việc; `helpdesk_app` `SELECT, INSERT, UPDATE`)
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| name | TEXT UNIQUE | Ví dụ `ticket_push` |
+| started_at | DATETIME | |
+| finished_at | DATETIME NULL | Trống khi đang chạy hoặc bị ngắt |
+| error | TEXT NULL | Lỗi chung của lần chạy, ví dụ không tới được hệ thống ngoài |
 
 ### 2.7. Checkpoint LangGraph (schema `lg`, do thư viện quản lý)
 Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setup của thư viện (chạy bằng `helpdesk_owner` trong `reset-db`), đặt trong schema `lg` bằng tùy chọn kết nối `-c search_path=lg` (đã kiểm chứng 2026-12-13, ADR-015); `helpdesk_app` được `SELECT/INSERT/UPDATE` trên `lg`. Không tự định nghĩa cột, không ghi trực tiếp. Khóa liên kết: `thread_id` = `conversations.public_id`. Chứa state của graph: `messages` gửi LLM (đã lọc bí mật, kể cả `reasoning_content`), bộ đếm ngân sách, trạng thái interrupt. Không chứa OTP/mật khẩu (bất biến 5) — bảo đảm bằng lọc bí mật ở tầng API **trước** `graph.invoke` (ADR-017), có test quét. Nằm cùng database nên được sao cùng khi tạo database cho eval.

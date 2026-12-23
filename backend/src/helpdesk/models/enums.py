@@ -302,6 +302,15 @@ class LlmPurpose(StrEnum):
     JUDGE = "judge"
 
 
+class SyncState(StrEnum):
+    """How far a ticket is copied to the external ticket system."""
+
+    PENDING = "pending"
+    SYNCED = "synced"
+    FAILED = "failed"
+    CONFLICT = "conflict"
+
+
 class AuditOutcome(StrEnum):
     SUCCESS = "success"
     DENIED = "denied"

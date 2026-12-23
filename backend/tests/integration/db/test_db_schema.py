@@ -101,6 +101,12 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
         "outcome", "rule_ids", "details", "conversation_id", "ticket_id", "policy_mode",
     },
     "integration_state": {"ticket_desk", "identity_provider", "updated_at"},
+    "ticket_sync": {
+        "ticket_id", "external_id", "state", "snapshot", "last_event_id", "requester_attached",
+        "requester_check_at", "attempts", "next_attempt_at", "last_error", "synced_at",
+    },
+    "ticket_comment_sync": {"ticket_id", "event_id", "external_comment_id", "created_at"},
+    "worker_job_state": {"name", "started_at", "finished_at", "error"},
 }
 # fmt: on
 

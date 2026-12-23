@@ -14,13 +14,15 @@ from helpdesk import cli
 from helpdesk.api import app as api_app
 from helpdesk.api.config import ApiSettings
 from helpdesk.core import db_admin
+from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
-from helpdesk.core.db import WorkerLock, make_engine
+from helpdesk.core.db import WorkerLock, make_engine, make_session_factory
 from helpdesk.core.run_context import build_run_context
 from helpdesk.models import schema
 from helpdesk.models.upgrade import head_revision
 from helpdesk.preflight import NotReadyError, require_ready
-from helpdesk.worker import Worker
+from helpdesk.services.integration.push import JOB_NAME
+from helpdesk.worker import Worker, configured_jobs
 
 pytestmark = pytest.mark.db
 
@@ -51,6 +53,16 @@ def database(settings: Settings, test_database: str) -> Iterator[str]:
         conn.execute(
             sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))
         )
+
+
+GLPI_ENVIRONMENT = {
+    "TICKET_DESK": "glpi",
+    "GLPI_BASE_URL": "http://127.0.0.1:1",
+    "GLPI_CLIENT_ID": "client",
+    "GLPI_CLIENT_SECRET": "secret",
+    "GLPI_USERNAME": "svc",
+    "GLPI_PASSWORD": "password",
+}
 
 
 def _run(engine: Engine, *statements: str) -> None:
@@ -194,6 +206,34 @@ def test_integration_check_reports_an_unreachable_database(
     assert result.exit_code == 1
     assert "hỏng  kết nối CSDL" in result.output
     assert "canary" not in result.output
+
+
+def test_integration_check_asks_the_selected_ticket_desk_and_fails_when_it_is_down(
+    cli_database: str, owner: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _run(owner, "UPDATE integration_state SET ticket_desk = 'glpi'")
+    for name, value in {**GLPI_ENVIRONMENT, "GLPI_PASSWORD": "canary-glpi-password"}.items():
+        monkeypatch.setenv(name, value)
+
+    result = CliRunner().invoke(cli.app, ["integration-check"])
+
+    assert result.exit_code == 1
+    assert "hỏng  kết nối GLPI: " in result.output
+    assert result.output.count("đạt ") == 4
+    assert "canary" not in result.output
+
+
+def test_the_worker_has_the_push_job_only_when_glpi_is_the_ticket_desk(
+    monkeypatch: pytest.MonkeyPatch, settings: Settings, app_side: Engine
+) -> None:
+    factory = make_session_factory(app_side)
+    assert not configured_jobs(settings, factory, SystemClock())
+    for name, value in GLPI_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+
+    jobs = configured_jobs(Settings(), factory, SystemClock())  # pyright: ignore[reportCallIssue]
+
+    assert [job.name for job in jobs] == [JOB_NAME]
 
 
 @pytest.mark.parametrize(

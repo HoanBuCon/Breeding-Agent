@@ -40,6 +40,15 @@ def _nothing() -> None:
     pass
 
 
+def _job(name: str, run: Callable[[], object]) -> WorkerJob:
+    """A job that has no use for the lock check."""
+
+    def ignoring_the_lock(_ensure_lock: Callable[[], None]) -> None:
+        run()
+
+    return WorkerJob(name, ignoring_the_lock)
+
+
 @pytest.fixture
 def engine(settings: Settings, test_database: str) -> Iterator[Engine]:
     engine = make_engine(settings, role="app", database=test_database)
@@ -90,12 +99,12 @@ def _worker(
 
 
 def _recording(done: list[str], name: str) -> WorkerJob:
-    return WorkerJob(name, lambda: done.append(name))
+    return _job(name, lambda: done.append(name))
 
 
 def test_one_cycle_runs_every_job_while_holding_the_lock(engine: Engine) -> None:
     free_during_job: list[bool] = []
-    job = WorkerJob("probe", lambda: free_during_job.append(_is_free(engine)))
+    job = _job("probe", lambda: free_during_job.append(_is_free(engine)))
 
     assert _worker(engine, job).run_once() == []
 
@@ -111,7 +120,7 @@ def test_a_failing_job_is_logged_and_does_not_stop_the_others(
     def broken() -> None:
         raise RuntimeError("boom")
 
-    failed = _worker(engine, WorkerJob("broken", broken), _recording(done, "next")).run_once()
+    failed = _worker(engine, _job("broken", broken), _recording(done, "next")).run_once()
 
     assert (failed, done) == (["broken"], ["next"])
     assert "boom" in caplog.text
@@ -166,7 +175,7 @@ def test_a_connection_lost_during_a_cycle_stops_the_work_until_the_lock_is_back(
     waits = Waits(_nothing)
     worker = _worker(
         engine,
-        WorkerJob("first", cut_once),
+        _job("first", cut_once),
         _recording(done, "second"),
         wait=waits,
         check_ready=lambda: checks.append(True),
@@ -199,7 +208,7 @@ def test_a_lock_taken_over_between_cycles_is_respected(
 
 
 def test_a_cycle_that_lost_the_lock_is_reported(settings: Settings, engine: Engine) -> None:
-    job = WorkerJob("cut", lambda: _drop_holder(settings))
+    job = _job("cut", lambda: _drop_holder(settings))
 
     with pytest.raises(WorkerLockLostError):
         _worker(engine, job).run_once()

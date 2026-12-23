@@ -31,6 +31,7 @@ from helpdesk.api.routers import (
     events,
     people,
     phone,
+    sync,
     tickets,
     trace,
 )
@@ -120,6 +121,7 @@ def create_app(core: AppCore | None = None, *, web_dist: Path = FRONTEND_DIST) -
         phone,
         people,
         access,
+        sync,
     ):
         root.include_router(module.router)
 

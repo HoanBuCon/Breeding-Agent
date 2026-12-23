@@ -40,7 +40,7 @@ rag = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=9.2", "ruff>=0.17", "pyright>=1.1.414", "import-linter>=2.17", "types-pyyaml", "httpx>=0.29"]
+dev = ["pytest>=9.2", "ruff>=0.17", "pyright>=1.1.414", "import-linter>=2.17", "types-pyyaml"]
 
 [build-system]
 requires = ["hatchling"]
@@ -105,7 +105,7 @@ layers = ["helpdesk.cli | helpdesk.api", "helpdesk.agent | helpdesk.jobs | helpd
 name = "Service groups: what a group may use of the others"
 type = "layers"
 containers = ["helpdesk.services"]
-layers = ["oversight | desk | people", "requests | identity", "tickets", "conversation | knowledge", "audit : context : result : paging : state_view : person_search : fuzzy_match : text_normalize"]
+layers = ["oversight | desk | people | integration", "requests | identity", "tickets", "conversation | knowledge", "audit : context : result : paging : state_view : person_search : fuzzy_match : text_normalize"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -127,3 +127,36 @@ name = "The product does not import the evaluation harness"
 type = "forbidden"
 source_modules = ["helpdesk"]
 forbidden_modules = ["helpdesk_eval"]
+
+[[tool.importlinter.contracts]]
+name = "Only the worker and the command line assemble external adapters (INTEGRATION TH-02)"
+type = "forbidden"
+source_modules = [
+  "helpdesk.core",
+  "helpdesk.models",
+  "helpdesk.policy",
+  "helpdesk.services",
+  "helpdesk.seed",
+  "helpdesk.preflight",
+  "helpdesk.agent",
+  "helpdesk.api",
+  "helpdesk.jobs",
+]
+forbidden_modules = ["helpdesk.integrations"]
+
+[[tool.importlinter.contracts]]
+name = "An external adapter uses core only"
+type = "forbidden"
+source_modules = ["helpdesk.integrations"]
+forbidden_modules = [
+  "helpdesk.models",
+  "helpdesk.policy",
+  "helpdesk.services",
+  "helpdesk.seed",
+  "helpdesk.preflight",
+  "helpdesk.agent",
+  "helpdesk.api",
+  "helpdesk.jobs",
+  "helpdesk.worker",
+  "helpdesk.cli",
+]

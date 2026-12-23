@@ -26,6 +26,7 @@ _OVERRIDES: dict[str, tuple[Privilege, ...]] = {
     "document_chunks": ("SELECT",),
     "group_memberships": ("SELECT", "INSERT", "UPDATE", "DELETE"),
     "integration_state": ("SELECT",),
+    "ticket_comment_sync": ("SELECT", "INSERT"),
 }
 
 # One number sequence per ticket prefix and one for approvals (ERD 2.4). A sequence never blocks

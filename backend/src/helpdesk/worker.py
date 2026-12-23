@@ -8,10 +8,14 @@ from dataclasses import dataclass
 
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
 
-from helpdesk.core.config import Settings
+from helpdesk.core.clock import Clock
+from helpdesk.core.config import Settings, TicketDesk
 from helpdesk.core.db import WorkerLock
 from helpdesk.core.errors import DomainError
+from helpdesk.integrations.glpi import GlpiTicketSink
+from helpdesk.services.integration.push import JOB_NAME, push_tickets
 
 CYCLE_SECONDS = 30.0
 
@@ -20,8 +24,11 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class WorkerJob:
+    """``run`` gets a function that raises ``WorkerLockLostError`` when the lock is gone; a job
+    calls it right before it creates anything outside this database."""
+
     name: str
-    run: Callable[[], None]
+    run: Callable[[Callable[[], None]], None]
 
 
 class WorkerBusyError(DomainError):
@@ -34,9 +41,18 @@ class WorkerLockLostError(DomainError):
         super().__init__("worker_lock_lost", "Mất khóa worker giữa chừng, chưa làm hết việc.")
 
 
-def configured_jobs(_settings: Settings) -> list[WorkerJob]:
+def configured_jobs(
+    settings: Settings, session_factory: sessionmaker[Session], clock: Clock
+) -> list[WorkerJob]:
     """The jobs the selected integrations need. The default systems need none."""
-    return []
+    if settings.ticket_desk is not TicketDesk.GLPI:
+        return []
+    sink = GlpiTicketSink(settings)
+
+    def push(ensure_lock: Callable[[], None]) -> None:
+        push_tickets(session_factory, clock, sink, ensure_lock)
+
+    return [WorkerJob(JOB_NAME, push)]
 
 
 class Worker:
@@ -97,6 +113,10 @@ class Worker:
         finally:
             self._lock.release()
 
+    def _ensure_lock(self) -> None:
+        if not self._lock.is_held():
+            raise WorkerLockLostError
+
     def _run_cycle(self) -> list[str] | None:
         """Names of the failed jobs, or None when the lock is gone. It is confirmed before every
         job: a lost connection releases it and another worker may already be working."""
@@ -107,7 +127,11 @@ class Worker:
                 self._lock.release()
                 return None
             try:
-                job.run()
+                job.run(self._ensure_lock)
+            except WorkerLockLostError:
+                logger.warning("worker lock lost during a job", extra={"job": job.name})
+                self._lock.release()
+                return None
             except Exception:
                 logger.exception("worker job failed", extra={"job": job.name})
                 failed.append(job.name)

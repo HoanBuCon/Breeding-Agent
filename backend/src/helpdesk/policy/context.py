@@ -77,6 +77,7 @@ class ActionType(StrEnum):
     SWEEP_APPROVALS = "approval.sweep"
     EXPIRE_APPROVAL = "approval.expire"
     REASSIGN_APPROVER = "approval.reassign"
+    RETRY_TICKET_SYNC = "integration.retry_sync"
 
 
 # What people do to their own account through the agent. The guards of BR-01, 03, 04, 05 and 06

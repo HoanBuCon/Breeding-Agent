@@ -15,12 +15,14 @@ from helpdesk.agent.checkpoint import setup_checkpoint_tables
 from helpdesk.agent.console import run_console
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
-from helpdesk.core.config import Settings
-from helpdesk.core.db import make_engine
+from helpdesk.core.config import Settings, TicketDesk
+from helpdesk.core.db import make_engine, make_session_factory
 from helpdesk.core.errors import DomainError
+from helpdesk.core.integrations import CheckOutcome, CheckResult
 from helpdesk.core.logging import configure_logging
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.run_context import build_run_context
+from helpdesk.integrations.glpi import GlpiTicketSink
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.models import schema
 from helpdesk.models.upgrade import upgrade_database
@@ -188,6 +190,14 @@ def upgrade_db(
         typer.echo(f"database '{name}' upgraded from {before} to revision {result.current}")
 
 
+_CHECK_LABELS = {
+    CheckOutcome.OK: "đạt   ",
+    CheckOutcome.FAILED: "hỏng  ",
+    CheckOutcome.WARNING: "cảnh báo  ",
+    CheckOutcome.UNVERIFIED: "chưa kiểm  ",
+}
+
+
 @app.command("integration-check")
 def integration_check() -> None:
     """Report whether the settings and the database allow the system to start; changes nothing.
@@ -195,10 +205,15 @@ def integration_check() -> None:
     _use_utf8_console()
     failed = False
 
-    def report(item: str, problem: str | None) -> None:
+    def show(result: CheckResult) -> None:
         nonlocal failed
-        failed = failed or problem is not None
-        typer.echo(f"đạt   {item}" if problem is None else f"hỏng  {item}: {problem}")
+        failed = failed or result.outcome is CheckOutcome.FAILED
+        detail = f": {result.detail}" if result.detail else ""
+        typer.echo(f"{_CHECK_LABELS[result.outcome]}{result.item}{detail}")
+
+    def report(item: str, problem: str | None) -> None:
+        outcome = CheckOutcome.OK if problem is None else CheckOutcome.FAILED
+        show(CheckResult(item, outcome, problem))
 
     try:
         settings = Settings()  # pyright: ignore[reportCallIssue]
@@ -221,6 +236,13 @@ def integration_check() -> None:
         report("kết nối CSDL", _describe_database_error(error))
     finally:
         engine.dispose()
+    if settings.ticket_desk is TicketDesk.GLPI:
+        sink = GlpiTicketSink(settings)
+        try:
+            for result in sink.diagnose():
+                show(result)
+        finally:
+            sink.close()
     if failed:
         raise typer.Exit(code=1)
 
@@ -234,9 +256,8 @@ def run_worker(
     _use_utf8_console()
     configure_logging()
     engine = make_engine(settings)
-    worker = Worker(
-        engine, configured_jobs(settings), check_ready=lambda: require_ready(engine, settings)
-    )
+    jobs = configured_jobs(settings, make_session_factory(engine), SystemClock())
+    worker = Worker(engine, jobs, check_ready=lambda: require_ready(engine, settings))
     try:
         if once:
             failed = worker.run_once()
