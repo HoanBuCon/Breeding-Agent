@@ -172,7 +172,7 @@ def test_a_paused_ticket_is_not_flagged_while_the_clock_is_stopped(
     tickets.change_status(session, staff_ctx(), ticket, S.PENDING_USER, clock=frozen_clock)
 
     assert not ticket.sla_breached
-    assert tickets.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock) == 0
+    assert tickets.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock) == []
 
 
 def test_mark_overdue_tickets_flags_running_tickets_only(session, frozen_clock, conversation):
@@ -180,11 +180,23 @@ def test_mark_overdue_tickets_flags_running_tickets_only(session, frozen_clock, 
     resolved = ticket_in(session, frozen_clock, conversation, S.RESOLVED)
     frozen_clock.advance(timedelta(days=30))
 
-    count = tickets.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock)
+    flagged = tickets.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock)
 
-    assert count == 1
+    assert flagged == [running.number]
     assert running.sla_breached and not resolved.sla_breached
-    assert tickets.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock) == 0
+    assert tickets.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock) == []
+
+
+def test_only_a_running_ticket_past_its_deadline_reads_as_breached(
+    session, frozen_clock, conversation
+):
+    built = {status: ticket_in(session, frozen_clock, conversation, status) for status in S}
+    assert not any(tickets.is_breached(t, frozen_clock.now()) for t in built.values())
+
+    later = frozen_clock.now() + timedelta(days=30)
+
+    breached = {status for status, t in built.items() if tickets.is_breached(t, later)}
+    assert breached == {S.NEW, S.TRIAGED, S.IN_PROGRESS}
 
 
 def test_a_change_from_the_portal_is_published_to_the_conversation(

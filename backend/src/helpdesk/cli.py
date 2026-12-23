@@ -215,9 +215,9 @@ def close_resolved_tickets_command(
     ] = None,
 ) -> None:
     """Close resolved tickets whose reopen window has ended and resolve the ones that waited too
-    long for the requester (FR-TKT-08, SRS A7). Also expires overdue approvals and replaces
-    approvers who left (FR-APR-04). Exits with 1 when something had to be skipped or an approval
-    has no eligible approver."""
+    long for the requester (FR-TKT-08, SRS A7). Also flags tickets past their deadline
+    (FR-TKT-07), expires overdue approvals and replaces approvers who left (FR-APR-04). Exits
+    with 1 when something had to be skipped or an approval has no eligible approver."""
     settings = Settings()  # pyright: ignore[reportCallIssue]
     name = database or settings.db_name
     try:
@@ -230,7 +230,7 @@ def close_resolved_tickets_command(
         report = run_ticket_lifecycle(rc, PolicyEngine(rc.clock))
     finally:
         rc.close()
-    for kind in ("closed", "resolved"):
+    for kind in ("closed", "resolved", "overdue"):
         numbers = report[kind]
         typer.echo(
             f"{kind} {len(numbers)} ticket(s)" + (": " + ", ".join(numbers) if numbers else "")

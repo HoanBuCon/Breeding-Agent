@@ -14,7 +14,8 @@ logger = logging.getLogger(__name__)
 
 def run_ticket_lifecycle(rc: RunContext, policy: PolicyEngine) -> dict[str, list[str]]:
     """Close the tickets whose reopen window ended and resolve those unanswered for too long.
-    Returns the ticket numbers under ``closed``, ``resolved`` and ``skipped``."""
+    Flags the overdue ones and sweeps the approvals. Returns the numbers of what changed, by kind
+    (see ``apply_ticket_lifecycle``)."""
     ctx = ActionContext(
         channel="system", policy_mode=rc.settings.policy_mode, request_id="ticket-lifecycle"
     )

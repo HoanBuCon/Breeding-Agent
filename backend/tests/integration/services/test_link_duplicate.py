@@ -72,9 +72,9 @@ def test_the_duplicate_is_cancelled_linked_and_recorded(make, session, frozen_cl
     row = session.scalars(select(AuditLog).where(AuditLog.action == "ticket.link_duplicate")).one()
     assert (row.outcome, row.ticket_id) == ("success", child.id)
     assert row.details["parent_number"] == parent.number
-    detail = ticket_portal.ticket_detail(session, STAFF, child.number)
+    detail = ticket_portal.ticket_detail(session, STAFF, child.number, clock=frozen_clock)
     assert (detail["parent_number"], detail["duplicate_numbers"]) == (parent.number, [])
-    detail = ticket_portal.ticket_detail(session, STAFF, parent.number)
+    detail = ticket_portal.ticket_detail(session, STAFF, parent.number, clock=frozen_clock)
     assert (detail["parent_number"], detail["duplicate_numbers"]) == (None, [child.number])
 
 
@@ -150,7 +150,7 @@ def test_the_requester_learns_the_parent_number_only_of_their_own_ticket(
     link(session, frozen_clock, child, parent)
 
     owner = ActionContext(channel="portal", actor_employee_id=world.alice.id, source_key="s")
-    mine = ticket_portal.my_ticket_detail(session, owner, child.number)
+    mine = ticket_portal.my_ticket_detail(session, owner, child.number, clock=frozen_clock)
 
     assert mine["duplicate_of"] == (parent.number if same_requester else None)
     assert ticket_portal.DUPLICATE_NOTE in [e["payload"].get("public_note") for e in mine["events"]]

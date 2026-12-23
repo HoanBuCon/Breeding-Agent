@@ -7,7 +7,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
-from api_support import add_resolved_ticket
+from api_support import add_resolved_ticket, add_ticket
 from fastapi import FastAPI
 from sqlalchemy import select
 from typer.testing import CliRunner
@@ -53,6 +53,37 @@ def test_a_failure_at_startup_is_logged_and_does_not_stop_the_api(
     assert "ticket lifecycle at startup failed" in caplog.text
 
 
+def test_a_ticket_nobody_touched_is_shown_overdue_and_flagged_at_the_next_start(
+    api, world, rc, owner_session, frozen_clock
+):
+    number = add_ticket(rc, world.alice)
+    alice, dave = api.browser(), api.browser()
+    alice.login(world.alice)
+    dave.login(world.dave)
+
+    def shown() -> set[bool]:
+        pages = [alice.get("/tickets").json(), dave.get("/desk/tickets").json()]
+        rows = [row for page in pages for row in page["items"] if row["number"] == number]
+        assert len(rows) == 2
+        rows += [alice.get(f"/tickets/{number}").json(), dave.get(f"/desk/tickets/{number}").json()]
+        return {row["sla_breached"] for row in rows}
+
+    def stored() -> bool:
+        owner_session.expire_all()
+        return owner_session.scalars(
+            select(Ticket.sla_breached).where(Ticket.number == number)
+        ).one()
+
+    assert shown() == {False}
+    frozen_clock.advance(timedelta(days=30))
+    alice.login(world.alice)
+    dave.login(world.dave)
+
+    assert (shown(), stored()) == ({True}, False)
+    api_app._run_ticket_lifecycle_at_startup(api.core)
+    assert (shown(), stored()) == ({True}, True)
+
+
 def test_the_admin_command_closes_due_tickets_of_the_given_database(
     world, rc, owner_session, test_database: str, monkeypatch: pytest.MonkeyPatch
 ):
@@ -77,7 +108,7 @@ def test_the_admin_command_closes_due_tickets_of_the_given_database(
 def test_the_admin_command_fails_when_an_approval_needs_attention(
     test_database: str, monkeypatch: pytest.MonkeyPatch, problem: str, shown: str
 ):
-    keys = ("closed", "resolved", "expired", "reassigned", "unrouted", "skipped")
+    keys = ("closed", "resolved", "overdue", "expired", "reassigned", "unrouted", "skipped")
     report = {key: ["APR-1"] if key == problem else [] for key in keys}
     monkeypatch.setattr("helpdesk.cli.run_ticket_lifecycle", lambda *_: report)
     monkeypatch.setenv("DB_NAME", test_database)
@@ -106,6 +137,8 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
         yield SimpleNamespace(lock_timeout=None)
 
     checked: list[object] = []
+    logging_set_up: list[object] = []
+    monkeypatch.setattr(api_app, "configure_logging", lambda: logging_set_up.append(True))
     fake_rc = SimpleNamespace(
         clock=real.rc.clock, settings=object(), close=lambda: closed_with.append(True)
     )
@@ -127,3 +160,4 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
     assert calls[0][0] is fake_rc and calls[0][1] is core.policy
     assert closed_with == [True]
     assert checked == [fake_rc.settings]
+    assert logging_set_up == [True]

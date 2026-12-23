@@ -101,15 +101,15 @@ def test_a_refusal_comes_before_not_found_so_staff_status_is_not_probed(
         )
 
 
-def test_the_desk_reads_refuse_an_employee(session, people, rc, ctx_of):
+def test_the_desk_reads_refuse_an_employee(session, people, rc, ctx_of, frozen_clock):
     number = number_of(rc, people)
 
     with pytest.raises(ForbiddenError):
         ticket_portal.list_staff(session, ctx_of(people.alice))
     with pytest.raises(ForbiddenError):
-        ticket_portal.queue(session, ctx_of(people.alice))
+        ticket_portal.queue(session, ctx_of(people.alice), clock=frozen_clock)
     with pytest.raises(ForbiddenError):
-        ticket_portal.ticket_detail(session, ctx_of(people.alice), number)
+        ticket_portal.ticket_detail(session, ctx_of(people.alice), number, clock=frozen_clock)
 
 
 def test_staff_actions_are_audited_with_the_ticket(session, people, rc, ctx_of, frozen_clock):
@@ -155,21 +155,25 @@ def test_a_queue_page_costs_the_same_number_of_statements_for_two_rows_or_twelve
 
     claim_and_open(2)
     session.flush()
-    few = count_statements(session, lambda: ticket_portal.queue(session, staff))
+    few = count_statements(session, lambda: ticket_portal.queue(session, staff, clock=frozen_clock))
     claim_and_open(10)
     session.flush()
-    many = count_statements(session, lambda: ticket_portal.queue(session, staff))
+    many = count_statements(
+        session, lambda: ticket_portal.queue(session, staff, clock=frozen_clock)
+    )
 
-    rows, total = ticket_portal.queue(session, staff)
+    rows, total = ticket_portal.queue(session, staff, clock=frozen_clock)
     assert (len(rows), total) == (12, 12)
     assert many == few
 
 
-def test_a_queue_row_without_a_requester_has_null_requester_fields(session, people, rc, ctx_of):
+def test_a_queue_row_without_a_requester_has_null_requester_fields(
+    session, people, rc, ctx_of, frozen_clock
+):
     number = number_of(rc, people)
     session.execute(update(Ticket).where(Ticket.number == number).values(requester_id=None))
 
-    (row,), _ = ticket_portal.queue(session, ctx_of(people.dave))
+    (row,), _ = ticket_portal.queue(session, ctx_of(people.dave), clock=frozen_clock)
 
     assert (row["requester_code"], row["requester_name"]) == (None, None)
 

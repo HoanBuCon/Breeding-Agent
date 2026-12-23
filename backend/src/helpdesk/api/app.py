@@ -37,6 +37,7 @@ from helpdesk.api.routers import (
 from helpdesk.api.schemas import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
 from helpdesk.api.web import FRONTEND_DIST, serve_frontend
+from helpdesk.core.logging import configure_logging
 from helpdesk.policy.engine import PolicyEngine
 
 logger = logging.getLogger(__name__)
@@ -62,6 +63,7 @@ def _run_ticket_lifecycle_at_startup(core: AppCore) -> None:
 def _production_core_lifespan(api: ApiSettings):
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        configure_logging()
         rc = build_configured_run_context()
         check_configured_model(rc.settings)
         async with AsyncExitStack() as stack:

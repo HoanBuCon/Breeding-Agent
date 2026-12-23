@@ -334,8 +334,9 @@ def apply_ticket_lifecycle(
 ) -> ServiceResult:
     """Every job without a scheduler: the approval sweep (FR-APR-04), then both automatic ticket
     moves, closing first, so that a ticket resolved for no reply in this run starts its own
-    ``AUTO_CLOSE_WORKING_DAYS`` and is not closed by it. ``data`` has ``closed``, ``resolved``,
-    ``expired``, ``reassigned``, ``unrouted`` and ``skipped``."""
+    ``AUTO_CLOSE_WORKING_DAYS`` and is not closed by it; last, the overdue flag (FR-TKT-07) on
+    what is still running. ``data`` has ``closed``, ``resolved``, ``overdue``, ``expired``,
+    ``reassigned``, ``unrouted`` and ``skipped``."""
     sweeping = approvals.sweep_requests(session, ctx, policy=policy, clock=clock)
     if not sweeping.ok:
         return sweeping
@@ -345,11 +346,13 @@ def apply_ticket_lifecycle(
     resolving = resolve_unanswered_tickets(session, ctx, policy=policy, clock=clock)
     if not resolving.ok:
         return resolving
+    overdue = tickets.mark_overdue_tickets(session, ctx, clock=clock)
     return ServiceResult(
         resolving.decision,
         {
             "closed": closing.data["closed"],
             "resolved": resolving.data["resolved"],
+            "overdue": overdue,
             **{key: sweeping.data[key] for key in ("expired", "reassigned", "unrouted")},
             "skipped": [
                 *sweeping.data["skipped"],

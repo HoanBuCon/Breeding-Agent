@@ -43,7 +43,14 @@ def list_my_tickets(
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         rows, total = ticket_portal.my_tickets(
-            session, ctx, status=status, sort=sort, order=order, limit=limit, offset=offset
+            session,
+            ctx,
+            clock=core.rc.clock,
+            status=status,
+            sort=sort,
+            order=order,
+            limit=limit,
+            offset=offset,
         )
         return TicketPage(items=[TicketSummaryOut.model_validate(row) for row in rows], total=total)
 
@@ -53,7 +60,7 @@ def get_my_ticket(number: str, request: Request, core: Core, user: LoggedIn):
     """Someone else's ticket is reported as not found."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        return ticket_portal.my_ticket_detail(session, ctx, number)
+        return ticket_portal.my_ticket_detail(session, ctx, number, clock=core.rc.clock)
 
 
 @router.post(

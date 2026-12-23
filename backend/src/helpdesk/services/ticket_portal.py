@@ -9,6 +9,7 @@ text written by the agent (``agent_summary``) is always shown apart from what th
 (``requester_verification``), see FR-AGT-12.
 """
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -157,7 +158,7 @@ def _events_of(
     return [view for view in views if view["event_type"] != linked or view["payload"]]
 
 
-def _summary(ticket: Ticket) -> dict[str, Any]:
+def _summary(ticket: Ticket, now: datetime) -> dict[str, Any]:
     return {
         "number": ticket.number,
         "type": ticket.type,
@@ -168,7 +169,7 @@ def _summary(ticket: Ticket) -> dict[str, Any]:
         "status": ticket.status,
         "assigned_group": ticket.assigned_group,
         "escalated": ticket.escalated,
-        "sla_breached": ticket.sla_breached,
+        "sla_breached": tickets.is_breached(ticket, now),
         "sla_resolve_due": ticket.sla_resolve_due,
         "created_at": ticket.created_at,
         "updated_at": ticket.updated_at,
@@ -179,6 +180,7 @@ def my_tickets(
     session: Session,
     ctx: ActionContext,
     *,
+    clock: Clock,
     status: TicketStatus | None = None,
     sort: MyTicketSort | None = None,
     order: SortOrder = SortOrder.ASC,
@@ -203,10 +205,13 @@ def my_tickets(
         .limit(min(limit, MAX_PAGE_SIZE))
         .offset(offset)
     )
-    return [_summary(row) for row in rows], total
+    now = clock.now()
+    return [_summary(row, now) for row in rows], total
 
 
-def my_ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str, Any]:
+def my_ticket_detail(
+    session: Session, ctx: ActionContext, number: str, *, clock: Clock
+) -> dict[str, Any]:
     """One ticket of the logged-in requester; any other number is reported as not found."""
     ticket = _ticket_by_number(session, number)
     if (
@@ -218,7 +223,7 @@ def my_ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[
     parent = _parent_of(session, ticket)
     own_parent = parent is not None and parent.requester_id == ticket.requester_id
     return {
-        **_summary(ticket),
+        **_summary(ticket, clock.now()),
         "duplicate_of": parent.number if parent is not None and own_parent else None,
         "reopen_until": ticket_lifecycle.reopen_until(ticket),
         "can_cancel": ticket_lifecycle.can_cancel(ticket),
@@ -233,6 +238,7 @@ def queue(
     session: Session,
     ctx: ActionContext,
     *,
+    clock: Clock,
     statuses: tuple[TicketStatus, ...] = (),
     priority: Priority | None = None,
     group: AssignedGroup | None = None,
@@ -286,9 +292,10 @@ def queue(
         .limit(min(limit, MAX_PAGE_SIZE))
         .offset(offset)
     )
+    now = clock.now()
     return [
         {
-            **_summary(ticket),
+            **_summary(ticket, now),
             "requester_code": requester_code,
             "requester_name": requester_name,
             "assignee_code": assignee_code,
@@ -310,12 +317,12 @@ def _escape_like(text: str) -> str:
     )
 
 
-def _with_people(session: Session, ticket: Ticket) -> dict[str, Any]:
+def _with_people(session: Session, ticket: Ticket, now: datetime) -> dict[str, Any]:
     """The summary of one ticket with who asked and who handles it (two lookups, for a detail)."""
     requester = session.get(Employee, ticket.requester_id) if ticket.requester_id else None
     assignee = session.get(Employee, ticket.assignee_id) if ticket.assignee_id else None
     return {
-        **_summary(ticket),
+        **_summary(ticket, now),
         "requester_code": requester.code if requester else None,
         "requester_name": requester.full_name if requester else None,
         "assignee_code": assignee.code if assignee else None,
@@ -323,7 +330,9 @@ def _with_people(session: Session, ticket: Ticket) -> dict[str, Any]:
     }
 
 
-def ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str, Any]:
+def ticket_detail(
+    session: Session, ctx: ActionContext, number: str, *, clock: Clock
+) -> dict[str, Any]:
     """Everything IT sees: both texts of the ticket, how sure the server is who asked, the notes."""
     _require_staff(ctx)
     ticket = _ticket_by_number(session, number)
@@ -331,7 +340,7 @@ def ticket_detail(session: Session, ctx: ActionContext, number: str) -> dict[str
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
     parent = _parent_of(session, ticket)
     return {
-        **_with_people(session, ticket),
+        **_with_people(session, ticket, clock.now()),
         "description": ticket.description,
         "agent_summary": ticket.agent_summary,
         "requester_messages": trace.requester_messages(session, ticket, until=ticket.created_at),

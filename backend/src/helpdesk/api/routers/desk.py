@@ -69,6 +69,7 @@ def queue(
         rows, total = ticket_portal.queue(
             session,
             ctx,
+            clock=core.rc.clock,
             statuses=tuple(status or ()),
             priority=priority,
             group=group,
@@ -88,7 +89,7 @@ def queue(
 def get_ticket(number: str, request: Request, core: Core, user: Staff):
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        return ticket_portal.ticket_detail(session, ctx, number)
+        return ticket_portal.ticket_detail(session, ctx, number, clock=core.rc.clock)
 
 
 @router.post("/tickets/{number}/claim", operation_id="desk_claim", response_model=TicketActionOut)

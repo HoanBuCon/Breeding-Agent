@@ -9,7 +9,9 @@ Calls of one conversation are serialised by ``core.db.conversation_lock``, so th
 methods may be called from several threads.
 """
 
-from collections.abc import Callable
+import logging
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -43,6 +45,7 @@ from helpdesk.agent.state import GRAPH_RECURSION_LIMIT, OTP_INPUT
 from helpdesk.agent.tools.registry import ToolRegistry
 from helpdesk.core.db import conversation_lock, set_rls_context
 from helpdesk.core.errors import DomainError
+from helpdesk.core.logging import conversation_id_var
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import MessageRole, OtpStatus
@@ -51,6 +54,8 @@ from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import identity, tickets, trace
 from helpdesk.services.context import build_action_context
 from helpdesk.services.secret_filter import redact_secrets
+
+logger = logging.getLogger(__name__)
 
 EventCallback = Callable[[dict[str, Any]], None]
 
@@ -112,8 +117,15 @@ class AgentRuntime:
         # parallel requests on one conversation answer ``conversation_busy`` instead of piling up.
         self.lock_timeout: float | None = None
 
-    def _lock(self, conversation_id: int):
-        return conversation_lock(self._rc.engine, conversation_id, timeout=self.lock_timeout)
+    @contextmanager
+    def _lock(self, conversation_id: int) -> Iterator[None]:
+        """One turn at a time per conversation; log lines written meanwhile carry its id."""
+        token = conversation_id_var.set(str(conversation_id))
+        try:
+            with conversation_lock(self._rc.engine, conversation_id, timeout=self.lock_timeout):
+                yield
+        finally:
+            conversation_id_var.reset(token)
 
     def send_message(
         self,
@@ -371,6 +383,8 @@ class AgentRuntime:
         ``finalize`` had run closes the turn (spike, ADR-017 item 3). The human-handoff ticket
         is idempotent, so repeated failures do not pile up tickets.
         """
+        # The type only: the text of an LLM error may repeat what the user wrote.
+        logger.warning("turn given up", extra={"reason": reason, "error": type(error).__name__})
         rc = self._rc
         messages = self._graph.get_state(config).values.get("messages", [])
         with rc.session_factory() as session:

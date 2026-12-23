@@ -93,6 +93,7 @@ TRANSITIONS: dict[TicketStatus, frozenset[TicketStatus]] = {
     _S.REJECTED: frozenset(),
     _S.CANCELLED: frozenset(),
 }
+_RUNNING = (_S.NEW, _S.TRIAGED, _S.IN_PROGRESS)  # the resolution clock runs
 INITIAL_STATUSES = (_S.NEW, _S.RESOLVED, _S.PENDING_APPROVAL)
 
 
@@ -385,6 +386,14 @@ def _flag_breach(session: Session, ctx: ActionContext, ticket: Ticket, now: date
     add_event(session, ctx, ticket, TicketEventType.SLA_BREACHED, now)
 
 
+def is_breached(ticket: Ticket, now: datetime) -> bool:
+    """What people are shown: the stored flag, or a deadline that has passed since the system job
+    last ran (there is no scheduler)."""
+    return ticket.sla_breached or (
+        TicketStatus(ticket.status) in _RUNNING and _overdue_while_running(ticket, now)
+    )
+
+
 def _overdue_while_running(ticket: Ticket, now: datetime) -> bool:
     return (
         not ticket.sla_breached
@@ -543,22 +552,23 @@ def _apply_timestamps(
         add_event(session, ctx, ticket, TicketEventType.REOPENED, now, payload)
 
 
-def mark_overdue_tickets(session: Session, ctx: ActionContext, *, clock: Clock) -> int:
-    """Set ``sla_breached`` on running open tickets past their deadline; for the system job."""
+def mark_overdue_tickets(session: Session, ctx: ActionContext, *, clock: Clock) -> list[str]:
+    """Set ``sla_breached`` on running open tickets past their deadline and return their numbers;
+    for the system job (FR-TKT-07)."""
     now = clock.now()
-    running = [TicketStatus.NEW, TicketStatus.TRIAGED, TicketStatus.IN_PROGRESS]
     overdue = session.scalars(
         select(Ticket)
         .where(
-            Ticket.status.in_([s.value for s in running]),
+            Ticket.status.in_([s.value for s in _RUNNING]),
             Ticket.sla_breached.is_(False),
             Ticket.sla_resolve_due < now,
         )
+        .order_by(Ticket.id)
         .with_for_update()
     ).all()
     for ticket in overdue:
         _flag_breach(session, ctx, ticket, now)
-    return len(overdue)
+    return [ticket.number for ticket in overdue]
 
 
 def _lock_per_key(session: Session, key: str) -> None:

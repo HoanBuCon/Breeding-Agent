@@ -43,3 +43,4 @@ Quy ước:
 | [HO-032](HO-032-trang-trace.md) | Trang trace hội thoại cho quản trị IT (FR-AUD-03 phần P2, UR-E2) | 2026-12-22 | M6 | Xong |
 | [HO-033](HO-033-xu-ly-van-de-ton.md) | Xử lý vấn đề tồn: yêu cầu danh mục, ticket trùng, quét phê duyệt, kiểm tên model, giao diện chat và Cổng IT | 2026-12-22 | M6 | Xong |
 | [HO-034](HO-034-thiet-ke-lai-giao-dien.md) | Thiết kế lại giao diện web, tên "Agent 67", trang chủ gửi câu đầu sang chat | 2026-12-22 | M6 | Xong |
+| [HO-035](HO-035-log-va-qua-han-sla.md) | Log có mã yêu cầu, đánh dấu ticket quá hạn SLA, hai test chặn (quy tắc, prompt và schema tool) | 2026-12-23 | M6 | Xong |

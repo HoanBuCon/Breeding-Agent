@@ -7,12 +7,18 @@ Three cookies, all HttpOnly and SameSite=Lax:
 - ``hd_client``: random id of the browser, one half of the request source of BR-02.
 """
 
+import logging
+import time
 import uuid
 from dataclasses import dataclass
 
 from fastapi import HTTPException, Request
 from itsdangerous import BadData, URLSafeSerializer, URLSafeTimedSerializer
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from helpdesk.core.logging import request_id_var
+
+logger = logging.getLogger(__name__)
 
 SESSION_COOKIE = "hd_session"
 CONVERSATIONS_COOKIE = "hd_conversations"
@@ -123,9 +129,15 @@ def verify_csrf(request: Request) -> None:
 REQUEST_ID_HEADER = "X-Request-ID"
 
 
+def route_label(scope: Scope) -> str:
+    """The route template (``/phone/{token}``), never the real path, which may hold a token."""
+    return getattr(scope.get("route"), "path", "unmatched")
+
+
 class RequestIdMiddleware:
     """Gives every request its own random id, readable as ``request.state.request_id`` and sent
-    back in ``X-Request-ID`` so a log line or an audit trail can be tied to one request.
+    back in ``X-Request-ID`` so a log line or an audit trail can be tied to one request. Logs one
+    line when the request ends; for an event stream that is when the browser leaves.
 
     Plain ASGI rather than ``BaseHTTPMiddleware`` so event streams are not buffered. The id is
     not a business value, so it does not go through ``Rng``.
@@ -140,12 +152,30 @@ class RequestIdMiddleware:
             return
         request_id = uuid.uuid4().hex
         scope.setdefault("state", {})["request_id"] = request_id
+        # Not reset afterwards: the handler of unexpected errors runs outside this middleware and
+        # logs with the same id. Each request is its own task, so the value stays with it.
+        request_id_var.set(request_id)
+        started = time.perf_counter()
+        status: int | None = None
 
         async def send_with_id(message: Message) -> None:
+            nonlocal status
             if message["type"] == "http.response.start":
+                status = message["status"]
                 message.setdefault("headers", []).append(
                     (REQUEST_ID_HEADER.lower().encode(), request_id.encode())
                 )
             await send(message)
 
-        await self._app(scope, receive, send_with_id)
+        try:
+            await self._app(scope, receive, send_with_id)
+        finally:
+            logger.info(
+                "request",
+                extra={
+                    "method": scope["method"],
+                    "route": route_label(scope),
+                    "status": status or 500,  # nothing sent: the error handler answers 500
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                },
+            )
