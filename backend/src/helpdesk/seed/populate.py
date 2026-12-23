@@ -16,7 +16,12 @@ from helpdesk.core.errors import DomainError
 from helpdesk.core.security import Secret, demo_phone_token, hash_password, hash_token
 from helpdesk.models.access import Group, GroupMembership, Resource
 from helpdesk.models.catalog import CatalogItem
-from helpdesk.models.enums import AccountStatus, DeviceKind, GrantedVia, GroupKind
+from helpdesk.models.enums import (
+    USABLE_ACCOUNT_STATUSES,
+    DeviceKind,
+    GrantedVia,
+    GroupKind,
+)
 from helpdesk.models.org import Account, Department, Employee, RegisteredDevice
 from helpdesk.seed.people import assign_usernames, generate_people
 from helpdesk.seed.spec import COMMON_GROUP, Fixtures, PersonSpec, dept_group_code, load_fixtures
@@ -36,7 +41,6 @@ _EXTENSION_BASE = 1000
 # Operator code 000 does not exist, so these numbers cannot belong to anybody.
 _ACTIVE_PHONE_SERIES = 0
 _OLD_PHONE_SERIES = 1
-_USABLE_ACCOUNT = (AccountStatus.ACTIVE, AccountStatus.LOCKED)
 _OWNED_TABLES = (Department, Employee, Account, Group, Resource, CatalogItem)
 
 
@@ -293,7 +297,8 @@ def _insert_memberships(
             granted_via=GrantedVia.SEED.value,
         )
         for person in plan.people
-        if person.account.status in _USABLE_ACCOUNT  # BR-12: no access without a usable account
+        if person.account.status
+        in USABLE_ACCOUNT_STATUSES
         for code in _wanted_group_codes(plan, person)
     ]
     _insert(session, memberships)

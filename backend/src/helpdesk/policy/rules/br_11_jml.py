@@ -5,12 +5,15 @@ IT staff and privileged accounts (BR-05) are never handled here, and nobody move
 themselves.
 """
 
-from helpdesk.models.enums import EmployeeRole, EmploymentStatus
+from helpdesk.models.enums import (
+    STAFF_ROLES,
+    EmployeeRole,
+    EmploymentStatus,
+)
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block
 from helpdesk.policy.rules.base import RuleInput, RuleKind
-from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
 from helpdesk.policy.state import EmployeeView
 
 _ACTIONS = (

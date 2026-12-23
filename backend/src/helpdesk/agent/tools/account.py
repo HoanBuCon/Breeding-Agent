@@ -1,18 +1,11 @@
 """Account tools (SV-01, SV-02). The target is always the VERIFIED employee of the conversation."""
 
-from pydantic import BaseModel, ConfigDict
-
-from helpdesk.agent.tools.registry import NaturalKey, ToolEnv, ToolOutcome, ToolSpec
+from helpdesk.agent.tools.registry import NaturalKey, NoArgs, ToolEnv, ToolOutcome, ToolSpec
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.decision import Decision
 from helpdesk.services import accounts
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
-
-
-class NoArgs(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
 
 # Rules whose refusal means "IT must handle it" (SRS: denied + chuyển IT). The agent files the
 # handoff itself with a tool, so the next step is stated in the result and not left to the hint.

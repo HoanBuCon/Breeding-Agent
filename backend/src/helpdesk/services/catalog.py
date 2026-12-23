@@ -16,7 +16,7 @@ that start from a person (request, cancel, complete). The approval side drives i
 """
 
 import logging
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,11 +26,11 @@ from helpdesk.core.db import lock_employee_quota
 from helpdesk.core.errors import DomainError
 from helpdesk.models.catalog import CatalogItem, CatalogRequest
 from helpdesk.models.enums import (
+    STAFF_ROLES,
     ApprovalActionType,
     AuditOutcome,
     CatalogKind,
     CatalogRequestStatus,
-    EmployeeRole,
     Priority,
     TicketCategory,
     TicketEventType,
@@ -46,15 +46,15 @@ from helpdesk.services.fuzzy_match import matching_rows
 from helpdesk.services.knowledge.normalize import normalize, tokenize
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
+from helpdesk.services.ticket_taxonomy import ServiceCode
 from helpdesk.services.tickets import TicketDraft
 
 MAX_SEARCH_RESULTS = 10
 MAX_QUERY_CHARS = 100
-QUEUED_SERVICE = "SV-06"
-APPROVAL_SERVICE = "SV-07"
+QUEUED_SERVICE: Final[ServiceCode] = "SV-06"
+APPROVAL_SERVICE: Final[ServiceCode] = "SV-07"
 QUEUED_ITEM_PRIORITY = Priority.P4  # SRS 3.2.1: items allowed without approval are low priority
 
-_STAFF_ROLES = (EmployeeRole.IT_AGENT.value, EmployeeRole.IT_ADMIN.value)
 _CANCELLABLE = (CatalogRequestStatus.PENDING_APPROVAL, CatalogRequestStatus.QUEUED)
 _NOT_RESTORED_NOTE = "Yêu cầu danh mục đi kèm không được khôi phục khi mở lại ticket: {reason}"
 
@@ -122,14 +122,14 @@ def _record(
 
 
 def _ticket_draft(
-    item: CatalogItem, justification: str, service_code: str, priority: Priority | None
+    item: CatalogItem, justification: str, service_code: ServiceCode, priority: Priority | None
 ) -> TicketDraft:
     return TicketDraft(
         type=TicketType.SERVICE_REQUEST,
         service_code=service_code,
         category=TicketCategory(item.kind),
         subcategory=item.subcategory,
-        subject=f"Yêu cầu {item.name}"[:200],
+        subject=f"Yêu cầu {item.name}"[: tickets.MAX_SUBJECT_CHARS],
         description=(
             f"Yêu cầu món {item.code} trong danh mục. Lý do người yêu cầu nêu: {justification}"
         ),
@@ -436,7 +436,7 @@ def complete_request(
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow":
         return _deny_unchanged(session, ctx, clock, action, decision)
-    if ctx.role not in _STAFF_ROLES:
+    if ctx.role not in STAFF_ROLES:
         raise DomainError("not_staff", "Chỉ nhân viên IT mới xác nhận đã giao.")
     request = session.get(CatalogRequest, request_id)
     if request is None:

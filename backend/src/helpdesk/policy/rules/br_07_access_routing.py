@@ -1,5 +1,6 @@
 """BR-07: route an access request to "grant now" or "needs approval"."""
 
+from helpdesk.models.enums import EmploymentStatus
 from helpdesk.policy.approvers import select_approver
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
@@ -8,7 +9,6 @@ from helpdesk.policy.rules.base import RuleInput, RuleKind
 
 NORMAL_SENSITIVITY = "normal"  # BR-07
 SHARED_MAILBOX = "shared_mailbox"  # BR-07: always needs approval
-ACTIVE = "active"
 
 
 class AccessRoutingRule:
@@ -29,7 +29,7 @@ class AccessRoutingRule:
                 "requester_unknown",
                 "Bạn cần đăng nhập để yêu cầu cấp quyền truy cập.",
             )
-        if requester.employment_status != ACTIVE:
+        if requester.employment_status != EmploymentStatus.ACTIVE.value:
             return block(
                 self.id,
                 "denied",

@@ -10,7 +10,7 @@ request is recognised by the state instead: already a member, or a live request 
 ``action_hash``.
 """
 
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -21,7 +21,7 @@ from helpdesk.core.db import lock_employee_quota
 from helpdesk.core.errors import DomainError, NotFoundError
 from helpdesk.models.access import Group, GroupMembership, Resource
 from helpdesk.models.enums import (
-    AccountStatus,
+    USABLE_ACCOUNT_STATUSES,
     ApprovalActionType,
     AuditOutcome,
     GrantedVia,
@@ -39,18 +39,17 @@ from helpdesk.services.fuzzy_match import matching_rows
 from helpdesk.services.knowledge.normalize import normalize, tokenize
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
-from helpdesk.services.tickets import TicketDraft, open_own_ticket
+from helpdesk.services.ticket_taxonomy import ServiceCode
+from helpdesk.services.tickets import MAX_SUBJECT_CHARS, TicketDraft, open_own_ticket
 
 MAX_SEARCH_RESULTS = 10
 MAX_QUERY_CHARS = 100
 MAX_LISTED_ACCESS = 50
-SELF_SERVICE_SERVICE = "SV-03"
-APPROVAL_SERVICE = "SV-04"
-REVOKE_SERVICE = "SV-05"
+SELF_SERVICE_SERVICE: Final[ServiceCode] = "SV-03"
+APPROVAL_SERVICE: Final[ServiceCode] = "SV-04"
+REVOKE_SERVICE: Final[ServiceCode] = "SV-05"
 # Everyone holds it, like the department group; the schema has no flag for that (seed COMMON_GROUP).
 COMPANY_WIDE_GROUP_CODE = "GRP-RES-CHUNG"
-
-_USABLE_ACCOUNT = (AccountStatus.ACTIVE.value, AccountStatus.LOCKED.value)  # BR-12
 
 
 def _resource_data(resource: Resource, department_name: str | None) -> dict[str, Any]:
@@ -198,7 +197,7 @@ def revoke_own_access(
             service_code=REVOKE_SERVICE,
             category=TicketCategory.ACCESS,
             subcategory=resource.type,
-            subject=f"Gỡ quyền truy cập {resource.name}"[:200],
+            subject=f"Gỡ quyền truy cập {resource.name}"[:MAX_SUBJECT_CHARS],
             description=f"Người dùng tự gỡ quyền truy cập tài nguyên {resource.code} trên cổng.",
         ),
         clock=clock,
@@ -248,7 +247,7 @@ def _usable_account(session: Session, employee_id: int) -> Account:
     account = session.execute(
         select(Account).where(Account.employee_id == employee_id)
     ).scalar_one_or_none()
-    if account is None or account.status not in _USABLE_ACCOUNT:
+    if account is None or account.status not in USABLE_ACCOUNT_STATUSES:
         raise DomainError(
             "account_not_usable", "Tài khoản chưa được cấp phát nên chưa thể cấp quyền truy cập."
         )
@@ -267,13 +266,13 @@ def _is_member(session: Session, account: Account, resource: Resource) -> bool:
     )
 
 
-def _ticket_draft(resource: Resource, justification: str, service_code: str) -> TicketDraft:
+def _ticket_draft(resource: Resource, justification: str, service_code: ServiceCode) -> TicketDraft:
     return TicketDraft(
         type=TicketType.ACCESS_REQUEST,
         service_code=service_code,
         category=TicketCategory.ACCESS,
         subcategory=resource.type,
-        subject=f"Xin quyền truy cập {resource.name}"[:200],
+        subject=f"Xin quyền truy cập {resource.name}"[:MAX_SUBJECT_CHARS],
         description=(
             f"Yêu cầu quyền truy cập tài nguyên {resource.code}. "
             f"Lý do người yêu cầu nêu: {justification}"

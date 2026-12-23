@@ -10,7 +10,7 @@ Who is asking is read from the context only: requester, affected employee and
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -20,7 +20,9 @@ from helpdesk.core.clock import Clock, local_iso
 from helpdesk.core.errors import DomainError
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import (
+    FINAL_TICKET_STATUSES,
     SLA_PAUSED_STATUSES,
+    STAFF_ROLES,
     TERMINAL_TICKET_STATUSES,
     AssignedGroup,
     AuditOutcome,
@@ -46,6 +48,7 @@ from helpdesk.services import audit, events, sla
 from helpdesk.services import ticket_taxonomy as taxonomy
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
+from helpdesk.services.ticket_taxonomy import ServiceCode
 
 MAX_SUBJECT_CHARS = 200
 MAX_TEXT_CHARS = 4000
@@ -56,13 +59,13 @@ ANONYMOUS_QUOTA_WINDOW = timedelta(hours=1)
 
 _UNVERIFIED = (RequesterVerification.NONE, RequesterVerification.CLAIMED)
 _ENDED = ", ".join(f"'{status.value}'" for status in TERMINAL_TICKET_STATUSES)
-_SELF_RESOLVED_SERVICE = "SV-12"
+_SELF_RESOLVED_SERVICE: Final[ServiceCode] = "SV-12"
 
 # Must read exactly like the predicate of uq_tickets_open_intake_key (models). Tickets that own
 # a request (intake_key NULL) fall outside it, see ERD section 4.
 _OPEN_INTAKE_TICKET = f"intake_key IS NOT NULL AND status NOT IN ({_ENDED})"
-_STAFF_ROLES = ("it_agent", "it_admin")
 _INSERT_ATTEMPTS = 2
+_NOT_ENDED = Ticket.status.not_in([s.value for s in TERMINAL_TICKET_STATUSES])
 
 # Read by the requester of a duplicate, so neither text names the original ticket.
 _PARENT_RESOLVED_NOTICE = (
@@ -100,7 +103,7 @@ INITIAL_STATUSES = (_S.NEW, _S.RESOLVED, _S.PENDING_APPROVAL)
 @dataclass(frozen=True, slots=True)
 class TicketDraft:
     type: TicketType
-    service_code: str | None
+    service_code: ServiceCode | None
     category: TicketCategory
     subcategory: str
     subject: str
@@ -127,7 +130,7 @@ def _actor(ctx: ActionContext) -> tuple[TicketActorType, int | None]:
         return TicketActorType.AGENT, None
     if ctx.channel == "system":
         return TicketActorType.SYSTEM, None
-    kind = TicketActorType.STAFF if ctx.role in _STAFF_ROLES else TicketActorType.EMPLOYEE
+    kind = TicketActorType.STAFF if ctx.role in STAFF_ROLES else TicketActorType.EMPLOYEE
     return kind, ctx.actor_employee_id
 
 
@@ -199,7 +202,7 @@ def _find_open_ticket(session: Session, ctx: ActionContext, service_code: str) -
         select(Ticket).where(
             Ticket.conversation_id == ctx.conversation_id,
             Ticket.intake_key == service_code,
-            Ticket.status.not_in([s.value for s in TERMINAL_TICKET_STATUSES]),
+            _NOT_ENDED,
         )
     ).first()
 
@@ -444,9 +447,7 @@ def change_status(
     elif paused_after and not paused_before:
         _pause_clock(session, ctx, ticket, now)
     _apply_timestamps(session, ctx, ticket, current, to, now, reopen_reason)
-    if to not in (TicketStatus.CLOSED, TicketStatus.REJECTED, TicketStatus.CANCELLED) and (
-        _overdue_while_running(ticket, now)
-    ):
+    if to not in FINAL_TICKET_STATUSES and (_overdue_while_running(ticket, now)):
         _flag_breach(session, ctx, ticket, now)
     payload: dict[str, Any] = {"from": current.value, "to": to.value, **(details or {})}
     if note:
@@ -648,7 +649,7 @@ def _refuse_if_it_holds_the_incident(session: Session, ctx: ActionContext) -> No
         .where(
             Ticket.conversation_id == ctx.conversation_id,
             Ticket.service_code == _SELF_RESOLVED_SERVICE,
-            Ticket.status.not_in([s.value for s in TERMINAL_TICKET_STATUSES]),
+            _NOT_ENDED,
         )
         .order_by(Ticket.id.desc())
         .limit(1)
@@ -707,7 +708,7 @@ def _latest_open_ticket(session: Session, ctx: ActionContext) -> Ticket | None:
         select(Ticket)
         .where(
             Ticket.conversation_id == ctx.conversation_id,
-            Ticket.status.not_in([s.value for s in TERMINAL_TICKET_STATUSES]),
+            _NOT_ENDED,
         )
         .order_by(Ticket.id.desc())
         .limit(1)

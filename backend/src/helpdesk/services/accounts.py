@@ -49,6 +49,7 @@ from helpdesk.services.identity import active_device, send_device_message
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
+from helpdesk.services.ticket_taxonomy import ServiceCode
 from helpdesk.services.tickets import TicketDraft, check_text, open_ticket
 
 MAX_VERIFICATION_NOTE_CHARS = 500
@@ -132,7 +133,7 @@ def _file_resolved_ticket(
     ctx: ActionContext,
     clock: Clock,
     *,
-    service_code: str,
+    service_code: ServiceCode,
     subcategory: str,
     subject: str,
     description: str,

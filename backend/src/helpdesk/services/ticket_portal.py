@@ -19,6 +19,8 @@ from sqlalchemy.orm import Session, aliased
 from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.models.enums import (
+    FINAL_TICKET_STATUSES,
+    STAFF_ROLES,
     TERMINAL_TICKET_STATUSES,
     AccountStatus,
     AssignedGroup,
@@ -34,7 +36,6 @@ from helpdesk.models.org import Account, Employee
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
 from helpdesk.services import audit, catalog, catalog_state, sla, ticket_lifecycle, tickets, trace
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 from helpdesk.services.result import ServiceResult
@@ -44,7 +45,6 @@ MAX_NOTE_CHARS = tickets.MAX_TEXT_CHARS
 # Read by the requester, so it never names the other ticket.
 DUPLICATE_NOTE = "Ticket được đóng vì trùng với một yêu cầu khác đã được ghi nhận."
 
-_CLOSED_FOR_DESK = (TicketStatus.CLOSED, TicketStatus.REJECTED, TicketStatus.CANCELLED)
 # Events a requester may read; notes and handoff summaries are for IT.
 _REQUESTER_EVENTS = (
     TicketEventType.CREATED,
@@ -257,7 +257,7 @@ def queue(
     ``text`` matches part of the number or the subject, ignoring case, and is never a pattern;
     ``mine`` keeps the tickets assigned to the caller."""
     staff_id = _require_staff(ctx)
-    wanted = statuses or tuple(s for s in TicketStatus if s not in _CLOSED_FOR_DESK)
+    wanted = statuses or tuple(s for s in TicketStatus if s not in FINAL_TICKET_STATUSES)
     conditions: list[ColumnElement[bool]] = [Ticket.status.in_([s.value for s in wanted])]
     if priority is not None:
         conditions.append(Ticket.priority == priority.value)

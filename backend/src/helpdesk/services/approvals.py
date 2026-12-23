@@ -74,7 +74,6 @@ REASSIGNED_NOTE = (
 
 _LIVE_STATUSES = (ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value)
 _LIVE_INDEX_PREDICATE = "status IN ('pending', 'approved')"
-_STAFF_ROLES = ("it_agent", "it_admin")
 
 logger = logging.getLogger(__name__)
 

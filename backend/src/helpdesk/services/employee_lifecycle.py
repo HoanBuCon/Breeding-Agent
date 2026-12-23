@@ -22,6 +22,8 @@ from helpdesk.core.security import Secret, demo_phone_token, hash_token
 from helpdesk.models.access import Group, GroupMembership, Resource
 from helpdesk.models.catalog import CatalogItem, JmlRequest
 from helpdesk.models.enums import (
+    STAFF_ROLES,
+    USABLE_ACCOUNT_STATUSES,
     AccountStatus,
     AuditOutcome,
     DeviceKind,
@@ -40,7 +42,6 @@ from helpdesk.models.org import Account, Department, Employee, RegisteredDevice
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
 from helpdesk.services import audit
 from helpdesk.services.access import COMPANY_WIDE_GROUP_CODE
 from helpdesk.services.accounts import issue_temporary_password
@@ -48,9 +49,8 @@ from helpdesk.services.identity import active_device
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
-from helpdesk.services.tickets import TicketDraft, open_own_ticket
-
-_USABLE_ACCOUNT = (AccountStatus.ACTIVE.value, AccountStatus.LOCKED.value)
+from helpdesk.services.ticket_taxonomy import ServiceCode
+from helpdesk.services.tickets import MAX_SUBJECT_CHARS, TicketDraft, open_own_ticket
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,7 +188,7 @@ def _file_case(
     kind: JmlKind,
     subject: _Subject,
     *,
-    service_code: str,
+    service_code: ServiceCode,
     title: str,
     target_department_id: int | None = None,
 ) -> Ticket:
@@ -202,7 +202,7 @@ def _file_case(
             service_code=service_code,
             category=TicketCategory.OTHER,
             subcategory="other",
-            subject=f"{title} {employee.code} {employee.full_name}"[:200],
+            subject=f"{title} {employee.code} {employee.full_name}"[:MAX_SUBJECT_CHARS],
             description=f"{title} nhân viên {employee.code}, thực hiện trên cổng.",
         ),
         clock=clock,
@@ -399,7 +399,7 @@ def transfer(
             "is_department_head",
             "Người này đang là trưởng phòng. Cần đổi trưởng phòng trước khi chuyển.",
         )
-    if account is None or account.status not in _USABLE_ACCOUNT:
+    if account is None or account.status not in USABLE_ACCOUNT_STATUSES:
         raise DomainError("account_not_usable", "Tài khoản của người này không còn sử dụng được.")
 
     old_department_id = employee.department_id

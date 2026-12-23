@@ -28,11 +28,10 @@ from helpdesk.api.security import (
 from helpdesk.core.errors import ForbiddenError, NotFoundError
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation
-from helpdesk.models.enums import EmployeeRole
+from helpdesk.models.enums import STAFF_ROLES, EmployeeRole
 from helpdesk.models.org import Department
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.policy.rules.sec_03_staff_only import STAFF_ROLES
 from helpdesk.services import auth, conversations
 from helpdesk.services.context import build_portal_context
 

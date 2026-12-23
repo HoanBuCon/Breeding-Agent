@@ -38,6 +38,7 @@ from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.orm import Session
 
 from helpdesk.agent.llm.provider import ToolCall
+from helpdesk.agent.state import OTP_INPUT
 from helpdesk.agent.tool_arguments import ArgumentErrors, parse_arguments
 from helpdesk.agent.tool_results import (
     BatchResult,
@@ -64,7 +65,6 @@ logger = logging.getLogger(__name__)
 
 MAX_CALLS_PER_BATCH = 4
 MAX_DOC_CALLS_PER_TURN = 2  # AGENT_AND_POLICY section 9
-OTP_INPUT = "otp_input"
 
 STORED_TRACE_KEY = "trace"
 _GENERIC_ERROR = "Đã có lỗi hệ thống khi thực hiện thao tác. Vui lòng thử lại sau."
