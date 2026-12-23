@@ -7,7 +7,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { noticeFromEvent } from "@/features/chat/events";
 import { NoticeCard } from "@/features/chat/Notices";
-import { handoffReasonText } from "@/lib/format";
+import { handoffReasonText } from "@/lib/labels";
 import { describeEvent } from "@/lib/timeline";
 import { approvalDetail, deskTicket, messagePage } from "./fixtures";
 import { apiError, employee, mockBackend, renderApp, staff, type Handler } from "./harness";

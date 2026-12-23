@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { ROUTES } from "@/lib/routes";
 import type { ChatErrorView } from "./chatErrors";
 
 export const WAITING_LABEL = "Trợ lý đang đọc yêu cầu của bạn...";
@@ -59,7 +60,7 @@ export function FailureRow({ failure, loggedIn, retrying, loginFrom, onRetry, on
         <>
           {!loggedIn && (
             <Button asChild size="sm" variant="secondary">
-              <Link to="/login" state={{ from: loginFrom }}>
+              <Link to={ROUTES.login} state={{ from: loginFrom }}>
                 Đăng nhập
               </Link>
             </Button>

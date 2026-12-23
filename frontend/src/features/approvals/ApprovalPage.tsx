@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { AiSummary, Fact, Facts, FieldHeading, HeaderFact, PageShell, PANEL_SECTION, RecordHeader, RecordLayout, RequesterMessages } from "@/components/Shared";
 import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
@@ -11,22 +12,20 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { errorFieldText, formatDateTime } from "@/lib/format";
 import {
   approvalDetailLabel,
   approvalStatusLabel,
   decisionNoteText,
-  errorFieldText,
-  formatDateTime,
   statusLabel,
   verificationLabel,
-} from "@/lib/format";
-import { ME_KEY } from "@/features/auth/session";
+} from "@/lib/labels";
+import { DECISION_NOTE_MAX_CHARS } from "@/lib/limits";
+import { BACK_TO } from "@/lib/routes";
 import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 
-const BACK_TO_LIST = { to: "/approvals", label: "Về danh sách phê duyệt" };
 const REJECT_NEEDS_REASON = "Hãy nhập lý do từ chối.";
 const REJECTION_REASON_ERROR = "invalid_rejection_reason";
-const MAX_NOTE_CHARS = 500;
 const NOTE_HELP = "Người yêu cầu sẽ đọc được lý do từ chối. Ghi chú khi phê duyệt không được gửi cho người yêu cầu.";
 
 export function ApprovalPage() {
@@ -37,15 +36,15 @@ export function ApprovalPage() {
   const [confirmingReject, setConfirmingReject] = useState(false);
   const noteField = useRef<HTMLTextAreaElement>(null);
   const toast = useToast();
-  const detail = useQuery({ queryKey: ["approvals", number], queryFn: () => api.approval(number) });
+  const detail = useQuery({ queryKey: queryKeys.approval(number), queryFn: () => api.approval(number) });
 
   const decide = useMutation({
     mutationFn: (approve: boolean) => api.decide(number, approve, note.trim() || undefined),
     onSuccess: () => toast.show({ message: "Đã ghi quyết định phê duyệt." }),
     onSettled: () => {
       setConfirmingReject(false);
-      void queryClient.invalidateQueries({ queryKey: ["approvals"] });
-      void queryClient.invalidateQueries({ queryKey: ME_KEY });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.approvals });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me });
     },
   });
 
@@ -75,7 +74,7 @@ export function ApprovalPage() {
     return (
       <PageShell>
         {detail.isPending && <DetailSkeleton />}
-        {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} backTo={BACK_TO_LIST} />}
+        {detail.isError && <ErrorState error={detail.error} onRetry={() => void detail.refetch()} backTo={BACK_TO.approvals} />}
       </PageShell>
     );
   }
@@ -92,7 +91,7 @@ export function ApprovalPage() {
                 ref={noteField}
                 rows={3}
                 value={note}
-                maxLength={MAX_NOTE_CHARS}
+                maxLength={DECISION_NOTE_MAX_CHARS}
                 onChange={(e) => {
                   setNote(e.target.value);
                   setNoteError(null);

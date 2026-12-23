@@ -7,7 +7,9 @@ import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { COMPOSER, COMPOSER_TEXT, Textarea } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
-import { COMPOSER_NOTICE, MESSAGE_MAX_CHARS, type FirstMessageState } from "@/features/chat/composer";
+import { COMPOSER_NOTICE, type FirstMessageState } from "@/features/chat/composer";
+import { MESSAGE_MAX_CHARS } from "@/lib/limits";
+import { conversationPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 const SEND_LABEL = "Gửi cho trợ lý";
@@ -30,7 +32,7 @@ export function AskBox({ suggestions }: { suggestions: readonly Suggestion[] }) 
     mutationFn: (firstMessage: string) => api.openConversation().then((created) => ({ created, firstMessage })),
     onSuccess: ({ created, firstMessage }) => {
       const state: FirstMessageState = { firstMessage };
-      navigate(`/chat/${created.public_id}`, { state });
+      navigate(conversationPath(created.public_id), { state });
     },
   });
   const busy = open.isPending || open.isSuccess;

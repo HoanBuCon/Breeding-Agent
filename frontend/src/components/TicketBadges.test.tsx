@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { APPROVAL_STATUS_APPEARANCE, ApprovalStatusBadge, PriorityBadge, STATUS_APPEARANCE, StatusBadge } from "./TicketBadges";
-import { APPROVAL_STATUS_LABEL, APPROVAL_STATUSES, STATUS_LABEL, STATUSES } from "@/lib/format";
+import { APPROVAL_STATUS_LABEL, APPROVAL_STATUSES, STATUS_LABEL, STATUSES } from "@/lib/labels";
 
 describe("StatusBadge", () => {
   it("covers every ticket status", () => {

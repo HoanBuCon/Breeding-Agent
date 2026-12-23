@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { contrastRatio } from "./contrast";
+import { contrastRatio } from "@/test/contrast";
 import { THEME_COLOR } from "./theme";
 
 const css = readFileSync(join(import.meta.dirname, "../index.css"), "utf8");

@@ -3,16 +3,17 @@ import { useEffect, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError, onApiSignal } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
 import type { User } from "@/api/types";
 import { ErrorState, RestrictedState, Loading } from "@/components/States";
+import { ROUTES } from "@/lib/routes";
 
-export const ME_KEY = ["me"] as const;
 const PENDING_APPROVALS_REFRESH_MS = 30_000;
 
 /** The signed-in user, or null for a visitor. Other errors stay errors. */
 export function useMe() {
   return useQuery<User | null>({
-    queryKey: ME_KEY,
+    queryKey: queryKeys.me,
     queryFn: async () => {
       try {
         return await api.me();
@@ -34,10 +35,10 @@ export function SessionWatcher({ children }: { children: ReactNode }) {
     () =>
       onApiSignal((signal) => {
         if (signal === "unauthorized") {
-          queryClient.setQueryData(ME_KEY, null);
-          queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_KEY[0] });
+          queryClient.setQueryData(queryKeys.me, null);
+          queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== queryKeys.me[0] });
         } else {
-          void queryClient.invalidateQueries({ queryKey: ME_KEY });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.me });
         }
       }),
     [queryClient],
@@ -45,18 +46,16 @@ export function SessionWatcher({ children }: { children: ReactNode }) {
   return children;
 }
 
-export const CHANGE_PASSWORD_PATH = "/change-password";
-
 export function RequireUser({ children }: { children: ReactNode }) {
   const me = useMe();
   const location = useLocation();
   if (me.isPending) return <Loading />;
   if (me.isError) return <ErrorState error={me.error} onRetry={() => void me.refetch()} />;
   if (me.data === null) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return <Navigate to={ROUTES.login} replace state={{ from: location.pathname }} />;
   }
-  if (me.data.must_change_password && location.pathname !== CHANGE_PASSWORD_PATH) {
-    return <Navigate to={CHANGE_PASSWORD_PATH} replace />;
+  if (me.data.must_change_password && location.pathname !== ROUTES.changePassword) {
+    return <Navigate to={ROUTES.changePassword} replace />;
   }
   return children;
 }
@@ -74,7 +73,7 @@ function RoleGate({ allowed, title, hint, children }: RoleGateProps) {
   if (!allowed(me.data)) {
     return (
       <div className="mx-auto max-w-2xl px-4">
-        <RestrictedState title={title} hint={hint} backTo={{ to: "/chat", label: "Quay lại chat" }} />
+        <RestrictedState title={title} hint={hint} backTo={{ to: ROUTES.chat, label: "Quay lại chat" }} />
       </div>
     );
   }

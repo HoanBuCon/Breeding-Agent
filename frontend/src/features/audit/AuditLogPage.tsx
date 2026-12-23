@@ -2,22 +2,21 @@ import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useRef } from "react";
 import { api, auditExportUrl } from "@/api/endpoints";
-import type { AuditFilter } from "@/api/endpoints";
-import type { AuditPage } from "@/api/types";
+import { queryKeys } from "@/api/queryKeys";
+import type { AuditFilter, AuditPage } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
 import { Pager } from "@/components/Pager";
 import { FilterPanel, PageHeader, PageShell } from "@/components/Shared";
 import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
 import { Button } from "@/components/ui/button";
+import { EXPORT_MAX_ROWS } from "@/lib/limits";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
+import { BACK_TO } from "@/lib/routes";
 import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParamValues } from "@/lib/useSearchParam";
 import { AuditFilterBar } from "./AuditFilterBar";
 import { AuditTable } from "./AuditTable";
 import { auditQuery, chipsOf, FILTER_PARAMS, type FilterName, type FilterValues } from "./filters";
 
-const BACK_TO_QUEUE = { to: "/desk", label: "Về hàng đợi" };
-/** The server's cap for one download (MAX_EXPORT_ROWS in services/oversight/audit_log.py). */
-const EXPORT_ROW_CAP = "10.000";
 const ASCENDING = "asc";
 
 export function AuditLogPage() {
@@ -33,7 +32,7 @@ export function AuditLogPage() {
   const query = auditQuery(values);
   const filter: AuditFilter = { ...query, order, limit: pageSize, offset };
   const log = useQuery({
-    queryKey: ["audit", filter],
+    queryKey: queryKeys.auditLog(filter),
     queryFn: () => api.auditList(filter),
     placeholderData: keepRowsOfSameList<AuditPage>(filter),
   });
@@ -53,7 +52,7 @@ export function AuditLogPage() {
         actions={
           !hasNothingYet && (
             <>
-              <span id="audit-export-note" className="text-xs text-muted-foreground">Theo bộ lọc hiện tại, tối đa {EXPORT_ROW_CAP} dòng.</span>
+              <span id="audit-export-note" className="text-xs text-muted-foreground">Theo bộ lọc hiện tại, tối đa {EXPORT_MAX_ROWS.toLocaleString("vi-VN")} dòng.</span>
               <Button asChild variant="secondary">
                 <a href={exportUrl} download aria-describedby="audit-export-note">
                   <Download className="size-4" aria-hidden />
@@ -74,7 +73,7 @@ export function AuditLogPage() {
         <FilterChips chips={chips} onRemove={(id) => changeFilter({ [id]: "" })} onClear={clearFilters} fallbackFocus={firstControl} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
       )}
       {log.isPending && <TableSkeleton columns={9} />}
-      {log.isError && <ErrorState error={log.error} onRetry={() => void log.refetch()} backTo={BACK_TO_QUEUE} />}
+      {log.isError && <ErrorState error={log.error} onRetry={() => void log.refetch()} backTo={BACK_TO.desk} />}
       {noMatch && <NoMatchState subject="bản ghi" onClear={clearFilters} />}
       {hasNothingYet && <EmptyState title="Nhật ký còn trống." hint="Chưa có thao tác nào được ghi lại." />}
       {items.length > 0 && (

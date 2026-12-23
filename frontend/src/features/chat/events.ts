@@ -1,5 +1,5 @@
 import type { StreamEvent } from "@/api/sse";
-import { EXECUTION_FAILED_REASON } from "@/lib/format";
+import { EXECUTION_FAILED_REASON } from "@/lib/labels";
 
 export const OTP_INPUT = "otp_input";
 

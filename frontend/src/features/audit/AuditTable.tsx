@@ -6,7 +6,9 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { StatusMark } from "@/components/TicketBadges";
 import type { BadgeTone } from "@/components/ui/badge";
 import { SortableTableHead, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
-import { channelLabel, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { channelLabel } from "@/lib/labels";
+import { deskTicketPath, tracePath } from "@/lib/routes";
 import type { SortOrder } from "@/lib/sort";
 import { LIST_QUERY, NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
@@ -71,7 +73,7 @@ function DetailsPanel({ entry, id, columns }: { entry: AuditEntry; id: string; c
           <Detail label="Chế độ chính sách">{policyModeLabel(entry.policy_mode)}</Detail>
           {entry.conversation_public_id && (
             <Detail label="Hội thoại">
-              <Link to={`/desk/trace/${encodeURIComponent(entry.conversation_public_id)}`} className="font-medium hover:underline">
+              <Link to={tracePath(entry.conversation_public_id)} className="font-medium hover:underline">
                 {entry.conversation_public_id}
               </Link>
             </Detail>
@@ -124,7 +126,7 @@ function AuditRow({ entry, size, open, onToggle }: AuditRowProps) {
             {wide && <TableCell><TruncatedText text={entry.rule_ids.join(", ")} className="max-w-22 2xl:max-w-56" /></TableCell>}
             <TableCell className="whitespace-nowrap tabular-nums">
               {entry.ticket_number && (
-                <Link to={`/desk/${entry.ticket_number}`} className="font-medium hover:underline">{entry.ticket_number}</Link>
+                <Link to={deskTicketPath(entry.ticket_number)} className="font-medium hover:underline">{entry.ticket_number}</Link>
               )}
             </TableCell>
           </>

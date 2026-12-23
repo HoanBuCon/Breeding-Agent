@@ -2,7 +2,8 @@ import { Bell } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
-import { statusLabel } from "@/lib/format";
+import { statusLabel } from "@/lib/labels";
+import { ticketPath } from "@/lib/routes";
 import type { Notice } from "./events";
 
 const OUTCOME_LABEL = {
@@ -25,7 +26,7 @@ function NoticeRow({ children }: { children: ReactNode }) {
 export function NoticeCard({ notice }: { notice: Notice }) {
   if (notice.kind === "ticket_status") {
     const link = (
-      <Link to={`/tickets/${notice.ticketNumber}`} className="link">
+      <Link to={ticketPath(notice.ticketNumber)} className="link">
         {notice.ticketNumber}
       </Link>
     );
@@ -59,7 +60,7 @@ export function NoticeCard({ notice }: { notice: Notice }) {
       {notice.ticketNumber && (
         <p className="mt-1">
           Ticket:{" "}
-          <Link to={`/tickets/${notice.ticketNumber}`} className="link">
+          <Link to={ticketPath(notice.ticketNumber)} className="link">
             {notice.ticketNumber}
           </Link>
         </p>

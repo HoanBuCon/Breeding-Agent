@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { describeError } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
 import type { StreamEvent } from "@/api/sse";
 import type { Handoff, Message, MessagePage } from "@/api/types";
 import { ErrorState, InlineError, Loading } from "@/components/States";
@@ -12,11 +13,12 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { COMPOSER, COMPOSER_TEXT, Textarea } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
-import { ME_KEY } from "@/features/auth/session";
 import { formatDateTime } from "@/lib/format";
+import { MESSAGE_MAX_CHARS } from "@/lib/limits";
+import { conversationPath, ticketPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { Bubble } from "./Bubble";
-import { COMPOSER_NOTICE, MESSAGE_MAX_CHARS, type FirstMessageState } from "./composer";
+import { COMPOSER_NOTICE, type FirstMessageState } from "./composer";
 import { newestSeq } from "./chatErrors";
 import { allMessages, appendOlderPage, mergeNewestPage, nextOlderParam, olderPageParam, splitHistory, type History } from "./history";
 import { noticeFromEvent, streamStartAfter, wantsOtp, type Notice } from "./events";
@@ -27,9 +29,6 @@ import { DetachedRow, FailureRow, PendingRow, WAITING_LABEL } from "./TurnStatus
 import { useChatTurn } from "./useChatTurn";
 import { useConversationStream } from "./useConversationStream";
 
-const messagesKey = (id: string) => ["conversation", id, "messages"] as const;
-const conversationKey = (id: string) => ["conversation", id] as const;
-const CONVERSATIONS_KEY = ["conversations"] as const;
 const SEND_LABEL = "Gửi tin nhắn";
 const EMPTY_MESSAGE_ERROR = "Hãy nhập nội dung tin nhắn.";
 const COMPOSER_ERROR_ID = "composer-error";
@@ -46,12 +45,12 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const conversation = useQuery({
-    queryKey: conversationKey(publicId),
+    queryKey: queryKeys.conversation(publicId),
     queryFn: () => api.getConversation(publicId),
     retry: false,
   });
-  const messages = useInfiniteQuery<MessagePage, Error, History, ReturnType<typeof messagesKey>, number | undefined>({
-    queryKey: messagesKey(publicId),
+  const messages = useInfiniteQuery<MessagePage, Error, History, ReturnType<typeof queryKeys.messages>, number | undefined>({
+    queryKey: queryKeys.messages(publicId),
     queryFn: ({ pageParam }) => api.listMessages(publicId, pageParam),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: olderPageParam,
@@ -71,7 +70,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
   // Joined into what is loaded, not refetched page by page: older pages stay, and no hole opens.
   const loadMessages = useCallback(async () => {
     const fresh = await api.listMessages(publicId);
-    const merged = queryClient.setQueryData<History>(messagesKey(publicId), (current) => mergeNewestPage(current, fresh));
+    const merged = queryClient.setQueryData<History>(queryKeys.messages(publicId), (current) => mergeNewestPage(current, fresh));
     return allMessages(splitHistory(merged?.pages));
   }, [queryClient, publicId]);
   const [refreshError, setRefreshError] = useState<unknown>(null);
@@ -80,7 +79,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
     [loadMessages],
   );
   // The side list shows the start of the first message, which exists only after a turn.
-  const refreshList = useCallback(() => queryClient.invalidateQueries({ queryKey: CONVERSATIONS_KEY }), [queryClient]);
+  const refreshList = useCallback(() => queryClient.invalidateQueries({ queryKey: queryKeys.conversations }), [queryClient]);
 
   const { older: olderMessages, newest } = useMemo(() => splitHistory(messages.data?.pages), [messages.data]);
   const shown = useMemo(() => allMessages({ older: olderMessages, newest }), [olderMessages, newest]);
@@ -131,8 +130,8 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
       const notice = noticeFromEvent(event);
       if (notice) {
         setNotices((current) => (current.some((n) => n.key === notice.key) ? current : [...current, notice]));
-        void queryClient.invalidateQueries({ queryKey: ME_KEY });
-        void queryClient.invalidateQueries({ queryKey: ["tickets"] });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.me });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.tickets });
       }
     }
   };
@@ -151,7 +150,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
     },
     onSettled: () => {
       void refreshMessages();
-      void queryClient.invalidateQueries({ queryKey: conversationKey(publicId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversation(publicId) });
     },
   });
 
@@ -168,7 +167,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
     mutationFn: api.openConversation,
     onSuccess: (created) => {
       void refreshList();
-      navigate(`/chat/${created.public_id}`);
+      navigate(conversationPath(created.public_id));
     },
   });
 
@@ -176,7 +175,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
   useEffect(() => {
     // A closed conversation must show as closed, not just fail once.
     if (failureAction === "new_conversation") {
-      void queryClient.invalidateQueries({ queryKey: conversationKey(publicId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversation(publicId) });
     }
   }, [failureAction, queryClient, publicId]);
 
@@ -232,7 +231,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
         // The button is disabled meanwhile and goes away with the last page; focus stays in the history, not on the body.
         if (log.contains(document.activeElement)) log.focus({ preventScroll: true });
       }
-      queryClient.setQueryData<History>(messagesKey(publicId), (current) => current && appendOlderPage(current, page, beforeSeq));
+      queryClient.setQueryData<History>(queryKeys.messages(publicId), (current) => current && appendOlderPage(current, page, beforeSeq));
     },
   });
   const loadingOlder = olderLoad.isPending;
@@ -326,7 +325,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
           {handoff?.ticket_number && (
             <div role="status">
               {loggedIn ? (
-                <Link to={`/tickets/${handoff.ticket_number}`} className="link">
+                <Link to={ticketPath(handoff.ticket_number)} className="link">
                   Xem ticket {handoff.ticket_number}
                 </Link>
               ) : (
@@ -356,7 +355,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
             failure={turn.failure}
             loggedIn={loggedIn}
             retrying={turn.retrying}
-            loginFrom={`/chat/${publicId}`}
+            loginFrom={conversationPath(publicId)}
             onRetry={() => void turn.retry()}
             onNewConversation={() => openNew.mutate()}
             openingNew={openNew.isPending}

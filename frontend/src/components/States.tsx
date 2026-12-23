@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, describeError } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { BACK_TO } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 export function Loading({ label = "Đang tải..." }: { label?: string }) {
@@ -93,7 +94,6 @@ interface BackTo {
   label: string;
 }
 
-const DEFAULT_BACK: BackTo = { to: "/chat", label: "Về trang chat" };
 const DEFAULT_NOT_FOUND_HINT = "Mục này không tồn tại, hoặc không thuộc về tài khoản của bạn.";
 
 interface ErrorStateProps {
@@ -104,7 +104,7 @@ interface ErrorStateProps {
 }
 
 /** A missing or forbidden page cannot be fixed by retrying, so it gets its own block and no retry. */
-export function ErrorState({ error, onRetry, backTo = DEFAULT_BACK, notFoundHint = DEFAULT_NOT_FOUND_HINT }: ErrorStateProps) {
+export function ErrorState({ error, onRetry, backTo = BACK_TO.chat, notFoundHint = DEFAULT_NOT_FOUND_HINT }: ErrorStateProps) {
   if (error instanceof ApiError && error.kind === "not_found") {
     return (
       <RestrictedState title="Không tìm thấy" hint={notFoundHint} backTo={backTo} />

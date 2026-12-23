@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { InlineError } from "@/components/States";
 import { useToast } from "@/components/ui/toast";
@@ -15,7 +16,7 @@ export function CancelTicketDialog({ number, onClose }: { number: string; onClos
       onClose();
     },
     // Also after a refusal: IT may have taken the ticket meanwhile, and the page must show it.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["tickets"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.tickets }),
   });
   return (
     <ConfirmDialog

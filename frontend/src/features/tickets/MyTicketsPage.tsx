@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { Link } from "react-router-dom";
-import { api, type MyTicketsFilter } from "@/api/endpoints";
-import type { MySortKey, TicketPage, TicketStatus, TicketSummary } from "@/api/types";
+import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
+import type { MySortKey, MyTicketsFilter, TicketPage, TicketStatus, TicketSummary } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
 import { Pager } from "@/components/Pager";
 import { RowLinkEntry, RowList } from "@/components/Lists";
@@ -12,12 +13,13 @@ import { PriorityBadge, SlaBreachedBadge, StatusBadge } from "@/components/Ticke
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { RowLink, SortableTableHead, Table, TableCell, TableRow, TruncatedText } from "@/components/ui/table";
-import { formatDateTime, STATUSES, statusLabel } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { STATUSES, statusLabel } from "@/lib/labels";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
+import { BACK_TO, ROUTES, ticketPath } from "@/lib/routes";
 import { useSort, type SortState } from "@/lib/sort";
 import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
-import { BACK_TO_LIST } from "./paths";
 
 const FILTER_PARAMS = ["status"];
 const SORT_KEYS = ["number", "subject", "status", "priority", "updated_at"] as const satisfies readonly MySortKey[];
@@ -50,7 +52,7 @@ function TicketTable({ tickets, busy, sort, onSort }: TicketTableProps) {
         {tickets.map((ticket) => (
           <TableRow key={ticket.number}>
             <TableCell className="whitespace-nowrap tabular-nums">
-              <RowLink to={`/tickets/${ticket.number}`} fullText={ticket.subject}>{ticket.number}</RowLink>
+              <RowLink to={ticketPath(ticket.number)} fullText={ticket.subject}>{ticket.number}</RowLink>
             </TableCell>
             <TableCell className="w-full min-w-48 max-w-0">
               <TruncatedText text={ticket.subject} />
@@ -74,7 +76,7 @@ function TicketRows({ tickets, busy }: { tickets: readonly TicketSummary[]; busy
   return (
     <RowList label="Danh sách ticket của tôi" busy={busy}>
       {tickets.map((ticket) => (
-        <RowLinkEntry key={ticket.number} to={`/tickets/${ticket.number}`}>
+        <RowLinkEntry key={ticket.number} to={ticketPath(ticket.number)}>
           <span className="flex flex-wrap items-center gap-x-3 text-cell">
             <span className="font-medium tabular-nums">{ticket.number}</span>
             <PriorityBadge priority={ticket.priority} />
@@ -106,7 +108,7 @@ export function MyTicketsPage() {
     offset,
   };
   const tickets = useQuery({
-    queryKey: ["tickets", "mine", filter],
+    queryKey: queryKeys.myTickets(filter),
     queryFn: () => api.myTickets(filter),
     placeholderData: keepRowsOfSameList<TicketPage>(filter),
   });
@@ -142,7 +144,7 @@ export function MyTicketsPage() {
         />
       )}
       {tickets.isPending && <TableSkeleton columns={5} />}
-      {tickets.isError && <ErrorState error={tickets.error} onRetry={() => void tickets.refetch()} backTo={BACK_TO_LIST} />}
+      {tickets.isError && <ErrorState error={tickets.error} onRetry={() => void tickets.refetch()} backTo={BACK_TO.tickets} />}
       {noMatch && <NoMatchState subject="ticket" onClear={clearFilters} />}
       {hasNothingYet && (
         <EmptyState
@@ -150,7 +152,7 @@ export function MyTicketsPage() {
           hint="Hãy mô tả vấn đề trong khung chat để bắt đầu."
           action={
             <Button asChild>
-              <Link to="/chat">Mở khung chat</Link>
+              <Link to={ROUTES.chat}>Mở khung chat</Link>
             </Button>
           }
         />

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
 import type { SecurityHold } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { InlineError } from "@/components/States";
@@ -42,7 +43,7 @@ export function ReleaseHoldDialog({ account, onClose, onReleased }: ReleaseHoldD
       onReleased();
     },
     // Also after a refusal: someone else may have released it, and the list must say so.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["security-holds"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.securityHolds }),
   });
 
   const confirm = () => {

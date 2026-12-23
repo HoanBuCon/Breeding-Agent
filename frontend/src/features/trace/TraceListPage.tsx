@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import { api } from "@/api/endpoints";
-import type { TraceFilter } from "@/api/endpoints";
-import type { TraceList, TraceListItem } from "@/api/types";
+import { queryKeys } from "@/api/queryKeys";
+import type { TraceFilter, TraceList, TraceListItem } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
 import { Pager } from "@/components/Pager";
 import { RowLinkEntry, RowList } from "@/components/Lists";
@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/component
 import { RowLink, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
+import { BACK_TO, tracePath } from "@/lib/routes";
 import { COMPACT_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParamValues } from "@/lib/useSearchParam";
 import { chipsOf, FILTER_PARAMS, traceQuery, type FilterName, type FilterValues } from "./filters";
@@ -18,13 +19,12 @@ import { IdentityBadge, identityText } from "./Identity";
 import { formatCost, formatCount } from "./labels";
 import { TraceFilterBar } from "./TraceFilterBar";
 
-const BACK_TO_QUEUE = { to: "/desk", label: "Về hàng đợi" };
 
 function ConversationRow({ item }: { item: TraceListItem }) {
   return (
     <TableRow>
       <TableCell className="whitespace-nowrap tabular-nums">
-        <RowLink to={`/desk/trace/${encodeURIComponent(item.public_id)}`} fullText={item.public_id}>
+        <RowLink to={tracePath(item.public_id)} fullText={item.public_id}>
           <time dateTime={item.started_at}>{formatDateTime(item.started_at)}</time>
         </RowLink>
       </TableCell>
@@ -51,7 +51,7 @@ export function TraceListPage() {
 
   const filter: TraceFilter = { ...traceQuery(values), limit: pageSize, offset };
   const list = useQuery({
-    queryKey: ["trace", filter],
+    queryKey: queryKeys.traceList(filter),
     queryFn: () => api.traceList(filter),
     placeholderData: keepRowsOfSameList<TraceList>(filter),
   });
@@ -75,13 +75,13 @@ export function TraceListPage() {
         <FilterChips chips={chips} onRemove={(id) => changeFilter({ [id]: "" })} onClear={clearFilters} fallbackFocus={firstControl} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
       )}
       {list.isPending && <TableSkeleton columns={7} />}
-      {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} backTo={BACK_TO_QUEUE} />}
+      {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} backTo={BACK_TO.desk} />}
       {noMatch && <NoMatchState subject="hội thoại" onClear={clearFilters} />}
       {hasNothingYet && <EmptyState title="Chưa có hội thoại nào." hint="Hội thoại với trợ lý AI sẽ hiện ở đây." />}
       {items.length > 0 && asList && (
         <RowList label="Danh sách hội thoại" busy={list.isPlaceholderData}>
           {items.map((item) => (
-            <RowLinkEntry key={item.public_id} to={`/desk/trace/${encodeURIComponent(item.public_id)}`}>
+            <RowLinkEntry key={item.public_id} to={tracePath(item.public_id)}>
               <span className="flex flex-wrap items-center gap-x-3 text-cell">
                 <time dateTime={item.started_at} className="font-medium tabular-nums">{formatDateTime(item.started_at)}</time>
                 <IdentityBadge identity={item.identity} />

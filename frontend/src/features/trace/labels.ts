@@ -1,5 +1,5 @@
 import type { BadgeTone } from "@/components/ui/badge";
-import { labelFrom, type LabelTable } from "@/lib/format";
+import { labelFrom, type LabelTable } from "@/lib/labels";
 
 const IDENTITY_LEVEL: LabelTable = {
   authenticated: "Đã đăng nhập",

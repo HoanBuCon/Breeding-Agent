@@ -11,16 +11,15 @@ import { FormField } from "@/components/ui/form-field";
 import { Input, Select } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useMe } from "@/features/auth/session";
-import { PRIORITIES, PRIORITY_LABEL, statusLabel } from "@/lib/format";
+import { PRIORITIES, PRIORITY_LABEL, statusLabel } from "@/lib/labels";
 import { NOTE_MAX_CHARS } from "@/lib/limits";
+import { ENDED_STATUSES } from "@/lib/ticketStatus";
 import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 import { AssignForm } from "./AssignForm";
 import { DuplicateForm } from "./DuplicateForm";
 import { GroupForm } from "./GroupForm";
 import { canAssign } from "./assignRules";
 import { nextDeskAction } from "./nextAction";
-
-const ENDED_STATUSES = ["closed", "rejected", "cancelled"];
 
 interface IrreversibleMove {
   title: (number: string) => string;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatDateTime } from "./format";
 import {
   APPROVAL_ACTION_LABEL,
   APPROVAL_STATUS_LABEL,
@@ -8,7 +9,6 @@ import {
   approvalStatusLabel,
   categoryText,
   channelLabel,
-  formatDateTime,
   groupLabel,
   impactLabel,
   PROCESSED_APPROVAL_STATUSES,
@@ -17,7 +17,7 @@ import {
   UNKNOWN_LABEL,
   urgencyLabel,
   verificationLabel,
-} from "./format";
+} from "./labels";
 
 describe("label tables", () => {
   it.each([

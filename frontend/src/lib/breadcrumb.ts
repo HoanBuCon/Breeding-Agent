@@ -1,3 +1,4 @@
+import { ROUTES } from "@/lib/routes";
 export interface Crumb {
   label: string;
   to?: string;
@@ -10,9 +11,9 @@ const DESK_PAGES: Record<string, string> = { audit: "Nhật ký kiểm toán", "
 const DESK_CHILD_LABEL = "Chi tiết";
 
 const SECTIONS: Record<string, { label: string; to: string }> = {
-  desk: { label: "Hàng đợi", to: "/desk" },
-  tickets: { label: "Ticket", to: "/tickets" },
-  approvals: { label: "Phê duyệt", to: "/approvals" },
+  desk: { label: "Hàng đợi", to: ROUTES.desk },
+  tickets: { label: "Ticket", to: ROUTES.tickets },
+  approvals: { label: "Phê duyệt", to: ROUTES.approvals },
 };
 
 /** A malformed escape such as %E0%A4%A makes decodeURIComponent throw; the raw text is shown instead. */
@@ -44,7 +45,7 @@ export function breadcrumbFor(pathname: string, state?: unknown): Crumb[] {
   const [section, id, child] = pathname.split("/").filter(Boolean);
   const deskPage = section === "desk" && id ? DESK_PAGES[id] : undefined;
   if (deskPage && child) {
-    const list = `/desk/${id}`;
+    const list = `${ROUTES.desk}/${id}`;
     const listAddress = listReturnFrom(state, list) ?? list;
     return [{ label: deskPage, to: listAddress }, { label: DESK_CHILD_LABEL }];
   }

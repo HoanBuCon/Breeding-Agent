@@ -1,12 +1,11 @@
 import type { DeskTicket } from "@/api/types";
+import { ENDED_STATUSES } from "@/lib/ticketStatus";
 
 /** What the page offers as its one primary action, so IT sees the next step without reading the forms. */
 export type NextAction =
   | { kind: "claim"; label: string }
   | { kind: "start"; label: string }
   | { kind: "focus"; label: string; target: "triage-heading" };
-
-const ENDED_STATUSES = ["closed", "rejected", "cancelled"];
 
 /**
  * The next valid step of a ticket: a new one is triaged first, a ticket nobody holds is claimed,

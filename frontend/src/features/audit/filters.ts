@@ -1,5 +1,6 @@
-import type { AuditFilter } from "@/api/endpoints";
-import { channelLabel } from "@/lib/format";
+import type { AuditFilter } from "@/api/types";
+import { channelLabel } from "@/lib/labels";
+import { isCode } from "@/lib/limits";
 import { actionGroupLabel, actorTypeLabel, outcomeLabel } from "./labels";
 
 export const FILTER_PARAMS = ["from", "to", "actor_type", "actor", "channel", "action", "outcome", "rule", "ticket", "conversation"] as const;
@@ -7,15 +8,11 @@ export type FilterName = (typeof FILTER_PARAMS)[number];
 export type FilterValues = Record<FilterName, string>;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-/** Same characters the server accepts for a code, number or id (GET /desk/audit). */
-const CODE_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 const ACTOR_TYPES = ["agent", "employee", "system"] as const;
 const CHANNELS = ["agent", "portal", "system"] as const;
 const OUTCOMES = ["success", "denied", "error"] as const;
 const START_OF_DAY = "T00:00:00";
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-
-export const isCode = (text: string) => CODE_PATTERN.test(text);
 
 const isDate = (text: string) => DATE_PATTERN.test(text) && !Number.isNaN(Date.parse(text));
 

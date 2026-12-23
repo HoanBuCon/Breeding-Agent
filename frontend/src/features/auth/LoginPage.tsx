@@ -2,14 +2,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
 import type { User } from "@/api/types";
 import { InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { roleLabel } from "@/lib/format";
+import { roleLabel } from "@/lib/labels";
+import { PASSWORD_FIELD_MAX_CHARS, USERNAME_MAX_CHARS } from "@/lib/limits";
+import { phonePath, ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { CHANGE_PASSWORD_PATH, ME_KEY, useMe } from "./session";
+import { useMe } from "./session";
 import { useValidatedForm } from "./useValidatedForm";
 
 /** The first sentence says who the account is; the rest explains the test scenario. */
@@ -25,7 +28,7 @@ export function LoginPage() {
   const target = (location.state as { from?: string } | null)?.from ?? "/";
   if (me.isPending) return <Loading />;
   // Also the redirect that runs right after logging in, so it has to honour a forced change.
-  if (me.data) return <Navigate to={me.data.must_change_password ? CHANGE_PASSWORD_PATH : target} replace />;
+  if (me.data) return <Navigate to={me.data.must_change_password ? ROUTES.changePassword : target} replace />;
   return <LoginForm target={target} />;
 }
 
@@ -36,8 +39,8 @@ function LoginForm({ target }: { target: string }) {
   const [password, setPassword] = useState("");
 
   const onLoggedIn = (user: User) => {
-    queryClient.setQueryData(ME_KEY, user);
-    navigate(user.must_change_password ? CHANGE_PASSWORD_PATH : target, { replace: true });
+    queryClient.setQueryData(queryKeys.me, user);
+    navigate(user.must_change_password ? ROUTES.changePassword : target, { replace: true });
   };
 
   const login = useMutation({
@@ -48,7 +51,7 @@ function LoginForm({ target }: { target: string }) {
 
   // 200 means demo mode; any other answer (404 outside demo) hides the quick login (FR-AUTH-04).
   const demo = useQuery({
-    queryKey: ["demo-accounts"],
+    queryKey: queryKeys.demoAccounts,
     queryFn: api.demoAccounts,
     retry: false,
     staleTime: Infinity,
@@ -87,7 +90,7 @@ function LoginForm({ target }: { target: string }) {
                 }}
                 onBlur={(e) => form.checkOnBlur(e, "username", values)}
                 autoComplete="username"
-                maxLength={100}
+                maxLength={USERNAME_MAX_CHARS}
                 autoFocus
               />
             )}
@@ -105,7 +108,7 @@ function LoginForm({ target }: { target: string }) {
                 }}
                 onBlur={(e) => form.checkOnBlur(e, "password", values)}
                 autoComplete="current-password"
-                maxLength={200}
+                maxLength={PASSWORD_FIELD_MAX_CHARS}
               />
             )}
           </FormField>
@@ -115,7 +118,7 @@ function LoginForm({ target }: { target: string }) {
         </form>
         <p className="text-cell text-muted-foreground">
           Quên mật khẩu hoặc bị khóa?{" "}
-          <Link to="/chat" className="link">
+          <Link to={ROUTES.chat} className="link">
             Chat với IT
           </Link>
         </p>
@@ -138,7 +141,7 @@ function LoginForm({ target }: { target: string }) {
                     <p>{headline}</p>
                     {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
                     {account.phone_token && (
-                      <Link to={`/phone/${account.phone_token}`} className="link" target="_blank">
+                      <Link to={phonePath(account.phone_token)} className="link" target="_blank">
                         Điện thoại mô phỏng
                       </Link>
                     )}

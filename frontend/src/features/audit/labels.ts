@@ -1,5 +1,5 @@
 import type { AuditOutcome } from "@/api/types";
-import { labelFrom, type LabelTable } from "@/lib/format";
+import { labelFrom, type LabelTable } from "@/lib/labels";
 
 const ACTION_LABEL: LabelTable = {
   "identity.start_verification": "Bắt đầu xác minh danh tính",

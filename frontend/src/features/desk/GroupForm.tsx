@@ -8,8 +8,8 @@ import { FormField } from "@/components/ui/form-field";
 import { Input, Select } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
-import { GROUP_LABEL, groupLabel } from "@/lib/format";
-import { REOPEN_REASON_MAX_CHARS } from "@/lib/limits";
+import { GROUP_LABEL, groupLabel } from "@/lib/labels";
+import { GROUP_REASON_MAX_CHARS } from "@/lib/limits";
 
 const REASON_REQUIRED = "Hãy ghi lý do chuyển nhóm.";
 
@@ -66,7 +66,7 @@ export function GroupForm({ ticket, onDone }: { ticket: DeskTicket; onDone: () =
             {...control}
             ref={field}
             value={reason}
-            maxLength={REOPEN_REASON_MAX_CHARS}
+            maxLength={GROUP_REASON_MAX_CHARS}
             onChange={(event) => {
               setReason(event.target.value);
               setError(null);

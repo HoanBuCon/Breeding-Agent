@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, type RefObject } from "react";
 import { api } from "@/api/endpoints";
-import type { DeskFilter } from "@/api/endpoints";
-import type { AssignedGroup, DeskSortKey, DeskTicketPage, DeskTicketSummary, Priority, TicketStatus } from "@/api/types";
+import { queryKeys } from "@/api/queryKeys";
+import type { AssignedGroup, DeskFilter, DeskSortKey, DeskTicketPage, DeskTicketSummary, Priority, TicketStatus } from "@/api/types";
 import { FilterChips, type FilterChip } from "@/components/FilterChips";
 import { Pager } from "@/components/Pager";
 import { RowLinkEntry, RowList } from "@/components/Lists";
@@ -11,16 +11,17 @@ import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/component
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
 import { Checkbox, Select } from "@/components/ui/input";
 import { RowLink, SortableTableHead, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
-import { categoryLabel, categoryText, GROUP_LABEL, groupLabel, formatDateTime, PRIORITIES, priorityLabel, STATUSES, statusLabel, subcategoryLabel } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { categoryLabel, categoryText, GROUP_LABEL, groupLabel, PRIORITIES, priorityLabel, STATUSES, statusLabel, subcategoryLabel } from "@/lib/labels";
 import { Tooltip } from "@/components/ui/tooltip";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
+import { BACK_TO, deskTicketPath } from "@/lib/routes";
 import { cleanSearchText } from "@/lib/search";
 import { useSort, type SortState } from "@/lib/sort";
 import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useNow } from "@/lib/useNow";
 import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
 
-const BACK_TO_QUEUE = { to: "/desk", label: "Về hàng đợi" };
 const FILTER_PARAMS = ["status", "priority", "group", "q", "mine"] as const;
 type FilterName = (typeof FILTER_PARAMS)[number];
 const GROUPS = Object.keys(GROUP_LABEL) as AssignedGroup[];
@@ -129,7 +130,7 @@ export function DeskQueuePage() {
     offset,
   };
   const queue = useQuery({
-    queryKey: ["desk", "queue", filter],
+    queryKey: queryKeys.deskQueue(filter),
     queryFn: () => api.deskQueue(filter),
     placeholderData: keepRowsOfSameList<DeskTicketPage>(filter),
     refetchInterval: REFRESH_MS,
@@ -169,7 +170,7 @@ export function DeskQueuePage() {
         />
       )}
       {queue.isPending && <TableSkeleton columns={SORT_KEYS.length + 3} />}
-      {queue.isError && <ErrorState error={queue.error} onRetry={() => void queue.refetch()} backTo={BACK_TO_QUEUE} />}
+      {queue.isError && <ErrorState error={queue.error} onRetry={() => void queue.refetch()} backTo={BACK_TO.desk} />}
       {noMatch && <NoMatchState subject="ticket" onClear={clearFilters} />}
       {hasNothingYet && <EmptyState title="Hàng đợi trống." hint="Chưa có ticket nào cần xử lý." />}
       {items.length > 0 &&
@@ -190,7 +191,7 @@ function QueueRows({ items, busy, now }: { items: readonly DeskTicketSummary[]; 
   return (
     <RowList label="Danh sách ticket trong hàng đợi" busy={busy}>
       {items.map((ticket) => (
-        <RowLinkEntry key={ticket.number} to={`/desk/${ticket.number}`}>
+        <RowLinkEntry key={ticket.number} to={deskTicketPath(ticket.number)}>
           <span className="flex flex-wrap items-center gap-x-3 text-cell">
             <span className="font-medium tabular-nums">{ticket.number}</span>
             <PriorityBadge priority={ticket.priority} />
@@ -239,7 +240,7 @@ function QueueTable({ items, busy, sort, onSort, now }: QueueTableProps) {
         {items.map((ticket) => (
           <TableRow key={ticket.number}>
             <TableCell className="whitespace-nowrap tabular-nums">
-              <RowLink to={`/desk/${ticket.number}`} fullText={rowTooltip(ticket)}>{ticket.number}</RowLink>
+              <RowLink to={deskTicketPath(ticket.number)} fullText={rowTooltip(ticket)}>{ticket.number}</RowLink>
             </TableCell>
             <TableCell className="w-full min-w-32 max-w-0">
               <TruncatedText text={ticket.subject} />

@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip } from "@/components/ui/tooltip";
 import { IT_ADMIN_ROLE, useMe } from "@/features/auth/session";
+import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -21,9 +22,6 @@ interface NavItem {
 /** Named blocks of the menu; a name is shown only when the person has more than one of them. */
 type NavGroup = "Việc của tôi" | "Hỗ trợ IT" | "Quản trị";
 
-const AUDIT_PATH = "/desk/audit";
-const SECURITY_HOLDS_PATH = "/desk/security-holds";
-const TRACE_PATH = "/desk/trace";
 
 type NavLayout = "expanded" | "collapsed" | "bottom";
 
@@ -117,20 +115,20 @@ function useNavItems(): NavItem[] {
   const admin: NavGroup = "Quản trị";
   const items: NavItem[] = [
     { to: "/", label: "Trang chủ", icon: House },
-    { to: "/chat", label: "Chat", icon: MessageSquare, group: mine },
+    { to: ROUTES.chat, label: "Chat", icon: MessageSquare, group: mine },
   ];
   if (me) {
     items.push(
-      { to: "/tickets", label: "Ticket", icon: Ticket, group: mine },
-      { to: "/approvals", label: "Phê duyệt", icon: CheckSquare, badge: me.pending_approvals, group: mine },
+      { to: ROUTES.tickets, label: "Ticket", icon: Ticket, group: mine },
+      { to: ROUTES.approvals, label: "Phê duyệt", icon: CheckSquare, badge: me.pending_approvals, group: mine },
     );
-    if (me.is_it_staff) items.push({ to: "/desk", label: "Hàng đợi", icon: LayoutList, exceptUnder: [AUDIT_PATH, SECURITY_HOLDS_PATH, TRACE_PATH], group: "Hỗ trợ IT" });
-    if (me.can_manage_people) items.push({ to: "/people", label: "Nhân sự", icon: Users, group: admin });
+    if (me.is_it_staff) items.push({ to: ROUTES.desk, label: "Hàng đợi", icon: LayoutList, exceptUnder: [ROUTES.audit, ROUTES.securityHolds, ROUTES.trace], group: "Hỗ trợ IT" });
+    if (me.can_manage_people) items.push({ to: ROUTES.people, label: "Nhân sự", icon: Users, group: admin });
     if (me.role === IT_ADMIN_ROLE) {
       items.push(
-        { to: AUDIT_PATH, label: "Nhật ký kiểm toán", icon: ScrollText, group: admin },
-        { to: SECURITY_HOLDS_PATH, label: "Tài khoản bị giữ", icon: ShieldAlert, group: admin },
-        { to: TRACE_PATH, label: "Trace hội thoại", icon: ListTree, group: admin },
+        { to: ROUTES.audit, label: "Nhật ký kiểm toán", icon: ScrollText, group: admin },
+        { to: ROUTES.securityHolds, label: "Tài khoản bị giữ", icon: ShieldAlert, group: admin },
+        { to: ROUTES.trace, label: "Trace hội thoại", icon: ListTree, group: admin },
       );
     }
   }
@@ -220,8 +218,8 @@ function MoreMenu({ items }: { items: NavItem[] }) {
 
 /** On a phone the queue is the daily work of IT staff, so their own tickets give up the place on the bar. */
 function bottomOrder(items: NavItem[]): NavItem[] {
-  if (!items.some((item) => item.to === "/desk")) return items;
-  return [...items.filter((item) => item.to !== "/tickets"), ...items.filter((item) => item.to === "/tickets")];
+  if (!items.some((item) => item.to === ROUTES.desk)) return items;
+  return [...items.filter((item) => item.to !== ROUTES.tickets), ...items.filter((item) => item.to === ROUTES.tickets)];
 }
 
 export function BottomNav() {

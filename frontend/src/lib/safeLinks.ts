@@ -1,6 +1,7 @@
+import { ROUTES } from "@/lib/routes";
 /** Link allowlist for text the agent wrote (NFR-SEC-07): in-app routes only. */
 
-const INTERNAL_ROUTES = ["/chat", "/tickets", "/approvals", "/desk"];
+const INTERNAL_ROUTES = [ROUTES.chat, ROUTES.tickets, ROUTES.approvals, ROUTES.desk];
 const PROBE_ORIGIN = "http://allowlist.invalid";
 // Whitespace, control characters and backslashes make browsers read a path differently
 // from the way this check does.

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent } from "react";
-import { api, type ApprovalsFilter } from "@/api/endpoints";
-import type { ApprovalList } from "@/api/types";
+import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
+import type { ApprovalList, ApprovalsFilter } from "@/api/types";
 import { Pager } from "@/components/Pager";
 import { RowLinkEntry, RowList } from "@/components/Lists";
 import { PageHeader, PageShell } from "@/components/Shared";
@@ -9,12 +10,13 @@ import { EmptyState, ErrorState, TableSkeleton } from "@/components/States";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
 import { Badge } from "@/components/ui/badge";
 import { RowLink, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
-import { approvalActionLabel, formatDateTime, PROCESSED_APPROVAL_STATUSES, verificationLabel } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { approvalActionLabel, PROCESSED_APPROVAL_STATUSES, verificationLabel } from "@/lib/labels";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
+import { approvalPath, BACK_TO } from "@/lib/routes";
 import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
 
-const BACK_TO_LIST = { to: "/approvals", label: "Về danh sách phê duyệt" };
 
 const TABS = [
   { id: "pending", label: "Chờ duyệt", status: ["pending"], empty: "Không có yêu cầu nào đang chờ bạn phê duyệt.", hint: "Yêu cầu mới sẽ xuất hiện ở đây và trên thanh điều hướng." },
@@ -71,7 +73,7 @@ export function ApprovalsPage() {
   const changeFilter = useFilterUpdate();
   const asList = useMediaQuery(LIST_QUERY);
   const filter: ApprovalsFilter = { status: tab.status, limit: pageSize, offset };
-  const approvals = useQuery({ queryKey: ["approvals", "list", filter], queryFn: () => api.approvals(filter),
+  const approvals = useQuery({ queryKey: queryKeys.approvalList(filter), queryFn: () => api.approvals(filter),
     placeholderData: keepRowsOfSameList<ApprovalList>(filter),
     refetchInterval: 30_000,
   });
@@ -83,12 +85,12 @@ export function ApprovalsPage() {
       <ApprovalTabs active={tab.id} onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id })} />
       <div role="tabpanel" id="approvals-panel" className="flex min-h-0 flex-1 flex-col" aria-labelledby={`approvals-tab-${tab.id}`}>
         {approvals.isPending && <TableSkeleton columns={7} />}
-        {approvals.isError && <ErrorState error={approvals.error} onRetry={() => void approvals.refetch()} backTo={BACK_TO_LIST} />}
+        {approvals.isError && <ErrorState error={approvals.error} onRetry={() => void approvals.refetch()} backTo={BACK_TO.approvals} />}
         {approvals.isSuccess && total === 0 && <EmptyState title={tab.empty} hint={tab.hint} />}
         {items.length > 0 && asList && (
           <RowList label={`Danh sách yêu cầu: ${tab.label.toLowerCase()}`} busy={approvals.isPlaceholderData}>
             {items.map((item) => (
-              <RowLinkEntry key={item.approval_number} to={`/approvals/${item.approval_number}`}>
+              <RowLinkEntry key={item.approval_number} to={approvalPath(item.approval_number)}>
                 <span className="flex flex-wrap items-center gap-x-3 text-cell">
                   <span className="font-medium tabular-nums">{item.approval_number}</span>
                   <ApprovalStatusBadge status={item.status} />
@@ -119,7 +121,7 @@ export function ApprovalsPage() {
               {items.map((item) => (
                 <TableRow key={item.approval_number}>
                   <TableCell className="whitespace-nowrap tabular-nums">
-                    <RowLink to={`/approvals/${item.approval_number}`} fullText={item.justification}>
+                    <RowLink to={approvalPath(item.approval_number)} fullText={item.justification}>
                       {item.approval_number}
                     </RowLink>
                   </TableCell>
