@@ -1,7 +1,7 @@
 # ADR-006: Tool ở mức ý định nghiệp vụ; danh tính lấy từ server; OTP không đi qua LLM
 
 ## Status
-Proposed
+Accepted (chủ dự án xác nhận 2026-12-23)
 
 ## Date
 2026-12-06

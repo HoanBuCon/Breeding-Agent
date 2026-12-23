@@ -1,7 +1,9 @@
 # ADR-017: An toàn thực thi của graph agent (sau rà soát đối kháng v0.4)
 
 ## Status
-Proposed — bổ sung cho ADR-005, ADR-006, ADR-015, ADR-016; không thay thế quyết định nào, sửa **cách thực hiện**.
+Accepted (chủ dự án xác nhận 2026-12-23) — bổ sung cho ADR-005, ADR-006, ADR-015, ADR-016; không thay thế quyết định nào, sửa **cách thực hiện**.
+
+Phạm vi đã cài đặt: ở mục 10, ngân sách token theo **hội thoại** chưa làm; hiện có trần theo lượt, trần USD theo ngày và giới hạn số lượt của hội thoại ẩn danh.
 
 ## Date
 2026-12-07

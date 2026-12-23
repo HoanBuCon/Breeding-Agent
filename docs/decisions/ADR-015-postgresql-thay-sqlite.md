@@ -1,7 +1,7 @@
 # ADR-015: PostgreSQL (+ pgvector) thay SQLite làm CSDL chính
 
 ## Status
-Proposed — thay thế phần CSDL của ADR-002 và phần SQLite FTS5 của ADR-008/ADR-012
+Accepted (chủ dự án xác nhận 2026-12-23) — thay thế phần CSDL của ADR-002 và phần SQLite FTS5 của ADR-008/ADR-012
 
 ## Date
 2026-12-07

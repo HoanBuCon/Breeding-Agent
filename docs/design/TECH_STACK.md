@@ -58,7 +58,7 @@
 | `intfloat/multilingual-e5-base` (ONNX, fp32) | Embedding chạy local trên CPU | Đang dùng | 012, 019 |
 | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Xếp hạng lại, chạy local | Đang dùng | 012, 019 |
 | ONNX Runtime + `tokenizers` (<1.0) + `numpy` | Chạy hai model trên bằng CPU, thay PyTorch; nhóm tùy chọn `rag` | Đang dùng | 019 |
-| Jina Reranker API | Reranker ngoài, tắt mặc định | Tùy chọn (P2) | 012 |
+| Jina Reranker API | Reranker ngoài | Tùy chọn (P2), chưa làm | 012 |
 
 Thiếu nhóm `rag` thì hệ thống tự chạy ở chế độ `bm25`.
 

@@ -36,7 +36,7 @@ flowchart LR
   end
   DB[("PostgreSQL 17 + pgvector<br/>(Docker) — nghiệp vụ, tài liệu, trace, checkpoint LangGraph")]
   LLM["DeepSeek API<br/>(OpenAI-compatible)"]
-  JR["Jina Reranker API<br/>(tùy chọn, P2, tắt mặc định)"]
+  JR["Jina Reranker API<br/>(P2, chưa làm)"]
   EV["Eval CLI<br/>(runner + user simulator + grader)"]
 
   EP & IP & PH --> API
@@ -213,7 +213,7 @@ sequenceDiagram
 | Bảo mật web | Cookie phiên đăng nhập ký (HttpOnly, SameSite=Lax; gồm mã nhân viên và dấu mật khẩu, nên đổi hoặc đặt lại mật khẩu làm cookie cũ hết hiệu lực; đăng xuất chỉ xóa cookie vì phiên không lưu phía server); CSRF: mọi request đổi dữ liệu phải có header `X-Requested-With: helpdesk-web` và, nếu có `Origin`, phải thuộc danh sách cho phép (kiểm bằng dependency toàn ứng dụng `verify_csrf`); cookie hội thoại riêng cho hội thoại ẩn danh (token ngẫu nhiên, CSDL lưu hash); mọi request vào hội thoại kiểm chủ quyền (phiên = chủ hội thoại, hoặc cookie hội thoại); kiểm tra vai trò qua dependency của FastAPI; CORS chỉ cho dev server; markdown của agent render không ảnh ngoài, link theo allowlist; trang `/phone` mở bằng token riêng của từng thiết bị |
 | Streaming | Tiến trình của lượt chạy đi từ luồng xử lý request sang luồng SSE qua `api/hub.py` (trong một tiến trình, không lưu); sự kiện outbox đọc từ bảng, mang id làm `id:` của SSE và tiếp tục theo `Last-Event-ID`; người xem không đánh dấu đã giao. SSE **theo hội thoại** (`GET /conversations/{id}/events`), độc lập với request gây ra lượt chạy (cần cho lượt resume sau OTP và thông báo phê duyệt). Chỉ stream sự kiện tiến trình; câu trả lời cuối gửi nguyên khối sau `finalize` (ADR-017) |
 | Lọc bí mật | Ở tầng API **trước** `graph.invoke` (để checkpoint không bao giờ chứa OTP) và kiểm lại trong node `prepare`; đầu ra lọc ở `finalize` |
-| Chi phí LLM | Ngân sách token theo lượt (gồm cả `doc_qa`), theo hội thoại, trần USD theo ngày; giới hạn hội thoại ẩn danh theo nguồn |
+| Chi phí LLM | Ngân sách token theo lượt (gồm cả `doc_qa`), trần USD theo ngày; giới hạn hội thoại ẩn danh theo nguồn |
 | Dữ liệu mẫu ổn định | Nhân viên được kịch bản tham chiếu (persona) khai báo **cố định trong fixture YAML viết tay**; phần còn lại sinh bằng Faker với phiên bản được pin — đổi seed/Faker không làm vỡ kịch bản đã khóa |
 | Tiếng Việt trong tìm kiếm | Tự chuẩn hóa bằng Python ở cả lúc đánh chỉ mục và lúc truy vấn: chữ thường, bỏ dấu, `đ→d`, tách từ theo khoảng trắng/dấu câu; BM25 tính bằng Python trên đúng tập đoạn ứng viên của truy vấn (lấy bằng SQL dưới RLS) — IDF không chịu ảnh hưởng của tài liệu người hỏi không được xem. Embedding/reranker nhận văn bản **gốc có dấu** |
 | Model local | `onnxruntime` + `tokenizers` (ADR-019) trong nhóm phụ thuộc tùy chọn `rag` (`uv sync --extra rag`); cache model qua `HF_HOME` (đặt ở ổ D); tên model trong cấu hình; nạp một lần khi khởi động; test dùng `FakeEmbedder`/`FakeReranker`, CI không cần nhóm này |
