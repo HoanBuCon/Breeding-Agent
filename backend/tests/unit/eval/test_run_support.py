@@ -1,4 +1,4 @@
-"""The checks before a batch, the metadata of a record and the cost ceiling of a scenario batch, without a database."""
+"""What the evaluation runners share, without a database."""
 
 from datetime import UTC, datetime
 from pathlib import Path
