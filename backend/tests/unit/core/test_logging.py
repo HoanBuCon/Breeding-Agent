@@ -13,6 +13,7 @@ configure_logging()
 logging.getLogger("uvicorn.error").info("started", extra={"color_message": "x"})
 logging.getLogger("uvicorn.access").info("GET /api/phone/secret-token")
 logging.getLogger("httpx").info("HTTP Request")
+logging.getLogger("httpx2").info("HTTP Request")
 logging.getLogger("helpdesk.x").info("Đã chạy", extra={"count": 2})
 """
 

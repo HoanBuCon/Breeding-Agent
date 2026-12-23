@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pytest
 from api_support import add_ticket, build_api_world
 from company_rows import run_context
@@ -5,12 +7,13 @@ from sqlalchemy import event, select, update
 
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.enums import SLA_PAUSED_STATUSES, Priority, TicketStatus
+from helpdesk.models.enums import SLA_PAUSED_STATUSES, Priority, TicketEventType, TicketStatus
 from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import ticket_portal
 from helpdesk.services.context import build_portal_context
 from helpdesk.services.paging import SortOrder
+from helpdesk.services.tickets import add_event
 
 
 @pytest.fixture
@@ -33,6 +36,21 @@ def ctx_of(session):
 
 def number_of(rc, people) -> str:
     return add_ticket(rc, people.alice)
+
+
+def test_the_history_follows_the_order_of_writing_not_the_timestamps(
+    session, people, rc, ctx_of, frozen_clock
+):
+    number = number_of(rc, people)
+    dave = ctx_of(people.dave)
+    ticket = session.scalars(select(Ticket)).one()
+    just_before = frozen_clock.now() - timedelta(milliseconds=4)
+    add_event(session, dave, ticket, TicketEventType.ESCALATED, just_before, {})
+    session.flush()
+
+    detail = ticket_portal.ticket_detail(session, dave, number, clock=frozen_clock)
+
+    assert [event["event_type"] for event in detail["events"]] == ["created", "escalated"]
 
 
 def test_the_desk_actions_are_refused_to_an_employee_and_the_refusal_is_audited(

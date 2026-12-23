@@ -1,7 +1,8 @@
 # UI_DESIGN — Thiết kế giao diện web
 
-> Phiên bản 1.3, 2026-12-23. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
+> Phiên bản 1.4, 2026-12-23. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
 > **PHẢI** là điều kiện để PR giao diện được merge; **NÊN** là mặc định, lệch thì ghi lý do trong PR.
+> Bản 1.4: ô gõ chữ không có viền focus, thông báo nổi có khối icon màu.
 > Bản 1.3 theo góp ý vòng sau: bỏ vạch màu ở cạnh, ô nhập và nút phụ là mảng màu không viền, hạt tròn, ba cỡ màn hình.
 > Bản 1.2 theo góp ý của chủ dự án sau khi xem bản 1.1: bỏ tông xám ám xanh, làm lại nút trong hàng, thanh cuộn, khung ứng dụng và trang chủ.
 
@@ -17,7 +18,7 @@ Bản 0.1 bị bác vì tông xám ám xanh và xanh ngả tím, mọi khối l�
 
 - **PHẢI** nền, đường kẻ, chữ, nút chính, focus và mục đang chọn là vô sắc (R = G = B) ở cả hai chế độ. Có test (`tokens.test.ts`): mọi token trừ `brand`, `success`, `warning`, `destructive` phải vô sắc.
 - **PHẢI** một màu thương hiệu **vàng nghệ** (`brand`), chỉ dùng ở: ô logo 67, số đếm chờ duyệt, một phần hạt ở trang chủ. Không làm chữ trên nền sáng, không làm nền mảng lớn.
-- **PHẢI** màu trạng thái chỉ còn `success`, `warning` (nâu hổ phách), `destructive`, chỉ ở icon hoặc chữ trạng thái, không bao giờ là tín hiệu duy nhất; `info` là xám trung tính.
+- **PHẢI** màu trạng thái chỉ còn `success`, `warning` (nâu hổ phách), `destructive`, chỉ ở icon hoặc chữ trạng thái và khối icon của thông báo nổi, không bao giờ là tín hiệu duy nhất; `info` là xám trung tính.
 - **PHẢI** liên kết có màu chữ thường: trong câu thì gạch chân mảnh (lớp `link`), trong bảng và danh sách thì đậm vừa, gạch chân khi trỏ vào.
 - **PHẢI** mọi màu qua token; chỉ `index.css` định nghĩa giá trị cho `.dark`. Không dùng `dark:`, mã hex hay màu thô Tailwind trong component.
 
@@ -30,6 +31,7 @@ Bản 0.1 bị bác vì tông xám ám xanh và xanh ngả tím, mọi khối l�
 | `muted`, `accent` | `#efefef` | `#2b2b2b` | Hover, tin của người dùng, khối AI tóm tắt |
 | `secondary` / `secondary-hover` | `#e6e6e6` / `#d9d9d9` | `#353535` / `#424242` | Nền nút phụ và gợi ý |
 | `field` / `field-hover` | `#efefef` / `#e8e8e8` | `#292929` / `#303030` | Nền ô nhập, ô chọn, ô soạn; trên panel xám ở chế độ sáng dùng `field-on-chrome` trắng (lớp `chrome-panel`) |
+| `field-focus` | `#e8e8e8` | `#323232` | Ô gõ chữ đang được chọn; trên panel xám dùng `field-focus-on-chrome` (sáng: giữ trắng) |
 | `popover`, `surface-raised` | `#ffffff` | `#272727` | Lớp nổi |
 | `selected` | `#e8e8e8` | `#333333` | Mục đang chọn |
 | `foreground` | `#171717` | `#ececec` | Chữ chính |
@@ -37,14 +39,18 @@ Bản 0.1 bị bác vì tông xám ám xanh và xanh ngả tím, mọi khối l�
 | `border` | `#e2e2e2` | `#343434` | Đường chia |
 | `border-strong`, `input` | `#858585` | `#7f7f7f` | Viền ô đánh dấu; viền ô nhập khi người dùng chọn tăng tương phản |
 | `primary` / `primary-hover` | `#1f1f1f` / `#3d3d3d` | `#ececec` / `#ffffff` | Nút chính |
-| `ring` | `#171717` | `#ececec` | Focus |
+| `ring` | `#171717` | `#ececec` | Viền focus của nút, liên kết, ô chọn, ô đánh dấu |
 | `brand` / `brand-foreground` | `#f5b700` / `#171717` | `#f2b824` / `#171717` | Thương hiệu (§2.1) |
 | `success` / `warning` / `destructive` / `info` | `#1e6b37` / `#7d4a0b` / `#b3261e` / `#404040` | `#72c98e` / `#d4a373` / `#ff938a` / `#c8c8c8` | Ngữ nghĩa; mỗi màu có nền `-subtle` |
 | `scrollbar-thumb` / `-hover` | `#bdbdbd` / `#858585` | `#4d4d4d` / `#7f7f7f` | Thanh cuộn |
 
 Tương phản được test tự động theo công thức WCAG: chữ ≥ 4,5:1, viền ô đánh dấu và focus ≥ 3:1.
 
-**PHẢI** ô nhập, ô chọn, ô tìm và nút phụ là mảng màu không viền. Vì mảng xám nhạt không đạt 3:1 so với nền, mỗi ô phải có nhãn, chữ gợi ý hoặc icon nhìn thấy được, và viền focus 2 px; khi hệ thống bật tăng tương phản (`prefers-contrast: more`) ô có viền `input`. Viền mảnh chỉ còn ở lớp nổi (dialog, menu, toast), đường chia và ô đánh dấu.
+**PHẢI** ô nhập, ô chọn, ô tìm và nút phụ là mảng màu không viền. Vì mảng xám nhạt không đạt 3:1 so với nền, mỗi ô phải có nhãn, chữ gợi ý hoặc icon nhìn thấy được; khi hệ thống bật tăng tương phản (`prefers-contrast: more`) ô có viền `input`. Viền mảnh chỉ còn ở lớp nổi (dialog, menu, toast), đường chia và ô đánh dấu.
+
+**PHẢI** ô gõ chữ (input, textarea, ô soạn chat) khi focus **không có viền**: chỉ có con trỏ nháy và nền đậm hơn một nấc. Lý do: trình duyệt coi mọi cú bấm vào ô gõ chữ là `:focus-visible`, nên viền sẽ hiện suốt lúc gõ. Nền đậm hơn không đạt 3:1, dấu hiệu chính là con trỏ nháy; viền 2 px trở lại khi hệ thống bật tăng tương phản hoặc `forced-colors`. Các điều khiển khác giữ viền 2 px, chỉ hiện khi đi bằng bàn phím.
+
+**Thông báo nổi:** khối nền `success` kín chiều cao bên trái, rộng 40 px, chứa icon dấu kiểm. Chỉ dùng để báo việc đã làm xong; lỗi hiện cạnh chỗ gây lỗi. Không dùng vạch màu mảnh ở cạnh.
 
 ### 2.3 Chế độ sáng / tối
 
@@ -169,7 +175,7 @@ Trang mặc định sau khi vào và đăng nhập (nếu trước đó đang m�
 ## 7. Yêu cầu chung
 
 - **Bốn trạng thái** tải, rỗng, lỗi, không có quyền cho mọi màn lấy dữ liệu; phân biệt rỗng với không khớp bộ lọc. Không đặt trong hộp, không minh họa.
-- **Truy cập:** WCAG 2.2 AA, dùng được hoàn toàn bằng bàn phím, focus 2 px màu `ring`, phần tử ngữ nghĩa, header dính không che phần tử đang focus, `lang="vi"`, ngày giờ `vi-VN` múi `Asia/Ho_Chi_Minh`.
+- **Truy cập:** WCAG 2.2 AA, dùng được hoàn toàn bằng bàn phím, focus thấy được (§2.2), phần tử ngữ nghĩa, header dính không che phần tử đang focus, `lang="vi"`, ngày giờ `vi-VN` múi `Asia/Ho_Chi_Minh`.
 - **Chữ:** tiếng Việt đủ dấu, ngắn, cụ thể.
 - **Chuyển động:** chỉ `opacity`/`transform`, 100–200 ms, tôn trọng `prefers-reduced-motion`. Ngoại lệ duy nhất là nền hạt ở trang chủ (§5.5).
 - **An toàn:** giữ lời nguyên văn, nhãn "AI tóm tắt, chưa kiểm chứng", mức xác minh, câu nhắc mật khẩu.

@@ -18,7 +18,7 @@ const TEXT = 4.5;
 const UI = 3;
 
 const SURFACES = ["background", "card", "chrome", "muted", "accent", "popover", "surface-raised", "selected", "field"];
-const TEXT_SURFACES = ["background", "card", "chrome", "muted", "accent", "selected", "field", "field-hover"];
+const TEXT_SURFACES = ["background", "card", "chrome", "muted", "accent", "selected", "field", "field-hover", "field-focus", "field-focus-on-chrome"];
 const STATUS_ROLES = ["success", "warning", "destructive", "info"];
 
 type Pair = [foreground: string, background: string, minimum: number];

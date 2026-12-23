@@ -29,7 +29,9 @@
   --secondary-hover: #d9d9d9;
   --field: #efefef;
   --field-hover: #e8e8e8;
+  --field-focus: #e8e8e8;
   --field-on-chrome: #ffffff;
+  --field-focus-on-chrome: #ffffff;
   --secondary-foreground: #404040;
   --accent: #efefef;
   --accent-foreground: #171717;
@@ -75,7 +77,9 @@
   --secondary-hover: #424242;
   --field: #292929;
   --field-hover: #303030;
+  --field-focus: #323232;
   --field-on-chrome: #292929;
+  --field-focus-on-chrome: #323232;
   --secondary-foreground: #c8c8c8;
   --accent: #2b2b2b;
   --accent-foreground: #ececec;
@@ -154,17 +158,17 @@
   }
 }
 
-/* The typing area has no outline of its own; the surface around it shows the focus. */
+/* The surface around the typing area shows the focus, not the area itself. */
 @utility composer {
   &:has(textarea:focus-visible) {
-    outline: 2px solid var(--ring);
-    outline-offset: -1px;
+    background-color: var(--field-focus);
   }
 }
 
 /* A grey panel: its fields are lighter than it, not darker, so they do not sink into it. */
 @utility chrome-panel {
   --field: var(--field-on-chrome);
+  --field-focus: var(--field-focus-on-chrome);
 
   background-color: var(--chrome);
 }
@@ -259,13 +263,27 @@ html:has([data-bottom-nav]) {
   outline-offset: 2px;
 }
 
-/* On a filled field the line sits on its edge, so fields side by side do not collide. */
-:is(input, select, textarea):not([type="checkbox"]):focus-visible {
+/* On a filled select the line sits on its edge, so controls side by side do not collide. */
+select:focus-visible {
   outline-offset: -1px;
 }
 
-.composer textarea:focus-visible {
+/* A text field shows the caret and a slightly stronger fill. Browsers match :focus-visible on every
+   click into it, so the line of the other controls would be there all the time someone types. */
+:is(input:not([type="checkbox"]), textarea):focus-visible {
   outline: none;
+  background-color: var(--field-focus);
+}
+
+.composer textarea:focus-visible {
+  background-color: transparent;
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  :is(input:not([type="checkbox"]), textarea):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -1px;
+  }
 }
 
 /*
