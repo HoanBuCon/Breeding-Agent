@@ -1,7 +1,9 @@
 # ADR-016: Điều phối agent bằng LangGraph, không dùng các gói LangChain
 
 ## Status
-Proposed — thay thế ADR-003; cách thực hiện an toàn (idempotency, khóa, lọc trước graph, outbox thay cập nhật state từ ngoài, streaming chỉ sự kiện) được sửa bởi ADR-017
+Accepted (chủ dự án xác nhận 2026-12-23) — thay thế ADR-003; cách thực hiện an toàn (idempotency, khóa, lọc trước graph, outbox thay cập nhật state từ ngoài, streaming chỉ sự kiện) được sửa bởi ADR-017
+
+Phạm vi đã cài đặt: xuất sơ đồ Mermaid từ graph đã biên dịch (P1) chưa làm; sơ đồ trong tài liệu vẫn vẽ tay.
 
 ## Date
 2026-12-07

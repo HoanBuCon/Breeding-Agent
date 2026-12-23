@@ -16,9 +16,13 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.36** (2026-12-23).
+Trạng thái chung: **v0.5.37** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.37 — 2026-12-23
+- Các ADR còn ghi "Proposed" chuyển sang "Accepted" theo xác nhận của chủ dự án, sau khi đối chiếu các quyết định chính với code; không đổi quyết định nào. ADR-012, 013, 014, 016, 017 ghi thêm phần chưa làm. ADR-002, 003, 008 giữ trạng thái bị thay thế.
+- ARCHITECTURE: bỏ "ngân sách token theo hội thoại" vì code chưa có; Jina Reranker API ghi là chưa làm (cả TECH_STACK).
 
 ### v0.5.36 — 2026-12-23
 - Lint chặt hơn, không đổi hành vi: ruff thêm `TID252`, `PLC0415`, `ARG`, `C901` (tối đa 15), `PERF`, `SLF`; `test_code_style.py` chặn comment đánh số và comment lịch sử công việc; frontend định dạng bằng Prettier 120 cột, kiểm trong `npm run lint`. Commit định dạng nằm trong `.git-blame-ignore-revs`.

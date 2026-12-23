@@ -1,7 +1,7 @@
 # ADR-010: Tách repo mã nguồn (public) và workspace đồ án (private)
 
 ## Status
-Proposed
+Accepted (chủ dự án xác nhận 2026-12-23)
 
 ## Date
 2026-12-06

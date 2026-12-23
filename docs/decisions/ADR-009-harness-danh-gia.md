@@ -1,7 +1,7 @@
 # ADR-009: Harness đánh giá tự viết theo mẫu τ²-bench, chấm 3 lớp
 
 ## Status
-Proposed
+Accepted (chủ dự án xác nhận 2026-12-23)
 
 ## Date
 2026-12-06

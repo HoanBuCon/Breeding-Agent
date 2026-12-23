@@ -1,7 +1,7 @@
 # ADR-007: Phê duyệt bất đồng bộ ở tầng dữ liệu, gắn với hash của hành động
 
 ## Status
-Proposed — cập nhật 2026-12-07 (v0.5): lý do loại interrupt viết lại theo ADR-016; thông báo kết quả vào hội thoại qua outbox (ADR-017); `action_params` bắt buộc có người thụ hưởng
+Accepted (chủ dự án xác nhận 2026-12-23) — cập nhật 2026-12-07 (v0.5): lý do loại interrupt viết lại theo ADR-016; thông báo kết quả vào hội thoại qua outbox (ADR-017); `action_params` bắt buộc có người thụ hưởng
 
 ## Date
 2026-12-06

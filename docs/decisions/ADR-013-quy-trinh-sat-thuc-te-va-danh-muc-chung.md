@@ -1,7 +1,9 @@
 # ADR-013: Quy trình nghiệp vụ sát thực tế bằng dữ liệu và tài liệu, không bằng thêm module
 
 ## Status
-Proposed
+Accepted (chủ dự án xác nhận 2026-12-23)
+
+Cập nhật: SV-11 (cùng SV-05, SV-09, SV-10) đã làm trên cổng web (HO-031); tool `submit_jml_request` của agent chưa làm.
 
 ## Date
 2026-12-06

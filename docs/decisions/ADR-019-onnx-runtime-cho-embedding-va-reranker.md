@@ -1,7 +1,7 @@
 # ADR-019: ONNX Runtime thay PyTorch cho embedding và reranker; tên tài liệu nằm trong văn bản truy xuất
 
 ## Status
-Proposed — thay điểm 2 của ADR-012 (`sentence-transformers` + PyTorch CPU). Ba tầng, thứ tự lọc quyền và các mô hình của ADR-012 giữ nguyên.
+Accepted (chủ dự án xác nhận 2026-12-23) — thay điểm 2 của ADR-012 (`sentence-transformers` + PyTorch CPU). Ba tầng, thứ tự lọc quyền và các mô hình của ADR-012 giữ nguyên.
 
 ## Date
 2026-12-20
