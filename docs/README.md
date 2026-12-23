@@ -16,9 +16,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.33** (2026-12-23).
+Trạng thái chung: **v0.5.34** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.34 — 2026-12-23
+- Giao diện, không đổi hành vi: `Shared.tsx` tách theo loại khối, sáu trang danh sách và trang phê duyệt dùng chung `ListBody`, khung hội thoại tách phần lịch sử tin, cuộn và form gửi, hai form của trang ticket IT đứng riêng. Khóa cache, đường dẫn và giới hạn nhập liệu nằm một chỗ; giới hạn có test so với `openapi.json`. ESLint chặn phần dùng chung import ngược lên trang. Test chia theo trang thay vì theo đợt việc (HO cũ còn ghi tên file trước đó). Sửa ARCHITECTURE mục 4, UI_DESIGN mục 4.
 
 ### v0.5.33 — 2026-12-23
 - Chia `services/` thành tám nhóm và `helpdesk_eval/` thành năm gói, không đổi hành vi: `import-linter` giữ thứ tự lớp giữa các nhóm và chặn ba bộ đánh giá dùng lẫn nhau. Ba service gần 800 dòng (`tickets`, `approvals`, `ticket_portal`) tách theo việc. Việc nền chuyển từ `agent/housekeeping.py` sang `helpdesk/jobs.py`; lệnh `helpdesk-admin run-housekeeping` thay `close-resolved-tickets` (tên cũ vẫn chạy). HO cũ còn ghi đường dẫn trước đó. Sửa ARCHITECTURE mục 3, 4, 9, đường dẫn trong AGENT_AND_POLICY, ERD, WORKFLOWS, SRS, EVALUATION_PLAN.

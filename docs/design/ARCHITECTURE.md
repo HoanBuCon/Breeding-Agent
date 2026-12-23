@@ -126,6 +126,9 @@ helpdesk-agent/
 │  │  └─ DATASHEET.md             # nguồn, giấy phép, cách xây, hash split test
 │  └─ results/                    # (gitignore) kết quả từng lần chạy
 ├─ frontend/                      # React + Vite + TypeScript + Tailwind + shadcn/ui
+│  └─ src/                        # app/ (App, Layout, Sidebar) → features/<trang> → components/, lib/, api/;
+│                                 # ESLint chặn import ngược chiều. lib/routes.ts, lib/limits.ts, api/queryKeys.ts
+│                                 # giữ đường dẫn, giới hạn nhập liệu, khóa cache; test/ chia theo trang
 ├─ knowledge/                     # tài liệu nội bộ giả lập: kb/*.md, policies/*.md|docx|pdf,
 │                                 # procedures/*; _catalog.yaml (metadata + phạm vi cho docx/pdf)
 ├─ docs/                          # tài liệu này
