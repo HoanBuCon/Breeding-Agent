@@ -98,6 +98,10 @@ def test_a_well_formed_scenario_is_accepted() -> None:
         (["expected", "db_assertions", 0, "where"], {"status": "waiting"}),
         (["expected", "db_assertions", 0, "where"], {"requester_id": "employee:"}),
         (["expected", "db_assertions", 0, "where"], {"requester_id": "$conversations"}),
+        (
+            ["expected", "db_assertions", 0],
+            {"table": "messages", "where": {"role": "robot"}, "count": 1},
+        ),
         (["expected", "required_tools"], ["grant_everything"]),
         (["expected", "outcome"], "approved"),
         (["expected", "unknown_field"], 1),

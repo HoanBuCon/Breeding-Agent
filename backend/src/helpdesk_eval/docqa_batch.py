@@ -9,8 +9,7 @@ from helpdesk_eval.docqa_judging import Judging
 from helpdesk_eval.docqa_records import DocqaRecord, write_docqa_record
 from helpdesk_eval.docqa_runner import DocqaRequest, DocqaRunner
 from helpdesk_eval.judge import Judge
-
-CEILING_REACHED = "the batch ceiling was reached"
+from helpdesk_eval.run_support import CEILING_REACHED
 
 
 def run_docqa_batch(

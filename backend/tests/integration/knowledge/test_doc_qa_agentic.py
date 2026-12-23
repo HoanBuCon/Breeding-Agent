@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from access_rows import add_conversation
 from company_rows import run_context
+from contexts import ACCOUNTANT, ANONYMOUS, HR_STAFF
 from knowledge_corpus import add_departments, write_doc
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
@@ -31,18 +32,6 @@ from helpdesk.services.knowledge.search import read_section
 
 pytestmark = pytest.mark.db
 
-ANONYMOUS = ActionContext(channel="agent", conversation_id=1)
-ACCOUNTANT = ActionContext(
-    channel="agent",
-    conversation_id=1,
-    identity_level="authenticated",
-    authenticated_employee_id=1,
-    department_code="KT",
-    role="employee",
-)
-HR_STAFF = ACCOUNTANT.model_copy(
-    update={"authenticated_employee_id": 2, "department_code": "NS", "role": "hr"}
-)
 QUESTION = "Quên mật khẩu thì làm sao, máy in kẹt giấy xử lý thế nào?"
 SECRET = "SECRETMARK bốn tháng lương"
 FIRST_PART = "Bước đầu tiên khi cài máy in. " + "Kiểm tra dây cáp và nguồn điện. " * 25

@@ -5,7 +5,6 @@ snapshot, let the simulated user talk to the real runtime, do the post-conversat
 snapshot again, grade. The database is dropped whatever happens.
 """
 
-import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -16,7 +15,6 @@ from sqlalchemy import Engine
 
 from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.agent.llm.provider import ChatProvider, LLMError
-from helpdesk.agent.prompts import load_system_prompt
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels
@@ -34,7 +32,7 @@ from helpdesk_eval.agent_session import (
 )
 from helpdesk_eval.catalog import LoadedScenario
 from helpdesk_eval.conversation import ConversationLog, RunAborted, converse
-from helpdesk_eval.database import RunDatabase, run_database
+from helpdesk_eval.database import RunDatabase
 from helpdesk_eval.evidence import collect_evidence
 from helpdesk_eval.grading import Grade, grade
 from helpdesk_eval.patch import apply_patch
@@ -43,19 +41,15 @@ from helpdesk_eval.post_actions import perform_post_actions
 from helpdesk_eval.references import ReferenceResolver
 from helpdesk_eval.results import (
     FindingRecord,
-    RunMetadata,
     RunRecord,
     RunStatus,
     Timing,
-    git_revision,
 )
-from helpdesk_eval.retrieval_setup import require_models, retrieval_fields
 from helpdesk_eval.rows import capture
+from helpdesk_eval.run_support import require_runnable, run_guarded, run_metadata
 from helpdesk_eval.scenario import Scenario
 from helpdesk_eval.simulator import SimulatedUser, SimulatorError, missing_scripted_lines
 from helpdesk_eval.state import tables_to_capture
-
-logger = logging.getLogger(__name__)
 
 AgentProviderFactory = Callable[[Scenario, int], ChatProvider]
 UserFactory = Callable[[Scenario, Phone | None, int], SimulatedUser]
@@ -122,24 +116,19 @@ def seed_of(request: RunRequest) -> str:
 
 class Runner:
     def __init__(self, setup: RunnerSetup) -> None:
-        if setup.prices.price_for(setup.settings.llm_model) is None:
-            raise ValueError(
-                f"the agent model {setup.settings.llm_model!r} has no configured price"
-            )
-        require_models(setup.settings, setup.retrieval_models)
+        require_runnable(setup.settings, setup.prices, setup.retrieval_models)
         self._setup = setup
 
     def run(self, request: RunRequest) -> RunRecord:
-        """Never raises for a problem of the run itself: it becomes ``infra_error``, logged with
-        its traceback, so one broken run does not stop a batch."""
+        """A problem of the run itself becomes ``infra_error``, see ``run_guarded``."""
         attempt = _Attempt(request, SystemClock().now())
-        try:
-            with run_database(self._setup.settings, self._setup.template) as database:
-                attempt.database = database
-                self._play(attempt, database)
-        except Exception as error:
-            logger.exception("run %s failed outside the conversation", request.loaded.scenario.id)
-            attempt.stop("infra_error", f"{type(error).__name__}: {error}")
+        run_guarded(
+            attempt,
+            self._setup.settings,
+            self._setup.template,
+            self._play,
+            label=f"run {request.loaded.scenario.id}",
+        )
         return self._to_record(attempt)
 
     def not_run(self, request: RunRequest, status: RunStatus, detail: str) -> RunRecord:
@@ -149,6 +138,7 @@ class Runner:
         return self._to_record(attempt)
 
     def _play(self, attempt: _Attempt, database: RunDatabase) -> None:
+        attempt.database = database
         request = attempt.request
         settings = run_settings(
             self._setup.settings,
@@ -235,7 +225,6 @@ class Runner:
         request = attempt.request
         scenario = request.loaded.scenario
         graded, log, database = attempt.graded, attempt.log, attempt.database
-        commit, dirty = git_revision(self._setup.repository)
         return RunRecord(
             harness_run_id=request.harness_run_id,
             scenario_id=scenario.id,
@@ -270,16 +259,13 @@ class Runner:
             )
             if database
             else None,
-            metadata=RunMetadata(
-                commit=commit,
-                dirty=dirty,
-                prompt_version=load_system_prompt().version,
-                model=self._setup.settings.llm_model,
-                simulator_model=self._setup.simulator_model,
-                agent_config=request.config.name,
-                policy_mode=request.config.policy_mode,
+            metadata=run_metadata(
+                self._setup.settings,
+                self._setup.retrieval_models,
+                repository=self._setup.repository,
+                config=request.config,
                 seed=seed_of(request),
-                started_at=attempt.started.isoformat(),
-                **retrieval_fields(self._setup.settings, self._setup.retrieval_models),
+                started=attempt.started,
+                simulator_model=self._setup.simulator_model,
             ),
         )

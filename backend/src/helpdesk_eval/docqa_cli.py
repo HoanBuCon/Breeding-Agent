@@ -13,6 +13,14 @@ from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import DocQaModeName, RetrievalModeName, Settings
 from helpdesk.services.knowledge.onnx_models import load_retrieval_models
+from helpdesk_eval.cli_support import (
+    DEFAULT_RESULTS,
+    DEFAULT_SEED,
+    REPORT_FILE,
+    REPOSITORY,
+    refuse,
+    require_split_allowed,
+)
 from helpdesk_eval.docqa_batch import run_docqa_batch
 from helpdesk_eval.docqa_dataset import Sample, load_samples
 from helpdesk_eval.docqa_judging import JudgeCostUnknown, judge_run
@@ -34,20 +42,10 @@ from helpdesk_eval.harness import new_harness_run_id
 from helpdesk_eval.judge import JudgeRefused, JudgeSettings, LLMJudge, build_judge
 from helpdesk_eval.test_lock import hash_file
 
-REPOSITORY = Path(__file__).resolve().parents[3]
-DEFAULT_RESULTS = REPOSITORY / "eval" / "results"
-DEFAULT_SEED = 20261215
 DEFAULT_SAMPLE_SEED = 20261222
-REPORT_FILE = "report.md"
 JSON_FILE = "docqa_summary.json"
 CSV_FILE = "docqa_answers.csv"
 HANDCHECK_FILE = "handcheck.csv"
-TEST_SPLIT = "test"
-
-
-def _refuse(message: str) -> typer.Exit:
-    typer.echo(message, err=True)
-    return typer.Exit(code=2)
 
 
 def docqa(
@@ -75,11 +73,10 @@ def docqa(
 ) -> None:
     """Ask the D3 questions to the agent (E5), judge the answers and write the report."""
     logging.basicConfig(level=logging.WARNING)
-    if split == TEST_SPLIT and not allow_test_split:
-        raise _refuse("the test split needs the explicit allow-test-split flag")
+    require_split_allowed(split, allowed=allow_test_split)
     unknown = [m for m in mode if m not in get_args(DocQaModeName)]
     if unknown or (retrieval_mode and retrieval_mode not in get_args(RetrievalModeName)):
-        raise _refuse(f"unknown mode {unknown or retrieval_mode}")
+        raise refuse(f"unknown mode {unknown or retrieval_mode}")
     path = dataset_dir / f"{split}.jsonl"
     samples = _selected(path, question_ids, limit)
     settings = Settings()  # pyright: ignore[reportCallIssue]
@@ -136,14 +133,14 @@ def docqa_judge(
     settings = Settings()  # pyright: ignore[reportCallIssue]
     judge = _judge(settings, PriceTable.from_file(settings.llm_prices_path))
     if judge is None:
-        raise _refuse("no judge is configured: set JUDGE_BASE_URL, JUDGE_API_KEY, JUDGE_MODEL")
+        raise refuse("no judge is configured: set JUDGE_BASE_URL, JUDGE_API_KEY, JUDGE_MODEL")
     try:
         records = judge_run(directory, judge, max_usd, on_record=_echo)
     except JudgeRefused as error:
-        raise _refuse(str(error)) from error
+        raise refuse(str(error)) from error
     except JudgeCostUnknown as error:
         _write_report(directory, read_docqa_records(directory))
-        raise _refuse(str(error)) from error
+        raise refuse(str(error)) from error
     _write_report(directory, list(records))
 
 
@@ -160,7 +157,7 @@ def docqa_handcheck(
     try:
         count = write_handcheck(read_docqa_records(directory), path, fraction, seed)
     except FileExistsError as error:
-        raise _refuse(f"{path} exists and may hold verdicts; name another output") from error
+        raise refuse(f"{path} exists and may hold verdicts; name another output") from error
     typer.echo(f"{count} answer(s) to check written to {path}")
 
 
@@ -172,7 +169,7 @@ def docqa_agreement(
     try:
         text = describe_agreement(read_agreement(file))
     except ValueError as error:
-        raise _refuse(str(error)) from error
+        raise refuse(str(error)) from error
     typer.echo(text)
     if output is not None:
         output.write_text(text + "\n", encoding="utf-8")
@@ -189,10 +186,10 @@ def register(app: typer.Typer) -> None:
 def _selected(path: Path, ids: list[str], limit: int | None) -> list[Sample]:
     loaded = load_samples(path)
     if loaded.problems:
-        raise _refuse("dataset is invalid: " + "; ".join(loaded.problems))
+        raise refuse("dataset is invalid: " + "; ".join(loaded.problems))
     chosen = [sample for sample in loaded.samples if not ids or sample.id in ids][:limit]
     if not chosen:
-        raise _refuse("no question matches the selection")
+        raise refuse("no question matches the selection")
     return chosen
 
 
@@ -200,7 +197,7 @@ def _judge(settings: Settings, prices: PriceTable) -> LLMJudge | None:
     try:
         return build_judge(JudgeSettings(), settings.llm_model, settings.llm_base_url, prices)
     except JudgeRefused as error:
-        raise _refuse(str(error)) from error
+        raise refuse(str(error)) from error
 
 
 def _echo(record: DocqaRecord) -> None:
@@ -213,7 +210,7 @@ def _echo(record: DocqaRecord) -> None:
 
 def _write_report(directory: Path, records: list[DocqaRecord]) -> None:
     if not records:
-        raise _refuse(f"{directory} holds no answer files")
+        raise refuse(f"{directory} holds no answer files")
     (directory / REPORT_FILE).write_text(markdown_docqa_report(records), encoding="utf-8")
     (directory / JSON_FILE).write_text(json_docqa_report(records), encoding="utf-8")
     (directory / CSV_FILE).write_text(csv_docqa_report(records), encoding="utf-8", newline="")

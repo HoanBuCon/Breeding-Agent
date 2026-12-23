@@ -1,16 +1,7 @@
 from datetime import timedelta
 
 import pytest
-
-from helpdesk.policy.engine import PolicyEngine
-from helpdesk.policy.rules.base import RuleInput
-from helpdesk.policy.rules.br_10_catalog_guard import (
-    DEVICE_LIMIT_WINDOW,
-    CatalogGuardRule,
-)
-from helpdesk.policy.rules.br_10_catalog_routing import CatalogRoutingRule
-
-from .fakes import (
+from policy_fakes import (
     ALICE,
     DIRECTOR,
     IT_HEAD,
@@ -24,6 +15,14 @@ from .fakes import (
     make_state,
     request_catalog_item,
 )
+
+from helpdesk.policy.engine import PolicyEngine
+from helpdesk.policy.rules.base import RuleInput
+from helpdesk.policy.rules.br_10_catalog_guard import (
+    DEVICE_LIMIT_WINDOW,
+    CatalogGuardRule,
+)
+from helpdesk.policy.rules.br_10_catalog_routing import CatalogRoutingRule
 
 portal_alice = make_ctx(channel="portal", authenticated_employee_id=ALICE, actor_employee_id=ALICE)
 

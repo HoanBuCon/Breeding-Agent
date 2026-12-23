@@ -1,6 +1,5 @@
 """FR-TKT-02: the requester cancels their own ticket while nobody works on it yet."""
 
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -17,7 +16,8 @@ from catalog_rows import (
     catalog_requests_of,
     ticket_of,
 )
-from sqlalchemy import select, text
+from concurrency import wait_until_blocked
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ticket_rows import all_tickets, events_of, incident_draft, logged_in_ctx
 
@@ -254,20 +254,6 @@ def test_a_catalog_request_follows_the_ticket_it_moves_on_the_desk(
     assert_requests_in_sync(session)
 
 
-def _wait_until_blocked(session):
-    query = text(
-        "SELECT count(*) FROM pg_stat_activity "
-        "WHERE datname = current_database() AND wait_event_type = 'Lock'"
-    )
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if session.execute(query).scalar_one():
-            return
-        session.rollback()
-        time.sleep(0.02)
-    raise AssertionError("the second transaction never waited for a lock")
-
-
 def test_a_cancel_racing_the_approver_waits_without_deadlock(
     aw, owner_session, app_engine, frozen_clock
 ):
@@ -293,7 +279,7 @@ def test_a_cancel_racing_the_approver_waits_without_deadlock(
         # The approver is inside decide: it holds the approval row and not yet the ticket.
         approvals.lock_request_of_ticket(approver, ticket.id)
         waiting = pool.submit(cancel_in_its_own_transaction)
-        _wait_until_blocked(observer)
+        wait_until_blocked(observer)
         decided = decide(approver, frozen_clock, approval, aw.owner)
         approver.commit()
         outcome = waiting.result(timeout=30)

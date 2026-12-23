@@ -1,12 +1,5 @@
 import pytest
-
-from helpdesk.policy.approvers import select_approver
-from helpdesk.policy.rules.base import RuleInput
-from helpdesk.policy.rules.br_07_access_routing import AccessRoutingRule
-from helpdesk.policy.rules.br_08_approver_invariant import ApproverInvariantRule
-from helpdesk.policy.state import ApprovalView
-
-from .fakes import (
+from policy_fakes import (
     ALICE,
     BOB,
     CAROL,
@@ -23,6 +16,12 @@ from .fakes import (
     reset,
     system_ctx,
 )
+
+from helpdesk.policy.approvers import select_approver
+from helpdesk.policy.rules.base import RuleInput
+from helpdesk.policy.rules.br_07_access_routing import AccessRoutingRule
+from helpdesk.policy.rules.br_08_approver_invariant import ApproverInvariantRule
+from helpdesk.policy.state import ApprovalView
 
 
 def run(rule, action, ctx, state):

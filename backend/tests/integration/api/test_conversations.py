@@ -421,3 +421,14 @@ def test_the_turn_limit_is_checked_while_the_conversation_lock_is_held(rc, world
         conversation_service.assert_turn_available = original
     assert seen == [True]
     assert runtime.lock_timeout is not None
+
+
+def test_a_handoff_ticket_describes_the_reason_in_words(api, world, rc):
+    alice = api.browser_of(world.alice)
+    public_id = alice.post("/conversations").json()["public_id"]
+    number = alice.post(f"/conversations/{public_id}/handoff").json()["ticket_number"]
+
+    description = api.browser_of(world.dave).get(f"/desk/tickets/{number}").json()["description"]
+
+    assert "user_requested" not in description
+    assert "người dùng yêu cầu gặp nhân viên IT" in description

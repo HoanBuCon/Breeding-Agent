@@ -1,8 +1,6 @@
-from concurrent.futures import ThreadPoolExecutor
-
 from company_rows import add_conversation, build_world
-from sqlalchemy import Engine, func, select
-from sqlalchemy.orm import Session
+from concurrency import run_in_parallel
+from sqlalchemy import func, select
 from ticket_rows import agent_ctx, incident_draft
 
 from helpdesk.core.clock import FrozenClock
@@ -12,21 +10,6 @@ from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import tickets
 
 WORKERS = 8
-
-
-def run_in_parallel(app_engine: Engine, job) -> list:
-    def one(index: int):
-        with Session(app_engine) as db:
-            try:
-                value = job(db, index)
-                db.commit()
-                return value
-            except DomainError as error:
-                db.rollback()
-                return error
-
-    with ThreadPoolExecutor(WORKERS) as pool:
-        return list(pool.map(one, range(WORKERS)))
 
 
 def test_parallel_requests_for_one_service_create_exactly_one_ticket(
@@ -41,7 +24,7 @@ def test_parallel_requests_for_one_service_create_exactly_one_ticket(
         )
         return ticket.number, created
 
-    results = run_in_parallel(app_engine, job)
+    results = run_in_parallel(app_engine, job, workers=WORKERS, return_errors=True)
 
     assert len({number for number, _ in results}) == 1
     assert [created for _, created in results].count(True) == 1
@@ -59,7 +42,7 @@ def test_parallel_creations_get_distinct_numbers(owner_session, app_engine, froz
         )
         return ticket.number
 
-    numbers = run_in_parallel(app_engine, job)
+    numbers = run_in_parallel(app_engine, job, workers=WORKERS, return_errors=True)
 
     assert len(set(numbers)) == WORKERS
 
@@ -82,7 +65,7 @@ def test_parallel_anonymous_requests_cannot_get_past_the_quota(
             clock=frozen_clock,
         )
 
-    outcomes = run_in_parallel(app_engine, job)
+    outcomes = run_in_parallel(app_engine, job, workers=WORKERS, return_errors=True)
 
     refused = [o for o in outcomes if isinstance(o, DomainError)]
     assert len(refused) == WORKERS - tickets.ANONYMOUS_TICKETS_PER_SOURCE

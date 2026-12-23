@@ -1,11 +1,10 @@
 from datetime import timedelta
 
 import pytest
+from policy_fakes import ALICE, NOW, clock, make_ctx, make_state, reset, unlock, verified_ctx
 
 from helpdesk.policy.rules.base import RuleInput
 from helpdesk.policy.rules.br_01_verified_identity import MAX_VERIFICATION_AGE, VerifiedIdentityRule
-
-from .fakes import ALICE, NOW, clock, make_ctx, make_state, reset, unlock, verified_ctx
 
 
 def run(action, ctx):
@@ -69,7 +68,7 @@ def test_naive_timestamp_is_invalid():
 
 
 def test_applies_only_to_account_actions_on_agent_channel():
-    from .fakes import decide, request_access, start_verification
+    from policy_fakes import decide, request_access, start_verification
 
     rule = VerifiedIdentityRule()
     assert rule.applies_to(reset()) and rule.applies_to(unlock())

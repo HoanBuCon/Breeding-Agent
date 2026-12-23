@@ -1,10 +1,9 @@
 import pytest
+from policy_fakes import ALICE, OWNER, clock, decide, execute, make_ctx, make_state, system_ctx
 
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.base import RuleInput
 from helpdesk.policy.rules.br_09_execution_integrity import ExecutionIntegrityRule
-
-from .fakes import ALICE, OWNER, clock, decide, execute, make_ctx, make_state, system_ctx
 
 
 def run(action, ctx, state):

@@ -1,11 +1,10 @@
 """BR-11: who may bring in, move and remove which employee. SV-05 rides on BR-03."""
 
 import pytest
+from policy_fakes import ALICE, BOB, CAROL, IT_HEAD, KT_HEAD, clock, make_ctx, make_state
 
 from helpdesk.policy.context import Action, ActionType
 from helpdesk.policy.engine import PolicyEngine
-
-from .fakes import ALICE, BOB, CAROL, IT_HEAD, KT_HEAD, clock, make_ctx, make_state
 
 HR = 40
 HR_HEAD = 41

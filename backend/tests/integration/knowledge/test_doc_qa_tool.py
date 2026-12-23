@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from company_rows import run_context
+from contexts import ANONYMOUS
 from knowledge_corpus import add_departments, write_doc
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
@@ -15,13 +16,11 @@ from helpdesk.agent.tools.registry import ToolEnv, ToolRegistry
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng
-from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.knowledge.ingest import ingest_knowledge
 
 pytestmark = pytest.mark.db
 
-ANONYMOUS = ActionContext(channel="agent", conversation_id=1)
 LONG_PASSAGE = "Vào cổng tự phục vụ để đặt lại mật khẩu. " * 20
 REPLY = text_reply(
     json.dumps(

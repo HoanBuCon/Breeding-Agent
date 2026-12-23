@@ -279,4 +279,4 @@ Trạng thái tính đến 2026-12-22: **Có** = đã có trong code; **Dự ki�
 
 | Chỗ | Vấn đề | Xử lý khi |
 |---|---|---|
-| `helpdesk_eval/scenario.py` | Còn một danh sách nhỏ tên tool đã thiết kế nhưng chưa có trong registry | Khi đã đủ tool thì bỏ |
+| `helpdesk_eval/scenario.py` | `UNREGISTERED_TOOL_NAMES` khai báo tay hai tên tool không có trong registry: `consult_documents` (chỉ đăng ký khi có subgraph tài liệu) và `submit_jml_request` (chưa có tool) | Khi hai tool này luôn có trong registry thì bỏ |

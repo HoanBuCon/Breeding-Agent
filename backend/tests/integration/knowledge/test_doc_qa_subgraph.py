@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from company_rows import run_context
+from contexts import ACCOUNTANT, ANONYMOUS, HR_STAFF
 from knowledge_corpus import add_departments, write_doc
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
@@ -19,23 +20,6 @@ from helpdesk.services.knowledge.ingest import ingest_knowledge
 
 pytestmark = pytest.mark.db
 
-ANONYMOUS = ActionContext(channel="agent", conversation_id=1)
-ACCOUNTANT = ActionContext(
-    channel="agent",
-    conversation_id=1,
-    identity_level="authenticated",
-    authenticated_employee_id=1,
-    department_code="KT",
-    role="employee",
-)
-HR_STAFF = ActionContext(
-    channel="agent",
-    conversation_id=1,
-    identity_level="authenticated",
-    authenticated_employee_id=2,
-    department_code="NS",
-    role="hr",
-)
 SECRET_SENTENCE = "Mức thưởng cuối năm tối đa là bốn tháng lương."
 
 

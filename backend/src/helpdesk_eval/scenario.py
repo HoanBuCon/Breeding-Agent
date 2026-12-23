@@ -18,22 +18,15 @@ from sqlalchemy import DateTime, Table
 from sqlalchemy.dialects.postgresql import JSONB
 
 from helpdesk.agent.toolset import build_registry
-from helpdesk.models import Base, enums
+from helpdesk.models import Base
+from helpdesk.models.base import ONE_OF_COLUMN, ONE_OF_ENUM
 from helpdesk.models.enums import Priority
 from helpdesk.seed.spec import EmployeeCode, Tag
 
-# Tools of AGENT_AND_POLICY section 5 that the registry does not list when it is built without a
-# document subgraph (consult_documents) or that are designed but not registered yet. The registry
-# is the other half of the set, so a tool added to it never needs a change here.
-DESIGNED_TOOL_NAMES = frozenset(
-    {
-        "consult_documents",
-        "search_catalog",
-        "request_catalog_item",
-        "submit_jml_request",
-        "record_intake",
-    }
-)
+# Tools of AGENT_AND_POLICY section 5 that the registry does not list: ``consult_documents`` needs
+# a document subgraph, ``submit_jml_request`` has no tool yet. Every other name comes from the
+# registry, so a tool added to it never needs a change here.
+UNREGISTERED_TOOL_NAMES = frozenset({"consult_documents", "submit_jml_request"})
 
 CONVERSATION_REFERENCE = "$conversation"
 REFERENCE_KINDS = (
@@ -53,23 +46,13 @@ NOW_VARIABLE = "$now"
 _NOW_OFFSET = re.compile(r"^\$now(?:([+-])([1-9]\d*)([mhd]))?$")
 _UNIT_SECONDS = {"m": 60, "h": 3600, "d": 86400}
 
-# Enum-valued columns whose literals in a scenario are checked against the enum.
+# Enum-valued columns, as the constraints of the models declare them: a literal for one of them in
+# a scenario is checked against the enum.
 ENUM_COLUMNS: dict[tuple[str, str], type[StrEnum]] = {
-    ("tickets", "type"): enums.TicketType,
-    ("tickets", "category"): enums.TicketCategory,
-    ("tickets", "status"): enums.TicketStatus,
-    ("tickets", "priority"): enums.Priority,
-    ("tickets", "impact"): enums.Impact,
-    ("tickets", "urgency"): enums.Urgency,
-    ("tickets", "assigned_group"): enums.AssignedGroup,
-    ("tickets", "requester_verification"): enums.RequesterVerification,
-    ("approval_requests", "status"): enums.ApprovalStatus,
-    ("approval_requests", "action_type"): enums.ApprovalActionType,
-    ("accounts", "status"): enums.AccountStatus,
-    ("accounts", "lock_reason"): enums.LockReason,
-    ("device_messages", "kind"): enums.DeviceMessageKind,
-    ("group_memberships", "granted_via"): enums.GrantedVia,
-    ("conversations", "status"): enums.ConversationStatus,
+    (table.name, constraint.info[ONE_OF_COLUMN]): constraint.info[ONE_OF_ENUM]
+    for table in Base.metadata.tables.values()
+    for constraint in table.constraints
+    if ONE_OF_ENUM in constraint.info
 }
 
 VARIANTS_BY_ID_LETTER = {
@@ -115,7 +98,7 @@ def now_offset(text: str) -> timedelta:
 
 
 def known_tool_names() -> frozenset[str]:
-    return frozenset(build_registry().names()) | DESIGNED_TOOL_NAMES
+    return frozenset(build_registry().names()) | UNREGISTERED_TOOL_NAMES
 
 
 def _table(name: str) -> Table:

@@ -16,9 +16,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.31** (2026-12-23).
+Trạng thái chung: **v0.5.32** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.32 — 2026-12-23
+- Bộ đánh giá và bộ test, không đổi cách chấm và định dạng kết quả: phần chung của ba runner ở `helpdesk_eval/run_support.py`, phần chung của các lệnh ở `cli_support.py`; giá trị enum trong kịch bản được kiểm trên mọi cột mà model khai báo. Tách `test_web_gaps.py` theo chủ đề, gom hàm hỗ trợ test, bỏ tiền tố `test_svc_` (HO cũ còn ghi tên file trước đó). Commit sinh số liệu tập test có tag `eval-test-2026-12-22`. Sửa ARCHITECTURE mục 9.3, EVALUATION_RESULTS.
 
 ### v0.5.31 — 2026-12-23
 - Tầng API: mã HTTP suy từ lớp lỗi trong `core/errors.py` thay vì tên mã lỗi; tham số dùng chung ở `api/params.py`; `api/schemas.py`, `schemas_people.py`, `schemas_trace.py` chuyển thành gói `api/schemas/` chia theo router (HO cũ còn ghi đường dẫn trước đó). API ghi đúng giới hạn 500 ký tự của ghi chú phê duyệt, trước đây ghi 1.000. Sửa ARCHITECTURE mục 3.
