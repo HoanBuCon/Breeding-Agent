@@ -27,7 +27,7 @@ type TableSize = "narrow" | "medium" | "wide";
 const COLUMNS: Record<TableSize, number> = { narrow: NARROW_COLUMN_COUNT, medium: MEDIUM_COLUMN_COUNT, wide: COLUMN_COUNT };
 const DENSE_CELLS = "[&_td]:px-2 [&_th]:px-2";
 const TIGHT_CELLS = "[&_td]:px-1 [&_th]:px-1";
-const PERSON_CELL = "max-w-36 xl:max-w-44 2xl:max-w-56";
+const PERSON_CELL = "max-w-36 2xl:max-w-56";
 const NO_VALUE = "Không có";
 
 export function OutcomeBadge({ outcome }: { outcome: AuditOutcome }) {
@@ -121,7 +121,7 @@ function AuditRow({ entry, size, open, onToggle }: AuditRowProps) {
         <TableCell><OutcomeBadge outcome={entry.outcome} /></TableCell>
         {!narrow && (
           <>
-            {wide && <TableCell className="whitespace-nowrap">{entry.rule_ids.join(", ")}</TableCell>}
+            {wide && <TableCell><TruncatedText text={entry.rule_ids.join(", ")} className="max-w-22 2xl:max-w-56" /></TableCell>}
             <TableCell className="whitespace-nowrap tabular-nums">
               {entry.ticket_number && (
                 <Link to={`/desk/${entry.ticket_number}`} className="font-medium hover:underline">{entry.ticket_number}</Link>

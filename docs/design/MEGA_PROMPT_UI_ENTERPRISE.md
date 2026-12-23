@@ -72,7 +72,11 @@ lỗi không quay lại.
 - Phần tử nhỏ (ô nhập, ô tìm, ô chọn, nút phụ) là MẢNG MÀU khác nền, không viền. Trên panel xám thì
   ô nhập sáng hơn panel. Viền chỉ dành cho lớp nổi (dialog, menu, toast), đường chia, ô đánh dấu.
 - Mảng xám nhạt thường không đạt tương phản 3:1. Bù bằng nhãn, chữ gợi ý hoặc icon nhìn thấy được,
-  viền focus 2px, và viền thật khi prefers-contrast: more. Ghi hạn chế này trong tài liệu.
+  và viền thật khi prefers-contrast: more. Ghi hạn chế này trong tài liệu.
+- Ô gõ chữ khi focus: KHÔNG viền dày, chỉ con trỏ nháy và nền đậm hơn một nấc (viền chỉ trở lại khi
+  prefers-contrast: more hoặc forced-colors). Nút, liên kết, ô chọn: viền 2px khi đi bằng bàn phím.
+- Thông báo nổi: khối icon nền màu trạng thái kín chiều cao bên trái, không vạch mảnh, không ô vuông
+  nhỏ (trông như ô đánh dấu đã chọn).
 - CẤM vạch màu ở cạnh trái hoặc phải của nút, mục menu, khối chữ. Mục đang chọn: nền xám và chữ đậm vừa.
 - Bóng chỉ cho lớp nổi tạm thời.
 
@@ -191,7 +195,8 @@ Tối đa 20 mục, nặng trước. Chỉ đoán từ ảnh mà chưa thấy tr
 | 1.0 | Xám trung tính hơn, bỏ thẻ, bốn màn hình mẫu | Đệm còn lớn, vị trí chưa gọn, nhãn Demo thừa | Một bảng số đo; kiểm bằng đo |
 | 1.1 | Áp toàn bộ, nhấn xanh mòng két, trang chủ nhiều khối | Trắng cộng xám xanh vẫn là màu AI; nút to chèn sát hàng; ô tìm lệch lề; trang chủ rối | Vô sắc hoàn toàn cộng một màu dùng ít; nút trong hàng không viền; một biến lề |
 | 1.2 | Đen trắng xám và vàng, thanh cuộn riêng, nền hạt | Vạch màu cạnh mục menu; hạt dài như que; ô nhập có viền trông thô | Cấm vạch cạnh; ô nhập là mảng màu; hiểu cơ chế trước khi mô phỏng |
-| 1.3 | Bản hiện tại | Đã được duyệt | |
+| 1.3 | Ô nhập không viền, ba cỡ màn hình | Viền focus dày ở ô nhập trông thô; thông báo nổi chìm vào nền | Focus của ô gõ chữ là đổi nền nhẹ; thông báo có khối icon màu |
+| 1.4 | Bản hiện tại | | |
 
 Về cách giao việc cho agent:
 

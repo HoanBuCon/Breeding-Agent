@@ -347,6 +347,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
           <OtpBox
             pending={submitOtp.isPending}
             error={submitOtp.error}
+            rejected={wantsOtp(submitOtp.data?.ui_action) ? (submitOtp.data?.reply ?? null) : null}
             onSubmit={(code) => submitOtp.mutate(code)}
           />
         )}

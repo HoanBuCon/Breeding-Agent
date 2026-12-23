@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
@@ -79,13 +79,18 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="pointer-events-auto flex items-start gap-2 rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md"
+      className="pointer-events-auto flex items-start gap-2 overflow-hidden rounded-md border border-border bg-popover pr-2 text-popover-foreground shadow-md"
     >
-      <p className="min-w-0 flex-1">{toast.message}</p>
+      {/* Every toast reports something that was done; errors stay next to what failed. */}
+      <span className="flex w-10 shrink-0 items-center justify-center self-stretch bg-success text-background">
+        <Check className="size-5" aria-hidden />
+      </span>
+      <p className="min-w-0 flex-1 self-center py-3 pl-1">{toast.message}</p>
       {toast.action && (
         <Button
           size="sm"
           variant="secondary"
+          className="mt-2"
           onClick={() => {
             toast.action?.onClick();
             onDismiss();
@@ -95,7 +100,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
         </Button>
       )}
       <Tooltip content="Đóng thông báo">
-        <Button size="icon-sm" variant="ghost" aria-label="Đóng thông báo" onClick={onDismiss}>
+        <Button size="icon-sm" variant="ghost" className="mt-2" aria-label="Đóng thông báo" onClick={onDismiss}>
           <X className="size-4" aria-hidden />
         </Button>
       </Tooltip>

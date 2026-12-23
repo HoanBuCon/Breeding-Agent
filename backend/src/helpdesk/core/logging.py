@@ -54,4 +54,5 @@ def configure_logging(level: int | str = logging.INFO) -> None:
         server.propagate = True
     logging.getLogger("uvicorn.access").disabled = True
     # One line per call to the model; ``llm_calls`` already records them.
-    logging.getLogger("httpx").setLevel(logging.WARNING)
+    for name in ("httpx", "httpx2"):  # the LLM client logs under the second name
+        logging.getLogger(name).setLevel(logging.WARNING)

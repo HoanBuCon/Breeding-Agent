@@ -149,7 +149,8 @@ def _events_of(
     query = select(TicketEvent).where(TicketEvent.ticket_id == ticket.id)
     if kinds is not None:
         query = query.where(TicketEvent.event_type.in_([k.value for k in kinds]))
-    rows = session.scalars(query.order_by(TicketEvent.created_at, TicketEvent.id))
+    # By id: one action may stamp its events a few milliseconds out of order.
+    rows = session.scalars(query.order_by(TicketEvent.id))
     views = [_event_view(row, for_requester=for_requester) for row in rows]
     if not for_requester:
         return views

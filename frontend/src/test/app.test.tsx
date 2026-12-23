@@ -137,6 +137,23 @@ describe("chat", () => {
     expect(JSON.stringify(messageCalls)).not.toContain("482913");
   });
 
+  it("says how many tries are left after a wrong code and keeps the box ready", async () => {
+    const user = userEvent.setup();
+    chatBackend({
+      "GET /api/conversations/c1": () => conversation({ awaiting_otp: true }),
+      "POST /api/conversations/c1/otp": () => ({ reply: "Mã chưa đúng. Bạn còn 2 lần thử.", ui_action: "otp_input" }),
+    });
+    renderApp("/chat/c1");
+    const input = await screen.findByLabelText(/Nhập mã xác minh/);
+    await user.type(input, "000000");
+    await user.click(screen.getByRole("button", { name: "Xác minh" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Mã chưa đúng. Bạn còn 2 lần thử.");
+    expect(input).toHaveAccessibleDescription("Mã chưa đúng. Bạn còn 2 lần thử.");
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue("");
+  });
+
   it("shows the OTP box when the server's stream asks for it", async () => {
     const stream = controlledStream();
     chatBackend({ "GET /api/conversations/c1/events": () => stream.response() });

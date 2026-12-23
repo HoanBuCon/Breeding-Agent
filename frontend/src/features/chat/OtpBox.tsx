@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,13 +6,19 @@ import { Input } from "@/components/ui/input";
 interface OtpBoxProps {
   pending: boolean;
   error: unknown;
+  /** What the server said about a wrong code; it is not part of the history. */
+  rejected: string | null;
   onSubmit: (code: string) => void;
 }
 
 /** The code is typed here and goes to the OTP endpoint only: not to the chat box, the message
  * list or the query cache (FR-CHAT-02). */
-export function OtpBox({ pending, error, onSubmit }: OtpBoxProps) {
+export function OtpBox({ pending, error, rejected, onSubmit }: OtpBoxProps) {
   const [code, setCode] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (rejected) inputRef.current?.focus();
+  }, [rejected]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = code.trim();
@@ -27,7 +33,10 @@ export function OtpBox({ pending, error, onSubmit }: OtpBoxProps) {
       </label>
       <div className="flex gap-2">
         <Input
+          ref={inputRef}
           id="otp-code"
+          aria-invalid={rejected ? true : undefined}
+          aria-describedby={rejected ? "otp-rejected" : undefined}
           value={code}
           onChange={(e) => setCode(e.target.value)}
           inputMode="numeric"
@@ -40,6 +49,11 @@ export function OtpBox({ pending, error, onSubmit }: OtpBoxProps) {
           Xác minh
         </Button>
       </div>
+      {rejected && (
+        <p id="otp-rejected" role="alert" className="text-destructive">
+          {rejected}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">Mã này không được gửi cho trợ lý AI và không lưu trong cuộc trò chuyện.</p>
       <InlineError error={error} />
     </form>
