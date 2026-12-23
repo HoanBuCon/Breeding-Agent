@@ -1,11 +1,10 @@
 """Releasing a ``security_hold`` is open to ``it_admin`` on the portal and nothing else."""
 
 import pytest
+from policy_fakes import clock, make_ctx, make_state
 
 from helpdesk.policy.context import Action, ActionType
 from helpdesk.policy.engine import PolicyEngine
-
-from .fakes import clock, make_ctx, make_state
 
 RELEASE = Action(type=ActionType.RELEASE_SECURITY_HOLD, target_employee_id=10)
 

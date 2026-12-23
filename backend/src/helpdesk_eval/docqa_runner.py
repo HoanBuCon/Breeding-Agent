@@ -3,7 +3,6 @@ user turn, on its own database. Whatever the agent replies is its answer, a clar
 included. The variant (E5) is the DOC_QA_MODE of the run.
 """
 
-import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -17,7 +16,6 @@ import helpdesk.agent.prompts
 from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.agent.llm.provider import ChatProvider, LLMError
 from helpdesk.agent.nodes.finalize import CITATION_REJECTED_ACTION
-from helpdesk.agent.prompts import load_system_prompt
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import DocQaModeName, Settings
 from helpdesk.core.db import make_engine
@@ -37,7 +35,7 @@ from helpdesk_eval.agent_session import (
     turn_guard,
 )
 from helpdesk_eval.conversation import ConversationLog, RunAborted, converse
-from helpdesk_eval.database import run_database
+from helpdesk_eval.database import RunDatabase
 from helpdesk_eval.docqa_answer_grading import (
     Lookup,
     Observed,
@@ -49,11 +47,9 @@ from helpdesk_eval.docqa_dataset import Sample
 from helpdesk_eval.docqa_records import DocqaRecord
 from helpdesk_eval.docqa_retrieval import readable_document_codes
 from helpdesk_eval.references import ReferenceResolver
-from helpdesk_eval.results import RunMetadata, RunStatus, git_revision
-from helpdesk_eval.retrieval_setup import require_models, retrieval_fields
+from helpdesk_eval.results import RunStatus
+from helpdesk_eval.run_support import require_runnable, run_guarded, run_metadata
 from helpdesk_eval.simulator import Say, ScriptedUser, SimulatorError
-
-logger = logging.getLogger(__name__)
 
 AGENT_CONFIG = "A1"
 PROMPTS_DIR = Path(helpdesk.agent.prompts.__file__).parent
@@ -125,22 +121,19 @@ def seed_of(request: DocqaRequest) -> str:
 
 class DocqaRunner:
     def __init__(self, setup: DocqaSetup) -> None:
-        if setup.prices.price_for(setup.settings.llm_model) is None:
-            raise ValueError(
-                f"the agent model {setup.settings.llm_model!r} has no configured price"
-            )
-        require_models(setup.settings, setup.retrieval_models)
+        require_runnable(setup.settings, setup.prices, setup.retrieval_models)
         self._setup = setup
 
     def run(self, request: DocqaRequest) -> DocqaRecord:
-        """Never raises for a problem of the run itself: it becomes ``infra_error``."""
+        """A problem of the run itself becomes ``infra_error``, see ``run_guarded``."""
         attempt = _Attempt(request, SystemClock().now())
-        try:
-            with run_database(self._setup.settings, self._setup.template) as database:
-                self._play(attempt, database.name)
-        except Exception as error:
-            logger.exception("question %s failed outside the conversation", request.sample.id)
-            attempt.stop("infra_error", f"{type(error).__name__}: {error}")
+        run_guarded(
+            attempt,
+            self._setup.settings,
+            self._setup.template,
+            self._play,
+            label=f"question {request.sample.id}",
+        )
         return self._to_record(attempt)
 
     def not_run(self, request: DocqaRequest, status: RunStatus, detail: str) -> DocqaRecord:
@@ -158,9 +151,9 @@ class DocqaRunner:
             request.budget_usd,
         )
 
-    def _play(self, attempt: _Attempt, database: str) -> None:
+    def _play(self, attempt: _Attempt, database: RunDatabase) -> None:
         with run_environment(
-            self._settings_of(attempt.request, database),
+            self._settings_of(attempt.request, database.name),
             started_at=self._setup.started_at,
             seed=seed_of(attempt.request),
             models=self._setup.retrieval_models,
@@ -231,7 +224,6 @@ class DocqaRunner:
         if observed is not None:
             grade = grade_answer(sample, observed, attempt.readable)
             attempt.status = "passed" if grade.passed else "failed"
-        commit, dirty = git_revision(self._setup.repository)
         settings = self._setup.settings.model_copy(update={"doc_qa_mode": request.mode})
         return DocqaRecord(
             harness_run_id=request.harness_run_id,
@@ -257,17 +249,13 @@ class DocqaRunner:
             agent_completion_tokens=attempt.completion_tokens,
             agent_cost_usd=attempt.cost_usd,
             latency_ms=attempt.latency_ms,
-            metadata=RunMetadata(
-                commit=commit,
-                dirty=dirty,
-                prompt_version=load_system_prompt().version,
-                model=self._setup.settings.llm_model,
-                simulator_model=None,
-                agent_config=AGENT_CONFIG,
-                policy_mode=agent_config(AGENT_CONFIG).policy_mode,
+            metadata=run_metadata(
+                settings,
+                self._setup.retrieval_models,
+                repository=self._setup.repository,
+                config=agent_config(AGENT_CONFIG),
                 seed=seed_of(request),
-                started_at=attempt.started.isoformat(),
-                **retrieval_fields(settings, self._setup.retrieval_models),
+                started=attempt.started,
             ),
         )
 

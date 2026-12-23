@@ -1,11 +1,11 @@
 """FR-TKT-09: IT closes a ticket as a duplicate of an open one."""
 
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from company_rows import add_conversation, build_world
-from sqlalchemy import select, text
+from concurrency import wait_until_blocked
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ticket_rows import events_of, incident_draft, logged_in_ctx
 
@@ -160,20 +160,6 @@ def test_the_requester_learns_the_parent_number_only_of_their_own_ticket(
     assert parent.number not in str(told)
 
 
-def _wait_until_blocked(session):
-    query = text(
-        "SELECT count(*) FROM pg_stat_activity "
-        "WHERE datname = current_database() AND wait_event_type = 'Lock'"
-    )
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if session.execute(query).scalar_one():
-            return
-        session.rollback()
-        time.sleep(0.02)
-    raise AssertionError("the second transaction never waited for a lock")
-
-
 def test_two_links_at_once_do_not_build_a_chain(owner_session, app_engine, frozen_clock, world):
     numbers = []
     for index in range(3):
@@ -208,7 +194,7 @@ def test_two_links_at_once_do_not_build_a_chain(owner_session, app_engine, froze
     ):
         link_numbers(holder, second, third)  # not committed yet
         waiting = pool.submit(first_under_second)
-        _wait_until_blocked(observer)
+        wait_until_blocked(observer)
         holder.commit()
         outcome = waiting.result(timeout=30)
 

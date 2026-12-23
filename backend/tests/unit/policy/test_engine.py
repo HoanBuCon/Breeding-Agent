@@ -1,14 +1,13 @@
 from dataclasses import dataclass, field
 
 import pytest
+from policy_fakes import clock, make_ctx, make_state, request_access, reset
 
 from helpdesk.policy.context import Action, ActionContext, ActionType, Channel
 from helpdesk.policy.decision import Decision, Outcome
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.policy.rules.base import RuleInput, RuleKind
 from helpdesk.policy.rules.registry import DEFAULT_RULES
-
-from .fakes import clock, make_ctx, make_state, request_access, reset
 
 
 @dataclass

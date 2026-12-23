@@ -24,6 +24,15 @@ from helpdesk_eval.catalog import (
     ScenarioFilter,
     load_scenarios,
 )
+from helpdesk_eval.cli_support import (
+    DEFAULT_RESULTS,
+    DEFAULT_SEED,
+    REPORT_FILE,
+    REPOSITORY,
+    TEST_SPLIT,
+    refuse,
+    require_split_allowed,
+)
 from helpdesk_eval.compare_runs import compare_locations
 from helpdesk_eval.comparison import ComparisonRefused, markdown_comparison
 from helpdesk_eval.docqa_cli import register as register_docqa
@@ -52,17 +61,12 @@ from helpdesk_eval.uncertainty import (
     BootstrapSettings,
 )
 
-REPOSITORY = Path(__file__).resolve().parents[3]
 DEFAULT_SCENARIOS = REPOSITORY / "eval" / "scenarios"
 DEFAULT_INTAKE = REPOSITORY / "eval" / "datasets" / "intake"
-DEFAULT_RESULTS = REPOSITORY / "eval" / "results"
 DEFAULT_LOCK = REPOSITORY / "eval" / "TEST_LOCK.json"
-DEFAULT_SEED = 20261215
-REPORT_FILE = "report.md"
 CSV_FILE = "runs.csv"
 INTAKE_JSON_FILE = "intake_summary.json"
 INTAKE_CSV_FILE = "intake_samples.csv"
-TEST_SPLIT = "test"
 SPLITS = ("dev", TEST_SPLIT)
 RETRIEVAL_MODES = get_args(RetrievalMode)
 
@@ -95,19 +99,16 @@ def run(
     logging.basicConfig(level=logging.WARNING)
     settings = Settings()  # pyright: ignore[reportCallIssue]
     if suite not in SUITES:
-        typer.echo(f"unknown suite {suite!r}", err=True)
-        raise typer.Exit(code=2)
+        raise refuse(f"unknown suite {suite!r}")
     selection = ScenarioFilter(
         frozenset(scenario_id), frozenset(service), frozenset(tag), tuple(split), suite
     )
     try:
         scenarios = load_scenarios(scenarios_dir, selection, allow_test_split=allow_test_split)
     except FrozenSplitError as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(code=2) from error
+        raise refuse(str(error)) from error
     if not scenarios:
-        typer.echo("no scenario matches the selection", err=True)
-        raise typer.Exit(code=2)
+        raise refuse("no scenario matches the selection")
     runner = _runner(settings, template, simulator_model or settings.llm_model)
     plan = HarnessPlan(
         scenarios, [agent_config(name) for name in config], repeats, seed, budget_usd
@@ -150,13 +151,10 @@ def intake(
 ) -> None:
     """Run the intake benchmark (D2, probe mode) and write one JSON per sample plus a report."""
     logging.basicConfig(level=logging.WARNING)
-    if split == TEST_SPLIT and not allow_test_split:
-        typer.echo("the test split needs the explicit allow-test-split flag", err=True)
-        raise typer.Exit(code=2)
+    require_split_allowed(split, allowed=allow_test_split)
     samples = _selected_samples(load_samples(dataset_dir / f"{split}.jsonl"), sample_ids, limit)
     if not samples:
-        typer.echo("no sample matches the selection", err=True)
-        raise typer.Exit(code=2)
+        raise refuse("no sample matches the selection")
     settings = Settings()  # pyright: ignore[reportCallIssue]
     runner = _intake_runner(
         settings,
@@ -215,8 +213,7 @@ def compare(
             settings=BootstrapSettings(seed=seed, resamples=resamples),
         )
     except ComparisonRefused as error:
-        typer.echo(f"not compared: {error}", err=True)
-        raise typer.Exit(code=2) from error
+        raise refuse(f"not compared: {error}") from error
     text = markdown_comparison(comparison)
     _use_utf8_output()
     typer.echo(text)
@@ -238,12 +235,10 @@ def check_test_lock(
         try:
             entry = relock(lock_file, root, relock_name, reason, SystemClock().now().date())
         except LockError as error:
-            typer.echo(str(error), err=True)
-            raise typer.Exit(code=2) from error
+            raise refuse(str(error)) from error
         typer.echo(f"locked {relock_name}: {entry.sha256} ({entry.count})")
     elif reason:
-        typer.echo("--reason only goes with --relock", err=True)
-        raise typer.Exit(code=2)
+        raise refuse("--reason only goes with --relock")
     results = check_lock(lock_file, root)
     for result in results:
         label = {"match": "OK", "mismatch": "MISMATCH", "unlocked": "NOT LOCKED"}[result.state]
@@ -274,11 +269,8 @@ def docqa_retrieval(
 ) -> None:
     """Retrieval-level D3 evaluation (no LLM call): Recall@5, MRR@10, leaks, latency."""
     if split not in SPLITS or mode not in RETRIEVAL_MODES:
-        typer.echo(f"unknown split {split!r} or mode {mode!r}", err=True)
-        raise typer.Exit(code=2)
-    if split == TEST_SPLIT and not allow_test_split:
-        typer.echo("the test split needs the explicit allow-test-split flag", err=True)
-        raise typer.Exit(code=2)
+        raise refuse(f"unknown split {split!r} or mode {mode!r}")
+    require_split_allowed(split, allowed=allow_test_split)
     out_dir = results_dir / f"docqa-{new_harness_run_id()}"
     report = run_retrieval(
         Settings(),  # pyright: ignore[reportCallIssue]

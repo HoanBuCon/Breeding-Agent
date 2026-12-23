@@ -6,6 +6,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import pytest
+from contexts import ACCOUNTANT, ANONYMOUS, HR_STAFF
 from knowledge_corpus import add_departments, write_doc
 from retrieval_fakes import FakeEmbedder, FakeReranker, fake_models
 from sqlalchemy import update
@@ -27,23 +28,6 @@ from helpdesk.services.knowledge.search import (
 
 pytestmark = pytest.mark.db
 
-ANONYMOUS = ActionContext(channel="agent", conversation_id=1)
-ACCOUNTANT = ActionContext(
-    channel="agent",
-    conversation_id=1,
-    identity_level="authenticated",
-    authenticated_employee_id=1,
-    department_code="KT",
-    role="employee",
-)
-HR_STAFF = ActionContext(
-    channel="agent",
-    conversation_id=1,
-    identity_level="authenticated",
-    authenticated_employee_id=2,
-    department_code="NS",
-    role="hr",
-)
 SECRET_MARK = "SECRETMARK"
 SECRET_BODY = f"# Lương\n\n## Bí mật\n\n{SECRET_MARK} vpn vpn vpn vpn vpn vpn vpn vpn\n"
 KB_PUBLIC = "# Mật khẩu\n\n## Quên mật khẩu\n\nĐặt lại mật khẩu ở cổng tự phục vụ.\n"

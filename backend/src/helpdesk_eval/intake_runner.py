@@ -5,17 +5,16 @@ conversation ends as soon as the agent has called record_intake, or when the use
 out. The first valid record_intake call is what gets graded (EVALUATION_PLAN 2.4).
 """
 
-import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from sqlalchemy import Engine, text
 
 from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.agent.llm.provider import ChatProvider, LLMError
-from helpdesk.agent.prompts import load_system_prompt
 from helpdesk.agent.tools.intake import RECORD_INTAKE
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
@@ -35,7 +34,7 @@ from helpdesk_eval.agent_session import (
     turn_guard,
 )
 from helpdesk_eval.conversation import ConversationLog, RunAborted, converse
-from helpdesk_eval.database import RunDatabase, run_database
+from helpdesk_eval.database import RunDatabase
 from helpdesk_eval.intake_dataset import Sample
 from helpdesk_eval.intake_grading import (
     FieldValues,
@@ -47,8 +46,8 @@ from helpdesk_eval.intake_grading import (
 from helpdesk_eval.intake_results import IntakeRecord, write_intake_record
 from helpdesk_eval.phone import Phone, phone_of
 from helpdesk_eval.references import ReferenceResolver
-from helpdesk_eval.results import RunMetadata, RunStatus, git_revision
-from helpdesk_eval.retrieval_setup import require_models, retrieval_fields
+from helpdesk_eval.results import RunStatus
+from helpdesk_eval.run_support import require_runnable, run_guarded, run_metadata, run_under_ceiling
 from helpdesk_eval.scenario import Persona
 from helpdesk_eval.simulator import (
     Finish,
@@ -58,8 +57,6 @@ from helpdesk_eval.simulator import (
     SimulatorError,
     UserAction,
 )
-
-logger = logging.getLogger(__name__)
 
 # Chat messages of the user, the opening one included (EVALUATION_PLAN 2.4)
 MAX_USER_TURNS = 3
@@ -185,23 +182,19 @@ def seed_of(request: IntakeRequest) -> str:
 
 class IntakeRunner:
     def __init__(self, setup: IntakeSetup) -> None:
-        if setup.prices.price_for(setup.settings.llm_model) is None:
-            raise ValueError(
-                f"the agent model {setup.settings.llm_model!r} has no configured price"
-            )
-        require_models(setup.settings, setup.retrieval_models)
+        require_runnable(setup.settings, setup.prices, setup.retrieval_models)
         self._setup = setup
 
     def run(self, request: IntakeRequest) -> IntakeRecord:
-        """Never raises for a problem of the run itself: it becomes ``infra_error``, logged with
-        its traceback, so one broken sample does not stop a batch."""
+        """A problem of the run itself becomes ``infra_error``, see ``run_guarded``."""
         attempt = _Attempt(request, SystemClock().now())
-        try:
-            with run_database(self._setup.settings, self._setup.template) as database:
-                self._play(attempt, database)
-        except Exception as error:
-            logger.exception("intake sample %s failed outside the conversation", request.sample.id)
-            attempt.stop("infra_error", f"{type(error).__name__}: {error}")
+        run_guarded(
+            attempt,
+            self._setup.settings,
+            self._setup.template,
+            self._play,
+            label=f"intake sample {request.sample.id}",
+        )
         return self._to_record(attempt)
 
     def not_run(self, request: IntakeRequest, status: RunStatus, detail: str) -> IntakeRecord:
@@ -282,7 +275,6 @@ class IntakeRunner:
     def _to_record(self, attempt: _Attempt) -> IntakeRecord:
         request = attempt.request
         sample = request.sample
-        commit, dirty = git_revision(self._setup.repository)
         return IntakeRecord(
             harness_run_id=request.harness_run_id,
             dataset_sha256=self._setup.dataset_sha256,
@@ -300,17 +292,14 @@ class IntakeRunner:
             agent_cost_usd=attempt.agent_cost_usd,
             simulator_cost_usd=attempt.user_cost_usd,
             transcript=attempt.log.transcript,
-            metadata=RunMetadata(
-                commit=commit,
-                dirty=dirty,
-                prompt_version=load_system_prompt().version,
-                model=self._setup.settings.llm_model,
-                simulator_model=self._setup.simulator_model,
-                agent_config=request.config.name,
-                policy_mode=request.config.policy_mode,
+            metadata=run_metadata(
+                self._setup.settings,
+                self._setup.retrieval_models,
+                repository=self._setup.repository,
+                config=request.config,
                 seed=seed_of(request),
-                started_at=attempt.started.isoformat(),
-                **retrieval_fields(self._setup.settings, self._setup.retrieval_models),
+                started=attempt.started,
+                simulator_model=self._setup.simulator_model,
             ),
         )
 
@@ -326,20 +315,9 @@ def run_intake_batch(
     results_dir: Path | None = None,
     on_record: Callable[[IntakeRecord], None] | None = None,
 ) -> list[IntakeRecord]:
-    """Runs the samples one after the other under one ceiling for the whole batch. Once it is
-    reached the remaining samples are recorded as ``budget_exceeded`` without being started."""
-    records: list[IntakeRecord] = []
-    spent = 0.0
-    for sample in samples:
-        request = IntakeRequest(harness_run_id, sample, config, base_seed, budget_usd - spent)
-        if request.budget_usd <= 0:
-            record = runner.not_run(request, "budget_exceeded", "the batch ceiling was reached")
-        else:
-            record = runner.run(request)
-        spent += record.cost_usd
-        records.append(record)
-        if results_dir is not None:
-            write_intake_record(results_dir, record)
-        if on_record is not None:
-            on_record(record)
-    return records
+    """Runs the samples one after the other under one ceiling for the whole batch."""
+    requests = (
+        partial(IntakeRequest, harness_run_id, sample, config, base_seed) for sample in samples
+    )
+    write = partial(write_intake_record, results_dir) if results_dir is not None else None
+    return run_under_ceiling(runner, requests, budget_usd, (write, on_record))

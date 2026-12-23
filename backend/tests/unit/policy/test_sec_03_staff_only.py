@@ -1,9 +1,8 @@
 import pytest
+from policy_fakes import ALICE, clock, make_ctx, make_state
 
 from helpdesk.policy.context import Action, ActionType
 from helpdesk.policy.engine import PolicyEngine
-
-from .fakes import ALICE, clock, make_ctx, make_state
 
 DESK_ACTIONS = (
     ActionType.CLAIM_TICKET,

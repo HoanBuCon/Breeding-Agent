@@ -1,5 +1,6 @@
 """A company whose people can log in, and a test client of the API over a scripted model."""
 
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -236,3 +237,27 @@ def add_ticket(rc: RunContext, requester: Employee, **draft_values: Any) -> str:
         )
         session.commit()
         return ticket.number
+
+
+def parse_stream(text: str) -> list[tuple[str, dict]]:
+    found = []
+    name = None
+    for line in text.splitlines():
+        if line.startswith("event: "):
+            name = line[len("event: ") :]
+        elif line.startswith("data: "):
+            found.append((name or "message", json.loads(line[len("data: ") :])))
+    return found
+
+
+def read_stream(browser, public_id, query: str = "", **headers) -> str:
+    url = f"/api/conversations/{public_id}/events{query}"
+    with browser.http.stream("GET", url, headers=headers) as r:
+        assert r.status_code == 200
+        return "".join(r.iter_text())
+
+
+def decide(api, world, number, approve=True):
+    return api.browser_of(world.owner).post(
+        f"/approvals/{number}/decision", {"approve": approve, "note": "ok"}
+    )

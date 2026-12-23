@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from company_rows import run_context
+from contexts import ANONYMOUS
 from knowledge_corpus import add_departments, write_doc
 from retrieval_fakes import FakeEmbedder, fake_models
 from sqlalchemy import Engine
@@ -19,13 +20,11 @@ from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.rng import SeededRng
-from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
 
 pytestmark = pytest.mark.db
 
-ANONYMOUS = ActionContext(channel="agent", conversation_id=1)
 SECRET = "SECRETMARK bốn tháng lương"
 REPLY = text_reply(
     json.dumps(

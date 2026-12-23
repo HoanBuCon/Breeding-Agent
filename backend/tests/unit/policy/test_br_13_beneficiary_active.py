@@ -1,10 +1,5 @@
 import pytest
-
-from helpdesk.policy.engine import PolicyEngine
-from helpdesk.policy.rules.base import RuleInput
-from helpdesk.policy.rules.br_13_beneficiary_active import BeneficiaryActiveRule
-
-from .fakes import (
+from policy_fakes import (
     ALICE,
     BOB,
     clock,
@@ -15,6 +10,10 @@ from .fakes import (
     request_catalog_item,
     system_ctx,
 )
+
+from helpdesk.policy.engine import PolicyEngine
+from helpdesk.policy.rules.base import RuleInput
+from helpdesk.policy.rules.br_13_beneficiary_active import BeneficiaryActiveRule
 
 
 def run(action, ctx, state):
