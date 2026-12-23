@@ -4,6 +4,7 @@
 |---|---|
 | [requirements/URD.md](requirements/URD.md) | Yêu cầu người dùng: bối cảnh, nhóm người dùng, nhu cầu, phạm vi |
 | [requirements/SRS.md](requirements/SRS.md) | Đặc tả yêu cầu phần mềm: dịch vụ SV-xx, quy tắc BR-xx, FR/NFR, ca sử dụng, truy vết |
+| [requirements/INTEGRATION_SRS.md](requirements/INTEGRATION_SRS.md) | Đặc tả tích hợp GLPI, Keycloak, tách service và kế hoạch từng bước (chưa có code) |
 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) | Kiến trúc, phân tầng, cấu trúc thư mục, luồng chính, triển khai, đánh đổi |
 | [design/UI_DESIGN.md](design/UI_DESIGN.md) | Chuẩn giao diện web của dự án |
 | [design/MEGA_PROMPT_UI_ENTERPRISE.md](design/MEGA_PROMPT_UI_ENTERPRISE.md) | Prompt thiết kế UI doanh nghiệp chống AI-slop, dùng lại cho dự án khác |
@@ -15,11 +16,14 @@
 | [handover/](handover/README.md) | Tài liệu bàn giao theo từng tính năng (bắt buộc khi xong tính năng) |
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
-| [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
+| [decisions/](decisions/) | ADR-001..022: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.39** (2026-12-23).
+Trạng thái chung: **v0.5.40** (2026-12-23).
 
 ## Nhật ký thay đổi
+
+### v0.5.40 — 2026-12-23
+- Thêm [requirements/INTEGRATION_SRS.md](requirements/INTEGRATION_SRS.md) và ADR-020..022 (Proposed): GLPI đồng bộ hai chiều, Keycloak, thực thi hai bước, tách Agent 67 thành service. INTEGRATION 1.1 ghi hai ngoại lệ TH-08 có phạm vi. Chưa có code.
 
 ### v0.5.39 — 2026-12-23
 - Thêm [design/INTEGRATION.md](design/INTEGRATION.md): quy ước TH-01..11 khi tích hợp hệ thống ngoài, trỏ tới từ `CLAUDE.md` và ARCHITECTURE §9. Chưa có code tích hợp.

@@ -121,7 +121,7 @@ Luồng tổng quát mỗi yêu cầu: **tiếp nhận** (agent hỏi đủ thô
 
 ## 5. Ngoài phạm vi
 
-- Kết nối hệ thống thật (Active Directory/Entra ID, Okta, ServiceNow, Slack/Teams).
+- Kết nối hệ thống thật (Active Directory/Entra ID, Okta, ServiceNow, Slack/Teams). Riêng GLPI và Keycloak được chủ dự án đưa vào phạm vi ngày 2026-12-23, theo [INTEGRATION_SRS](INTEGRATION_SRS.md); chưa có code.
 - Gửi SMS/email thật (thay bằng **hộp thư/điện thoại mô phỏng** trong hệ thống).
 - Cài phần mềm thật lên máy tính; chẩn đoán trực tiếp máy người dùng.
 - Quản lý thay đổi (Change/CAB), quản lý vấn đề (Problem), CMDB đầy đủ.

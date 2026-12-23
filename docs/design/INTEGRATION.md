@@ -1,6 +1,6 @@
 # Tích hợp với hệ thống thực tế
 
-> Phiên bản 1.0, 2026-12-23. Quy ước ở mục 2 và 3 **bắt buộc** với mọi việc liên quan đến tích hợp: khảo sát, thiết kế, viết code, sửa lỗi, review.
+> Phiên bản 1.1, 2026-12-23 (v1.1: hai ngoại lệ TH-08 đang chờ duyệt chi tiết, thêm Keycloak, thêm mục phải thử). Quy ước ở mục 2 và 3 **bắt buộc** với mọi việc liên quan đến tích hợp: khảo sát, thiết kế, viết code, sửa lỗi, review.
 > Nguồn: TH-01 đến TH-03 theo quyết định của chủ dự án (2026-12-23); TH-04 đến TH-11 cụ thể hóa từ bất biến kiến trúc, ADR-018 và lần thử API thật, chủ dự án duyệt qua PR của tài liệu này.
 > Trạng thái: code **chưa có** adapter nào. Phần ghi "dự kiến" mới ở mức thiết kế.
 
@@ -24,6 +24,8 @@
 
 **Ngoại lệ** cho bất kỳ quy ước nào: cần chủ dự án đồng ý và một ADR nêu lý do, cách nâng cấp về sau, cách quay lại. Phiên làm việc không tự quyết ngoại lệ.
 
+**Ngoại lệ TH-08 chủ dự án đã đồng ý (2026-12-23), có phạm vi:** trạng thái xử lý, người xử lý và ưu tiên của ticket theo GLPI, suy ra từ quyết định đồng bộ hai chiều ([ADR-020](../decisions/ADR-020-glpi-noi-xu-ly-ticket.md)); mật khẩu, trạng thái khóa và thành viên nhóm theo Keycloak ([ADR-021](../decisions/ADR-021-keycloak-va-thuc-thi-hai-buoc.md)). Phê duyệt, quy tắc và audit không có ngoại lệ. Yêu cầu và kế hoạch: [INTEGRATION_SRS](../requirements/INTEGRATION_SRS.md).
+
 ## 3. Gặp lỗi thì sửa ở đâu
 Xác định loại lỗi trước khi sửa.
 
@@ -46,6 +48,8 @@ Xác định loại lỗi trước khi sửa.
 | K3. Hệ thống ngoài giữ dữ liệu gốc | Ticket, phê duyệt nằm bên ngoài | Không làm (TH-08): mất tính chất phê duyệt chỉ thực thi một lần và ghi thao tác cùng audit trong một transaction |
 
 ## 5. Thiết kế cho K1 (dự kiến)
+Đây là phần chiều đi. Đồng bộ hai chiều với GLPI là K1 cộng chiều về, theo INTEGRATION_SRS mục 3.
+
 - `core/integrations.py`: interface `TicketSink` (tìm theo số ticket, tạo, cập nhật) và dữ liệu được phép gửi ra ngoài.
 - `helpdesk/integrations/<tên>.py`: adapter. Chỉ phụ thuộc `core`; `services`, `policy`, `models` không import gói này (`import-linter` kiểm).
 - Bảng `ticket_sync`: mã bên ngoài, sự kiện đã đẩy, số lần thử, lỗi gần nhất. Cần Alembic trước vì đang giữ liên kết ra bên ngoài.
@@ -71,11 +75,14 @@ Xác định loại lỗi trước khi sửa.
 - [ ] Tiếng Việt có dấu, xuống dòng, thẻ HTML và script.
 - [ ] Người yêu cầu và người không liên quan: không đọc được bình luận nội bộ hay ticket của người khác, thử qua **từng** đường dẫn API.
 - [ ] Tài khoản dịch vụ bị từ chối khi duyệt, xóa, tạo người dùng.
+- [ ] Đọc thay đổi theo thời gian: múi giờ, độ phân giải, phân trang ổn định, có nhận lại thay đổi do chính ta ghi không.
+- [ ] Tài khoản dịch vụ không tác động được tài khoản đặc quyền và không tự nới quyền; có phép thử đối chứng để chắc rằng đúng lớp đó đang chặn.
 - [ ] Lời gọi lỗi trả về trong thời gian ngắn, không treo.
 
 ## 8. Tình trạng từng hệ thống
 | Hệ thống | Kiểu | Đã làm | Chưa làm |
 |---|---|---|---|
-| GLPI 12.0.3 | K1 | Thử API thật bằng script với dữ liệu giả lập (2026-12-23), khả thi | Adapter, worker, ADR; chờ chủ dự án duyệt |
+| GLPI 12.0.3 | K1 và chiều về | Thử API thật cả hai chiều bằng script với dữ liệu giả lập (2026-12-23), khả thi | Adapter, worker; đăng nhập chung qua samlSSO chưa thử |
+| Keycloak 26.8.4 | Thực thi danh tính | Thử API thật: khóa, mật khẩu, nhóm, phân quyền, dừng giữa chừng (2026-12-23), khả thi | Adapter, đăng nhập OIDC, tài khoản dịch vụ cho vòng đời nhân viên |
 
 Hệ thống khác chưa được thử bằng API thật.
