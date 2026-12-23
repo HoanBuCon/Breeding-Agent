@@ -188,7 +188,7 @@ describe("list states", () => {
 
 describe("bottom navigation on a phone", () => {
   const admin: User = { ...staff, role: "it_admin", pending_approvals: 3 };
-  const overflow = ["Nhật ký kiểm toán", "Tài khoản bị khóa", "Trace hội thoại", "Ticket"];
+  const overflow = ["Nhật ký kiểm toán", "Tài khoản bị khóa", "Trace hội thoại", "Đồng bộ", "Ticket"];
 
   beforeEach(() => {
     vi.stubGlobal("matchMedia", matchMediaAt(375));

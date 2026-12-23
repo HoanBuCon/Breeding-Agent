@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { type KeyboardEvent } from "react";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { ApprovalList, ApprovalsFilter } from "@/api/types";
@@ -8,6 +7,7 @@ import { ListBody } from "@/components/ListBody";
 import { RowLinkEntry, RowList } from "@/components/Lists";
 import { PageHeader, PageShell } from "@/components/PageShell";
 import { EmptyState } from "@/components/States";
+import { TabList } from "@/components/Tabs";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
 import { Badge } from "@/components/ui/badge";
 import { RowLink, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
@@ -40,55 +40,6 @@ const DEPARTMENT_TAB = { id: "department", label: "Của phòng tôi" } as const
 
 type OwnTab = (typeof TABS)[number];
 type Tab = OwnTab | typeof DEPARTMENT_TAB;
-type TabId = Tab["id"];
-
-interface ApprovalTabsProps {
-  tabs: readonly Tab[];
-  active: TabId;
-  onChange: (tab: TabId) => void;
-}
-
-function ApprovalTabs({ tabs, active, onChange }: ApprovalTabsProps) {
-  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    const next = tabs[(target + tabs.length) % tabs.length]!;
-    onChange(next.id);
-    document.getElementById(`approvals-tab-${next.id}`)?.focus();
-  };
-  return (
-    <div
-      role="tablist"
-      aria-label="Trạng thái yêu cầu"
-      className="flex shrink-0 gap-4 border-b border-border px-(--page-gutter)"
-    >
-      {tabs.map((tab, index) => {
-        const selected = tab.id === active;
-        return (
-          <button
-            key={tab.id}
-            id={`approvals-tab-${tab.id}`}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            aria-controls="approvals-panel"
-            tabIndex={selected ? 0 : -1}
-            className={
-              selected
-                ? "-mb-px border-b-2 border-primary h-8 font-medium text-foreground pointer-coarse:min-h-11"
-                : "-mb-px border-b-2 border-transparent h-8 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
-            }
-            onClick={() => onChange(tab.id)}
-            onKeyDown={(event) => move(event, index)}
-          >
-            {tab.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 interface ApprovalsProps {
   label: string;
@@ -206,7 +157,13 @@ export function ApprovalsPage() {
   return (
     <PageShell fill growOnNarrow>
       <PageHeader title="Yêu cầu phê duyệt" />
-      <ApprovalTabs tabs={tabs} active={tab.id} onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id })} />
+      <TabList
+        label="Trạng thái yêu cầu"
+        prefix="approvals"
+        tabs={tabs}
+        active={tab.id}
+        onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id })}
+      />
       <div
         role="tabpanel"
         id="approvals-panel"

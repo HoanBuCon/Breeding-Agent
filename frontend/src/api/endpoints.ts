@@ -34,6 +34,10 @@ import type {
   LockedAccountPage,
   LockedAccountsFilter,
   StaffMember,
+  SyncOverview,
+  SyncRetried,
+  SyncTicketPage,
+  SyncTicketsFilter,
   TicketAction,
   TicketPage,
   TicketStatus,
@@ -115,6 +119,11 @@ export const api = {
     request<UnlockedAccount>("POST", `/desk/locked-accounts/${enc(employeeCode)}/unlock`, {
       body: { verification_note: note, reset_password: resetPassword },
     }),
+
+  syncOverview: () => request<SyncOverview>("GET", "/desk/sync"),
+  syncTickets: (filter: SyncTicketsFilter) => request<SyncTicketPage>("GET", "/desk/sync/tickets", { query: filter }),
+  retrySync: (number: string) => request<SyncRetried>("POST", `/desk/sync/tickets/${enc(number)}/retry`),
+  retryFailedSync: () => request<SyncRetried>("POST", "/desk/sync/retry"),
 
   people: (filter: PeopleFilter) => request<PeoplePage>("GET", "/people", { query: filter }),
   peopleDepartments: () => request<Department[]>("GET", "/people/departments"),
