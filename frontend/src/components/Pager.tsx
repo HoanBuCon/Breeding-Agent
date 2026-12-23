@@ -32,7 +32,7 @@ export function Pager({ page, pageSize, total, onPageChange, onPageSizeChange, l
     return (
       <nav aria-label="Phân trang" className={cn(BAR, className)}>
         <p role="status">Trang này không có dữ liệu (tổng {total}).</p>
-        <Button variant="outline" size="sm" onClick={() => onPageChange(lastPage)}>
+        <Button variant="secondary" size="sm" onClick={() => onPageChange(lastPage)}>
           Về trang cuối
         </Button>
       </nav>

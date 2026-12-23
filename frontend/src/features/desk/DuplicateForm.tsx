@@ -60,7 +60,7 @@ export function DuplicateForm({ number, onDone }: { number: string; onDone: () =
           />
         )}
       </FormField>
-      <div><Button type="submit" variant="outline" loading={link.isPending}>Đánh dấu trùng</Button></div>
+      <div><Button type="submit" variant="secondary" loading={link.isPending}>Đánh dấu trùng</Button></div>
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}

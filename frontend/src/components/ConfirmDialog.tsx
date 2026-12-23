@@ -50,7 +50,7 @@ export function ConfirmDialog({
         {children}
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline" disabled={pending}>
+            <Button variant="secondary" disabled={pending}>
               {cancelLabel}
             </Button>
           </DialogClose>

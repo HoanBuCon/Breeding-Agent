@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { addPulse, BRAND_INK, createField, direction, hold, project, rod, step, veil, type Field, type Point } from "./particleMath";
+import { addPulse, BRAND_INK, createField, dot, hold, project, step, toCentre, veil, type Field, type Point } from "./particleMath";
 
 const MAX_PIXEL_RATIO = 2;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -14,16 +14,18 @@ function draw(context: CanvasRenderingContext2D, field: Field, inks: string[]) {
   context.lineCap = "round";
   for (const particle of field.particles) {
     const seen = project(field, particle);
-    const { length, width: thickness, alpha } = rod(seen.scale, hold(field, seen));
-    const along = direction(field, particle, seen);
+    const { width: thickness, stretch, alpha } = dot(seen.scale, hold(field, seen));
+    const along = toCentre(field, seen);
     const x = width / 2 + seen.x;
     const y = height / 2 + seen.y;
     context.globalAlpha = alpha * veil(seen, field.size) * (particle.ink === BRAND_INK ? 1 : 0.8);
     context.strokeStyle = inks[particle.ink]!;
     context.lineWidth = thickness;
+    // Round caps turn a line of nearly no length into a round dot; a line of none is not drawn at all.
+    const half = Math.max(stretch, 0.01) / 2;
     context.beginPath();
-    context.moveTo(x - (along.x * length) / 2, y - (along.y * length) / 2);
-    context.lineTo(x + (along.x * length) / 2, y + (along.y * length) / 2);
+    context.moveTo(x - along.x * half, y - along.y * half);
+    context.lineTo(x + along.x * half, y + along.y * half);
     context.stroke();
   }
 }

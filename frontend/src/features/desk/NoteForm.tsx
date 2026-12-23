@@ -67,7 +67,7 @@ export function NoteForm({ number, onDone }: { number: string; onDone: () => voi
             )}
           </FormField>
         </div>
-        <Button type="submit" variant="outline" aria-label="Thêm ghi chú nội bộ" loading={add.isPending}>Thêm ghi chú</Button>
+        <Button type="submit" variant="secondary" aria-label="Thêm ghi chú nội bộ" loading={add.isPending}>Thêm ghi chú</Button>
       </div>
     </form>
   );

@@ -1,5 +1,5 @@
 import { useId, useState, type RefObject } from "react";
-import { Input } from "@/components/ui/input";
+import { Checkbox, Input } from "@/components/ui/input";
 import { BLOCKED_ON, isCode, type FilterName, type FilterValues } from "./filters";
 
 const CODE_HINT = "Chỉ gồm chữ, số, dấu chấm, gạch ngang và gạch dưới.";
@@ -63,10 +63,8 @@ export function TraceFilterBar({ values, firstControl, onChange }: TraceFilterBa
       <CodeField inputRef={firstControl} label="Mã ticket" value={values.ticket} placeholder="INC-000123" onCommit={(v) => onChange("ticket", v)} />
       <CodeField label="Mã nhân viên" value={values.employee} placeholder="NV0001" onCommit={(v) => onChange("employee", v)} />
       <CodeField label="Mã hội thoại" value={values.conversation} placeholder="mã công khai" onCommit={(v) => onChange("conversation", v)} />
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          className="size-4 accent-primary"
+      <label className="flex min-h-(--control-height) items-center gap-2 pointer-coarse:min-h-11">
+        <Checkbox
           checked={values.blocked === BLOCKED_ON}
           onChange={(event) => onChange("blocked", event.target.checked ? BLOCKED_ON : "")}
         />

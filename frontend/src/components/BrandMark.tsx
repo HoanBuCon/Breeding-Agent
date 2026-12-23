@@ -19,7 +19,7 @@ export function BrandMark({ className }: { className?: string }) {
 /** The mark and the name, leading home. `nameHidden` keeps the name for screen readers only. */
 export function HomeLink({ nameHidden, className }: { nameHidden?: boolean; className?: string }) {
   return (
-    <Link to="/" className={cn("flex h-8 shrink-0 items-center gap-2 rounded-md px-1 font-semibold pointer-coarse:h-11", className)}>
+    <Link to="/" className={cn("flex h-8 shrink-0 items-center gap-2 rounded-md px-1 font-semibold pointer-coarse:h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center", className)}>
       <BrandMark />
       <span className={cn(nameHidden && "sr-only")}>{APP_NAME}</span>
     </Link>

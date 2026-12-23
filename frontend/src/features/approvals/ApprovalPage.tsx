@@ -103,7 +103,7 @@ export function ApprovalPage() {
           </FormField>
           <InlineError error={refusal ? null : decide.error} />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button variant="destructive-outline" disabled={decide.isPending} onClick={reject}>
+            <Button variant="destructive-soft" disabled={decide.isPending} onClick={reject}>
               Từ chối yêu cầu
             </Button>
             <Button loading={decide.isPending} onClick={() => decide.mutate(true)}>
@@ -150,7 +150,7 @@ export function ApprovalPage() {
           action={
             // On a phone the decision is below the request, so this leads straight to it.
             pending && !decide.isSuccess && (
-              <Button variant="outline" size="sm" className="lg:hidden" onClick={goToDecision}>
+              <Button variant="secondary" size="sm" className="lg:hidden" onClick={goToDecision}>
                 Đến phần quyết định
               </Button>
             )
@@ -174,7 +174,7 @@ export function ApprovalPage() {
         <RequesterMessages messages={approval.requester_messages} />
         <div>
           <FieldHeading>Lý do của người xin (trợ lý AI ghi lại)</FieldHeading>
-          <blockquote className="whitespace-pre-wrap break-words border-l-2 border-border-strong pl-3">
+          <blockquote className="whitespace-pre-wrap break-words">
             {approval.justification}
           </blockquote>
         </div>

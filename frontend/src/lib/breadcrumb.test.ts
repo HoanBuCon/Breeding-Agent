@@ -3,7 +3,7 @@ import { breadcrumbFor, listReturnFrom } from "./breadcrumb";
 
 describe("breadcrumbFor", () => {
   it("shows the section alone on a list page", () => {
-    expect(breadcrumbFor("/tickets")).toEqual([{ label: "Ticket của tôi" }]);
+    expect(breadcrumbFor("/tickets")).toEqual([{ label: "Ticket" }]);
   });
 
   it("links the list and ends with the ticket number on a detail page", () => {
@@ -38,7 +38,7 @@ describe("the way back to the list", () => {
     const state = { from: "/desk?status=new&page=2&sort=priority" };
     expect(breadcrumbFor("/desk/INC-000001", state)[0]).toEqual({ label: "Hàng đợi", to: "/desk?status=new&page=2&sort=priority" });
     expect(breadcrumbFor("/tickets/INC-000001", { from: "/tickets?status=resolved" })[0]).toEqual({
-      label: "Ticket của tôi",
+      label: "Ticket",
       to: "/tickets?status=resolved",
     });
     expect(breadcrumbFor("/approvals/APR-000045", { from: "/approvals?tab=done" })[0]?.to).toBe("/approvals?tab=done");

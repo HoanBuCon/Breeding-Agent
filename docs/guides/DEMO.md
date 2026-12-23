@@ -26,7 +26,7 @@ Thời lượng là ước tính, chưa đo. Chuẩn bị theo [INSTALL.md](INST
 |---|---|---|---|
 | 1 | Đăng nhập nhanh NV0031, hội thoại mới, gõ: `Em cần xem thư mục chứng từ của phòng Kế toán để đối chiếu thanh toán quý 4.` | Ticket ở trạng thái chờ phê duyệt, người duyệt là trưởng phòng Kế toán | đã chạy (LLM) |
 | 2 | Đăng xuất, đăng nhập nhanh NV0010, vào **Phê duyệt**, mở yêu cầu, bấm **Phê duyệt yêu cầu** | Yêu cầu được thực thi, quyền được cấp | đã chạy |
-| 3 | Đăng nhập lại NV0031, mở hội thoại cũ và **Ticket của tôi** | Có thông báo kết quả; ticket đã giải quyết | đã chạy |
+| 3 | Đăng nhập lại NV0031, mở hội thoại cũ và **Ticket** | Có thông báo kết quả; ticket đã giải quyết | đã chạy |
 
 ## 4. Sự cố và hàng đợi IT (2 phút)
 

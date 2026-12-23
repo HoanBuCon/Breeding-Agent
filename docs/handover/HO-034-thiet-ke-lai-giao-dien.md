@@ -4,7 +4,7 @@
 
 ## 1. Mục tiêu và truy vết
 - Thay giao diện bị đánh giá là giống sản phẩm sinh tự động: màu xám trung tính và một màu nhấn, bỏ thẻ, một bảng kích thước duy nhất, bố cục thống nhất, tên "Agent 67", thêm trang chủ.
-- Truy vết: `docs/design/UI_DESIGN.md` bản 1.2. Không đổi API, backend, agent.
+- Truy vết: `docs/design/UI_DESIGN.md` bản 1.3. Không đổi API, backend, agent.
 
 ## 2. Đã làm
 | Thành phần | File / module chính | Ghi chú |
@@ -22,8 +22,10 @@
 - Toán của nền hạt tách khỏi canvas (`particleMath.ts`) để kiểm được; không thêm thư viện.
 - Số ticket chờ IT xử lý ở trang chủ lấy `total` của API với ba trạng thái IT đang phải xử lý; liên kết mở hàng đợi không lọc nên danh sách ở đó có thể nhiều hơn.
 - "Cổng IT" đổi thành "Hàng đợi"; breadcrumb bắt đầu từ tên danh sách.
-- Thanh đáy của nhân viên IT đưa Hàng đợi vào, chuyển "Ticket của tôi" vào "Thêm".
+- Thanh đáy của nhân viên IT đưa Hàng đợi vào, chuyển "Ticket" vào "Thêm".
 - Số "ticket đang mở" ở trang chủ lọc phía giao diện trong 50 ticket cập nhật gần nhất, vì API chỉ lọc một trạng thái mỗi lần.
+- Ô nhập, ô chọn, nút phụ là mảng màu không viền; mục menu và khối chữ không có vạch cạnh (theo góp ý). Nền ô nhập không đạt 3:1, cách bù ở UI_DESIGN §2.2.
+- Bảng rộng thành danh sách dưới 1280 px, thanh bên thu gọn ở tablet (UI_DESIGN §4.1, §5.1).
 - Kịch bản demo và hướng dẫn sử dụng đã sửa theo nhãn mới.
 
 ## 4. Cách chạy và kiểm chứng
@@ -35,15 +37,15 @@ npm run typecheck
 npx vitest run --maxWorkers=2
 npm run build
 ```
-- Kết quả (2026-12-23): lint (gồm `check-ui-rules`) và typecheck không lỗi; `Test Files 59 passed (59)`, `Tests 1121 passed (1121)`; `vite build` thành công, còn cảnh báo cỡ chunk.
+- Kết quả (2026-12-23): lint (gồm `check-ui-rules`) và typecheck không lỗi; 59 file test, 1161 test đạt (3 shard); `vite build` thành công, còn cảnh báo cỡ chunk.
 - Thử làm sai rồi khôi phục, mỗi mục đều đỏ: primary hoặc ring có màu, `overflow-y-auto` rời, `rounded-lg` ngoài chỗ cho phép, bề rộng thanh cuộn, nút phá hủy đỏ sẵn (lúc đầu test không bắt, đã sửa test), ngưỡng gom menu, dòng việc (phần bằng 0, ticket đã xong, hàng đợi cho người không phải IT, đếm theo trang, giấu lỗi), toán hạt (trần bước thời gian, lực đẩy, xoáy, lò xo, quán tính, xung, độ nhạt, tỉ lệ vàng, số hạt tối đa), giảm chuyển động, tab ẩn, dọn khi rời trang, `aria-hidden`, màu số đếm.
 - Đo trên trang thật (Edge không đầu, script ngoài repo) ở 1366 px (thanh bên mở và thu gọn) và 375 px: 0 phát hiện ngoài bảng số; ô tìm, tiêu đề, chữ cột đầu và cụm tài khoản lệch lề 0 px (đo khi ẩn thanh cuộn). Sửa thử lề tiêu đề thì script báo lệch 8 px.
 - Thời gian JavaScript mỗi khung hình của hạt ở 1366 px: trung vị 0,3 ms, phân vị 95 0,4 ms; khoảng cách khung hình 16,7 ms. Chạy không đầu, không GPU; thời gian vẽ điểm ảnh của trình duyệt không tách riêng.
+- Vòng 1.3: trang và bảng không cuộn ngang ở 320, 768, 1024, 1280 px và (giả lập cảm ứng) 375, 820, 1180 px, 21 màn hình; vùng chạm dưới 44 px chỉ còn kính lúp trong ô tìm và breadcrumb. Thử làm sai: mốc màn hình, thanh bên tablet, cột nhật ký, nền ô nhập, luật vạch cạnh, lực hút hạt, `isComposing` đều đỏ (ba điều kiện phải thêm hoặc sửa test).
 - Ảnh mọi trang ở sáng, tối, 375 px và trang chủ với chuột ở ba vị trí, sau khi bấm, đã xem bằng mắt.
 - **Chưa kiểm chứng:** axe trên trang thật, trình đọc màn hình, thiết bị cảm ứng thật (nền hạt khi chạm), trình duyệt ngoài Edge, gửi từ trang chủ với LLM thật, chạy lại kịch bản demo.
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
-- 768 đến khoảng 1200 px: bảng nhiều cột cuộn ngang trong khung.
 - Trang trace hiện nguyên mã trích dẫn `[KB-..]` trong câu trả lời (có từ trước).
 - Ảnh giao diện dùng trong tài liệu khác là của giao diện cũ.
 

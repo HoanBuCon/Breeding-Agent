@@ -110,6 +110,11 @@ const cases = [
     valid: ['<div className="overflow-hidden" />', '<ScrollArea orientation="both" />'],
   },
   {
+    rule: "12-side-stripe",
+    violating: ['<li className="border-l-2" />', '<a className="before:bg-brand" />', '<div className="lg:border-r-4" />'],
+    valid: ['<aside className="border-l border-border" />', '<div className="lg:border-r" />', '<button className="border-b-2" />'],
+  },
+  {
     rule: "9-text-opacity",
     violating: ['<p className="opacity-50" />', '<p className="text-muted-foreground/70" />', '<p className="text-foreground/80" />', '<p className="text-sm text-primary/50" />'],
     valid: ['<p className="text-muted-foreground" />', '<p className="bg-card" />', "const opacityLabel = 1;"],
@@ -139,7 +144,7 @@ describe("hex colors", () => {
 describe("files with an exemption", () => {
   it.each([
     ["components/ui/scroll-area.tsx", '<div className="overflow-auto" />', "11-scroll-area"],
-    ["features/home/AskBox.tsx", '<div className="rounded-lg" />', "3-radius-scale"],
+    ["components/ui/input.tsx", '<div className="rounded-lg" />', "3-radius-scale"],
   ])("%s may hold %s", (path, source, rule) => {
     expect(violationIds(source, path)).not.toContain(rule);
   });

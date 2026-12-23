@@ -35,7 +35,7 @@ describe("room for the system banner", () => {
     chat();
     renderApp("/chat/c1");
     await screen.findByText(/Mất kết nối cập nhật trực tiếp/);
-    await userEvent.setup().click(screen.getByRole("link", { name: "Ticket của tôi" }));
+    await userEvent.setup().click(screen.getByRole("link", { name: "Ticket" }));
     await waitFor(() => expect(screen.queryByText(/Mất kết nối cập nhật trực tiếp/)).toBeNull());
     expect(bannerHeight()).toBe("");
   });

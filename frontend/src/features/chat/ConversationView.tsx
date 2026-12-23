@@ -10,10 +10,11 @@ import { ErrorState, InlineError, Loading } from "@/components/States";
 import { useStreamLostBanner } from "@/components/SystemBanner";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Textarea } from "@/components/ui/input";
+import { COMPOSER, COMPOSER_TEXT, Textarea } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
 import { ME_KEY } from "@/features/auth/session";
 import { formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { Bubble } from "./Bubble";
 import { COMPOSER_NOTICE, MESSAGE_MAX_CHARS, type FirstMessageState } from "./composer";
 import { newestSeq } from "./chatErrors";
@@ -299,7 +300,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
                   Không tải được tin cũ hơn. {describeError(olderLoad.error)}
                 </span>
               )}
-              <Button size="sm" variant="outline" loading={loadingOlder} onClick={loadOlder}>
+              <Button size="sm" variant="secondary" loading={loadingOlder} onClick={loadOlder}>
                 {olderLoad.isError ? "Thử lại" : "Xem tin cũ hơn"}
               </Button>
             </div>
@@ -323,7 +324,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
           ))}
           {/* The answer itself is stored by the server and shown with the history; this only adds the way to the ticket. */}
           {handoff?.ticket_number && (
-            <div role="status" className="border-l-2 border-border-strong pl-3">
+            <div role="status">
               {loggedIn ? (
                 <Link to={`/tickets/${handoff.ticket_number}`} className="link">
                   Xem ticket {handoff.ticket_number}
@@ -335,7 +336,7 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
           )}
         </ScrollArea>
         {unseen && (
-          <Button size="sm" variant="outline" className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md" onClick={scrollToEnd}>
+          <Button size="sm" variant="secondary" className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md" onClick={scrollToEnd}>
             <ArrowDown className="size-4" aria-hidden /> Tin mới
           </Button>
         )}
@@ -365,13 +366,13 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
           <p className="text-muted-foreground">Hội thoại này đã kết thúc.</p>
         ) : (
           <form onSubmit={submit} noValidate className="flex flex-col gap-1">
-            <div className="flex flex-col rounded-lg border border-input bg-card">
+            <div className={COMPOSER}>
               <Textarea
                 ref={composerRef}
                 aria-label="Tin nhắn"
                 aria-invalid={emptyError}
                 aria-describedby={emptyError ? `${COMPOSER_ERROR_ID} ${COMPOSER_NOTICE_ID}` : COMPOSER_NOTICE_ID}
-                className="min-h-10 resize-none border-0 bg-transparent px-4 pt-2 -outline-offset-2"
+                className={cn(COMPOSER_TEXT, "min-h-10 pt-2")}
                 rows={2}
                 value={draft}
                 maxLength={MESSAGE_MAX_CHARS}

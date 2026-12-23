@@ -80,7 +80,7 @@ export function NoMatchState({ subject, onClear }: { subject: string; onClear: (
       title={`Không có ${subject} khớp bộ lọc.`}
       hint="Thử bỏ bớt điều kiện lọc."
       action={
-        <Button variant="outline" onClick={onClear}>
+        <Button variant="secondary" onClick={onClear}>
           Xóa bộ lọc
         </Button>
       }
@@ -122,7 +122,7 @@ export function ErrorState({ error, onRetry, backTo = DEFAULT_BACK, notFoundHint
       hint={describeError(error)}
       action={
         onRetry && (
-          <Button variant="outline" onClick={onRetry}>
+          <Button variant="secondary" onClick={onRetry}>
             Thử lại
           </Button>
         )
@@ -140,7 +140,7 @@ export function RestrictedState({ title, hint, backTo }: { title: string; hint?:
       title={title}
       hint={hint}
       action={
-        <Button asChild variant="outline">
+        <Button asChild variant="secondary">
           <Link to={backTo.to}>{backTo.label}</Link>
         </Button>
       }

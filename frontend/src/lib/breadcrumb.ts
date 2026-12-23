@@ -11,7 +11,7 @@ const DESK_CHILD_LABEL = "Chi tiết";
 
 const SECTIONS: Record<string, { label: string; to: string }> = {
   desk: { label: "Hàng đợi", to: "/desk" },
-  tickets: { label: "Ticket của tôi", to: "/tickets" },
+  tickets: { label: "Ticket", to: "/tickets" },
   approvals: { label: "Phê duyệt", to: "/approvals" },
 };
 

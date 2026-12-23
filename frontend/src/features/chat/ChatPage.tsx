@@ -45,7 +45,7 @@ export function ChatPage() {
   const conversations = visibleConversations(list.data ?? [], publicId);
 
   const newConversationButton = (
-    <Button variant="outline" size="sm" onClick={() => open.mutate()} loading={open.isPending}>
+    <Button variant="secondary" size="sm" onClick={() => open.mutate()} loading={open.isPending}>
       <MessageSquarePlus className="size-4" aria-hidden /> {NEW_CONVERSATION_LABEL}
     </Button>
   );

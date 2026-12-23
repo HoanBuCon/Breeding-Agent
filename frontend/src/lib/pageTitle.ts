@@ -5,7 +5,7 @@ const PAGE_NAMES: Record<string, string> = {
   "/": "Trang chủ",
   "/login": "Đăng nhập",
   "/chat": "Chat",
-  "/tickets": "Ticket của tôi",
+  "/tickets": "Ticket",
   "/approvals": "Phê duyệt",
   "/people": "Nhân sự",
   "/access": "Quyền của tôi",

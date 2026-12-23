@@ -54,7 +54,7 @@ export function AuditLogPage() {
           !hasNothingYet && (
             <>
               <span id="audit-export-note" className="text-xs text-muted-foreground">Theo bộ lọc hiện tại, tối đa {EXPORT_ROW_CAP} dòng.</span>
-              <Button asChild variant="outline">
+              <Button asChild variant="secondary">
                 <a href={exportUrl} download aria-describedby="audit-export-note">
                   <Download className="size-4" aria-hidden />
                   Tải CSV

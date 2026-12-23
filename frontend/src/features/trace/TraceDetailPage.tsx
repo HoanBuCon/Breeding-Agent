@@ -72,7 +72,7 @@ export function TraceDetailPage() {
       <PageHeader
         title="Trace hội thoại"
         actions={
-          <Button asChild variant="outline">
+          <Button asChild variant="secondary">
             <Link to={back}>
               <ArrowLeft className="size-4" aria-hidden />
               Danh sách hội thoại

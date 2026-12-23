@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPulse, BRAND_INK, createField, direction, MAX_STEP, particleCount, project, rod, step, veil, type Field, type Particle } from "./particleMath";
+import { addPulse, BRAND_INK, CORE, createField, dot, drawnIn, hold, MAX_STEP, particleCount, project, REACH, step, toCentre, veil, type Field, type Particle } from "./particleMath";
 
 const SIZE = { width: 1366, height: 724 };
 
@@ -12,9 +12,9 @@ function seeded(seed = 7) {
 }
 
 /** A field of one particle at screen depth 0, at home at (x, 0). */
-function alone(x: number, ring = 150): { field: Field; p: Particle } {
+function alone(x: number): { field: Field; p: Particle } {
   const field = createField(SIZE, seeded());
-  const p: Particle = { homeX: x, homeY: 0, z: 0, x, y: 0, vx: 0, vy: 0, ring, angle: 0, ink: 0 };
+  const p: Particle = { homeX: x, homeY: 0, z: 0, x, y: 0, vx: 0, vy: 0, phase: 0, ink: 0 };
   field.particles = [p];
   return { field, p };
 }
@@ -42,32 +42,56 @@ describe("how many particles", () => {
   });
 });
 
+describe("where the dots are", () => {
+  it("covers the page evenly", () => {
+    const { particles } = createField(SIZE, seeded());
+    const field = createField(SIZE, seeded());
+    const quarters = [0, 0, 0, 0];
+    for (const p of particles) {
+      const seen = project(field, p);
+      quarters[(seen.x > 0 ? 1 : 0) + (seen.y > 0 ? 2 : 0)]! += 1;
+    }
+    for (const count of quarters) expect(Math.abs(count / particles.length - 0.25)).toBeLessThan(0.04);
+  });
+
+  it("draws a dot nearer to the pointer, but never into the core", () => {
+    for (const x of [160, 220, 300]) {
+      const rest = drawnIn({ x, y: 0 }, CENTRE, 0);
+      expect(Math.hypot(rest.x, rest.y)).toBeLessThan(x);
+    }
+    for (const x of [0, 5, 60]) {
+      const rest = drawnIn({ x, y: 0 }, CENTRE, 0);
+      expect(Math.hypot(rest.x, rest.y)).toBeGreaterThanOrEqual(CORE * 0.9);
+    }
+  });
+
+  it("does not move a dot out of reach, and has no jump at the edge", () => {
+    expect(drawnIn({ x: REACH, y: 0 }, CENTRE, 0)).toEqual({ x: REACH, y: 0 });
+    const inside = drawnIn({ x: REACH - 1, y: 0 }, CENTRE, 0);
+    expect(Math.hypot(inside.x - REACH, inside.y)).toBeLessThan(4);
+  });
+});
+
 describe("motion", () => {
-  it("draws a particle in reach onto its ring around the pointer", () => {
-    const { field, p } = alone(260, 150);
+  it("carries a particle in reach toward the pointer and a little around it", () => {
+    const { field, p } = alone(220);
     run(field, 4, CENTRE);
-    expect(Math.abs(radius(p) - 150)).toBeLessThan(25);
-  });
-
-  it("pushes a particle out of the middle", () => {
-    // Its own ring is inside the core, so only the push can carry it out.
-    const { field, p } = alone(10, 10);
-    run(field, 1.5, CENTRE);
-    expect(radius(p)).toBeGreaterThan(30);
-  });
-
-  it("circles the pointer", () => {
-    const { field, p } = alone(150, 150);
-    run(field, 1, CENTRE);
+    expect(radius(p)).toBeLessThan(200);
     expect(p.y).toBeGreaterThan(20);
   });
 
+  it("pushes a particle out of the middle", () => {
+    const { field, p } = alone(10);
+    run(field, 3, CENTRE);
+    expect(radius(p)).toBeGreaterThan(CORE * 0.8);
+  });
+
   it("returns home once the pointer leaves", () => {
-    const { field, p } = alone(260, 100);
+    const { field, p } = alone(220);
     run(field, 3, CENTRE);
     expect(radius(p)).toBeLessThan(200);
     run(field, 8, null);
-    expect(Math.hypot(p.x - 260, p.y)).toBeLessThan(45);
+    expect(Math.hypot(p.x - 220, p.y)).toBeLessThan(30);
   });
 
   it("keeps drifting without a pointer", () => {
@@ -106,11 +130,20 @@ describe("motion", () => {
 });
 
 describe("how it is drawn", () => {
-  it("lays a rod along the ring near the pointer and leaves it alone far away", () => {
-    const { field, p } = alone(150);
+  it("is round away from the pointer and stretched toward it, by no more than its own width", () => {
+    const { field } = alone(150);
     field.presence = 1;
-    expect(Math.abs(direction(field, p, { x: 100, y: 0 }).y)).toBeGreaterThan(0.6);
-    expect(direction(field, p, { x: 900, y: 0 }).x).toBeCloseTo(1);
+    expect(dot(1, hold(field, { x: REACH, y: 0 })).stretch).toBe(0);
+    const near = dot(1, hold(field, { x: CORE, y: 0 }));
+    expect(near.stretch).toBeGreaterThan(near.width * 0.8);
+    expect(near.stretch).toBeLessThanOrEqual(near.width);
+    expect(toCentre(field, { x: 100, y: 0 }).x).toBeCloseTo(-1);
+    expect(toCentre(field, { x: 0, y: 100 }).y).toBeCloseTo(-1);
+  });
+
+  it("is round everywhere without a pointer", () => {
+    const { field } = alone(150);
+    expect(dot(1, hold(field, { x: 10, y: 0 })).stretch).toBe(0);
   });
 
   it("shows nearer particles larger and more solid", () => {
@@ -118,14 +151,14 @@ describe("how it is drawn", () => {
     const near = project(field, p);
     const far = project(field, { ...p, z: 600 });
     expect(far.x).toBeLessThan(near.x);
-    for (const key of ["length", "width", "alpha"] as const) {
-      expect(rod(near.scale)[key]).toBeGreaterThan(rod(far.scale)[key]);
+    for (const key of ["width", "alpha"] as const) {
+      expect(dot(near.scale)[key]).toBeGreaterThan(dot(far.scale)[key]);
     }
   });
 
   it("brings out what the pointer holds", () => {
-    expect(rod(0.8, 1).length).toBeGreaterThan(rod(0.8).length);
-    expect(rod(0.8, 1).alpha).toBeGreaterThan(rod(0.8).alpha);
+    expect(dot(0.8, 1).width).toBeGreaterThan(dot(0.8).width);
+    expect(dot(0.8, 1).alpha).toBeGreaterThan(dot(0.8).alpha);
   });
 
   it("fades behind the title and the composer", () => {

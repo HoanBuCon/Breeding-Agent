@@ -45,7 +45,7 @@ describe("the way back to the list", () => {
     renderApp("/tickets?status=resolved&sort=subject");
     await user.click(await screen.findByRole("link", { name: "INC-000123" }));
     await screen.findByRole("heading", { level: 1 });
-    expect(crumbLink("Ticket của tôi")).toHaveAttribute("href", "/tickets?status=resolved&sort=subject");
+    expect(crumbLink("Ticket")).toHaveAttribute("href", "/tickets?status=resolved&sort=subject");
   });
 
   it("keeps the filter when the list shows cards on a narrow screen", async () => {
@@ -64,7 +64,7 @@ describe("the way back to the list", () => {
     renderApp("/tickets?status=resolved&page=1");
     await user.click(await screen.findByRole("link", { name: /INC-000123/ }));
     await screen.findByRole("heading", { level: 1 });
-    expect(crumbLink("Ticket của tôi")).toHaveAttribute("href", "/tickets?status=resolved&page=1");
+    expect(crumbLink("Ticket")).toHaveAttribute("href", "/tickets?status=resolved&page=1");
   });
 
   it("keeps the tab of the approvals in the breadcrumb", async () => {

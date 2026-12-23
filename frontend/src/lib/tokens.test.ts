@@ -17,8 +17,8 @@ const modes = { light: tokensOf(":root"), dark: tokensOf(".dark") } as const;
 const TEXT = 4.5;
 const UI = 3;
 
-const SURFACES = ["background", "card", "chrome", "muted", "accent", "popover", "surface-raised", "selected"];
-const TEXT_SURFACES = ["background", "card", "chrome", "muted", "accent", "selected"];
+const SURFACES = ["background", "card", "chrome", "muted", "accent", "popover", "surface-raised", "selected", "field"];
+const TEXT_SURFACES = ["background", "card", "chrome", "muted", "accent", "selected", "field", "field-hover"];
 const STATUS_ROLES = ["success", "warning", "destructive", "info"];
 
 type Pair = [foreground: string, background: string, minimum: number];
@@ -34,6 +34,9 @@ const pairs: Pair[] = [
     ["input", surface, UI],
     ["ring", surface, UI],
   ]),
+  ["foreground", "secondary", TEXT],
+  ["foreground", "secondary-hover", TEXT],
+  ["background", "foreground", TEXT],
   ["foreground", "popover", TEXT],
   ["muted-foreground", "popover", TEXT],
   ["muted-foreground", "surface-raised", TEXT],

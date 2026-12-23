@@ -9,14 +9,14 @@ import { RowLinkEntry, RowList } from "@/components/Lists";
 import { FilterPanel, PageHeader, PageShell } from "@/components/Shared";
 import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
-import { Select } from "@/components/ui/input";
+import { Checkbox, Select } from "@/components/ui/input";
 import { RowLink, SortableTableHead, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { categoryLabel, categoryText, GROUP_LABEL, groupLabel, formatDateTime, PRIORITIES, priorityLabel, STATUSES, statusLabel, subcategoryLabel } from "@/lib/format";
 import { Tooltip } from "@/components/ui/tooltip";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { cleanSearchText } from "@/lib/search";
 import { useSort, type SortState } from "@/lib/sort";
-import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useNow } from "@/lib/useNow";
 import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
 
@@ -89,10 +89,8 @@ function FilterBar({ status, priority, group, mine, firstControl, onChange }: Fi
           ))}
         </Select>
       </label>
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          className="size-4 accent-primary"
+      <label className="flex min-h-(--control-height) items-center gap-2 pointer-coarse:min-h-11">
+        <Checkbox
           checked={mine}
           onChange={(e) => onChange("mine", e.target.checked ? MINE_ON : "")}
         />
@@ -108,7 +106,7 @@ export function DeskQueuePage() {
   const [group] = useSearchParam("group");
   const [qParam] = useSearchParam("q");
   const [mineParam] = useSearchParam("mine");
-  const narrow = useMediaQuery(NARROW_QUERY);
+  const asList = useMediaQuery(LIST_QUERY);
   const q = cleanSearchText(qParam);
   const mine = mineParam === MINE_ON;
   const { pageSize, setPageSize } = usePageSize();
@@ -175,7 +173,7 @@ export function DeskQueuePage() {
       {noMatch && <NoMatchState subject="ticket" onClear={clearFilters} />}
       {hasNothingYet && <EmptyState title="Hàng đợi trống." hint="Chưa có ticket nào cần xử lý." />}
       {items.length > 0 &&
-        (narrow ? (
+        (asList ? (
           <QueueRows items={items} busy={queue.isPlaceholderData} now={now} />
         ) : (
           <QueueTable items={items} busy={queue.isPlaceholderData} sort={sort} onSort={toggle} now={now} />

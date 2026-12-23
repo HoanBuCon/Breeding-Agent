@@ -43,13 +43,13 @@ export function FilterChips({ chips, onRemove, onClear, fallbackFocus, hideClear
     <div className={cn("flex shrink-0 flex-wrap items-center gap-2", className)}>
       <ul ref={list} aria-label="Bộ lọc đang áp dụng" className="flex flex-wrap items-center gap-2">
         {chips.map((chip, index) => (
-          <li key={chip.id} className="flex items-center gap-1 rounded-sm border border-border-strong bg-muted py-0.5 pr-0.5 pl-2 text-xs">
+          <li key={chip.id} className="flex items-center gap-1 rounded-sm bg-secondary py-0.5 pr-0.5 pl-2 text-xs">
             {chip.label}
             <Tooltip content="Bỏ điều kiện này">
               <button
                 type="button"
                 aria-label={`Xóa bộ lọc ${chip.label}`}
-                className="inline-flex size-5 cursor-pointer items-center justify-center rounded-sm hover:bg-selected pointer-coarse:size-8"
+                className="inline-flex size-5 cursor-pointer items-center justify-center rounded-sm hover:bg-secondary-hover pointer-coarse:size-8"
                 onClick={() => remove(index, chip.id)}
               >
                 <X className="size-4" aria-hidden />

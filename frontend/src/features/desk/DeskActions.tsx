@@ -124,7 +124,7 @@ export function DeskActions({ ticket, claim, onDone, properties }: DeskActionsPr
           <FormField label="Ghi chú phân loại" optional>
             {(control) => <Input {...control} value={triageNote} maxLength={NOTE_MAX_CHARS} onChange={(e) => setTriageNote(e.target.value)} />}
           </FormField>
-          <div><Button type="submit" variant="outline" loading={triage.isPending}>Xác nhận ưu tiên {priority}</Button></div>
+          <div><Button type="submit" variant="secondary" loading={triage.isPending}>Xác nhận ưu tiên {priority}</Button></div>
         </form>
       )}
 
@@ -148,13 +148,13 @@ export function DeskActions({ ticket, claim, onDone, properties }: DeskActionsPr
                       )}
                     </FormField>
                   </div>
-                  <Button type="submit" variant={statusIsNext ? "primary" : "outline"} aria-label="Cập nhật trạng thái" loading={changeStatus.isPending}>Cập nhật</Button>
+                  <Button type="submit" variant={statusIsNext ? "primary" : "secondary"} aria-label="Cập nhật trạng thái" loading={changeStatus.isPending}>Cập nhật</Button>
                 </div>
               )}
               <FormField label={isNew ? "Lý do hủy" : "Ghi chú đổi trạng thái"} optional hideLabel>
                 {(control) => <Input {...control} value={statusNote} maxLength={NOTE_MAX_CHARS} placeholder={isNew ? "Lý do hủy (tùy chọn)" : "Ghi chú đổi trạng thái (tùy chọn)"} onChange={(e) => setStatusNote(e.target.value)} />}
               </FormField>
-              {isNew && <div><Button type="submit" variant="outline" loading={changeStatus.isPending}>Hủy ticket</Button></div>}
+              {isNew && <div><Button type="submit" variant="secondary" loading={changeStatus.isPending}>Hủy ticket</Button></div>}
             </>
           )}
         </form>
@@ -167,7 +167,7 @@ export function DeskActions({ ticket, claim, onDone, properties }: DeskActionsPr
           <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
             <h3 id="claim-heading" className="text-cell font-semibold">Người xử lý</h3>
             {ticket.assignee_code === null && (
-              <Button variant="outline" size="sm" loading={claim.isPending} onClick={() => claim.mutate()}>Nhận ticket này</Button>
+              <Button variant="secondary" size="sm" loading={claim.isPending} onClick={() => claim.mutate()}>Nhận ticket này</Button>
             )}
           </div>
           <InlineError error={claim.error} />

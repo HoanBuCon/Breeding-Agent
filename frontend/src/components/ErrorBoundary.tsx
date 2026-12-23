@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
             ? "Không tải được trang, có thể do ứng dụng vừa được cập nhật. Bấm Thử lại để tải lại; nếu vẫn lỗi, báo cho bộ phận IT."
             : "Trang không hiển thị được. Hãy thử lại; nếu vẫn lỗi, báo cho bộ phận IT."}
         </p>
-        <Button variant="outline" onClick={this.retry}>
+        <Button variant="secondary" onClick={this.retry}>
           Thử lại
         </Button>
       </div>

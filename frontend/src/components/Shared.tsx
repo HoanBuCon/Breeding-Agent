@@ -57,7 +57,7 @@ export function FilterPanel({ active, children }: { /** How many filters are in 
   const id = useId();
   return (
     <div className="flex flex-col items-start gap-2">
-      <Button variant="outline" size="sm" className="md:hidden" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+      <Button variant="secondary" size="sm" className="md:hidden" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <SlidersHorizontal className="size-4" aria-hidden /> Bộ lọc{active > 0 && ` (${active})`}
       </Button>
       <div id={id} className={cn("w-full flex-wrap items-center gap-x-4 gap-y-2 text-cell md:flex", open ? "flex" : "hidden")}>
@@ -83,7 +83,7 @@ export function RequesterMessages({ messages }: { messages: readonly string[] })
       <FieldHeading>Lời người yêu cầu trong hội thoại (nguyên văn)</FieldHeading>
       <ScrollArea as="ul" size="sm" className="flex max-h-80 flex-col gap-2" tabIndex={0} aria-label="Tin nhắn của người yêu cầu">
         {messages.map((message, index) => (
-          <li key={index} className="border-l-2 border-border-strong pl-3 whitespace-pre-wrap break-words">
+          <li key={index} className="rounded-md bg-muted px-3 py-2 whitespace-pre-wrap break-words">
             {message}
           </li>
         ))}
@@ -131,7 +131,7 @@ export function EventList({ events }: { events: readonly TicketEvent[] }) {
               {entry.internal && <Badge>Nội bộ</Badge>}
             </div>
             {entry.notes.map((note) => (
-              <p key={note.kind} className="max-w-3xl border-l-2 border-border pl-3 text-secondary-foreground whitespace-pre-wrap break-words sm:col-start-2">
+              <p key={note.kind} className="max-w-3xl text-secondary-foreground whitespace-pre-wrap break-words sm:col-start-2">
                 <span className="font-medium">{note.kind}: </span>
                 {note.text}
               </p>
@@ -234,7 +234,7 @@ export function RecordLayout({ header, panel, panelLabel, activity, children }: 
       {header}
       <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]">
         <div className={MAIN_COLUMN}>{children}</div>
-        <aside aria-label={panelLabel} className="border-t border-border bg-chrome lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:border-l">
+        <aside aria-label={panelLabel} className="border-t border-border chrome-panel lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:border-l">
           {panel}
         </aside>
         {activity && <div className={MAIN_COLUMN}>{activity}</div>}

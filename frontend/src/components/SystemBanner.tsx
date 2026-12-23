@@ -55,7 +55,7 @@ export function BannerLayout() {
       {reload && (
         <div ref={publishHeight} role="alert" className="flex flex-wrap items-center gap-3 border-b border-border bg-warning-subtle px-(--page-gutter) py-1 text-warning">
           <span className="flex-1">Mất kết nối cập nhật trực tiếp. Câu trả lời mới có thể không tự hiện.</span>
-          <Button size="sm" variant="outline" onClick={() => reload.run()}>
+          <Button size="sm" variant="secondary" onClick={() => reload.run()}>
             Tải lại tin nhắn
           </Button>
         </div>

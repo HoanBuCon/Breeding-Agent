@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { RowLink, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { approvalActionLabel, formatDateTime, PROCESSED_APPROVAL_STATUSES, verificationLabel } from "@/lib/format";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
-import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
 
 const BACK_TO_LIST = { to: "/approvals", label: "Về danh sách phê duyệt" };
@@ -69,7 +69,7 @@ export function ApprovalsPage() {
   const { pageSize, setPageSize } = usePageSize();
   const { page, offset, goToPage } = usePage(pageSize);
   const changeFilter = useFilterUpdate();
-  const narrow = useMediaQuery(NARROW_QUERY);
+  const asList = useMediaQuery(LIST_QUERY);
   const filter: ApprovalsFilter = { status: tab.status, limit: pageSize, offset };
   const approvals = useQuery({ queryKey: ["approvals", "list", filter], queryFn: () => api.approvals(filter),
     placeholderData: keepRowsOfSameList<ApprovalList>(filter),
@@ -85,7 +85,7 @@ export function ApprovalsPage() {
         {approvals.isPending && <TableSkeleton columns={7} />}
         {approvals.isError && <ErrorState error={approvals.error} onRetry={() => void approvals.refetch()} backTo={BACK_TO_LIST} />}
         {approvals.isSuccess && total === 0 && <EmptyState title={tab.empty} hint={tab.hint} />}
-        {items.length > 0 && narrow && (
+        {items.length > 0 && asList && (
           <RowList label={`Danh sách yêu cầu: ${tab.label.toLowerCase()}`} busy={approvals.isPlaceholderData}>
             {items.map((item) => (
               <RowLinkEntry key={item.approval_number} to={`/approvals/${item.approval_number}`}>
@@ -102,7 +102,7 @@ export function ApprovalsPage() {
             ))}
           </RowList>
         )}
-        {items.length > 0 && !narrow && (
+        {items.length > 0 && !asList && (
           <Table label={`Danh sách yêu cầu: ${tab.label.toLowerCase()}`} busy={approvals.isPlaceholderData}>
             <thead>
               <tr>
@@ -124,7 +124,7 @@ export function ApprovalsPage() {
                     </RowLink>
                   </TableCell>
                   <TableCell className="whitespace-nowrap">{approvalActionLabel(item.action_type)}</TableCell>
-                  <TableCell className="w-full min-w-48 max-w-0">
+                  <TableCell className="w-full min-w-40 max-w-0">
                     <TruncatedText text={item.ticket_subject} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap">

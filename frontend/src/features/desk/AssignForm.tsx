@@ -63,7 +63,7 @@ export function AssignForm({ ticket, me, onDone }: AssignFormProps) {
     return (
       <div className="flex flex-wrap items-center gap-3">
         <p role="alert" className="text-destructive">Không tải được danh sách nhân viên IT. {describeError(staff.error)}</p>
-        <Button variant="outline" size="sm" onClick={() => void staff.refetch()}>Thử lại</Button>
+        <Button variant="secondary" size="sm" onClick={() => void staff.refetch()}>Thử lại</Button>
       </div>
     );
   }
@@ -93,7 +93,7 @@ export function AssignForm({ ticket, me, onDone }: AssignFormProps) {
             )}
           </FormField>
         </div>
-        <Button type="submit" variant="outline" loading={assign.isPending}>Giao ticket</Button>
+        <Button type="submit" variant="secondary" loading={assign.isPending}>Giao ticket</Button>
       </div>
     </form>
   );

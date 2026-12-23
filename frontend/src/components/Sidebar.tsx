@@ -16,8 +16,6 @@ interface NavItem {
   /** Paths under `to` that belong to other items, so two are not both marked as the current page. */
   exceptUnder?: string[];
   group?: NavGroup;
-  /** Shown on the phone bar, where the full label would take two lines; the full one is still the name of the link. */
-  short?: string;
 }
 
 /** Named blocks of the menu; a name is shown only when the person has more than one of them. */
@@ -61,10 +59,17 @@ function isItemActive(item: NavItem, pathname: string): boolean {
 }
 
 const BOTTOM_ENTRY = "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-center text-xs leading-tight text-secondary-foreground hover:bg-accent";
-const ACTIVE_ENTRY = "bg-selected font-medium text-foreground before:absolute before:bg-brand";
-/** The 2 px mark of the current entry: beside a row of the sidebar, above a tab of the phone bar. */
-const SIDE_MARK = "before:inset-y-1 before:left-0 before:w-0.5";
-const TOP_MARK = "before:inset-x-4 before:top-0 before:h-0.5";
+/** The current entry is told by its fill, its weight and `aria-current`; on the phone bar the fill is only behind the icon. */
+const ACTIVE_ENTRY = "bg-selected font-medium text-foreground hover:bg-selected";
+const ACTIVE_BOTTOM_ENTRY = "font-medium text-foreground";
+
+function BottomIcon({ icon: Icon, active }: { icon: LucideIcon; active: boolean }) {
+  return (
+    <span className={cn("rounded-full px-4 py-0.5", active && "bg-selected")}>
+      <Icon className="size-5" aria-hidden />
+    </span>
+  );
+}
 
 function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
   const { pathname } = useLocation();
@@ -73,18 +78,17 @@ function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
   const link = (
     <Link
       to={item.to}
-      aria-label={layout === "collapsed" ? collapsedName(item) : layout === "bottom" && item.short ? item.label : undefined}
+      aria-label={layout === "collapsed" ? collapsedName(item) : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11",
-        active && ACTIVE_ENTRY,
-        active && (layout === "bottom" ? TOP_MARK : SIDE_MARK),
+        layout === "bottom" ? BOTTOM_ENTRY : "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11", layout === "collapsed" && "justify-center",
+        active && (layout === "bottom" ? ACTIVE_BOTTOM_ENTRY : ACTIVE_ENTRY),
       )}
     >
-      <Icon className={cn("shrink-0", layout === "bottom" ? "size-5" : "size-4")} aria-hidden />
+      {layout === "bottom" ? <BottomIcon icon={Icon} active={active} /> : <Icon className="size-4 shrink-0" aria-hidden />}
       {layout !== "collapsed" && (
         <span className={layout === "bottom" ? "line-clamp-2" : "truncate"}>
-          {layout === "bottom" ? (item.short ?? item.label) : item.label}
+          {item.label}
         </span>
       )}{" "}
       {item.badge ? <CountBadge count={item.badge} layout={layout} /> : null}
@@ -116,7 +120,7 @@ function useNavItems(): NavItem[] {
   ];
   if (me) {
     items.push(
-      { to: "/tickets", label: "Ticket của tôi", short: "Ticket", icon: Ticket, group: mine },
+      { to: "/tickets", label: "Ticket", icon: Ticket, group: mine },
       { to: "/approvals", label: "Phê duyệt", icon: CheckSquare, badge: me.pending_approvals, group: mine },
     );
     if (me.is_it_staff) items.push({ to: "/desk", label: "Hàng đợi", icon: LayoutList, exceptUnder: [AUDIT_PATH, SECURITY_HOLDS_PATH, TRACE_PATH], group: "Hỗ trợ IT" });
@@ -150,7 +154,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
   const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
   return (
-    <aside className={cn("sticky top-0 flex h-dvh shrink-0 flex-col border-r border-border bg-chrome", collapsed ? "w-12" : "w-48")}>
+    <aside className={cn("sticky top-0 flex h-dvh shrink-0 flex-col border-r border-border bg-chrome", collapsed ? "w-12 pointer-coarse:w-16" : "w-48")}>
       <div className={cn("flex shrink-0 items-center gap-1", collapsed ? "flex-col px-2 py-2" : "h-(--header-height) justify-between px-3")}>
         <HomeLink nameHidden={collapsed} />
         <Tooltip content={toggleLabel} side="right">
@@ -193,14 +197,14 @@ function MoreMenu({ items }: { items: NavItem[] }) {
   return (
     <li className="flex min-w-0 flex-1">
       <DropdownMenu>
-        <DropdownMenuTrigger className={cn(BOTTOM_ENTRY, current && ACTIVE_ENTRY, current && TOP_MARK)}>
-          <MoreHorizontal className="size-5 shrink-0" aria-hidden />
+        <DropdownMenuTrigger className={cn(BOTTOM_ENTRY, current && ACTIVE_BOTTOM_ENTRY)}>
+          <BottomIcon icon={MoreHorizontal} active={current !== undefined} />
           <span>Thêm</span>{" "}
           {current ? <span className="sr-only">, đang ở {current.label}</span> : null}
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top">
           {items.map((item) => (
-            <DropdownMenuItem key={item.to} asChild className={cn("h-11 gap-3", item === current && ACTIVE_ENTRY, item === current && SIDE_MARK)}>
+            <DropdownMenuItem key={item.to} asChild className={cn("h-11 gap-3", item === current && ACTIVE_ENTRY)}>
               <Link to={item.to} aria-current={item === current ? "page" : undefined}>
                 <item.icon className="size-4 shrink-0" aria-hidden />
                 {item.label}

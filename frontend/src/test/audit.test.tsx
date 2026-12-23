@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { auditEntry, auditPage } from "./fixtures";
 import { employee, mockBackend, renderApp, staff, type Handler } from "./harness";
+import { matchMediaAt } from "./viewport";
 
 const admin = { ...staff, employee_code: "NV0200", full_name: "Quản trị IT", role: "it_admin" };
 const LOG_REGION = "Nhật ký kiểm toán";
@@ -51,6 +52,20 @@ describe("the audit log page", () => {
     renderApp(address);
     const toggle = await screen.findByRole("button", { name: /Thêm bộ lọc|Ẩn bớt bộ lọc/ });
     expect(toggle).toHaveAttribute("aria-expanded", unfolded);
+  });
+
+  it("moves the channel and the rules into the opened row when the window is too narrow for nine columns", async () => {
+    vi.stubGlobal("matchMedia", matchMediaAt(1279));
+    backend(() => auditPage([auditEntry({ rule_ids: ["BR-08"] })]));
+    renderApp("/desk/audit");
+    const region = await screen.findByRole("region", { name: LOG_REGION });
+    expect(within(region).getAllByRole("columnheader")).toHaveLength(7);
+    expect(within(region).queryByText("BR-08")).toBeNull();
+
+    await userEvent.click(within(region).getByRole("button", { name: /Chi tiết bản ghi/ }));
+    const details = within(region).getByText("BR-08").closest("td");
+    expect(details).toHaveAttribute("colspan", "7");
+    expect(details).toHaveTextContent("Kênh:");
   });
 
   it("shows an action it does not know by its raw code", async () => {

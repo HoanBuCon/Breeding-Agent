@@ -16,7 +16,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { Input } from "@/components/ui/input";
 import { Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
-import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParamValues } from "@/lib/useSearchParam";
 import { ACTION_LABEL, PersonActionDialog } from "./PersonActionDialog";
 
@@ -145,7 +145,7 @@ export function PeoplePage() {
   const changeFilter = useFilterUpdate();
   const clearFilters = useClearFilters(FILTER_PARAMS);
   const search = useRef<HTMLInputElement>(null);
-  const narrow = useMediaQuery(NARROW_QUERY);
+  const asList = useMediaQuery(LIST_QUERY);
   const [chosen, setChosen] = useState<Chosen | null>(null);
 
   const filter: PeopleFilter = { q: q || undefined, limit: pageSize, offset };
@@ -177,7 +177,7 @@ export function PeoplePage() {
       {noMatch && <NoMatchState subject="nhân viên" onClear={clearFilters} />}
       {nobody && <EmptyState title="Không có nhân viên nào bạn thao tác được." />}
       {items.length > 0 &&
-        (narrow ? (
+        (asList ? (
           <PeopleRows items={items} busy={people.isPlaceholderData} onChoose={setChosen} />
         ) : (
           <PeopleTable items={items} busy={people.isPlaceholderData} onChoose={setChosen} />

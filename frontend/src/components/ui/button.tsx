@@ -5,15 +5,15 @@ import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-md text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:border disabled:border-border disabled:bg-muted disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-md text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent",
   {
     variants: {
       variant: {
         primary: "bg-primary text-primary-foreground hover:bg-primary-hover",
-        outline: "border border-border bg-card text-foreground hover:bg-accent",
+        secondary: "bg-secondary text-foreground hover:bg-secondary-hover",
         ghost: "text-foreground hover:bg-accent",
         /** A destructive choice next to the primary one: said in red, without competing with it. */
-        "destructive-outline": "border border-destructive bg-card text-destructive hover:bg-destructive-subtle",
+        "destructive-soft": "bg-destructive-subtle text-destructive hover:bg-destructive hover:text-destructive-foreground",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive-hover",
       },
       size: {
@@ -22,7 +22,7 @@ const buttonVariants = cva(
         icon: "size-(--control-height) pointer-coarse:size-11",
         "icon-sm": "size-(--control-height-sm) pointer-coarse:size-11",
         /** An action inside a table row or list entry: words only, on the line of the other cells. */
-        row: "-mx-2 h-6 px-2 text-cell disabled:border-0 disabled:bg-transparent pointer-coarse:min-h-11",
+        row: "-mx-2 h-6 px-2 text-cell disabled:bg-transparent pointer-coarse:min-h-11",
       },
     },
     compoundVariants: [

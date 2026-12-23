@@ -42,7 +42,7 @@ describe("IT desk visibility", () => {
     renderApp("/desk");
     expect(await screen.findByText(/chỉ dành cho nhân viên IT/i)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Hàng đợi" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Ticket của tôi" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ticket" })).toBeInTheDocument();
   });
 
   it("shows the desk link and the queue to IT staff", async () => {

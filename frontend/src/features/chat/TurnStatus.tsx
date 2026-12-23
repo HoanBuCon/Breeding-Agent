@@ -13,7 +13,7 @@ export function PendingRow({ label, onStop }: { label: string; onStop: () => voi
   return (
     <div role="status" className="flex min-h-10 items-center gap-3 text-muted-foreground">
       <span>{label}</span>
-      <Button size="sm" variant="outline" onClick={onStop}>
+      <Button size="sm" variant="secondary" onClick={onStop}>
         Dừng chờ
       </Button>
     </div>
@@ -24,7 +24,7 @@ export function DetachedRow({ kind, onReload }: { kind: keyof typeof DETACHED_TE
   return (
     <div role="status" className="flex min-h-10 flex-wrap items-center gap-3 text-muted-foreground">
       <span>{DETACHED_TEXT[kind]}</span>
-      <Button size="sm" variant="outline" onClick={onReload}>
+      <Button size="sm" variant="secondary" onClick={onReload}>
         Tải lại tin nhắn
       </Button>
     </div>
@@ -43,7 +43,7 @@ interface FailureRowProps {
 
 export function FailureRow({ failure, loggedIn, retrying, loginFrom, onRetry, onNewConversation, openingNew }: FailureRowProps) {
   const newButton = (
-    <Button size="sm" variant="outline" onClick={onNewConversation} loading={openingNew}>
+    <Button size="sm" variant="secondary" onClick={onNewConversation} loading={openingNew}>
       Mở hội thoại mới
     </Button>
   );
@@ -51,14 +51,14 @@ export function FailureRow({ failure, loggedIn, retrying, loginFrom, onRetry, on
     <div role="alert" className="flex flex-wrap items-center gap-3 text-destructive">
       <span>{failure.message}</span>
       {failure.action === "retry" && (
-        <Button size="sm" variant="outline" onClick={onRetry} loading={retrying}>
+        <Button size="sm" variant="secondary" onClick={onRetry} loading={retrying}>
           Thử lại
         </Button>
       )}
       {failure.action === "login_or_new" && (
         <>
           {!loggedIn && (
-            <Button asChild size="sm" variant="outline">
+            <Button asChild size="sm" variant="secondary">
               <Link to="/login" state={{ from: loginFrom }}>
                 Đăng nhập
               </Link>

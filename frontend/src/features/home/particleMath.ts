@@ -1,6 +1,6 @@
 /**
- * The arithmetic of the particle field on the home page: points in 3D, pulled into rings around the
- * pointer, seen in perspective. Positions are CSS pixels from the centre of the canvas, `z` is the
+ * The arithmetic of the particle field on the home page: dots in 3D, drawn in by the pointer as by a
+ * mass and stretched a little toward it, seen in perspective. Positions are CSS pixels from the centre of the canvas, `z` is the
  * distance behind the screen. No DOM here, so every rule of the motion can be tested.
  */
 
@@ -22,10 +22,8 @@ export interface Particle {
   y: number;
   vx: number;
   vy: number;
-  /** Radius on screen of the ring this particle settles on around the pointer. */
-  ring: number;
-  /** Own direction of the rod and own place in the slow drift. */
-  angle: number;
+  /** Own place in the slow drift, in radians. */
+  phase: number;
   /** Which ink: 0 to 2 are greys from dark to light, `BRAND_INK` is the brand yellow. */
   ink: number;
 }
@@ -40,7 +38,7 @@ export interface Field {
   particles: Particle[];
   /** Where the force is centred, on screen from the canvas centre; it trails the pointer. */
   centre: Point;
-  /** 0 without a pointer, 1 with it; eased, so rings form and dissolve without a jump. */
+  /** 0 without a pointer, 1 with it; eased, so the pull comes and goes without a jump. */
   presence: number;
   pulses: Pulse[];
   time: number;
@@ -56,17 +54,20 @@ const AREA_PER_PARTICLE = 1800;
 const MIN_PARTICLES = 90;
 const MAX_PARTICLES = 620;
 
-const REACH = 420;
-const RINGS = [105, 190, 285];
-const CORE = 60;
-const HOME_SPRING = 5;
-const RING_PULL = 16;
-const SWIRL = 150;
-const CORE_PUSH = 2600;
-const DAMPING = 3.2;
+/** Screen distance at which the pull of the pointer ends. */
+export const REACH = 340;
+/** Nothing rests nearer to the pointer than this. */
+export const CORE = 76;
+/** Above 1, so that the pull is strongest half way in and fades at both ends. */
+const PULL = 2.2;
+/** How far around the pointer a dot is carried on its way in, in radians. */
+const TWIST = 0.5;
+const BREATH = 0.06;
+const SPRING = 7;
+const DAMPING = 3.6;
 const CENTRE_LAG = 6;
 const PARALLAX = 0.06;
-const DRIFT = 18;
+const DRIFT = 14;
 const PULSE_SPEED = 620;
 const PULSE_WIDTH = 70;
 const PULSE_KICK = 2600;
@@ -87,15 +88,20 @@ export function project(field: Field, particle: Particle): Point & { scale: numb
   return { x: particle.x * scale - field.centre.x * shift, y: particle.y * scale - field.centre.y * shift, scale };
 }
 
+/** One dot in each cell of a grid, off its middle by chance: even cover without clumps or visible rows. */
 export function createField(size: Size, random: () => number): Field {
-  const particles = Array.from({ length: particleCount(size) }, () => {
+  const count = particleCount(size);
+  const columns = Math.max(1, Math.round(Math.sqrt((count * size.width) / Math.max(1, size.height))));
+  const rows = Math.ceil(count / columns);
+  const particles = Array.from({ length: count }, (_, index) => {
     const z = random() * DEPTH;
     const scale = perspective(z);
-    const homeX = ((random() - 0.5) * size.width) / scale;
-    const homeY = ((random() - 0.5) * size.height) / scale;
+    const across = ((index % columns) + 0.1 + random() * 0.8) / columns - 0.5;
+    const down = (Math.floor(index / columns) + 0.1 + random() * 0.8) / rows - 0.5;
+    const homeX = (across * size.width) / scale;
+    const homeY = (down * size.height) / scale;
     const ink = random() < BRAND_SHARE ? BRAND_INK : Math.floor(random() * BRAND_INK);
-    const ring = RINGS[Math.floor(random() * RINGS.length)]! + (random() - 0.5) * 16;
-    return { homeX, homeY, z, x: homeX, y: homeY, vx: 0, vy: 0, ring, angle: random() * Math.PI, ink };
+    return { homeX, homeY, z, x: homeX, y: homeY, vx: 0, vy: 0, phase: random() * Math.PI * 2, ink };
   });
   return { size, particles, centre: { x: 0, y: 0 }, presence: 0, pulses: [], time: 0 };
 }
@@ -104,10 +110,20 @@ export function addPulse(field: Field, at: Point): void {
   field.pulses.push({ at, age: 0 });
 }
 
-/** How much a particle at this screen distance from the centre feels the pointer: 1 at it, 0 beyond reach. */
-function influence(distance: number): number {
-  const t = Math.max(0, 1 - distance / REACH);
-  return Math.min(1, t * 3);
+/**
+ * Where a dot that belongs at `home` rests while the pointer is at `centre`, both on screen: nearer to
+ * it and a little around it, never inside the core, and exactly at home from `REACH` on.
+ */
+export function drawnIn(home: Point, centre: Point, time: number): Point {
+  const dx = home.x - centre.x;
+  const dy = home.y - centre.y;
+  const distance = Math.hypot(dx, dy);
+  if (distance >= REACH) return home;
+  const t = distance / REACH;
+  const core = CORE * (1 + Math.sin(time * 1.1) * BREATH * (1 - t));
+  const radius = core + (REACH - core) * t ** PULL;
+  const angle = Math.atan2(dy, dx) + TWIST * (1 - t) * (1 + Math.sin(time * 0.4) * 0.4);
+  return { x: centre.x + Math.cos(angle) * radius, y: centre.y + Math.sin(angle) * radius };
 }
 
 /** Moves the field on by `seconds`. A long gap, such as a return to a hidden tab, counts as one short step. */
@@ -128,24 +144,13 @@ export function step(field: Field, seconds: number, pointer: Point | null): void
   const damping = Math.exp(-DAMPING * dt);
   for (const p of field.particles) {
     const seen = project(field, p);
-    const dx = seen.x - field.centre.x;
-    const dy = seen.y - field.centre.y;
-    const distance = Math.hypot(dx, dy) || 1;
-    const ux = dx / distance;
-    const uy = dy / distance;
-    const weight = influence(distance) * field.presence;
-
-    const goalX = p.homeX + Math.sin(field.time * 0.35 + p.angle * 5) * DRIFT;
-    const goalY = p.homeY + Math.cos(field.time * 0.29 + p.angle * 7) * DRIFT;
-    const home = HOME_SPRING * (1 - weight * 0.95);
-    let ax = (goalX - p.x) * home;
-    let ay = (goalY - p.y) * home;
-
-    const radial = (p.ring - distance) * RING_PULL * weight;
-    const push = distance < CORE ? (1 - distance / CORE) * CORE_PUSH * field.presence : 0;
-    const swirl = SWIRL * weight;
-    ax += (ux * (radial + push) - uy * swirl) / seen.scale;
-    ay += (uy * (radial + push) + ux * swirl) / seen.scale;
+    const home = {
+      x: (p.homeX + Math.sin(field.time * 0.35 + p.phase) * DRIFT) * seen.scale,
+      y: (p.homeY + Math.cos(field.time * 0.29 + p.phase * 1.4) * DRIFT) * seen.scale,
+    };
+    const held = drawnIn(home, field.centre, field.time);
+    let ax = ((home.x + (held.x - home.x) * field.presence) / seen.scale - p.x) * SPRING;
+    let ay = ((home.y + (held.y - home.y) * field.presence) / seen.scale - p.y) * SPRING;
 
     for (const pulse of field.pulses) {
       const px = seen.x - pulse.at.x;
@@ -165,30 +170,25 @@ export function step(field: Field, seconds: number, pointer: Point | null): void
   }
 }
 
-/** How strongly the pointer holds what is seen at this place, from 0 to 1. */
+/** How strongly the pointer holds what is seen at this place: 1 up to the core, 0 from the reach on. */
 export function hold(field: Field, seen: Point): number {
-  return influence(Math.hypot(seen.x - field.centre.x, seen.y - field.centre.y)) * field.presence;
+  const distance = Math.hypot(seen.x - field.centre.x, seen.y - field.centre.y);
+  const t = Math.min(1, Math.max(0, (REACH - distance) / (REACH - CORE)));
+  return t * t * (3 - 2 * t) * field.presence;
 }
 
-/** The rod of a particle: its own direction when far from the pointer, along the ring when near. */
-export function direction(field: Field, particle: Particle, seen: Point): Point {
-  const own = { x: Math.cos(particle.angle + field.time * 0.1), y: Math.sin(particle.angle + field.time * 0.1) };
-  const dx = seen.x - field.centre.x;
-  const dy = seen.y - field.centre.y;
+/** The way from a dot to the pointer: the only direction it stretches in. */
+export function toCentre(field: Field, seen: Point): Point {
+  const dx = field.centre.x - seen.x;
+  const dy = field.centre.y - seen.y;
   const distance = Math.hypot(dx, dy) || 1;
-  const weight = hold(field, seen);
-  const tangent = { x: -dy / distance, y: dx / distance };
-  // A rod has no head, so either sense of the tangent will do; take the one that turns it least.
-  const sense = own.x * tangent.x + own.y * tangent.y < 0 ? -1 : 1;
-  const x = own.x * (1 - weight) + tangent.x * sense * weight;
-  const y = own.y * (1 - weight) + tangent.y * sense * weight;
-  const length = Math.hypot(x, y) || 1;
-  return { x: x / length, y: y / length };
+  return { x: dx / distance, y: dy / distance };
 }
 
-export interface Rod {
-  length: number;
+export interface Dot {
   width: number;
+  /** What the pull adds to the length; 0 is a round dot. */
+  stretch: number;
   alpha: number;
 }
 
@@ -203,8 +203,9 @@ export function veil(seen: Point, size: Size): number {
   return Math.min(1, Math.max(0.12, (reach - 0.8) / 0.55));
 }
 
-/** Near particles are long, thick and solid, far ones small and faint; the pointer brings them out. */
-export function rod(scale: number, held = 0): Rod {
+/** Near dots are large and solid, far ones small and faint; the pointer brings them out and stretches them by up to their own width. */
+export function dot(scale: number, held = 0): Dot {
   const near = (scale - perspective(DEPTH)) / (1 - perspective(DEPTH));
-  return { length: (2.5 + near * 8) * (1 + held * 0.4), width: 1.2 + near * 2.2, alpha: Math.min(1, 0.3 + near * 0.65 + held * 0.25) };
+  const width = (1.6 + near * 2.4) * (1 + held * 0.25);
+  return { width, stretch: width * held, alpha: Math.min(1, 0.3 + near * 0.55 + held * 0.25) };
 }

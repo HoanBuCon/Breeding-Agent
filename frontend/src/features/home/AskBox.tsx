@@ -5,9 +5,10 @@ import { useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/input";
+import { COMPOSER, COMPOSER_TEXT, Textarea } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
 import { COMPOSER_NOTICE, MESSAGE_MAX_CHARS, type FirstMessageState } from "@/features/chat/composer";
+import { cn } from "@/lib/utils";
 
 const SEND_LABEL = "Gửi cho trợ lý";
 const EMPTY_ERROR = "Hãy mô tả vấn đề trước khi gửi.";
@@ -54,13 +55,13 @@ export function AskBox({ suggestions }: { suggestions: readonly Suggestion[] }) 
 
   return (
     <div className="flex flex-col gap-3">
-      <form aria-label="Gửi yêu cầu cho trợ lý" onSubmit={submit} noValidate className="flex flex-col rounded-lg border border-input bg-card shadow-sm">
+      <form aria-label="Gửi yêu cầu cho trợ lý" onSubmit={submit} noValidate className={COMPOSER}>
         <Textarea
           ref={field}
           aria-label="Mô tả vấn đề hoặc yêu cầu"
           aria-invalid={empty || undefined}
           aria-describedby={empty ? `${errorId} ${noticeId}` : noticeId}
-          className="resize-none border-0 bg-transparent px-4 pt-3 text-base -outline-offset-2"
+          className={cn(COMPOSER_TEXT, "pt-3 text-base")}
           rows={2}
           value={draft}
           maxLength={MESSAGE_MAX_CHARS}
@@ -100,7 +101,7 @@ export function AskBox({ suggestions }: { suggestions: readonly Suggestion[] }) 
       <ul aria-label="Gợi ý" className="flex flex-wrap justify-center gap-2 self-center xl:w-max">
         {suggestions.map((item) => (
           <li key={item.label}>
-            <Button variant="outline" size="sm" className="rounded-full px-3" onClick={() => fill(item.text)}>
+            <Button variant="secondary" size="sm" className="rounded-full px-3" onClick={() => fill(item.text)}>
               {item.label}
             </Button>
           </li>

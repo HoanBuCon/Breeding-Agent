@@ -3,7 +3,10 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 const field =
-  "w-full rounded-md border border-input bg-card text-sm text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-destructive";
+  "w-full rounded-md border border-field-line bg-field text-sm text-foreground placeholder:text-muted-foreground hover:bg-field-hover disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-destructive";
+/** A surface that holds a text area and its buttons, and shows the focus of the text area as its own. */
+export const COMPOSER = "composer flex flex-col rounded-lg border border-field-line bg-field";
+export const COMPOSER_TEXT = "resize-none border-0 bg-transparent px-4 outline-none hover:bg-transparent";
 const singleLine = "h-(--control-height) pointer-coarse:min-h-11";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
@@ -12,6 +15,10 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {
   return <textarea className={cn(field, "px-2 py-1", className)} {...props} />;
+}
+
+export function Checkbox({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
+  return <input type="checkbox" className={cn("checkbox-field", className)} {...props} />;
 }
 
 /** A native select, so the keyboard and the phone behave as usual, with its own chevron. It is as wide

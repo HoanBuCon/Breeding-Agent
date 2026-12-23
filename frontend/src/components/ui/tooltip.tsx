@@ -1,6 +1,5 @@
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import type { ComponentProps, ReactElement } from "react";
-import { cn } from "@/lib/utils";
 
 const OPEN_DELAY_MS = 400;
 
@@ -22,7 +21,7 @@ export function Tooltip({ content, children, side = "top" }: TooltipProps) {
         <TooltipPrimitive.Content
           side={side}
           sideOffset={4}
-          className={cn("z-50 max-w-sm rounded-md border border-border bg-popover px-2 py-1 text-xs text-popover-foreground shadow-md")}
+          className="z-50 max-w-sm rounded-md bg-foreground px-2 py-1 text-xs text-background"
         >
           {content}
         </TooltipPrimitive.Content>

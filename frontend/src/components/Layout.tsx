@@ -19,7 +19,7 @@ import {
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ME_KEY, useMe } from "@/features/auth/session";
 import { pageTitle } from "@/lib/pageTitle";
-import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { COMPACT_QUERY, NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 
 const SIDEBAR_STORAGE_KEY = "sidebar-collapsed";
 const LOGIN_PATH = "/login";
@@ -80,7 +80,12 @@ export function Layout() {
   const { pathname } = useLocation();
   const me = useMe();
   const narrow = useMediaQuery(NARROW_QUERY);
-  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const compact = useMediaQuery(COMPACT_QUERY);
+  const [collapsedWide, setCollapsedWide] = useState(readCollapsed);
+  // On a tablet the menu is opened for one choice: the page it leads to mounts a new frame (`App`
+  // keys it by address), with the menu closed again.
+  const [openOnTablet, setOpenOnTablet] = useState(false);
+  const collapsed = compact ? !openOnTablet : collapsedWide;
   const logout = useMutation({
     mutationFn: api.logout,
     onSettled: () => {
@@ -92,7 +97,11 @@ export function Layout() {
 
   const toggleSidebar = () => {
     const next = !collapsed;
-    setCollapsed(next);
+    if (compact) {
+      setOpenOnTablet(!next);
+      return;
+    }
+    setCollapsedWide(next);
     try {
       window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
     } catch {

@@ -41,7 +41,7 @@ export function HeaderSearch() {
         <button
           type="submit"
           aria-label="Tìm"
-          className="absolute top-1/2 left-0.5 inline-flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+          className="absolute top-1/2 left-0.5 inline-flex size-7 pointer-coarse:h-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
         >
           <Search className="size-4" aria-hidden />
         </button>

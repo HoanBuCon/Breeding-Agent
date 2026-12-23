@@ -97,7 +97,7 @@ function ToolEntry({ item }: { item: TraceToolItem }) {
       {hasArguments && <Collapsed label="Tham số" value={item.arguments} />}
       {item.result && <Collapsed label="Kết quả" value={item.result} />}
       {item.children.length > 0 && (
-        <ol aria-label={`Lời gọi con của ${item.tool_name}`} className="border-l-2 border-border pl-3">
+        <ol aria-label={`Lời gọi con của ${item.tool_name}`} className="pl-4">
           {item.children.map((child, index) => (
             <ToolEntry key={index} item={child} />
           ))}

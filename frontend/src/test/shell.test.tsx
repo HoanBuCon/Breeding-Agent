@@ -2,9 +2,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "@/api/types";
-import { NARROW_QUERY } from "@/lib/useMediaQuery";
 import { deskSummary, deskTicket, ticketPage } from "./fixtures";
 import { apiError, employee, mockBackend, renderApp, staff } from "./harness";
+import { matchMediaAt } from "./viewport";
 
 beforeEach(() => window.localStorage.clear());
 
@@ -22,13 +22,13 @@ describe("application frame", () => {
     const view = renderApp("/tickets");
     const toggle = await screen.findByRole("button", { name: "Thu gọn thanh điều hướng" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect((await screen.findAllByText("Ticket của tôi")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Ticket")).length).toBeGreaterThan(0);
 
     await user.click(toggle);
     expect(screen.getByRole("button", { name: "Mở rộng thanh điều hướng" })).toHaveAttribute("aria-expanded", "false");
     const nav = screen.getByRole("navigation", { name: "Chính" });
-    expect(within(nav).getByRole("link", { name: "Ticket của tôi" })).toBeInTheDocument();
-    expect(within(nav).queryByText("Ticket của tôi")).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Ticket" })).toBeInTheDocument();
+    expect(within(nav).queryByText("Ticket")).toBeNull();
     expect(window.localStorage.getItem("sidebar-collapsed")).toBe("true");
 
     view.unmount();
@@ -67,7 +67,7 @@ describe("while the session is loading", () => {
     expect(screen.queryByRole("link", { name: "Đăng nhập" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Chat" })).toBeNull();
     release(null);
-    expect(await screen.findByRole("link", { name: "Ticket của tôi" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Ticket" })).toBeInTheDocument();
   });
 });
 
@@ -177,14 +177,10 @@ describe("list states", () => {
 
 describe("bottom navigation on a phone", () => {
   const admin: User = { ...staff, role: "it_admin", pending_approvals: 3 };
-  const overflow = ["Nhật ký kiểm toán", "Tài khoản bị giữ", "Trace hội thoại", "Ticket của tôi"];
+  const overflow = ["Nhật ký kiểm toán", "Tài khoản bị giữ", "Trace hội thoại", "Ticket"];
 
   beforeEach(() => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === NARROW_QUERY,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
+    vi.stubGlobal("matchMedia", matchMediaAt(375));
   });
 
   async function openAt(path: string, user: User) {
@@ -206,7 +202,7 @@ describe("bottom navigation on a phone", () => {
     ]);
     expect(within(nav).getByRole("link", { name: /Phê duyệt/ })).toHaveTextContent("3 yêu cầu chờ duyệt");
     const more = within(nav).getByRole("button", { name: "Thêm" });
-    expect(more).not.toHaveClass("bg-selected");
+    expect(more.querySelector(".bg-selected")).toBeNull();
 
     await user.click(more);
     const entries = await screen.findAllByRole("menuitem");
@@ -221,7 +217,7 @@ describe("bottom navigation on a phone", () => {
     const user = userEvent.setup();
     const nav = await openAt("/desk/audit", admin);
     const more = within(nav).getByRole("button", { name: "Thêm , đang ở Nhật ký kiểm toán" });
-    expect(more).toHaveClass("bg-selected");
+    expect(more.querySelector(".bg-selected")).not.toBeNull();
     expect(within(nav).getByRole("link", { name: "Hàng đợi" })).not.toHaveAttribute("aria-current");
 
     await user.click(more);
@@ -247,8 +243,52 @@ describe("bottom navigation on a phone", () => {
 
   it("has no 'Thêm' when everything fits, and keeps own tickets on the bar of an employee", async () => {
     const nav = await openAt("/tickets", employee);
-    expect(within(nav).getByRole("link", { name: "Ticket của tôi" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Ticket" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getAllByRole("link")).toHaveLength(4);
     expect(within(nav).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("the side menu on a tablet", () => {
+  const nameOf = (nav: HTMLElement) => within(nav).queryByText("Ticket");
+
+  it("starts as icons, opens for one choice and gives the room back to the page it leads to", async () => {
+    vi.stubGlobal("matchMedia", matchMediaAt(1023));
+    mockBackend({ "GET /api/auth/me": () => employee, "GET /api/tickets": () => ticketPage([]) });
+    const user = userEvent.setup();
+    renderApp("/chat");
+    const nav = await screen.findByRole("navigation", { name: "Chính" });
+    await within(nav).findByRole("link", { name: "Ticket" });
+    expect(nameOf(nav)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Mở rộng thanh điều hướng" }));
+    expect(nameOf(nav)).toBeInTheDocument();
+    expect(window.localStorage.getItem("sidebar-collapsed")).toBeNull();
+
+    await user.click(within(nav).getByRole("link", { name: "Ticket" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Ticket" })).toBeInTheDocument();
+    expect(nameOf(screen.getByRole("navigation", { name: "Chính" }))).toBeNull();
+    expect(screen.getByRole("button", { name: "Mở rộng thanh điều hướng" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("is open from 1024 px on", async () => {
+    vi.stubGlobal("matchMedia", matchMediaAt(1024));
+    mockBackend({ "GET /api/auth/me": () => employee });
+    renderApp("/chat");
+    const nav = await screen.findByRole("navigation", { name: "Chính" });
+    expect(await within(nav).findByText("Ticket")).toBeInTheDocument();
+  });
+});
+
+describe("a wide table", () => {
+  it.each([
+    [1279, "list"],
+    [1280, "table"],
+  ])("at %i px is a %s", async (width, form) => {
+    vi.stubGlobal("matchMedia", matchMediaAt(width));
+    mockBackend({ "GET /api/auth/me": () => staff, "GET /api/desk/tickets": () => ticketPage([deskSummary({ number: "INC-000001" })]) });
+    renderApp("/desk");
+    expect(await screen.findByRole("link", { name: /INC-000001/ })).toBeInTheDocument();
+    expect(screen.queryAllByRole("table")).toHaveLength(form === "table" ? 1 : 0);
   });
 });

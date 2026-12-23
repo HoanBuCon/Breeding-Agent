@@ -116,7 +116,7 @@ export function MyTicketsPage() {
   const noMatch = tickets.isSuccess && total === 0 && Boolean(status);
   return (
     <PageShell fill>
-      <PageHeader title="Ticket của tôi">
+      <PageHeader title="Ticket">
         {!hasNothingYet && (
           <label className="flex items-center gap-2 text-cell">
             Trạng thái

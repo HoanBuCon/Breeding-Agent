@@ -8,7 +8,7 @@ import type { BadgeTone } from "@/components/ui/badge";
 import { SortableTableHead, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { channelLabel, formatDateTime } from "@/lib/format";
 import type { SortOrder } from "@/lib/sort";
-import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { LIST_QUERY, NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { actionLabel, actorTypeLabel, detailText, outcomeLabel, policyModeLabel, targetTypeLabel } from "./labels";
 
@@ -20,9 +20,14 @@ const OUTCOME_APPEARANCE: Record<AuditOutcome, { tone: BadgeTone; icon: LucideIc
 const COLUMN_COUNT = 9;
 /** A phone keeps when, who with what, and how it ended; the opened row holds the rest. */
 const NARROW_COLUMN_COUNT = 4;
+/** Up to a small desktop the channel and the rules are only in the opened row. */
+const MEDIUM_COLUMN_COUNT = 7;
+
+type TableSize = "narrow" | "medium" | "wide";
+const COLUMNS: Record<TableSize, number> = { narrow: NARROW_COLUMN_COUNT, medium: MEDIUM_COLUMN_COUNT, wide: COLUMN_COUNT };
 const DENSE_CELLS = "[&_td]:px-2 [&_th]:px-2";
-const PERSON_CELL = "max-w-44 2xl:max-w-56";
-const PHONE_CELL = "max-w-24";
+const TIGHT_CELLS = "[&_td]:px-1 [&_th]:px-1";
+const PERSON_CELL = "max-w-36 xl:max-w-44 2xl:max-w-56";
 const NO_VALUE = "Không có";
 
 export function OutcomeBadge({ outcome }: { outcome: AuditOutcome }) {
@@ -83,28 +88,30 @@ function DetailsPanel({ entry, id, columns }: { entry: AuditEntry; id: string; c
 
 interface AuditRowProps {
   entry: AuditEntry;
-  narrow: boolean;
+  size: TableSize;
   open: boolean;
   onToggle: () => void;
 }
 
-function AuditRow({ entry, narrow, open, onToggle }: AuditRowProps) {
+function AuditRow({ entry, size, open, onToggle }: AuditRowProps) {
+  const narrow = size === "narrow";
+  const wide = size === "wide";
   const detailsId = `audit-details-${entry.id}`;
   const Chevron = open ? ChevronDown : ChevronRight;
-  const action = <TruncatedText text={actionLabel(entry.action)} className={narrow ? PHONE_CELL : "max-w-40 2xl:max-w-64"} />;
+  const action = <TruncatedText text={actionLabel(entry.action)} className={narrow ? undefined : "max-w-40 2xl:max-w-64"} />;
   return (
     <Fragment>
       <TableRow>
         <TableCell className={cn("tabular-nums", !narrow && "whitespace-nowrap")}>
           <time dateTime={entry.ts}>{formatDateTime(entry.ts)}</time>
         </TableCell>
-        <TableCell>
-          <TruncatedText text={actorText(entry)} className={narrow ? PHONE_CELL : PERSON_CELL} />
+        <TableCell className={narrow ? "w-full max-w-0" : undefined}>
+          <TruncatedText text={actorText(entry)} className={narrow ? undefined : PERSON_CELL} />
           {narrow && action}
         </TableCell>
         {!narrow && (
           <>
-            <TableCell className="whitespace-nowrap">{channelLabel(entry.channel)}</TableCell>
+            {wide && <TableCell className="whitespace-nowrap">{channelLabel(entry.channel)}</TableCell>}
             <TableCell>{action}</TableCell>
             <TableCell>
               <TruncatedText text={targetText(entry)} className={PERSON_CELL} />
@@ -114,7 +121,7 @@ function AuditRow({ entry, narrow, open, onToggle }: AuditRowProps) {
         <TableCell><OutcomeBadge outcome={entry.outcome} /></TableCell>
         {!narrow && (
           <>
-            <TableCell className="whitespace-nowrap">{entry.rule_ids.join(", ")}</TableCell>
+            {wide && <TableCell className="whitespace-nowrap">{entry.rule_ids.join(", ")}</TableCell>}
             <TableCell className="whitespace-nowrap tabular-nums">
               {entry.ticket_number && (
                 <Link to={`/desk/${entry.ticket_number}`} className="font-medium hover:underline">{entry.ticket_number}</Link>
@@ -137,7 +144,7 @@ function AuditRow({ entry, narrow, open, onToggle }: AuditRowProps) {
           </Tooltip>
         </TableCell>
       </TableRow>
-      {open && <DetailsPanel entry={entry} id={detailsId} columns={narrow ? NARROW_COLUMN_COUNT : COLUMN_COUNT} />}
+      {open && <DetailsPanel entry={entry} id={detailsId} columns={COLUMNS[size]} />}
     </Fragment>
   );
 }
@@ -151,6 +158,8 @@ interface AuditTableProps {
 
 export function AuditTable({ items, busy, order, onToggleOrder }: AuditTableProps) {
   const narrow = useMediaQuery(NARROW_QUERY);
+  const belowWide = useMediaQuery(LIST_QUERY);
+  const size: TableSize = narrow ? "narrow" : belowWide ? "medium" : "wide";
   const [openIds, setOpenIds] = useState<ReadonlySet<number>>(new Set());
   const toggle = (id: number) =>
     setOpenIds((previous) => {
@@ -159,23 +168,23 @@ export function AuditTable({ items, busy, order, onToggleOrder }: AuditTableProp
       return next;
     });
   return (
-    <Table label="Nhật ký kiểm toán" busy={busy} className={DENSE_CELLS}>
+    <Table label="Nhật ký kiểm toán" busy={busy} className={narrow ? TIGHT_CELLS : DENSE_CELLS}>
       <thead>
         <tr>
           <SortableTableHead direction={order} onSort={onToggleOrder} numeric={false}>Thời điểm</SortableTableHead>
           <TableHead>Tác nhân</TableHead>
-          {!narrow && <TableHead>Kênh</TableHead>}
+          {size === "wide" && <TableHead>Kênh</TableHead>}
           {!narrow && <TableHead>Hành động</TableHead>}
           {!narrow && <TableHead>Đối tượng</TableHead>}
           <TableHead>Kết quả</TableHead>
-          {!narrow && <TableHead>Quy tắc</TableHead>}
+          {size === "wide" && <TableHead>Quy tắc</TableHead>}
           {!narrow && <TableHead>Ticket</TableHead>}
           <TableHead><span className="sr-only">Chi tiết</span></TableHead>
         </tr>
       </thead>
       <tbody>
         {items.map((entry) => (
-          <AuditRow key={entry.id} entry={entry} narrow={narrow} open={openIds.has(entry.id)} onToggle={() => toggle(entry.id)} />
+          <AuditRow key={entry.id} entry={entry} size={size} open={openIds.has(entry.id)} onToggle={() => toggle(entry.id)} />
         ))}
       </tbody>
     </Table>

@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { deskSummary, messagePage, myTicket, ticketPage } from "./fixtures";
@@ -100,6 +100,18 @@ describe("asking from the home page", () => {
     expect(await screen.findByText("Câu đã gửi")).toBeInTheDocument();
     await waitFor(() => expect(router.location.state).toBeNull());
     expect(sent(calls)).toHaveLength(0);
+  });
+
+  it("does not send while an input method is still composing the word", async () => {
+    const { calls } = backend();
+    renderApp("/");
+    const box = await screen.findByRole("textbox", { name: ASK });
+    await userEvent.type(box, PRIVATE_WORDS);
+    fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(calls.filter((call) => call.method === "POST")).toHaveLength(0);
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(calls.some((call) => call.method === "POST")).toBe(true));
   });
 
   it("asks for words instead of opening an empty conversation", async () => {
@@ -230,6 +242,6 @@ describe("after signing in", () => {
     renderApp("/tickets");
     await signIn();
     await waitFor(() => expect(router.location.pathname).toBe("/tickets"));
-    expect(await screen.findByRole("heading", { level: 1, name: "Ticket của tôi" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Ticket" })).toBeInTheDocument();
   });
 });

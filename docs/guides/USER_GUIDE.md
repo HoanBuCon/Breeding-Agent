@@ -44,7 +44,7 @@ Cũng có thể vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **H�
 
 Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Mở trang **Điện thoại mô phỏng** của đúng nhân vật (ở trang đăng nhập, nên mở ở tab khác), đọc mã rồi nhập vào ô đó và bấm **Xác minh**. Bạn vẫn nhắn tin được trong lúc chờ: mã còn dùng được trong 5 phút. Không gõ mã hay mật khẩu vào khung chat. Mật khẩu tạm cũng được gửi tới điện thoại này; đăng nhập bằng mật khẩu tạm thì phải đổi ngay (tối thiểu 12 ký tự).
 
-## 5. Ticket của tôi
+## 5. Ticket
 
 Xem trạng thái, hạn và lịch sử. Lý do từ chối phê duyệt hiện ở trang ticket. Ticket đã giải quyết được mở lại trong 3 ngày làm việc, sau đó tự đóng.
 

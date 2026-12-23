@@ -85,7 +85,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: () => vo
       {toast.action && (
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             toast.action?.onClick();
             onDismiss();

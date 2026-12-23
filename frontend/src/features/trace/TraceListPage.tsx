@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/component
 import { RowLink, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/format";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
-import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { COMPACT_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParamValues } from "@/lib/useSearchParam";
 import { chipsOf, FILTER_PARAMS, traceQuery, type FilterName, type FilterValues } from "./filters";
 import { IdentityBadge, identityText } from "./Identity";
@@ -47,7 +47,7 @@ export function TraceListPage() {
   const changeFilter = useFilterUpdate();
   const clearFilters = useClearFilters(FILTER_PARAMS);
   const firstControl = useRef<HTMLInputElement>(null);
-  const narrow = useMediaQuery(NARROW_QUERY);
+  const asList = useMediaQuery(COMPACT_QUERY);
 
   const filter: TraceFilter = { ...traceQuery(values), limit: pageSize, offset };
   const list = useQuery({
@@ -78,7 +78,7 @@ export function TraceListPage() {
       {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} backTo={BACK_TO_QUEUE} />}
       {noMatch && <NoMatchState subject="hội thoại" onClear={clearFilters} />}
       {hasNothingYet && <EmptyState title="Chưa có hội thoại nào." hint="Hội thoại với trợ lý AI sẽ hiện ở đây." />}
-      {items.length > 0 && narrow && (
+      {items.length > 0 && asList && (
         <RowList label="Danh sách hội thoại" busy={list.isPlaceholderData}>
           {items.map((item) => (
             <RowLinkEntry key={item.public_id} to={`/desk/trace/${encodeURIComponent(item.public_id)}`}>
@@ -94,7 +94,7 @@ export function TraceListPage() {
           ))}
         </RowList>
       )}
-      {items.length > 0 && !narrow && (
+      {items.length > 0 && !asList && (
         <Table label="Danh sách hội thoại" busy={list.isPlaceholderData}>
           <thead>
             <tr>

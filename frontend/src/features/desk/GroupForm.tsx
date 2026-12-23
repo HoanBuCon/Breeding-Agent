@@ -74,7 +74,7 @@ export function GroupForm({ ticket, onDone }: { ticket: DeskTicket; onDone: () =
           />
         )}
       </FormField>
-      <div><Button type="submit" variant="outline" loading={change.isPending}>Chuyển nhóm</Button></div>
+      <div><Button type="submit" variant="secondary" loading={change.isPending}>Chuyển nhóm</Button></div>
     </form>
   );
 }
