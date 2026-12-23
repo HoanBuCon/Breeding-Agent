@@ -1,20 +1,10 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { messagePage } from "./fixtures";
-import { apiError, controlledStream, employee, mockBackend, renderApp, type Handler } from "./harness";
+import { conversation, messagePage } from "./fixtures";
+import { apiError, controlledStream, employee, mockBackend, NEVER_ENDING, renderApp, type Handler } from "./harness";
 
 const WHEN = "2026-12-16T08:00:00Z";
-const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
-const conversation = {
-  public_id: "c1",
-  status: "active",
-  identity_level: "unverified",
-  started_at: WHEN,
-  awaiting_otp: false,
-  last_event_id: 0,
-  first_unreported_event_id: null,
-};
 
 interface Stored {
   seq: number;
@@ -47,7 +37,7 @@ function longChat(all: () => Stored[], pageSize: number, extra: Record<string, H
   return mockBackend({
     "GET /api/auth/me": () => employee,
     "GET /api/conversations": () => [],
-    "GET /api/conversations/c1": () => conversation,
+    "GET /api/conversations/c1": () => conversation(),
     "GET /api/conversations/c1/messages": pagesOf(all, pageSize),
     "GET /api/conversations/c1/events": NEVER_ENDING,
     ...extra,

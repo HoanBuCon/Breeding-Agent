@@ -2,20 +2,23 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
 import type { TraceDetail } from "@/api/types";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import { Pager } from "@/components/Pager";
-import { HeaderFact, PageHeader, PageShell } from "@/components/Shared";
+import { HeaderFact } from "@/components/RecordLayout";
 import { DetailSkeleton, ErrorState } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { listReturnFrom } from "@/lib/breadcrumb";
-import { categoryLabel, formatDateTime, priorityLabel, statusLabel } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { categoryLabel, priorityLabel, statusLabel } from "@/lib/labels";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
-import { usePage, usePageSize } from "@/lib/useSearchParam";
+import { deskTicketPath, ROUTES } from "@/lib/routes";
+import { useListPaging } from "@/lib/useSearchParam";
 import { IdentityBadge, identityText } from "./Identity";
 import { conversationStatusLabel, formatCost, formatCount } from "./labels";
 import { TimelineEntry } from "./TraceTimeline";
 
-const LIST_PATH = "/desk/trace";
 function Summary({ trace }: { trace: TraceDetail }) {
   const { summary } = trace;
   return (
@@ -41,7 +44,7 @@ function Summary({ trace }: { trace: TraceDetail }) {
         <ul aria-label="Ticket phát sinh" className="flex flex-col gap-1">
           {trace.tickets.map((ticket) => (
             <li key={ticket.number} className="flex flex-wrap gap-x-3">
-              <Link to={`/desk/${ticket.number}`} className="font-medium tabular-nums hover:underline">{ticket.number}</Link>
+              <Link to={deskTicketPath(ticket.number)} className="font-medium tabular-nums hover:underline">{ticket.number}</Link>
               <span>{categoryLabel(ticket.category)}</span>
               <span>{statusLabel(ticket.status)}</span>
               {ticket.priority && <span>{priorityLabel(ticket.priority)}</span>}
@@ -55,12 +58,11 @@ function Summary({ trace }: { trace: TraceDetail }) {
 
 export function TraceDetailPage() {
   const { publicId = "" } = useParams();
-  const back = listReturnFrom(useLocation().state, LIST_PATH) ?? LIST_PATH;
-  const { pageSize, setPageSize } = usePageSize();
-  const { page, offset, goToPage } = usePage(pageSize);
+  const back = listReturnFrom(useLocation().state, ROUTES.trace) ?? ROUTES.trace;
+  const { page, pageSize, offset, goToPage, setPageSize } = useListPaging();
   const request = { publicId, limit: pageSize, offset };
   const query = useQuery({
-    queryKey: ["trace-detail", request],
+    queryKey: queryKeys.traceDetail(request),
     queryFn: () => api.traceGet(publicId, { limit: pageSize, offset }),
     placeholderData: keepRowsOfSameList<TraceDetail>(request),
   });

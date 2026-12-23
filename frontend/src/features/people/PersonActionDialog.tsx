@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
 import type { Person, PersonActionName } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { InlineError } from "@/components/States";
 import { FormField } from "@/components/ui/form-field";
 import { Input, Select } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { PHONE_MAX_CHARS } from "@/lib/limits";
 
 export const ACTION_LABEL: Record<PersonActionName, string> = {
   onboard: "Tiếp nhận",
@@ -56,7 +58,7 @@ export function PersonActionDialog({ action, person, onClose }: PersonActionDial
   const phoneField = useRef<HTMLInputElement>(null);
   const needsPhone = action === "onboard" && !person.has_device;
   const departments = useQuery({
-    queryKey: ["people", "departments"],
+    queryKey: queryKeys.departments,
     queryFn: api.peopleDepartments,
     enabled: action === "transfer",
   });
@@ -79,7 +81,7 @@ export function PersonActionDialog({ action, person, onClose }: PersonActionDial
       onClose();
     },
     // Also after a refusal: someone else may have acted first, and the list must say so.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["people"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.people }),
   });
 
   const confirm = () => {
@@ -118,7 +120,7 @@ export function PersonActionDialog({ action, person, onClose }: PersonActionDial
               type="tel"
               inputMode="tel"
               autoComplete="off"
-              maxLength={20}
+              maxLength={PHONE_MAX_CHARS}
               value={phone}
               onChange={(event) => {
                 setPhone(event.target.value);

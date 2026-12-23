@@ -75,7 +75,7 @@ Một mật độ cho mọi trang. **PHẢI** chỉ dùng các số trong bảng
 | Đệm ngang input, select | 8 | Select chừa 32 bên phải cho mũi tên |
 | Bo góc nút, ô nhập, khối | 6 (`rounded-md`) | |
 | Bo góc nhãn nhỏ | 4 (`rounded-sm`) | |
-| Bo góc hộp thoại và hai ô soạn | 12 (`rounded-lg`, chỉ `dialog.tsx`, `AskBox.tsx`, `ConversationView.tsx`) | |
+| Bo góc hộp thoại và hai ô soạn | 12 (`rounded-lg`, chỉ `dialog.tsx`, `AskBox.tsx`, `MessageForm.tsx`) | |
 | Tròn hẳn | `rounded-full` | Nút gửi và gợi ý ở trang chủ |
 | Hàng bảng / đầu bảng | 36 / 32 | |
 | Lề trang `--page-gutter` | 16; 24 từ 1024 | Thanh trên, tiêu đề, bộ lọc, ô đầu và cuối của bảng, phân trang, bản ghi |

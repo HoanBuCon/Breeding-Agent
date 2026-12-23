@@ -3,10 +3,11 @@ import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
-import { cleanSearchText, MAX_SEARCH_CHARS } from "@/lib/search";
+import { SEARCH_MAX_CHARS } from "@/lib/limits";
+import { ROUTES } from "@/lib/routes";
+import { cleanSearchText } from "@/lib/search";
 import { useFilterUpdate } from "@/lib/useSearchParam";
 
-const QUEUE_PATH = "/desk";
 
 /**
  * The one search box for tickets, on the header of the IT portal (UI_DESIGN 4). On the queue it changes
@@ -18,7 +19,7 @@ export function HeaderSearch() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const changeFilter = useFilterUpdate();
-  const onQueue = pathname === QUEUE_PATH;
+  const onQueue = pathname === ROUTES.desk;
   const applied = onQueue ? cleanSearchText(params.get("q") ?? "") : "";
   const [draft, setDraft] = useState(applied);
   const [syncedApplied, setSyncedApplied] = useState(applied);
@@ -32,7 +33,7 @@ export function HeaderSearch() {
     event.preventDefault();
     const text = cleanSearchText(draft);
     if (onQueue) changeFilter({ q: text });
-    else navigate(text ? `${QUEUE_PATH}?q=${encodeURIComponent(text)}` : QUEUE_PATH);
+    else navigate(text ? `${ROUTES.desk}?q=${encodeURIComponent(text)}` : ROUTES.desk);
   };
 
   return (
@@ -52,7 +53,7 @@ export function HeaderSearch() {
         aria-label="Tìm theo mã hoặc tiêu đề"
         placeholder="Tìm mã, tiêu đề"
         className="pl-8"
-        maxLength={MAX_SEARCH_CHARS}
+        maxLength={SEARCH_MAX_CHARS}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
       />

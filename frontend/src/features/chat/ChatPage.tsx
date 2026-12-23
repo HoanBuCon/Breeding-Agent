@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquarePlus } from "lucide-react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
 import type { ConversationListItem } from "@/api/types";
 import { ErrorState, InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDateTime } from "@/lib/format";
 import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
-import { CHANGE_PASSWORD_PATH, useMe } from "@/features/auth/session";
+import { useMe } from "@/features/auth/session";
+import { conversationPath, ROUTES } from "@/lib/routes";
 import { ConversationView } from "./ConversationView";
 
 const NEW_CONVERSATION_LABEL = "Hội thoại mới";
@@ -31,15 +33,15 @@ export function ChatPage() {
   const narrow = useMediaQuery(NARROW_QUERY);
 
   const list = useQuery({
-    queryKey: ["conversations"],
+    queryKey: queryKeys.conversations,
     queryFn: api.listConversations,
     enabled: loggedIn && !mustChangePassword,
   });
   const open = useMutation({
     mutationFn: api.openConversation,
     onSuccess: (created) => {
-      void queryClient.invalidateQueries({ queryKey: ["conversations"] });
-      navigate(`/chat/${created.public_id}`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.conversations });
+      navigate(conversationPath(created.public_id));
     },
   });
   const conversations = visibleConversations(list.data ?? [], publicId);
@@ -52,7 +54,7 @@ export function ChatPage() {
 
   // Waiting for the account keeps the conversation from being asked for and refused first.
   if (me.isPending) return <Loading />;
-  if (mustChangePassword) return <Navigate to={CHANGE_PASSWORD_PATH} replace />;
+  if (mustChangePassword) return <Navigate to={ROUTES.changePassword} replace />;
 
   return (
     <div className="flex h-(--page-height) flex-col md:flex-row">
@@ -61,7 +63,7 @@ export function ChatPage() {
         <div className="flex items-center gap-2 border-b border-border bg-chrome px-(--page-gutter) py-2">
           <label className="flex min-w-0 flex-1 items-center gap-2">
             <span className="sr-only">Hội thoại</span>
-            <Select className="w-full" value={publicId ?? ""} onChange={(e) => e.target.value && navigate(`/chat/${e.target.value}`)}>
+            <Select className="w-full" value={publicId ?? ""} onChange={(e) => e.target.value && navigate(conversationPath(e.target.value))}>
               <option value="">Chọn hội thoại cũ</option>
               {conversations.map((item) => (
                 <option key={item.public_id} value={item.public_id}>
@@ -88,7 +90,7 @@ export function ChatPage() {
               {conversations.map((item) => (
                 <li key={item.public_id}>
                   <Link
-                    to={`/chat/${item.public_id}`}
+                    to={conversationPath(item.public_id)}
                     className={cn(
                       "block border-b border-border px-(--page-gutter) py-1 text-cell hover:bg-accent",
                       item.public_id === publicId && "bg-selected",
@@ -122,7 +124,7 @@ export function ChatPage() {
             </Button>
             <InlineError error={open.error} />
             {!loggedIn && (
-              <Link to="/login" className="link">
+              <Link to={ROUTES.login} className="link">
                 Đăng nhập
               </Link>
             )}

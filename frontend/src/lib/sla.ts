@@ -1,4 +1,5 @@
 import type { TicketStatus } from "@/api/types";
+import { SLA_STOPPED_STATUSES } from "./ticketStatus";
 
 export type SlaTone = "normal" | "warning" | "danger";
 export type SlaKind = "running" | "overdue" | "paused" | "stopped";
@@ -23,7 +24,6 @@ const DAY_MS = 24 * HOUR_MS;
 /** UI_DESIGN 6: under a quarter of the time left is a warning. */
 const WARNING_FRACTION = 0.25;
 
-const STOPPED_STATUSES: readonly TicketStatus[] = ["resolved", "closed", "rejected", "cancelled"];
 const PAUSED_STATUSES: readonly TicketStatus[] = ["pending_user", "pending_approval"];
 
 function spanText(ms: number): string {
@@ -38,7 +38,7 @@ function spanText(ms: number): string {
  * counts the deadline in working hours, so it can differ from the working time that is left.
  */
 export function readSla({ status, due, createdAt, breached }: SlaInput, now: Date): SlaReading {
-  if (STOPPED_STATUSES.includes(status as TicketStatus)) return { kind: "stopped", text: "Đã dừng tính", tone: "normal" };
+  if (SLA_STOPPED_STATUSES.includes(status as TicketStatus)) return { kind: "stopped", text: "Đã dừng tính", tone: "normal" };
   if (PAUSED_STATUSES.includes(status as TicketStatus)) return { kind: "paused", text: "Tạm dừng", tone: "normal" };
   const dueAt = new Date(due).getTime();
   if (Number.isNaN(dueAt)) return { kind: "running", text: "Không rõ", tone: "normal" };

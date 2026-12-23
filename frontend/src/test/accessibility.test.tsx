@@ -5,6 +5,7 @@ import {
   approvalDetail,
   approvalPage,
   approvalSummary,
+  conversation,
   conversationItem,
   deskSummary,
   deskTicket,
@@ -12,19 +13,9 @@ import {
   myTicket,
   ticketPage,
 } from "./fixtures";
-import { apiError, employee, mockBackend, renderApp, staff, type Handler } from "./harness";
+import { apiError, employee, mockBackend, NEVER_ENDING, renderApp, staff, type Handler } from "./harness";
 
-const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
 
-const conversation = {
-  public_id: "c1",
-  status: "active",
-  identity_level: "unverified",
-  started_at: "2026-12-16T08:00:00Z",
-  awaiting_otp: false,
-  last_event_id: 0,
-  first_unreported_event_id: null,
-};
 
 const MESSAGES = [
   { seq: 1, role: "user", content: "Quy định mật khẩu?" },
@@ -68,7 +59,7 @@ const pages: PageCase[] = [
     backend: {
       "GET /api/auth/me": () => employee,
       "GET /api/conversations": () => [conversationItem],
-      "GET /api/conversations/c1": () => conversation,
+      "GET /api/conversations/c1": () => conversation(),
       "GET /api/conversations/c1/messages": () => messagePage(MESSAGES),
       "GET /api/conversations/c1/events": NEVER_ENDING,
     },

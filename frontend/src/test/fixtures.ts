@@ -114,3 +114,15 @@ export const auditEntry = (overrides: Record<string, unknown> = {}) => ({
 });
 
 export const auditPage = (items: readonly unknown[], total = items.length) => ({ items, total });
+
+/** What opening a conversation answers: signed out, nothing waiting. */
+export const conversation = (overrides: Record<string, unknown> = {}) => ({
+  public_id: "c1",
+  status: "active",
+  identity_level: "unverified",
+  started_at: "2026-12-16T08:00:00Z",
+  awaiting_otp: false,
+  last_event_id: 0,
+  first_unreported_event_id: null,
+  ...overrides,
+});

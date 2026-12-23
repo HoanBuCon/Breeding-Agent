@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
+import { PAGE_MAX_OFFSET } from "./limits";
 
 /** Several query-string values in one update; an empty string removes the key. Separate setters would overwrite each other. */
 export function useUpdateSearchParams(): (updates: Readonly<Record<string, string>>) => void {
@@ -36,13 +37,11 @@ export function useSearchParamValues<Name extends string>(names: readonly Name[]
 }
 
 const PAGE_PARAM = "page";
-/** The server refuses a larger `offset` (HO-013). */
-export const MAX_PAGE_OFFSET = 1_000_000;
 
 /** The URL counts pages from 1. Anything but plain digits means the first page, and a huge number stops where the server still accepts the offset. */
 export function parsePage(param: string, pageSize: number): number {
   if (!/^\d+$/.test(param)) return 0;
-  const lastAcceptedPage = Math.floor(MAX_PAGE_OFFSET / pageSize);
+  const lastAcceptedPage = Math.floor(PAGE_MAX_OFFSET / pageSize);
   return Math.min(Math.max(Number(param) - 1, 0), lastAcceptedPage);
 }
 
@@ -87,3 +86,10 @@ export function useClearFilters(names: readonly string[]): () => void {
   const update = useUpdateSearchParams();
   return useCallback(() => update(Object.fromEntries([...names, PAGE_PARAM].map((name) => [name, ""]))), [names, update]);
 }
+
+/** Which part of a list is on screen, all of it in the URL. */
+export function useListPaging() {
+  const { pageSize, setPageSize } = usePageSize();
+  return { pageSize, setPageSize, ...usePage(pageSize) };
+}
+export type ListPaging = ReturnType<typeof useListPaging>;

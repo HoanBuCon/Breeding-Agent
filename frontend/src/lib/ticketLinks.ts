@@ -1,3 +1,4 @@
+import { ticketPath } from "@/lib/routes";
 /** Ticket numbers in text the agent wrote become links to the ticket page. */
 
 // Prefixes and width of the numbers the server draws (models/schema.py). A letter, digit, hyphen or
@@ -21,7 +22,7 @@ const textNode = (value: string): HastNode => ({ type: "text", value });
 const linkNode = (number: string): HastNode => ({
   type: "element",
   tagName: "a",
-  properties: { href: `/tickets/${number}` },
+  properties: { href: ticketPath(number) },
   children: [textNode(number)],
 });
 

@@ -3,19 +3,21 @@ import { useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
-import { PageHeader, PageShell } from "@/components/Shared";
+import { queryKeys } from "@/api/queryKeys";
+import { PageHeader, PageShell } from "@/components/PageShell";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { PASSWORD_FIELD_MAX_CHARS } from "@/lib/limits";
 import {
   WEAK_PASSWORD_CODE,
   WRONG_CURRENT_PASSWORD_CODE,
   confirmProblem,
   newPasswordProblem,
 } from "./passwordRules";
-import { ME_KEY, useMe } from "./session";
+import { useMe } from "./session";
 import { focusField, useValidatedForm } from "./useValidatedForm";
 
 interface Values {
@@ -51,7 +53,7 @@ export function ChangePasswordPage() {
   const change = useMutation({
     mutationFn: () => api.changePassword(current, next),
     onSuccess: (user) => {
-      queryClient.setQueryData(ME_KEY, user);
+      queryClient.setQueryData(queryKeys.me, user);
       toast.show({ message: "Đã đổi mật khẩu." });
       navigate("/", { replace: true });
     },
@@ -100,7 +102,7 @@ export function ChangePasswordPage() {
                 onChange={(e) => edit("current", e.target.value, setCurrent)}
                 onBlur={(e) => form.checkOnBlur(e, "current", values)}
                 autoComplete="current-password"
-                maxLength={200}
+                maxLength={PASSWORD_FIELD_MAX_CHARS}
               />
             )}
           </FormField>
@@ -114,7 +116,7 @@ export function ChangePasswordPage() {
                 onChange={(e) => edit("next", e.target.value, setNext)}
                 onBlur={(e) => form.checkOnBlur(e, "next", values)}
                 autoComplete="new-password"
-                maxLength={200}
+                maxLength={PASSWORD_FIELD_MAX_CHARS}
               />
             )}
           </FormField>
@@ -128,7 +130,7 @@ export function ChangePasswordPage() {
                 onChange={(e) => edit("confirm", e.target.value, setConfirm)}
                 onBlur={(e) => form.checkOnBlur(e, "confirm", values)}
                 autoComplete="new-password"
-                maxLength={200}
+                maxLength={PASSWORD_FIELD_MAX_CHARS}
               />
             )}
           </FormField>

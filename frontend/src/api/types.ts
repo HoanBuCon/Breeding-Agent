@@ -19,7 +19,6 @@ export type ApprovalStatus = Schemas["ApprovalStatus"];
 export type ApprovalActionType = Schemas["ApprovalActionType"];
 export type Citation = Schemas["CitationOut"];
 export type ApprovalList = Schemas["ApprovalList"];
-export type ApprovalSummary = Schemas["ApprovalSummaryOut"];
 export type ApprovalDetail = Schemas["ApprovalDetailOut"];
 export type Decision = Schemas["DecisionOut"];
 export type DeskTicketPage = Schemas["DeskTicketPage"];
@@ -43,7 +42,6 @@ export type TraceToolItem = Schemas["TraceToolItem"];
 export type TraceLlmItem = Schemas["TraceLlmItem"];
 export type TraceEventItem = Schemas["TraceEventItem"];
 export type Phone = Schemas["PhoneOut"];
-export type PhoneMessage = Schemas["PhoneMessageOut"];
 export type Health = Schemas["Health"];
 export type ReopenedTicket = Schemas["ReopenedTicketOut"];
 export type DeskSortKey = Schemas["DeskTicketSort"];
@@ -62,3 +60,67 @@ export type Transferred = Schemas["TransferredOut"];
 export type Offboarded = Schemas["OffboardedOut"];
 export type MyAccess = Schemas["MyAccessOut"];
 export type AccessRevoked = Schemas["AccessRevokedOut"];
+
+/** What the lists accept in their query string. */
+export type MyTicketsFilter = {
+  status?: TicketStatus;
+  sort?: MySortKey;
+  order?: SortOrderName;
+  limit?: number;
+  offset?: number;
+};
+
+export type ApprovalsFilter = {
+  status?: readonly ApprovalStatus[];
+  limit?: number;
+  offset?: number;
+};
+
+export type DeskFilter = {
+  q?: string;
+  mine?: boolean;
+  status?: readonly TicketStatus[];
+  priority?: Priority;
+  group?: AssignedGroup;
+  sort?: DeskSortKey;
+  order?: SortOrderName;
+  limit?: number;
+  offset?: number;
+};
+
+export type SecurityHoldsFilter = {
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type PeopleFilter = {
+  q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type TraceFilter = {
+  ticket?: string;
+  employee?: string;
+  conversation?: string;
+  blocked?: boolean;
+  limit?: number;
+  offset?: number;
+};
+
+export type AuditFilter = {
+  from?: string;
+  to?: string;
+  actor_type?: "agent" | "employee" | "system";
+  actor?: string;
+  channel?: "agent" | "portal" | "system";
+  action?: string;
+  outcome?: AuditOutcome;
+  rule_id?: string;
+  ticket?: string;
+  conversation?: string;
+  order?: SortOrderName;
+  limit?: number;
+  offset?: number;
+};

@@ -6,7 +6,7 @@ import {
   handoffReasonText,
   priorityLabel,
   statusLabel,
-} from "@/lib/format";
+} from "@/lib/labels";
 
 const ACTOR_LABEL: Readonly<Record<TicketEvent["actor_type"], string>> = {
   system: "Hệ thống",

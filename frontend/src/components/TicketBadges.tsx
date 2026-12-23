@@ -22,7 +22,8 @@ import {
 import type { ApprovalStatus, Priority, TicketStatus } from "@/api/types";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Tooltip } from "@/components/ui/tooltip";
-import { approvalStatusLabel, formatDateTime, PRIORITY_LABEL, statusLabel } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { approvalStatusLabel, PRIORITY_LABEL, statusLabel } from "@/lib/labels";
 import { readSla, type SlaInput, type SlaTone } from "@/lib/sla";
 import { cn } from "@/lib/utils";
 

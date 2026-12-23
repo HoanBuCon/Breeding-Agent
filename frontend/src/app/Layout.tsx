@@ -3,9 +3,10 @@ import { ChevronDown, CircleUserRound, LogOut, KeyRound, ShieldCheck } from "luc
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { HomeLink } from "@/components/BrandMark";
-import { BottomNav, Sidebar } from "@/components/Sidebar";
+import { BottomNav, Sidebar } from "@/app/Sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,12 +18,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ME_KEY, useMe } from "@/features/auth/session";
+import { useMe } from "@/features/auth/session";
 import { pageTitle } from "@/lib/pageTitle";
+import { ROUTES } from "@/lib/routes";
 import { COMPACT_QUERY, NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 
 const SIDEBAR_STORAGE_KEY = "sidebar-collapsed";
-const LOGIN_PATH = "/login";
 
 function readCollapsed(): boolean {
   try {
@@ -39,10 +40,10 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
   const { pathname } = useLocation();
   if (session.isPending) return null;
   if (!me) {
-    if (pathname === LOGIN_PATH) return null;
+    if (pathname === ROUTES.login) return null;
     return (
       <Button asChild variant="ghost" size="sm">
-        <Link to="/login">Đăng nhập</Link>
+        <Link to={ROUTES.login}>Đăng nhập</Link>
       </Button>
     );
   }
@@ -60,10 +61,10 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
           {me.full_name} <span className="tabular-nums">({me.employee_code})</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => navigate("/access")}>
+        <DropdownMenuItem onSelect={() => navigate(ROUTES.access)}>
           <ShieldCheck className="size-4" aria-hidden /> Quyền của tôi
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => navigate("/change-password")}>
+        <DropdownMenuItem onSelect={() => navigate(ROUTES.changePassword)}>
           <KeyRound className="size-4" aria-hidden /> Đổi mật khẩu
         </DropdownMenuItem>
         <DropdownMenuItem disabled={loggingOut} onSelect={onLogout}>
@@ -90,8 +91,8 @@ export function Layout() {
     mutationFn: api.logout,
     onSettled: () => {
       queryClient.clear();
-      queryClient.setQueryData(ME_KEY, null);
-      navigate("/login", { replace: true });
+      queryClient.setQueryData(queryKeys.me, null);
+      navigate(ROUTES.login, { replace: true });
     },
   });
 
@@ -111,7 +112,7 @@ export function Layout() {
   useEffect(() => {
     document.title = pageTitle(pathname);
   }, [pathname]);
-  const visitorOnLogin = pathname === LOGIN_PATH && !me.data;
+  const visitorOnLogin = pathname === ROUTES.login && !me.data;
   const showSidebar = !narrow && !visitorOnLogin;
   const showBottomNav = narrow && !visitorOnLogin;
   const searches = me.data?.is_it_staff === true;

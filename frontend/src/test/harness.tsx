@@ -3,7 +3,7 @@ import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import { StrictMode, useEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate, type Location, type NavigateFunction, type To } from "react-router-dom";
-import { App } from "@/App";
+import { App } from "@/app/App";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SessionWatcher } from "@/features/auth/session";
 import type { User } from "@/api/types";
@@ -63,6 +63,19 @@ export function mockBackend(handlers: Record<string, Handler>) {
   });
   vi.stubGlobal("fetch", fetchMock);
   return { calls, fetchMock };
+}
+
+/** An event stream that stays open and says nothing. */
+export const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
+
+/** A handler that keeps the address of every request it answers. */
+export function recordQueries(body: (url: URL) => unknown) {
+  const seen: URL[] = [];
+  const handler: Handler = ({ url }) => {
+    seen.push(url);
+    return body(url);
+  };
+  return { seen, handler, last: () => seen[seen.length - 1]! };
 }
 
 /** An event stream the test can write to. */

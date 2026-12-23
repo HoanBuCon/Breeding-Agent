@@ -1,32 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
 import type { DeskTicket } from "@/api/types";
-import { AiSummary, EventList, Fact, Facts, FieldHeading, HeaderFact, PageShell, RecordHeader, RecordLayout, RequesterMessages } from "@/components/Shared";
+import { AiSummary, RequesterMessages } from "@/components/AiSummary";
+import { PageShell } from "@/components/PageShell";
+import { Fact, Facts, FieldHeading, HeaderFact, RecordHeader, RecordLayout } from "@/components/RecordLayout";
 import { DetailSkeleton, ErrorState, InlineError } from "@/components/States";
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
+import { EventList } from "@/components/TicketEvents";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
-import { categoryText, channelLabel, formatDateTime, groupLabel, impactLabel, statusLabel, urgencyLabel, verificationLabel } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { categoryText, channelLabel, groupLabel, impactLabel, statusLabel, urgencyLabel, verificationLabel } from "@/lib/labels";
 import { listReturnFrom } from "@/lib/breadcrumb";
+import { focusSection } from "@/lib/focusSection";
+import { deskTicketPath, ROUTES } from "@/lib/routes";
 import { useNow } from "@/lib/useNow";
 import { DeskActions } from "./DeskActions";
 import { NoteForm } from "./NoteForm";
 import { nextDeskAction, type NextAction } from "./nextAction";
 
-const QUEUE_PATH = "/desk";
 
 function PrimaryAction({ action, pending, onClaim, onStart }: { action: NextAction; pending: boolean; onClaim: () => void; onStart: () => void }) {
   const run = () => {
     if (action.kind === "claim") onClaim();
     else if (action.kind === "start") onStart();
-    else {
-      const heading = document.getElementById(action.target);
-      // Focus alone scrolls just far enough to show the heading, which leaves its form below the fold.
-      heading?.focus({ preventScroll: true });
-      heading?.scrollIntoView?.({ block: "start" });
-    }
+    else focusSection(action.target);
   };
   return (
     <Button loading={pending} onClick={run}>
@@ -86,10 +87,10 @@ export function DeskTicketPage() {
   const queryClient = useQueryClient();
   const now = useNow();
   const toast = useToast();
-  const back = { to: listReturnFrom(state, QUEUE_PATH) ?? QUEUE_PATH, label: "Về hàng đợi" };
-  const detail = useQuery({ queryKey: ["desk", "ticket", number], queryFn: () => api.deskTicket(number) });
+  const back = { to: listReturnFrom(state, ROUTES.desk) ?? ROUTES.desk, label: "Về hàng đợi" };
+  const detail = useQuery({ queryKey: queryKeys.deskTicket(number), queryFn: () => api.deskTicket(number) });
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["desk"] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.desk });
   };
   const claim = useMutation({
     mutationFn: () => api.deskClaim(number),
@@ -151,7 +152,7 @@ export function DeskTicketPage() {
 
 function TicketLink({ number }: { number: string }) {
   return (
-    <Link to={`${QUEUE_PATH}/${number}`} className="link">
+    <Link to={deskTicketPath(number)} className="link">
       {number}
     </Link>
   );

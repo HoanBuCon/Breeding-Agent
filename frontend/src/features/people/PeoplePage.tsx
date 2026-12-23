@@ -1,28 +1,27 @@
 import { CircleCheck, CircleMinus, Clock, MoreHorizontal, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { api, type PeopleFilter } from "@/api/endpoints";
-import type { EmploymentStatus, PeoplePage as PeopleList, Person, PersonActionName } from "@/api/types";
+import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
+import type { EmploymentStatus, PeopleFilter, PeoplePage as PeopleList, Person, PersonActionName } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
-import { Pager } from "@/components/Pager";
+import { ListBody, emptinessOf } from "@/components/ListBody";
 import { ROW_ENTRY, RowList } from "@/components/Lists";
-import { PageHeader, PageShell } from "@/components/Shared";
-import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
+import { PageHeader, PageShell } from "@/components/PageShell";
+import { PersonSearch } from "@/components/PersonSearch";
+import { EmptyState } from "@/components/States";
 import { StatusMark } from "@/components/TicketBadges";
 import type { BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
-import { Input } from "@/components/ui/input";
 import { Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
-import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParamValues } from "@/lib/useSearchParam";
+import { useClearFilters, useFilterUpdate, useListPaging, useSearchParamValues } from "@/lib/useSearchParam";
 import { ACTION_LABEL, PersonActionDialog } from "./PersonActionDialog";
 
 const FILTER_PARAMS = ["q"] as const;
-/** The server's cap for the search text (MAX_SEARCH_CHARS in api/routers/people.py). */
-const SEARCH_MAX_CHARS = 100;
 const EMPLOYMENT: Record<EmploymentStatus, { label: string; tone: BadgeTone; icon: LucideIcon }> = {
   pre_hire: { label: "Chưa vào làm", tone: "info", icon: Clock },
   active: { label: "Đang làm việc", tone: "success", icon: CircleCheck },
@@ -140,51 +139,39 @@ function PeopleTable({ items, busy, onChoose }: PeopleListProps) {
 
 export function PeoplePage() {
   const { q } = useSearchParamValues(FILTER_PARAMS);
-  const { pageSize, setPageSize } = usePageSize();
-  const { page, offset, goToPage } = usePage(pageSize);
+  const paging = useListPaging();
   const changeFilter = useFilterUpdate();
   const clearFilters = useClearFilters(FILTER_PARAMS);
   const search = useRef<HTMLInputElement>(null);
   const asList = useMediaQuery(LIST_QUERY);
   const [chosen, setChosen] = useState<Chosen | null>(null);
 
-  const filter: PeopleFilter = { q: q || undefined, limit: pageSize, offset };
+  const filter: PeopleFilter = { q: q || undefined, limit: paging.pageSize, offset: paging.offset };
   const people = useQuery({
-    queryKey: ["people", "list", filter],
+    queryKey: queryKeys.peopleList(filter),
     queryFn: () => api.people(filter),
     placeholderData: keepRowsOfSameList<PeopleList>(filter),
   });
-  const total = people.data?.total ?? 0;
-  const items = people.data?.items ?? [];
-  const nobody = people.isSuccess && total === 0 && !q;
-  const noMatch = people.isSuccess && total === 0 && Boolean(q);
+  const filtered = Boolean(q);
+  const { nothingYet, noMatch } = emptinessOf(people, filtered);
 
   return (
     <PageShell fill growOnNarrow>
       <PageHeader title="Nhân sự" description="Tiếp nhận, chuyển phòng và cho nghỉ việc. Nhân viên IT và tài khoản đặc quyền do quản trị IT xử lý nên không có ở đây.">
-        {!nobody && (
-          <label className="flex items-center gap-2 text-cell">
-            Tìm
-            <Input ref={search} type="search" className="w-64 max-w-full" placeholder="Mã nhân viên hoặc họ tên" maxLength={SEARCH_MAX_CHARS} value={q} onChange={(event) => changeFilter({ q: event.target.value })} />
-          </label>
-        )}
+        {!nothingYet && <PersonSearch inputRef={search} value={q} onChange={(value) => changeFilter({ q: value })} />}
       </PageHeader>
-      {!nobody && (
+      {!nothingYet && (
         <FilterChips chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []} onRemove={() => changeFilter({ q: "" })} onClear={clearFilters} fallbackFocus={search} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
       )}
-      {people.isPending && <TableSkeleton columns={6} />}
-      {people.isError && <ErrorState error={people.error} onRetry={() => void people.refetch()} />}
-      {noMatch && <NoMatchState subject="nhân viên" onClear={clearFilters} />}
-      {nobody && <EmptyState title="Không có nhân viên nào bạn thao tác được." />}
-      {items.length > 0 &&
-        (asList ? (
-          <PeopleRows items={items} busy={people.isPlaceholderData} onChoose={setChosen} />
-        ) : (
-          <PeopleTable items={items} busy={people.isPlaceholderData} onChoose={setChosen} />
-        ))}
-      {people.isSuccess && (
-        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={people.isPlaceholderData} className="mt-auto" />
-      )}
+      <ListBody
+        list={people}
+        columns={6}
+        paging={paging}
+        filters={{ active: filtered, subject: "nhân viên", onClear: clearFilters }}
+        empty={<EmptyState title="Không có nhân viên nào bạn thao tác được." />}
+      >
+        {(items, busy) => (asList ? <PeopleRows items={items} busy={busy} onChoose={setChosen} /> : <PeopleTable items={items} busy={busy} onChoose={setChosen} />)}
+      </ListBody>
       {chosen && (
         <PersonActionDialog
           key={`${chosen.action}-${chosen.person.employee_code}`}

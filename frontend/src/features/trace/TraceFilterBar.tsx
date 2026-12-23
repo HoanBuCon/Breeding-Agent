@@ -1,55 +1,7 @@
-import { useId, useState, type RefObject } from "react";
-import { Checkbox, Input } from "@/components/ui/input";
-import { BLOCKED_ON, isCode, type FilterName, type FilterValues } from "./filters";
-
-const CODE_HINT = "Chỉ gồm chữ, số, dấu chấm, gạch ngang và gạch dưới.";
-
-interface CodeFieldProps {
-  label: string;
-  value: string;
-  placeholder: string;
-  inputRef?: RefObject<HTMLInputElement | null>;
-  onCommit: (value: string) => void;
-}
-
-/** Applies on Enter or when the field loses focus, so typing does not fire a request per letter. */
-function CodeField({ label, value, placeholder, inputRef, onCommit }: CodeFieldProps) {
-  const fieldId = useId();
-  const hintId = `${fieldId}-hint`;
-  const [draft, setDraft] = useState(value);
-  const [synced, setSynced] = useState(value);
-  if (value !== synced) {
-    setSynced(value);
-    setDraft(value);
-  }
-  const text = draft.trim();
-  const invalid = text !== "" && !isCode(text);
-  const commit = () => {
-    if (!invalid && text !== value) onCommit(text);
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <label htmlFor={fieldId}>{label}</label>
-      <Input
-        ref={inputRef}
-        id={fieldId}
-        className="w-40"
-        value={draft}
-        placeholder={placeholder}
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? hintId : undefined}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => event.key === "Enter" && commit()}
-      />
-      {invalid && (
-        <span id={hintId} className="max-w-64 text-xs text-destructive">
-          {CODE_HINT}
-        </span>
-      )}
-    </div>
-  );
-}
+import type { RefObject } from "react";
+import { CodeField } from "@/components/CodeField";
+import { Checkbox } from "@/components/ui/input";
+import { BLOCKED_ON, type FilterName, type FilterValues } from "./filters";
 
 interface TraceFilterBarProps {
   values: FilterValues;

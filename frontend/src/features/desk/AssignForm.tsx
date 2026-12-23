@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api } from "@/api/endpoints";
 import { describeError } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
 import type { DeskTicket, User } from "@/api/types";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
@@ -30,7 +31,7 @@ export function AssignForm({ ticket, me, onDone }: AssignFormProps) {
   const [chosen, setChosen] = useState("");
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLSelectElement>(null);
-  const staff = useQuery({ queryKey: ["desk-staff"], queryFn: api.deskStaff, enabled: allowed, staleTime: STAFF_STALE_MS });
+  const staff = useQuery({ queryKey: queryKeys.deskStaff, queryFn: api.deskStaff, enabled: allowed, staleTime: STAFF_STALE_MS });
 
   const assign = useMutation({
     mutationFn: (employeeCode: string) => api.deskAssign(number, employeeCode),

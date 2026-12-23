@@ -2,15 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
-import { AiSummary, EventList, Fact, Facts, FieldHeading, HeaderFact, PageShell, PANEL_SECTION, RecordHeader, RecordLayout } from "@/components/Shared";
+import { queryKeys } from "@/api/queryKeys";
+import { AiSummary } from "@/components/AiSummary";
+import { PageShell } from "@/components/PageShell";
+import { Fact, Facts, FieldHeading, HeaderFact, PANEL_SECTION, RecordHeader, RecordLayout } from "@/components/RecordLayout";
 import { DetailSkeleton, ErrorState } from "@/components/States";
 import { PriorityBadge, SlaText, StatusBadge } from "@/components/TicketBadges";
+import { EventList } from "@/components/TicketEvents";
 import { Button } from "@/components/ui/button";
 import { listReturnFrom } from "@/lib/breadcrumb";
-import { categoryText, formatDateTime, groupLabel, verificationLabel } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { categoryText, groupLabel, verificationLabel } from "@/lib/labels";
+import { BACK_TO, ticketPath } from "@/lib/routes";
 import { useNow } from "@/lib/useNow";
 import { CancelTicketDialog } from "./CancelTicketDialog";
-import { BACK_TO_LIST } from "./paths";
 import { ReopenForm } from "./ReopenForm";
 
 export function MyTicketPage() {
@@ -20,8 +25,8 @@ export function MyTicketPage() {
   const [reopening, setReopening] = useState(false);
   const [reopened, setReopened] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const back = { ...BACK_TO_LIST, to: listReturnFrom(state, BACK_TO_LIST.to) ?? BACK_TO_LIST.to };
-  const ticket = useQuery({ queryKey: ["tickets", "mine", number], queryFn: () => api.myTicket(number) });
+  const back = { ...BACK_TO.tickets, to: listReturnFrom(state, BACK_TO.tickets.to) ?? BACK_TO.tickets.to };
+  const ticket = useQuery({ queryKey: queryKeys.myTicket(number), queryFn: () => api.myTicket(number) });
   const data = ticket.data;
   const canReopen = Boolean(data?.reopen_until) && new Date(data?.reopen_until ?? 0) > now;
   if (!data) {
@@ -65,7 +70,7 @@ export function MyTicketPage() {
       <Facts>
         {data.duplicate_of && (
           <Fact label="Trùng với">
-            <Link to={`/tickets/${data.duplicate_of}`} className="link">{data.duplicate_of}</Link>
+            <Link to={ticketPath(data.duplicate_of)} className="link">{data.duplicate_of}</Link>
           </Fact>
         )}
         <Fact label="Phân loại">{categoryText(data.category, data.subcategory)}</Fact>

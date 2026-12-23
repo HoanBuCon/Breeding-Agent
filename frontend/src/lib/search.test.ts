@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cleanSearchText, MAX_SEARCH_CHARS } from "./search";
+import { SEARCH_MAX_CHARS } from "./limits";
+import { cleanSearchText } from "./search";
 
 describe("cleanSearchText", () => {
   it("keeps ordinary text, including Vietnamese and characters that are special in a pattern", () => {
@@ -19,9 +20,9 @@ describe("cleanSearchText", () => {
   });
 
   it("stops at 100 characters and does not split a character made of two UTF-16 units", () => {
-    expect(cleanSearchText("a".repeat(150))).toHaveLength(MAX_SEARCH_CHARS);
+    expect(cleanSearchText("a".repeat(150))).toHaveLength(SEARCH_MAX_CHARS);
     const emoji = cleanSearchText("\u{1F600}".repeat(150));
-    expect(Array.from(emoji)).toHaveLength(MAX_SEARCH_CHARS);
+    expect(Array.from(emoji)).toHaveLength(SEARCH_MAX_CHARS);
     expect(emoji.endsWith("\u{1F600}")).toBe(true);
   });
 });

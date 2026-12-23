@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+import { TICKET_NUMBER_MAX_CHARS } from "@/lib/limits";
 import { useUnsavedWarning } from "@/lib/useUnsavedWarning";
 
 const PARENT_REQUIRED = "Hãy nhập số ticket gốc.";
-const NUMBER_MAX_CHARS = 20;
 
 /** FR-TKT-09: close this ticket as a duplicate of another one. It cannot be undone, so IT confirms. */
 export function DuplicateForm({ number, onDone }: { number: string; onDone: () => void }) {
@@ -52,7 +52,7 @@ export function DuplicateForm({ number, onDone }: { number: string; onDone: () =
             ref={field}
             className="w-full"
             value={parent}
-            maxLength={NUMBER_MAX_CHARS}
+            maxLength={TICKET_NUMBER_MAX_CHARS}
             onChange={(event) => {
               setParent(event.target.value);
               setError(null);

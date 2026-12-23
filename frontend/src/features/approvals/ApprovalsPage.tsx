@@ -1,20 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 import { type KeyboardEvent } from "react";
-import { api, type ApprovalsFilter } from "@/api/endpoints";
-import type { ApprovalList } from "@/api/types";
-import { Pager } from "@/components/Pager";
+import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
+import type { ApprovalList, ApprovalsFilter } from "@/api/types";
+import { ListBody } from "@/components/ListBody";
 import { RowLinkEntry, RowList } from "@/components/Lists";
-import { PageHeader, PageShell } from "@/components/Shared";
-import { EmptyState, ErrorState, TableSkeleton } from "@/components/States";
+import { PageHeader, PageShell } from "@/components/PageShell";
+import { EmptyState } from "@/components/States";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
 import { Badge } from "@/components/ui/badge";
 import { RowLink, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
-import { approvalActionLabel, formatDateTime, PROCESSED_APPROVAL_STATUSES, verificationLabel } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { approvalActionLabel, PROCESSED_APPROVAL_STATUSES, verificationLabel } from "@/lib/labels";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
+import { approvalPath, BACK_TO } from "@/lib/routes";
 import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
-import { useFilterUpdate, usePage, usePageSize, useSearchParam } from "@/lib/useSearchParam";
+import { useFilterUpdate, useListPaging, useSearchParam } from "@/lib/useSearchParam";
 
-const BACK_TO_LIST = { to: "/approvals", label: "Về danh sách phê duyệt" };
 
 const TABS = [
   { id: "pending", label: "Chờ duyệt", status: ["pending"], empty: "Không có yêu cầu nào đang chờ bạn phê duyệt.", hint: "Yêu cầu mới sẽ xuất hiện ở đây và trên thanh điều hướng." },
@@ -63,85 +65,96 @@ function ApprovalTabs({ active, onChange }: { active: TabId; onChange: (tab: Tab
   );
 }
 
+interface ApprovalsProps {
+  label: string;
+  items: ApprovalList["items"];
+  busy: boolean;
+}
+
+function ApprovalRows({ label, items, busy }: ApprovalsProps) {
+  return (
+    <RowList label={label} busy={busy}>
+      {items.map((item) => (
+        <RowLinkEntry key={item.approval_number} to={approvalPath(item.approval_number)}>
+          <span className="flex flex-wrap items-center gap-x-3 text-cell">
+            <span className="font-medium tabular-nums">{item.approval_number}</span>
+            <ApprovalStatusBadge status={item.status} />
+            <span>{approvalActionLabel(item.action_type)}</span>
+          </span>
+          <span className="line-clamp-2">{item.ticket_subject}</span>
+          <span className="text-xs text-muted-foreground">
+            {item.requester_name} ({item.requester_code}), {verificationLabel(item.requester_verification).toLowerCase()}, gửi {formatDateTime(item.created_at)}
+          </span>
+        </RowLinkEntry>
+      ))}
+    </RowList>
+  );
+}
+
+function ApprovalTable({ label, items, busy }: ApprovalsProps) {
+  return (
+    <Table label={label} busy={busy}>
+      <thead>
+        <tr>
+          <TableHead>Mã</TableHead>
+          <TableHead>Loại yêu cầu</TableHead>
+          <TableHead>Tiêu đề ticket</TableHead>
+          <TableHead>Người yêu cầu</TableHead>
+          <TableHead>Xác minh</TableHead>
+          <TableHead>Trạng thái</TableHead>
+          <TableHead numeric>Gửi lúc</TableHead>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((item) => (
+          <TableRow key={item.approval_number}>
+            <TableCell className="whitespace-nowrap tabular-nums">
+              <RowLink to={approvalPath(item.approval_number)} fullText={item.justification}>
+                {item.approval_number}
+              </RowLink>
+            </TableCell>
+            <TableCell className="whitespace-nowrap">{approvalActionLabel(item.action_type)}</TableCell>
+            <TableCell className="w-full min-w-40 max-w-0">
+              <TruncatedText text={item.ticket_subject} />
+            </TableCell>
+            <TableCell className="whitespace-nowrap">
+              {item.requester_name} <span className="text-muted-foreground tabular-nums">({item.requester_code})</span>
+            </TableCell>
+            <TableCell className="whitespace-nowrap">
+              {/* Signing in is the usual case; a weaker level is what the approver should notice. */}
+              {item.requester_verification === "session" ? verificationLabel(item.requester_verification) : <Badge>{verificationLabel(item.requester_verification)}</Badge>}
+            </TableCell>
+            <TableCell><ApprovalStatusBadge status={item.status} /></TableCell>
+            <TableCell numeric className="whitespace-nowrap">{formatDateTime(item.created_at)}</TableCell>
+          </TableRow>
+        ))}
+      </tbody>
+    </Table>
+  );
+}
+
 export function ApprovalsPage() {
   const [tabParam] = useSearchParam("tab");
   const tab = tabFrom(tabParam);
-  const { pageSize, setPageSize } = usePageSize();
-  const { page, offset, goToPage } = usePage(pageSize);
+  const paging = useListPaging();
   const changeFilter = useFilterUpdate();
   const asList = useMediaQuery(LIST_QUERY);
-  const filter: ApprovalsFilter = { status: tab.status, limit: pageSize, offset };
-  const approvals = useQuery({ queryKey: ["approvals", "list", filter], queryFn: () => api.approvals(filter),
+  const filter: ApprovalsFilter = { status: tab.status, limit: paging.pageSize, offset: paging.offset };
+  const approvals = useQuery({
+    queryKey: queryKeys.approvalList(filter),
+    queryFn: () => api.approvals(filter),
     placeholderData: keepRowsOfSameList<ApprovalList>(filter),
     refetchInterval: 30_000,
   });
-  const total = approvals.data?.total ?? 0;
-  const items = approvals.data?.items ?? [];
+  const label = `Danh sách yêu cầu: ${tab.label.toLowerCase()}`;
   return (
     <PageShell fill growOnNarrow>
       <PageHeader title="Yêu cầu phê duyệt" />
       <ApprovalTabs active={tab.id} onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id })} />
       <div role="tabpanel" id="approvals-panel" className="flex min-h-0 flex-1 flex-col" aria-labelledby={`approvals-tab-${tab.id}`}>
-        {approvals.isPending && <TableSkeleton columns={7} />}
-        {approvals.isError && <ErrorState error={approvals.error} onRetry={() => void approvals.refetch()} backTo={BACK_TO_LIST} />}
-        {approvals.isSuccess && total === 0 && <EmptyState title={tab.empty} hint={tab.hint} />}
-        {items.length > 0 && asList && (
-          <RowList label={`Danh sách yêu cầu: ${tab.label.toLowerCase()}`} busy={approvals.isPlaceholderData}>
-            {items.map((item) => (
-              <RowLinkEntry key={item.approval_number} to={`/approvals/${item.approval_number}`}>
-                <span className="flex flex-wrap items-center gap-x-3 text-cell">
-                  <span className="font-medium tabular-nums">{item.approval_number}</span>
-                  <ApprovalStatusBadge status={item.status} />
-                  <span>{approvalActionLabel(item.action_type)}</span>
-                </span>
-                <span className="line-clamp-2">{item.ticket_subject}</span>
-                <span className="text-xs text-muted-foreground">
-                  {item.requester_name} ({item.requester_code}), {verificationLabel(item.requester_verification).toLowerCase()}, gửi {formatDateTime(item.created_at)}
-                </span>
-              </RowLinkEntry>
-            ))}
-          </RowList>
-        )}
-        {items.length > 0 && !asList && (
-          <Table label={`Danh sách yêu cầu: ${tab.label.toLowerCase()}`} busy={approvals.isPlaceholderData}>
-            <thead>
-              <tr>
-                <TableHead>Mã</TableHead>
-                <TableHead>Loại yêu cầu</TableHead>
-                <TableHead>Tiêu đề ticket</TableHead>
-                <TableHead>Người yêu cầu</TableHead>
-                <TableHead>Xác minh</TableHead>
-                <TableHead>Trạng thái</TableHead>
-                <TableHead numeric>Gửi lúc</TableHead>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <TableRow key={item.approval_number}>
-                  <TableCell className="whitespace-nowrap tabular-nums">
-                    <RowLink to={`/approvals/${item.approval_number}`} fullText={item.justification}>
-                      {item.approval_number}
-                    </RowLink>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">{approvalActionLabel(item.action_type)}</TableCell>
-                  <TableCell className="w-full min-w-40 max-w-0">
-                    <TruncatedText text={item.ticket_subject} />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {item.requester_name} <span className="text-muted-foreground tabular-nums">({item.requester_code})</span>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    {/* Signing in is the usual case; a weaker level is what the approver should notice. */}
-                    {item.requester_verification === "session" ? verificationLabel(item.requester_verification) : <Badge>{verificationLabel(item.requester_verification)}</Badge>}
-                  </TableCell>
-                  <TableCell><ApprovalStatusBadge status={item.status} /></TableCell>
-                  <TableCell numeric className="whitespace-nowrap">{formatDateTime(item.created_at)}</TableCell>
-                </TableRow>
-              ))}
-            </tbody>
-          </Table>
-        )}
-        {approvals.isSuccess && <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={approvals.isPlaceholderData} className="mt-auto" />}
+        <ListBody list={approvals} columns={7} paging={paging} backTo={BACK_TO.approvals} empty={<EmptyState title={tab.empty} hint={tab.hint} />}>
+          {(items, busy) => (asList ? <ApprovalRows label={label} items={items} busy={busy} /> : <ApprovalTable label={label} items={items} busy={busy} />)}
+        </ListBody>
       </div>
     </PageShell>
   );

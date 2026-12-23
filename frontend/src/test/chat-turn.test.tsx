@@ -1,21 +1,11 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { messagePage } from "./fixtures";
-import { apiError, controlledStream, employee, mockBackend, renderApp, type Handler } from "./harness";
+import { conversation, messagePage } from "./fixtures";
+import { apiError, controlledStream, employee, mockBackend, NEVER_ENDING, renderApp, type Handler } from "./harness";
 
-const NEVER_ENDING: Handler = () => new Response(new ReadableStream(), { status: 200 });
 const WHEN = "2026-12-16T08:00:00Z";
 
-const conversation = {
-  public_id: "c1",
-  status: "active",
-  identity_level: "unverified",
-  started_at: WHEN,
-  awaiting_otp: false,
-  last_event_id: 0,
-  first_unreported_event_id: null,
-};
 const userMessage = (seq: number, content: string) => ({ seq, role: "user", content, created_at: WHEN });
 const assistantMessage = (seq: number, content: string) => ({ seq, role: "assistant", content, created_at: WHEN, citations: [] });
 
@@ -23,7 +13,7 @@ function chatBackend(extra: Record<string, Handler> = {}, loggedIn = true) {
   return mockBackend({
     "GET /api/auth/me": () => (loggedIn ? employee : apiError(401, "not_authenticated", "x")),
     "GET /api/conversations": () => [],
-    "GET /api/conversations/c1": () => conversation,
+    "GET /api/conversations/c1": () => conversation(),
     "GET /api/conversations/c1/messages": () => messagePage([]),
     "GET /api/conversations/c1/events": NEVER_ENDING,
     ...extra,
@@ -260,7 +250,7 @@ describe("errors by kind", () => {
   it("marks a conversation that ended and offers a new one", async () => {
     let closed = false;
     chatBackend({
-      "GET /api/conversations/c1": () => ({ ...conversation, status: closed ? "closed" : "active" }),
+      "GET /api/conversations/c1": () => conversation({ status: closed ? "closed" : "active" }),
       "POST /api/conversations/c1/messages": () => {
         closed = true;
         return apiError(409, "conversation_closed", "Hội thoại này đã kết thúc.");
@@ -300,6 +290,39 @@ describe("sending", () => {
     expect(await screen.findByRole("button", { name: "Gửi tin nhắn" })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Dừng chờ" }));
     expect(screen.getByRole("button", { name: "Gửi tin nhắn" })).toBeEnabled();
+  });
+
+  it("takes no second message by Enter while the first is on its way, and keeps its text", async () => {
+    const backend = chatBackend();
+    hangSends(backend.fetchMock);
+    const user = userEvent.setup();
+    renderApp("/chat/c1");
+    await typeAndSend(user, "tin một");
+    await screen.findByRole("button", { name: "Dừng chờ" });
+    await typeAndSend(user, "tin hai");
+    expect(sendSignals).toHaveLength(1);
+    expect(screen.getByLabelText("Tin nhắn")).toHaveValue("tin hai");
+  });
+});
+
+describe("a refresh that fails", () => {
+  it("says so above the messages it keeps, and a retry clears it", async () => {
+    const stream = controlledStream();
+    let down = false;
+    chatBackend({
+      "GET /api/conversations/c1/events": () => stream.response(),
+      "GET /api/conversations/c1/messages": () => (down ? apiError(500, "internal_error", "Lỗi máy chủ") : messagePage([userMessage(1, "chào")])),
+    });
+    renderApp("/chat/c1");
+    await screen.findByText("chào");
+    down = true;
+    stream.send('event: reply\ndata: {"type":"reply","reply":"x","ui_action":null}\n\n');
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Không tải được dữ liệu");
+    expect(screen.getByText("chào")).toBeInTheDocument();
+    down = false;
+    await userEvent.setup().click(within(alert).getByRole("button", { name: "Thử lại" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 });
 
@@ -354,6 +377,19 @@ describe("scrolling", () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText("Tin nhắn"), "tin của tôi{Enter}");
     await waitFor(() => expect(log.scrollTop).toBe(1000));
+  });
+
+  it("does so when the message leaves, not when the answer comes", async () => {
+    const backend = chatBackend({ "GET /api/conversations/c1/messages": () => messagePage([userMessage(1, "chào")]) });
+    hangSends(backend.fetchMock);
+    renderApp("/chat/c1");
+    const log = await screen.findByRole("log");
+    await screen.findByText("chào");
+    fakeLayout(log, 0);
+    fireEvent.scroll(log);
+    await typeAndSend(userEvent.setup(), "tin của tôi");
+    await screen.findByRole("button", { name: "Dừng chờ" });
+    expect(log.scrollTop).toBe(1000);
   });
 });
 

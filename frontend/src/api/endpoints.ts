@@ -1,44 +1,46 @@
 import { buildUrl, request } from "./client";
 import type {
   AccessRevoked,
-  Department,
-  MyAccess,
-  Offboarded,
-  Onboarded,
-  PeoplePage,
-  Transferred,
   ApprovalDetail,
   ApprovalList,
-  AuditOutcome,
-  AuditPage,
-  ApprovalStatus,
+  ApprovalsFilter,
   AssignedGroup,
+  AuditFilter,
+  AuditPage,
   Conversation,
   ConversationListItem,
   Decision,
   DemoAccount,
-  DeskSortKey,
+  Department,
+  DeskFilter,
   DeskTicket,
   DeskTicketPage,
   Handoff,
   Health,
   MessagePage,
-  MySortKey,
+  MyAccess,
   MyTicket,
+  MyTicketsFilter,
+  Offboarded,
+  Onboarded,
+  PeopleFilter,
+  PeoplePage,
   Phone,
   Priority,
   ReleasedHold,
   ReopenedTicket,
   SecurityHoldPage,
-  SortOrderName,
+  SecurityHoldsFilter,
   StaffMember,
   TicketAction,
-  TicketStatus,
   TicketPage,
+  TicketStatus,
+  TraceDetail,
+  TraceFilter,
+  TraceList,
+  Transferred,
   Turn,
   User,
-  TraceDetail,
-  TraceList,
 } from "./types";
 
 const enc = encodeURIComponent;
@@ -135,69 +137,6 @@ export const api = {
 
   phone: (token: string, afterId?: number) =>
     request<Phone>("GET", `/phone/${enc(token)}`, { query: { after_id: afterId } }),
-};
-
-export type MyTicketsFilter = {
-  status?: TicketStatus;
-  sort?: MySortKey;
-  order?: SortOrderName;
-  limit?: number;
-  offset?: number;
-};
-
-export type ApprovalsFilter = {
-  status?: readonly ApprovalStatus[];
-  limit?: number;
-  offset?: number;
-};
-
-export type DeskFilter = {
-  q?: string;
-  mine?: boolean;
-  status?: readonly TicketStatus[];
-  priority?: Priority;
-  group?: AssignedGroup;
-  sort?: DeskSortKey;
-  order?: SortOrderName;
-  limit?: number;
-  offset?: number;
-};
-
-export type SecurityHoldsFilter = {
-  q?: string;
-  limit?: number;
-  offset?: number;
-};
-
-export type PeopleFilter = {
-  q?: string;
-  limit?: number;
-  offset?: number;
-};
-
-export type TraceFilter = {
-  ticket?: string;
-  employee?: string;
-  conversation?: string;
-  blocked?: boolean;
-  limit?: number;
-  offset?: number;
-};
-
-export type AuditFilter = {
-  from?: string;
-  to?: string;
-  actor_type?: "agent" | "employee" | "system";
-  actor?: string;
-  channel?: "agent" | "portal" | "system";
-  action?: string;
-  outcome?: AuditOutcome;
-  rule_id?: string;
-  ticket?: string;
-  conversation?: string;
-  order?: SortOrderName;
-  limit?: number;
-  offset?: number;
 };
 
 /** Where the browser downloads the CSV of a filtered log; the server ignores paging and applies its own row cap. */

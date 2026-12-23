@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -30,7 +31,7 @@ export function ReopenForm({ number, until, onCancel, onReopened }: ReopenFormPr
   const reopen = useMutation({
     mutationFn: () => api.reopenMyTicket(number, reason.trim()),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["tickets"] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.tickets });
       onReopened();
     },
   });

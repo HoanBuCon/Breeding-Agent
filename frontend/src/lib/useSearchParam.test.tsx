@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { MemoryRouter, useSearchParams } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import {
-  MAX_PAGE_OFFSET,
   PAGE_SIZES,
   parsePage,
   parsePageSize,
@@ -14,6 +13,7 @@ import {
   useSearchParam,
   useUpdateSearchParams,
 } from "./useSearchParam";
+import { PAGE_MAX_OFFSET } from "./limits";
 
 const wrap = (initial: string) =>
   function Wrapper({ children }: { children: ReactNode }) {
@@ -52,7 +52,7 @@ describe("parsePage", () => {
   it("never lets the offset pass what the server accepts", () => {
     for (const value of ["40001", "999999999", "99999999999999999999999"]) {
       const page = parsePage(value, 25);
-      expect(page * 25).toBeLessThanOrEqual(MAX_PAGE_OFFSET);
+      expect(page * 25).toBeLessThanOrEqual(PAGE_MAX_OFFSET);
     }
     expect(parsePage("40001", 25)).toBe(40_000);
     expect(parsePage("999999999", 100)).toBe(10_000);

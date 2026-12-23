@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
 import { ErrorState, Loading } from "@/components/States";
 import { formatDateTime } from "@/lib/format";
 import { APP_NAME } from "@/lib/pageTitle";
@@ -12,7 +13,7 @@ const REFRESH_MS = 2000;
 export function PhonePage() {
   const { token = "" } = useParams();
   const phone = useQuery({
-    queryKey: ["phone", token],
+    queryKey: queryKeys.phone(token),
     queryFn: () => api.phone(token),
     refetchInterval: REFRESH_MS,
     retry: false,

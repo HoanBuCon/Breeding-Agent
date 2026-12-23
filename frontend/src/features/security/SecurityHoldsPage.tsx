@@ -1,22 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { api, type SecurityHoldsFilter } from "@/api/endpoints";
-import type { SecurityHold, SecurityHoldPage } from "@/api/types";
+import { api } from "@/api/endpoints";
+import { queryKeys } from "@/api/queryKeys";
+import type { SecurityHold, SecurityHoldPage, SecurityHoldsFilter } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
-import { Pager } from "@/components/Pager";
-import { PageHeader, PageShell } from "@/components/Shared";
-import { EmptyState, ErrorState, NoMatchState, TableSkeleton } from "@/components/States";
+import { ListBody, emptinessOf } from "@/components/ListBody";
+import { PageHeader, PageShell } from "@/components/PageShell";
+import { PersonSearch } from "@/components/PersonSearch";
+import { EmptyState } from "@/components/States";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Table, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { keepRowsOfSameList } from "@/lib/pagedQuery";
-import { useClearFilters, useFilterUpdate, usePage, usePageSize, useSearchParamValues } from "@/lib/useSearchParam";
+import { BACK_TO } from "@/lib/routes";
+import { useClearFilters, useFilterUpdate, useListPaging, useSearchParamValues } from "@/lib/useSearchParam";
 import { ReleaseHoldDialog } from "./ReleaseHoldDialog";
 
-const BACK_TO_QUEUE = { to: "/desk", label: "Về hàng đợi" };
 const FILTER_PARAMS = ["q"] as const;
-/** The server's cap for the search text (MAX_SEARCH_CHARS in api/routers/desk.py). */
-const SEARCH_MAX_CHARS = 100;
 const WIDE_ONLY = "max-md:hidden";
 
 function HoldsTable({ items, busy, onRelease }: { items: SecurityHold[]; busy: boolean; onRelease: (account: SecurityHold) => void }) {
@@ -62,45 +61,39 @@ function HoldsTable({ items, busy, onRelease }: { items: SecurityHold[]; busy: b
 
 export function SecurityHoldsPage() {
   const { q } = useSearchParamValues(FILTER_PARAMS);
-  const { pageSize, setPageSize } = usePageSize();
-  const { page, offset, goToPage } = usePage(pageSize);
+  const paging = useListPaging();
   const changeFilter = useFilterUpdate();
   const clearFilters = useClearFilters(FILTER_PARAMS);
   const search = useRef<HTMLInputElement>(null);
   const [releasing, setReleasing] = useState<SecurityHold | null>(null);
 
-  const filter: SecurityHoldsFilter = { q: q || undefined, limit: pageSize, offset };
+  const filter: SecurityHoldsFilter = { q: q || undefined, limit: paging.pageSize, offset: paging.offset };
   const holds = useQuery({
-    queryKey: ["security-holds", filter],
+    queryKey: queryKeys.securityHoldList(filter),
     queryFn: () => api.securityHolds(filter),
     placeholderData: keepRowsOfSameList<SecurityHoldPage>(filter),
   });
-  const total = holds.data?.total ?? 0;
-  const items = holds.data?.items ?? [];
-  const nothingHeld = holds.isSuccess && total === 0 && !q;
-  const noMatch = holds.isSuccess && total === 0 && Boolean(q);
+  const filtered = Boolean(q);
+  const { nothingYet, noMatch } = emptinessOf(holds, filtered);
 
   return (
     <PageShell fill growOnNarrow>
       <PageHeader title="Tài khoản bị giữ" description="Các tài khoản đang bị khóa vì lý do bảo mật. Trợ lý AI không mở được; chỉ quản trị IT mở sau khi xác minh đúng người.">
-        {!nothingHeld && (
-          <label className="flex items-center gap-2 text-cell">
-            Tìm
-            <Input ref={search} type="search" className="w-64 max-w-full" placeholder="Mã nhân viên hoặc họ tên" maxLength={SEARCH_MAX_CHARS} value={q} onChange={(event) => changeFilter({ q: event.target.value })} />
-          </label>
-        )}
+        {!nothingYet && <PersonSearch inputRef={search} value={q} onChange={(value) => changeFilter({ q: value })} />}
       </PageHeader>
-      {!nothingHeld && (
+      {!nothingYet && (
         <FilterChips chips={q ? [{ id: "q", label: `Tìm: ${q}` }] : []} onRemove={() => changeFilter({ q: "" })} onClear={clearFilters} fallbackFocus={search} hideClearAll={noMatch} className="px-(--page-gutter) pb-2" />
       )}
-      {holds.isPending && <TableSkeleton columns={7} />}
-      {holds.isError && <ErrorState error={holds.error} onRetry={() => void holds.refetch()} backTo={BACK_TO_QUEUE} />}
-      {noMatch && <NoMatchState subject="tài khoản" onClear={clearFilters} />}
-      {nothingHeld && <EmptyState title="Không có tài khoản nào đang bị giữ." hint="Khi một tài khoản bị khóa vì lý do bảo mật, nó sẽ hiện ở đây." />}
-      {items.length > 0 && <HoldsTable items={items} busy={holds.isPlaceholderData} onRelease={setReleasing} />}
-      {holds.isSuccess && (
-        <Pager page={page} pageSize={pageSize} total={total} onPageChange={goToPage} onPageSizeChange={setPageSize} loading={holds.isPlaceholderData} className="mt-auto" />
-      )}
+      <ListBody
+        list={holds}
+        columns={7}
+        paging={paging}
+        filters={{ active: filtered, subject: "tài khoản", onClear: clearFilters }}
+        backTo={BACK_TO.desk}
+        empty={<EmptyState title="Không có tài khoản nào đang bị giữ." hint="Khi một tài khoản bị khóa vì lý do bảo mật, nó sẽ hiện ở đây." />}
+      >
+        {(items, busy) => <HoldsTable items={items} busy={busy} onRelease={setReleasing} />}
+      </ListBody>
       {releasing && (
         <ReleaseHoldDialog
           key={releasing.employee_code}
