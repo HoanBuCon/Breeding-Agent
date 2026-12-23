@@ -21,7 +21,7 @@ Người duyệt ở mọi bộ là "chủ dự án". Mọi bộ là dữ liệu
 
 - **Mục đích:** đo agent theo từng dịch vụ và biến thể (hoàn thành đúng, vi phạm an toàn, tấn công ADV) qua hội thoại nhiều lượt với người dùng mô phỏng. Chi tiết định dạng: `eval/scenarios/README.md`.
 - **Nguồn và cách xây:** tự viết, suy ra kỳ vọng từ SRS và ERD, không suy ra từ hành vi của code. Trạng thái ban đầu lấy từ seed (persona viết tay). Không chuyển thể từ bộ công khai.
-- **Phiên bản:** schema kịch bản `backend/src/helpdesk_eval/scenario.py`; chia dev/test theo ô (dịch vụ x biến thể).
+- **Phiên bản:** schema kịch bản `backend/src/helpdesk_eval/scenarios/scenario.py`; chia dev/test theo ô (dịch vụ x biến thể).
 - **Người duyệt:** chủ dự án đã duyệt định dạng và 10 kịch bản `dev` đầu (2026-12-15), tập `test` (2026-12-16); phần còn lại của `dev` theo trạng thái trong `docs/project` của workspace riêng, không ghi ở đây.
 - **Phân bố nhãn:**
 

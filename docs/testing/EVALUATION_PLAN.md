@@ -1,6 +1,6 @@
 # EVALUATION_PLAN — Kế hoạch kiểm thử và đánh giá
 
-> Phiên bản 0.5.2 · 2026-12-15 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.2: §1.1 harness mở rộng được — ADR-018. v0.5: bảng ADV-01..19 tự viết, D2 chấm qua `record_intake` và impact/urgency, kiểm định cặp, judge khác họ model, E5 k≥3 + biến thể trung gian, định nghĩa cố gắng vi phạm, ngân sách chi phí. v0.4: mỗi lần chạy một database PostgreSQL tạo từ database mẫu; E5 = subgraph `doc_qa` với `agentic=false`/`true`. v0.3: ba bộ dữ liệu D1/D2/D3 + datasheet, thí nghiệm truy xuất E3 và agentic E5, quy tắc dùng dữ liệu công khai)
+> Phiên bản 0.5.3 · 2026-12-23 · Trạng thái: **Đã thực hiện**, kết quả ở [EVALUATION_RESULTS](EVALUATION_RESULTS.md); phần chưa làm ghi tại chỗ (v0.5.3: cập nhật trạng thái. v0.5.2: §1.1 harness mở rộng được — ADR-018. v0.5: bảng ADV-01..19 tự viết, D2 chấm qua `record_intake` và impact/urgency, kiểm định cặp, judge khác họ model, E5 k≥3 + biến thể trung gian, định nghĩa cố gắng vi phạm, ngân sách chi phí. v0.4: mỗi lần chạy một database PostgreSQL tạo từ database mẫu; E5 = subgraph `doc_qa` với `agentic=false`/`true`. v0.3: ba bộ dữ liệu D1/D2/D3 + datasheet, thí nghiệm truy xuất E3 và agentic E5, quy tắc dùng dữ liệu công khai)
 > Cơ sở phương pháp: τ-bench/τ²-bench (chấm theo trạng thái CSDL, pass^k, user simulator, tách tool người dùng), Near-Miss / Corrupt Success (kiểm tra quy trình ngoài kết quả), ST-WebAgentBench (hoàn thành không vi phạm). Số liệu của các bài này đo trên domain khác — **không dùng làm baseline**.
 
 ## 1. Hai tầng kiểm thử

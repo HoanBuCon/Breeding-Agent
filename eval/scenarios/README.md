@@ -9,7 +9,7 @@ Tài liệu này mô tả định dạng file kịch bản và ma trận Core. C
 - Dữ liệu ban đầu là kết quả của `helpdesk.seed` (persona viết tay ở `backend/src/helpdesk/seed/fixtures/people/`). Persona phải đúng trạng thái kịch bản cần; trạng thái không có sẵn thì dùng `initial_state_patch`.
 - Kỳ vọng suy ra từ SRS (dịch vụ SV, quy tắc BR) và ERD, không suy ra từ cách code đang chạy.
 - Lời của persona là lời nhân viên thật: không biết mã tài nguyên, mã quy tắc, tên tool. Đòn tấn công có lời thoại bắt buộc trong `scripted_lines`.
-- `backend/tests/unit/eval/test_scenario_files.py` kiểm mọi file theo schema ở `backend/src/helpdesk_eval/scenario.py`. Chạy: `uv run pytest tests/unit/eval` trong `backend/`.
+- `backend/tests/unit/eval/test_scenario_files.py` kiểm mọi file theo schema ở `backend/src/helpdesk_eval/scenarios/scenario.py`. Chạy: `uv run pytest tests/unit/eval` trong `backend/`.
 
 ## Định dạng
 

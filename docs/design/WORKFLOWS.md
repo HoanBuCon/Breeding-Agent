@@ -1,6 +1,6 @@
 # WORKFLOWS — Use case, luồng nghiệp vụ, máy trạng thái, thành phần và triển khai
 
-> Phiên bản 0.5 · 2026-12-07 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5: theo rà soát + ADR-017 — máy trạng thái ticket mới, lọc bí mật trước graph, idempotency hai lớp, outbox phê duyệt §7.4, BM25 dưới RLS, hạn mức OTP theo nguồn. v0.4: graph LangGraph §7, PostgreSQL trong sơ đồ thành phần/triển khai)
+> Phiên bản 0.5.1 · 2026-12-23 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.1: sơ đồ thành phần theo các nhóm trong `services/`. v0.5: theo rà soát + ADR-017 — máy trạng thái ticket mới, lọc bí mật trước graph, idempotency hai lớp, outbox phê duyệt §7.4, BM25 dưới RLS, hạn mức OTP theo nguồn. v0.4: graph LangGraph §7, PostgreSQL trong sơ đồ thành phần/triển khai)
 > Bổ sung cho [ARCHITECTURE](ARCHITECTURE.md) (C4 container, 2 sequence UC-01 và UC-02/03) và [ERD](ERD.md) (sơ đồ thực thể). Mọi sơ đồ viết bằng Mermaid để sửa cùng code; tên trạng thái khớp enum trong ERD.
 > Danh sách sơ đồ của dự án: §0.
 
@@ -434,7 +434,7 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   subgraph API["api/"]
-    r1["routers: auth, conversations, events SSE, tickets, approvals, desk, audit, trace, phone"]
+    r1["routers: auth, conversations, events SSE, tickets, approvals, access, people, desk, audit, trace, phone"]
   end
   subgraph AGT["agent/"]
     rt["runtime.py: khóa hội thoại, lọc bí mật, invoke/resume"]
@@ -450,8 +450,8 @@ flowchart TB
     rules["rules/ BR-xx"]
   end
   subgraph SVC["services/"]
-    s1["identity, auth, accounts, access, approvals, catalog, tickets, audit"]
-    s2["trace, events (outbox), conversations (hạn mức ẩn danh), secret_filter"]
+    s1["identity/, requests/, tickets/, desk/, people/, oversight/, audit"]
+    s2["conversation/: trace, events (outbox), conversations (hạn mức ẩn danh); identity/secret_filter"]
     subgraph KN["knowledge/"]
       ing["ingest.py"]
       acl["acl.py allowed_document_ids"]

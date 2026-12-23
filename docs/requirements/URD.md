@@ -1,6 +1,6 @@
 # URD — Tài liệu yêu cầu người dùng (User Requirements Document)
 
-> Phiên bản 0.5.2 · 2026-12-15 · Trạng thái: **Đề xuất, chờ duyệt** (v0.5.2: thêm UR-E5 khả năng mở rộng. v0.5: UR-F1 theo PostgreSQL/Docker — ADR-015; thủ tục xác minh thủ công; RACI một A mỗi dịch vụ. v0.3: quy trình nghiệp vụ chi tiết, tài liệu nội bộ có phân quyền, danh mục dịch vụ gồm thiết bị)
+> Phiên bản 0.5.3 · 2026-12-23 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.3: cập nhật trạng thái. v0.5.2: thêm UR-E5 khả năng mở rộng. v0.5: UR-F1 theo PostgreSQL/Docker — ADR-015; thủ tục xác minh thủ công; RACI một A mỗi dịch vụ. v0.3: quy trình nghiệp vụ chi tiết, tài liệu nội bộ có phân quyền, danh mục dịch vụ gồm thiết bị)
 > Hệ thống: **IT Helpdesk Agent** — hệ thống helpdesk IT nội bộ mô phỏng có tích hợp AI Agent tiếp nhận và xử lý yêu cầu.
 > Tài liệu liên quan: [SRS](SRS.md) (đặc tả chi tiết, có mã truy vết), [ARCHITECTURE](../design/ARCHITECTURE.md).
 

@@ -16,7 +16,7 @@ Hai ràng buộc kéo ngược lại: thời gian 6 tuần, và tiêu chuẩn co
 2. **Phần lõi không biết tên nghiệp vụ**: graph, gateway, engine của Rule Checker, vòng chạy và bộ chấm của harness không rẽ nhánh theo mã dịch vụ hay tên tool. Cần hành vi riêng thì khai báo ở nơi đăng ký (`ToolSpec`, `Rule`, kịch bản YAML).
 3. **Mở rộng không được nới an toàn.** Nghiệp vụ mới vẫn qua một đường ghi duy nhất, `PolicyEngine`, audit và `required_identity`; không có đường tắt cho phần thêm sau.
 4. **Chỉ tách lớp chung khi có trường hợp dùng thứ hai thật.** Ví dụ: khâu thực thi phê duyệt chỉ tách theo `action_type` khi làm SV-06..08, không dựng trước.
-5. **Tích hợp hệ thống ngoài** (Active Directory, ServiceNow, email, chat công ty) đặt sau một interface ở tầng service, theo cách `ChatProvider` đang làm với LLM. Đồ án không cài đặt tích hợp nào (URD §5).
+5. **Tích hợp hệ thống ngoài** (Active Directory, ServiceNow, email, chat công ty) đặt sau một interface ở tầng service, theo cách `ChatProvider` đang làm với LLM. Đồ án không cài đặt tích hợp nào (URD §5) và code chưa có interface nào cho các hệ thống này: theo mục 4, interface chỉ được viết cùng tích hợp đầu tiên, trong một ADR riêng.
 
 ## Alternatives Considered
 
@@ -37,6 +37,6 @@ Hai ràng buộc kéo ngược lại: thời gian 6 tuần, và tiêu chuẩn co
 
 ## Consequences
 - NFR-EXT-01..04 trong SRS là tiêu chí kiểm được. **SV-06..08 là phép thử thật**: đây là nghiệp vụ đầu tiên thêm vào sau khi lõi đã chạy; bản bàn giao của nó phải liệt kê file lõi nào đã phải sửa và vì sao.
-- Thêm giá trị enum hoặc bảng vẫn cần migration và sửa ERD; đây là chủ đích, vì CSDL ràng buộc giá trị hợp lệ.
+- Thêm giá trị enum hoặc bảng phải sửa ERD và dựng lại CSDL bằng `helpdesk-admin reset-db` (xóa dữ liệu đang có); ràng buộc này là chủ đích, vì CSDL chỉ nhận giá trị hợp lệ. Chưa có migration (ADR-015 mục 9): triển khai nào cần giữ dữ liệu giữa các phiên bản thì phải thêm Alembic trước.
 - Mỗi tool mới làm prompt dài hơn và có thể ảnh hưởng hành vi cũ, nên phải chạy lại bộ kịch bản hồi quy.
 - Các chỗ code hiện chưa đạt ghi ở ARCHITECTURE §9.3.
