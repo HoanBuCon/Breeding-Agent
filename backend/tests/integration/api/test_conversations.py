@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from helpdesk.agent.llm.fake import text_reply, tool_call_reply
 from helpdesk.api.security import CONVERSATIONS_COOKIE
+from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import Conversation, Message
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account
@@ -320,6 +321,10 @@ def test_the_technician_button_opens_one_ticket_with_the_summary(rc, world, owne
     (ticket,) = owner_session.scalars(select(Ticket)).all()
     assert ticket.escalated is True
     assert ticket.requester_id == world.alice.id
+    channels = owner_session.scalars(
+        select(AuditLog.channel).where(AuditLog.action == "ticket.escalate")
+    )
+    assert set(channels) == {"portal"}  # she pressed the button, the agent did not decide it
     assert "Máy in tầng 3 không in được" in (ticket.agent_summary or "")
     history = alice.get(f"/conversations/{public_id}/messages").json()["items"]
     assert history[-1]["content"] == first.json()["reply"]

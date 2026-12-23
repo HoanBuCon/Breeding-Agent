@@ -395,11 +395,13 @@ def test_privileged_accounts_are_not_listed(pw, app_engine, owner_session):
     assert "NV0001" not in listed(app_engine, pw.hr)[0]
 
 
-def test_the_list_is_searched_and_paged(pw, app_engine):
+def test_the_list_is_searched_and_paged(pw, app_engine, monkeypatch):
     assert listed(app_engine, pw.hr, text="0302") == ({"NV0302": ["onboard"]}, 1)
     assert listed(app_engine, pw.hr, text="%")[1] == 0
     people, total = listed(app_engine, pw.hr, limit=1, offset=1)
     assert (list(people), total > 1) == (["NV0002"], True)
+    monkeypatch.setattr(employee_lifecycle, "MAX_PAGE_SIZE", 1)
+    assert len(listed(app_engine, pw.hr, limit=50)[0]) == 1
 
 
 def test_others_cannot_list(pw, app_engine):
