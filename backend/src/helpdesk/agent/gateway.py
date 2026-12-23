@@ -66,9 +66,9 @@ from helpdesk.services.context import open_action_context
 from helpdesk.services.conversation import trace
 from helpdesk.services.integration.identity_operations import (
     PENDING_RESULT,
-    UNREACHABLE_MESSAGE,
     IdentityOperations,
     Observation,
+    unreadable_message,
 )
 from helpdesk.services.result import PendingChange, result_content
 
@@ -511,8 +511,9 @@ class ToolGateway:
         observed = attempt.external.observed
         if isinstance(observed, DirectoryError):
             # FR-IDP-01: never decide on the copy.
+            message = unreadable_message(observed, reading=spec.access == "read")
             return attempt.finish(
-                result_content("error", {"code": observed.code, "message": UNREACHABLE_MESSAGE}),
+                result_content("error", {"code": observed.code, "message": message}),
                 InvocationDecision.ERROR,
             )
         refresh = self._operations.refresher(observed) if self._operations else None

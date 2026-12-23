@@ -131,6 +131,8 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | source_ticket_id | FK tickets NULL | |
 | expires_at | DATETIME NULL | FR-ACCESS-05 (P2) |
 
+Ở chế độ hệ thống tài khoản bên ngoài, bảng là bản sao đọc về. Dòng đang có thao tác `revoke_access` chờ thì lần đọc mới không tự xóa: việc gỡ chỉ được ghi (ticket, audit) khi thao tác đó đọc lại thấy đã gỡ.
+
 **resources**
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
@@ -413,10 +415,10 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 **external_operations** (thay đổi ở hệ thống tài khoản bên ngoài đã được quy tắc cho phép, FR-EXE-02; trống khi `IDENTITY_PROVIDER=simulated`; `helpdesk_app` `SELECT, INSERT, UPDATE`)
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
-| kind | TEXT | `unlock_account` \| `reset_password` \| `grant_access` \| `execute_approval` |
+| kind | TEXT | `unlock_account` \| `reset_password` \| `grant_access` \| `execute_approval` \| `revoke_access` (người dùng tự gỡ quyền, migration 0006) |
 | employee_id, account_id | FK | Đích của thao tác |
 | target_code | TEXT | Mã tài nguyên, hoặc rỗng |
-| params | JSON | Không bí mật: lý do xin quyền, lý do khóa trước đó. Không bao giờ có mật khẩu |
+| params | JSON | Không bí mật: lý do xin quyền, lý do khóa trước đó, số ticket khi đã xong. Không bao giờ có mật khẩu |
 | context, decision | JSON | `ActionContext` và quyết định đã cho phép thao tác |
 | state | TEXT | `pending` \| `done` \| `failed` |
 | attempts | INT | Số lần đã nhận làm; mỗi lần ghi đều kiểm lại số này nên người đã bị thay thế không ghi được gì |

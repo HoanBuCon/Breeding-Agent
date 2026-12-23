@@ -37,10 +37,11 @@ from helpdesk.core.db import lock_employee_quota
 from helpdesk.core.directory import (
     DirectoryAccount,
     DirectoryAdapter,
+    DirectoryError,
     DirectoryRejectedError,
     TemporaryDirectoryError,
 )
-from helpdesk.core.errors import DomainError
+from helpdesk.core.errors import DomainError, UnauthenticatedError
 from helpdesk.core.rng import Rng
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.access import Group, Resource
@@ -62,7 +63,11 @@ from helpdesk.policy.context import ActionContext
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit
-from helpdesk.services.context import build_action_context
+from helpdesk.services.context import (
+    build_action_context,
+    build_portal_context,
+    system_context,
+)
 from helpdesk.services.conversation import events, trace
 from helpdesk.services.integration.identity_copy import refresh_copy
 from helpdesk.services.integration.identity_steps import (
@@ -81,9 +86,19 @@ MAX_ATTEMPTS = 5  # FR-EXE-06
 LEASE = timedelta(seconds=60)
 FIRST_RETRY_DELAY = timedelta(seconds=30)  # doubled after every further failure
 
+_ADDING = (ExternalOperationKind.GRANT_ACCESS, ExternalOperationKind.EXECUTE_APPROVAL)
+
 UNREACHABLE_MESSAGE = (
     "Không liên lạc được hệ thống tài khoản nên chưa thể thực hiện thao tác. Chưa có gì thay "
     "đổi, vui lòng thử lại sau."
+)
+_REFUSED_MESSAGE = (
+    "Hệ thống tài khoản không cho đọc tài khoản này nên chưa thể thực hiện thao tác. Chưa có gì "
+    "thay đổi, bộ phận IT cần hỗ trợ."
+)
+_UNREADABLE_MESSAGE = (
+    "Không đọc được trạng thái tài khoản từ hệ thống tài khoản nên chưa trả lời được. Không suy "
+    "đoán trạng thái, vui lòng thử lại sau."
 )
 PENDING_RESULT: Final = result_content(
     "error",
@@ -97,6 +112,15 @@ _FAILED_MESSAGE = "Chưa thực hiện được yêu cầu. Bộ phận IT đã 
 _UNDELIVERED_NOTE = " Mật khẩu có thể đã bị đổi mà người dùng chưa nhận được mật khẩu mới."
 
 logger = logging.getLogger(__name__)
+
+
+def unreadable_message(error: DirectoryError, *, reading: bool) -> str:
+    """What a tool says when the account could not be read; ``reading`` when it only looks."""
+    if reading:
+        return _UNREADABLE_MESSAGE
+    if isinstance(error, DirectoryRejectedError):
+        return _REFUSED_MESSAGE
+    return UNREACHABLE_MESSAGE
 
 
 class _Overtaken(Exception):
@@ -183,7 +207,10 @@ class IdentityOperations:
                 observation.account_id,
                 observation.state,
                 read_at=observation.read_at,
-                unrecorded_groups=_groups_being_added(session, observation.account_id),
+                unrecorded_groups=_groups_pending(session, observation.account_id, *_ADDING),
+                leaving_groups=_groups_pending(
+                    session, observation.account_id, ExternalOperationKind.REVOKE_ACCESS
+                ),
             )
 
         return refresh
@@ -254,6 +281,12 @@ class IdentityOperations:
             logger.info("external operation taken over", extra={"operation": operation_id})
         except Exception:
             logger.exception("external operation failed", extra={"operation": operation_id})
+
+    def outcome(self, operation_id: int) -> tuple[ExternalOperationState, str | None]:
+        """Where an operation stands, and the ticket that records how it ended."""
+        with self._sessions() as session:
+            operation = session.get_one(ExternalOperation, operation_id)
+        return ExternalOperationState(operation.state), operation.params.get("ticket_number")
 
     def resume_due(self, ensure_lock: Callable[[], None]) -> None:
         """Take up every pending operation whose holder is gone or whose retry time has come."""
@@ -373,6 +406,7 @@ class IdentityOperations:
             approvals.close_failed_execution(session, ctx, approval, reason, clock=self._clock)
         else:
             ticket = self._file_for_it(session, operation, step, reason)
+            _keep_ticket_number(operation, ticket.number)
             self._report_failure(
                 session, operation, ticket, InvocationDecision.DENIED, decision, notify=True
             )
@@ -392,6 +426,7 @@ class IdentityOperations:
         ctx = ActionContext.model_validate(operation.context)
         decision = Decision.model_validate(operation.decision)
         ticket = self._file_for_it(session, operation, step, reason)
+        _keep_ticket_number(operation, ticket.number)
         details = {
             "result": "external_failed",
             "reason": reason,
@@ -439,6 +474,7 @@ class IdentityOperations:
         with self._sessions() as session:
             current = self._lock(session, operation)
             result = step.complete(session, current, ctx, decision, secret, self._clock)
+            _keep_ticket_number(current, result.data["ticket_number"])
             _settle_invocation(
                 session,
                 current,
@@ -566,6 +602,10 @@ class IdentityOperations:
         )
 
 
+def _keep_ticket_number(operation: ExternalOperation, ticket_number: str) -> None:
+    operation.params = {**operation.params, "ticket_number": ticket_number}
+
+
 def _is_held(operation: ExternalOperation, attempt: int) -> bool:
     return operation.state == ExternalOperationState.PENDING.value and operation.attempts == attempt
 
@@ -579,7 +619,8 @@ def _lock_row(session: Session, operation: ExternalOperation) -> ExternalOperati
     return current
 
 
-def _groups_being_added(session: Session, account_id: int) -> list[str]:
+def _groups_pending(session: Session, account_id: int, *kinds: ExternalOperationKind) -> list[str]:
+    """Groups of the resources that pending operations of these kinds are about."""
     return list(
         session.scalars(
             select(Group.code)
@@ -588,6 +629,7 @@ def _groups_being_added(session: Session, account_id: int) -> list[str]:
             .where(
                 ExternalOperation.account_id == account_id,
                 ExternalOperation.state == ExternalOperationState.PENDING.value,
+                ExternalOperation.kind.in_(kinds),
             )
         )
     )
@@ -596,7 +638,11 @@ def _groups_being_added(session: Session, account_id: int) -> list[str]:
 def _context_now(session: Session, operation: ExternalOperation) -> ActionContext:
     """Who is asking, as the database has it now. An approval is carried out by the system."""
     stored = ActionContext.model_validate(operation.context)
-    if stored.conversation_id is None or operation.approval_id is not None:
+    if operation.approval_id is not None:
+        return stored
+    if stored.channel == "portal":
+        return _portal_context_now(session, operation.employee_id, stored)
+    if stored.conversation_id is None:
         return stored
     now = build_action_context(
         session,
@@ -613,6 +659,16 @@ def _context_now(session: Session, operation: ExternalOperation) -> ActionContex
         if getattr(now, name) != operation.employee_id
     }
     return now.model_copy(update=others)
+
+
+def _portal_context_now(session: Session, employee_id: int, stored: ActionContext) -> ActionContext:
+    """Somebody who is no longer an active employee counts as nobody."""
+    try:
+        return build_portal_context(
+            session, employee_id, policy_mode=stored.policy_mode, request_id=stored.request_id
+        )
+    except UnauthenticatedError:
+        return system_context(stored)
 
 
 def _settle_invocation(

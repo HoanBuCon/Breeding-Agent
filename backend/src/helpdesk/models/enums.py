@@ -300,6 +300,7 @@ class ExternalOperationKind(StrEnum):
     RESET_PASSWORD = "reset_password"  # noqa: S105 - an operation name
     GRANT_ACCESS = "grant_access"
     EXECUTE_APPROVAL = "execute_approval"
+    REVOKE_ACCESS = "revoke_access"
 
 
 class ExternalOperationState(StrEnum):

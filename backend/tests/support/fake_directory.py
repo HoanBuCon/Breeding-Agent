@@ -12,7 +12,13 @@ from helpdesk.core.directory import DirectoryAccount, DirectoryError, DirectoryR
 
 Hook = Callable[[str, str, str], None]
 
-WRITES = ("clear_failed_logins", "set_temporary_password", "end_sessions", "add_to_group")
+WRITES = (
+    "clear_failed_logins",
+    "set_temporary_password",
+    "end_sessions",
+    "add_to_group",
+    "remove_from_group",
+)
 
 
 @dataclass
@@ -81,3 +87,6 @@ class FakeDirectory:
 
     def add_to_group(self, username: str, group_code: str) -> None:
         self._call("add_to_group", username, lambda stored: stored.groups.add(group_code))
+
+    def remove_from_group(self, username: str, group_code: str) -> None:
+        self._call("remove_from_group", username, lambda stored: stored.groups.discard(group_code))

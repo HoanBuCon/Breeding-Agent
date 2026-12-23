@@ -60,15 +60,17 @@ def check_integration_state(connection: Connection, settings: Settings) -> str |
         for name, stored, configured, how in pairs
         if stored != configured
     ]
-    return " ".join(differences) or _missing_adapter(settings)
+    return " ".join(differences) or None
 
 
-def _missing_adapter(settings: Settings) -> str | None:
+def portal_problem(settings: Settings) -> str | None:
+    """Why the web portal cannot run with these settings; the worker and the terminal chat can."""
     if settings.identity_provider is IdentityProvider.SIMULATED:
         return None
     return (
-        f"IDENTITY_PROVIDER={settings.identity_provider}: bản này chưa có adapter cho hệ thống đó "
-        f"nên chưa khởi động được. Đặt IDENTITY_PROVIDER={IdentityProvider.SIMULATED}."
+        f"IDENTITY_PROVIDER={settings.identity_provider}: API và cổng web chưa khởi động được vì "
+        "bản này chưa có đăng nhập qua hệ thống đó (OIDC). Chỉ worker (run-worker) và chat dòng "
+        "lệnh (chat) chạy được."
     )
 
 
@@ -77,6 +79,12 @@ DATABASE_CHECKS: tuple[tuple[str, Check], ...] = (
     ("schema", check_schema_revision),
     ("trạng thái tích hợp", check_integration_state),
 )
+
+
+def require_portal(settings: Settings) -> None:
+    """Raise ``NotReadyError`` when the web portal must not start."""
+    if problem := portal_problem(settings):
+        raise NotReadyError(problem)
 
 
 def require_ready(engine: Engine, settings: Settings) -> None:

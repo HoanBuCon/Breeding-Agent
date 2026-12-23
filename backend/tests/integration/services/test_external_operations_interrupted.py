@@ -134,7 +134,24 @@ class Approval:
         assert len(external.events()) == 1
 
 
-SCENARIOS = [Unlock, Reset, Grant, Approval]
+class Revoke:
+    def __init__(self, external: External) -> None:
+        self.external = external
+        external.hold()
+
+    def run(self) -> None:
+        if self.external.groups():
+            self.external.revoke()
+
+    def check_done(self) -> None:
+        external = self.external
+        assert GRANT_GROUP not in external.remote.groups
+        assert external.groups() == {}
+        assert len(external.tickets()) == 1
+        assert len(external.audits("access.revoke")) == 1
+
+
+SCENARIOS = [Unlock, Reset, Grant, Approval, Revoke]
 
 
 def check_nothing_is_lost(external: External, scenario: object) -> None:
@@ -175,9 +192,11 @@ def test_the_worker_dying_at_any_point_is_made_good(
     external: External, scenario_type, point: int
 ) -> None:
     scenario = scenario_type(external)
-    command = {Unlock: "clear_failed_logins", Reset: "end_sessions"}.get(
-        scenario_type, "add_to_group"
-    )
+    command = {
+        Unlock: "clear_failed_logins",
+        Reset: "end_sessions",
+        Revoke: "remove_from_group",
+    }.get(scenario_type, "add_to_group")
     external.directory.failures[command] = TemporaryDirectoryError("máy chủ bận")
     scenario.run()
     external.directory.failures.clear()

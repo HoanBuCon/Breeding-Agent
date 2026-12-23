@@ -97,9 +97,9 @@ include_external_packages = true
 root_packages = ["helpdesk", "helpdesk_eval"]
 
 [[tool.importlinter.contracts]]
-name = "Layers: cli, api > agent > preflight > seed > services > policy > models > core"
+name = "Layers: server > cli, api > agent > preflight > seed > services > policy > models > core"
 type = "layers"
-layers = ["helpdesk.cli | helpdesk.api", "helpdesk.agent | helpdesk.jobs | helpdesk.worker", "helpdesk.preflight", "helpdesk.seed", "helpdesk.services", "helpdesk.policy", "helpdesk.models", "helpdesk.core"]
+layers = ["helpdesk.server", "helpdesk.cli | helpdesk.api", "helpdesk.agent | helpdesk.jobs | helpdesk.worker", "helpdesk.preflight", "helpdesk.seed", "helpdesk.services", "helpdesk.policy", "helpdesk.models", "helpdesk.core"]
 
 [[tool.importlinter.contracts]]
 name = "Service groups: what a group may use of the others"
@@ -129,7 +129,7 @@ source_modules = ["helpdesk"]
 forbidden_modules = ["helpdesk_eval"]
 
 [[tool.importlinter.contracts]]
-name = "Only the worker and the command line assemble external adapters (INTEGRATION TH-02)"
+name = "Only the worker, the command line and the server assemble external adapters (INTEGRATION TH-02)"
 type = "forbidden"
 source_modules = [
   "helpdesk.core",
@@ -159,4 +159,5 @@ forbidden_modules = [
   "helpdesk.jobs",
   "helpdesk.worker",
   "helpdesk.cli",
+  "helpdesk.server",
 ]

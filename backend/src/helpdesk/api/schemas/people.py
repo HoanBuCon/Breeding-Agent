@@ -99,8 +99,15 @@ class MyAccessOut(BaseModel):
     granted_via: GrantedVia
     granted_at: datetime
     removable: bool = Field(description="False for department and company default groups")
+    removal_pending: bool = Field(description="The account system has yet to take it away")
+
+
+RevokeStatus = Literal["revoked", "pending", "failed"]
 
 
 class AccessRevokedOut(BaseModel):
+    """``pending``: recorded, not done yet. ``failed``: an IT admin has the ticket."""
+
+    status: RevokeStatus
     resource_code: str
-    ticket_number: str
+    ticket_number: str | None = None

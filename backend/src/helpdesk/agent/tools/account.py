@@ -72,6 +72,8 @@ def _get_my_account_status(env: ToolEnv, _args: NoArgs) -> ToolOutcome:
                 ),
             ),
         )
+    if env.external:
+        env.external(env.session)  # FR-IDP-01: never answer from an old copy
     account = SqlStateView(env.session).account(verified)
     if account is None:
         return ToolOutcome(status="not_found")
@@ -125,6 +127,7 @@ GET_MY_ACCOUNT_STATUS = ToolSpec(
     handler=_get_my_account_status,
     access="read",
     required_identity="otp",
+    account_of=accounts.target_employee,
 )
 
 ACCOUNT_TOOLS: tuple[ToolSpec, ...] = (UNLOCK_ACCOUNT, RESET_PASSWORD, GET_MY_ACCOUNT_STATUS)

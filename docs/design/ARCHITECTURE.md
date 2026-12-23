@@ -57,6 +57,8 @@ flowchart LR
 ## 3. Phân tầng và quy tắc phụ thuộc
 
 ```
+ composition  │ server.py (điểm chạy cho uvicorn: dựng adapter theo cấu hình rồi trao cho ứng dụng)
+ ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  interfaces   │ api/ (FastAPI routers, SSE), cli.py        helpdesk_eval/ (CLI)     frontend/ (React SPA, tách riêng)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  agent        │ agent/ (LangGraph: graph, state, nodes/, doc_qa/; llm/; prompts/; tools/; gateway); jobs.py (việc nền); worker.py (tiến trình nền cho tích hợp)
@@ -71,7 +73,7 @@ flowchart LR
  domain       │ models/ (SQLAlchemy)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  infra        │ core/ (config, db session, clock, rng, errors, logging, interface hệ thống ngoài)
-              │ integrations/ (adapter từng hệ thống ngoài; chỉ dùng core, chỉ worker.py và cli.py được import)
+              │ integrations/ (adapter từng hệ thống ngoài; chỉ dùng core, chỉ server.py, worker.py và cli.py được import)
 ```
 
 Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
@@ -111,12 +113,13 @@ helpdesk-agent/
 │  │  │  ├─ integration/          # đồng bộ ticket (đọc về, đẩy đi, xung đột, chuyển nơi xử lý); thao tác tài khoản hai bước
 │  │  │  ├─ conversation/         # hội thoại, trace, outbox thông báo
 │  │  │  └─ knowledge/            # nạp tài liệu, phân quyền, truy xuất, trích dẫn
-│  │  ├─ integrations/            # adapter của từng hệ thống ngoài (GLPI)
+│  │  ├─ integrations/            # adapter của từng hệ thống ngoài (GLPI, Keycloak)
 │  │  ├─ seed/                    # dữ liệu giả: persona viết tay (fixtures/) và phần sinh bằng Faker
 │  │  ├─ agent/                   # graph, nodes/, doc_qa/ (hỏi đáp tài liệu), llm/, prompts/, tools/, gateway, runtime
 │  │  ├─ api/                     # ứng dụng FastAPI, cookie và CSRF, SSE, phục vụ giao diện đã build;
 │  │  │                           # routers/ và schemas/ chia theo nhóm endpoint
 │  │  ├─ jobs.py                  # việc nền kênh system: đóng ticket, cờ quá hạn, quét phê duyệt
+│  │  ├─ server.py                # điểm chạy của API: lắp adapter vào ứng dụng
 │  │  ├─ worker.py                # tiến trình nền cho tích hợp, mỗi CSDL chỉ một worker hoạt động
 │  │  ├─ preflight.py             # điều kiện của CSDL trước khi khởi động: schema, cặp hệ thống đang dùng
 │  │  └─ cli.py                   # lệnh helpdesk-admin
@@ -232,7 +235,7 @@ sequenceDiagram
 | Chế độ | Cách chạy |
 |---|---|
 | CSDL | `docker compose up -d db` (PostgreSQL 17 + pgvector); `uv run helpdesk-admin reset-db` tạo schema, role, RLS, seed, nạp tài liệu; database mẫu cho eval tạo riêng bằng `helpdesk-admin create-template` |
-| Phát triển | `uv run uvicorn helpdesk.api.app:app --reload` + `npm run dev` (Vite proxy tới API) |
+| Phát triển | `uv run uvicorn helpdesk.server:app --reload` + `npm run dev` (Vite proxy tới API) |
 | Demo/nộp bài | `make demo` (`npm run build` rồi uvicorn): khi có `frontend/dist`, FastAPI phục vụ nó tại `/` (`api/web.py`), đường dẫn của router phía client trả `index.html`, `/api` và `/assets` thiếu vẫn là 404 JSON; `index.html` không cache, `assets/` cache một năm; kèm CSP chỉ cho nguồn cùng gốc (NFR-SEC-07; `style-src` cần `'unsafe-inline'` cho thư viện dialog). Kiểm có `dist` lúc khởi động. Cần Docker Desktop (cho PostgreSQL), Python, Node để build, và `.env`; `LLM_API_KEY` rỗng thì vẫn khởi động, mỗi lượt chat đi theo đường lỗi LLM (chuyển kỹ thuật viên) |
 | Tùy chọn | Thêm service ứng dụng vào `docker-compose.yml` để chạy cả hệ thống bằng một lệnh (P2) |
 | Nạp tài liệu | `uv run helpdesk-admin ingest-docs` (cũng chạy trong bước seed; chỉ tính lại embedding cho tài liệu đổi `content_hash`) |
@@ -273,8 +276,7 @@ Trạng thái tính đến 2026-12-23: **Có** = đã có trong code; **Dự ki�
 | Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Có: `bm25`, `hybrid`, `hybrid_rerank` (mặc định `bm25`) |
 | Kênh giao tiếp (Teams, Slack, email) | Module mới ngang hàng với `api/` và `cli.py`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
 | Hệ thống ticket bên ngoài | Adapter theo `TicketSink` (`core/integrations.py`) trong `integrations/`, lắp ở `worker.py`. Quy ước: [INTEGRATION.md](INTEGRATION.md) | Rule Checker, agent, `services/integration` | Có: GLPI (HO-038) |
-| Hệ thống tài khoản bên ngoài | Adapter theo `DirectoryAdapter` (`core/directory.py`); thực thi hai bước ở `services/integration/identity_operations.py` (ADR-021) | Rule Checker, schema tool, prompt, graph | Chưa: mới có interface và bản giả trong test |
-| Hệ thống danh tính (Keycloak, AD) | Interface riêng, theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4, 5 | Rule Checker, agent | Dự kiến cho Keycloak; hệ thống khác ngoài phạm vi |
+| Hệ thống tài khoản bên ngoài (Keycloak; AD ngoài phạm vi) | Adapter theo `DirectoryAdapter` (`core/directory.py`) trong `integrations/`, lắp ở `server.py`, `worker.py`, `cli.py`; thực thi hai bước ở `services/integration/identity_operations.py` (ADR-021, [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4, 5) | Rule Checker, schema tool, prompt, graph | Một phần: Keycloak cho SV-01..08 qua dòng lệnh và worker. Cổng web chưa chạy ở chế độ này vì chưa có đăng nhập OIDC; chưa có vòng đời nhân viên |
 | Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho D1, D2, D3 |
 
 ### 9.2. Các bước thêm một nghiệp vụ

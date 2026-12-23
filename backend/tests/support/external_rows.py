@@ -19,12 +19,13 @@ from helpdesk.agent.tool_results import ToolResult
 from helpdesk.agent.tools.access import ACCESS_TOOLS
 from helpdesk.agent.tools.account import ACCOUNT_TOOLS
 from helpdesk.agent.tools.registry import ToolRegistry
+from helpdesk.api.routers import access as access_router
 from helpdesk.api.routers import approvals as approvals_router
 from helpdesk.api.schemas.approvals import DecisionRequest
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng
-from helpdesk.models.access import Group
+from helpdesk.models.access import Group, GroupMembership
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import Conversation, ConversationEvent, ToolInvocation
 from helpdesk.models.integration import ExternalOperation, IntegrationState
@@ -123,6 +124,27 @@ class External:
             justification="Cần để làm chứng từ tháng này",
             **kw,
         )
+
+    def hold(self, resource_code: str = "KT-CHUNGTU") -> None:
+        """Alice has the resource, here and over there."""
+        resource = self.world.resources[resource_code]
+        self.owner.add(
+            GroupMembership(
+                group_id=resource.access_group_id,
+                account_id=self.account().id,
+                granted_at=START,
+                granted_via="self_service",
+            )
+        )
+        self.owner.commit()
+        self.remote.groups.add(f"GRP-RES-{resource_code}")
+
+    def revoke(self, resource_code: str = "KT-CHUNGTU") -> Any:
+        """The revoke endpoint, called as the web server does."""
+        core: Any = SimpleNamespace(rc=self.rc, policy=self.policy)
+        user: Any = SimpleNamespace(employee_id=self.alice.id)
+        request: Any = SimpleNamespace(state=SimpleNamespace(request_id="req-3"))
+        return access_router.revoke(resource_code, request, core, user)
 
     def file_approval(self) -> ApprovalRequest:
         """Alice asks for a resource of another department; its owner approves."""

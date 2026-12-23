@@ -53,7 +53,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up -d --wait db
 uv run --directory backend helpdesk-admin reset-db
 npm run build --prefix frontend
-uv run --directory backend uvicorn helpdesk.api.app:app --host 127.0.0.1 --port 8000
+uv run --directory backend uvicorn helpdesk.server:app --host 127.0.0.1 --port 8000
 ```
 
 Trong shell Linux, thay dòng tạo `.env` bằng `cp -n .env.example .env`.
@@ -104,7 +104,22 @@ Mặc định không cần phần này. Đã thử với GLPI 12.0.3; bản khá
 
 Quay về: dừng API và worker, `uv run helpdesk-admin switch-desk --to core`, đặt lại `TICKET_DESK=core`. Bình luận nội bộ ở GLPI không mang về. Không sửa `TICKET_DESK` bằng tay mà bỏ qua lệnh: ứng dụng sẽ không khởi động.
 
-## 8. Sự cố thường gặp
+## 8. Dùng Keycloak làm hệ thống tài khoản (đang làm dở)
+
+Mặc định không cần phần này. Đã thử với Keycloak 26.8.4; bản khác chưa thử. Ở chế độ này **API và cổng web không khởi động** vì chưa có đăng nhập OIDC; chỉ `helpdesk-admin chat` và worker chạy được. Chưa có lệnh chuyển một CSDL đang dùng sang chế độ này, nên chỉ thử trên CSDL riêng.
+
+1. Trong Keycloak: tạo nhóm cấp cao nhất trùng mã nhóm ở đây, người dùng trùng tên đăng nhập, và hai tài khoản dịch vụ với quyền theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4.3. Không gán `manage-users`, `view-users` hay `realm-admin`.
+2. Điền các biến `KEYCLOAK_*` trong `.env` và đặt `IDENTITY_PROVIDER=keycloak`. CSDL phải ghi cùng giá trị này; lệnh `switch-identity` chưa có, nên trên CSDL thử chạy bằng tài khoản `helpdesk_owner` câu `UPDATE integration_state SET identity_provider = 'keycloak';`.
+3. Trong `backend/`: `uv run helpdesk-admin integration-check` đọc thử một người dùng và một nhóm.
+4. Kiểm quyền bằng một người dùng thử (trong `agent67-managed`) và một người đặc quyền thử:
+
+```
+uv run helpdesk-admin verify-keycloak-permissions --user <tên đăng nhập> --privileged-id <id trong Keycloak> --privileged-group <mã nhóm người đó đang ở>
+```
+
+Lệnh chỉ gửi những yêu cầu mà nếu lỡ được chấp nhận cũng không đổi gì đáng kể, trừ việc ngắt phiên và xóa bộ đếm khóa của hai người thử. `--managed-group-id` và `--privileged-group-id` thêm hai phép thử tự đưa người vào nhóm. Mã thoát khác 0 khi có phép trượt.
+
+## 9. Sự cố thường gặp
 
 | Hiện tượng | Nguyên nhân và cách xử lý |
 |---|---|

@@ -5273,6 +5273,7 @@
           "access"
         ],
         "summary": "Revoke",
+        "description": "With accounts in an external system the removal is carried out after it is recorded; the\nanswer says ``pending`` when the system has not confirmed it yet.",
         "operationId": "access_revoke",
         "parameters": [
           {
@@ -5934,21 +5935,38 @@
     "schemas": {
       "AccessRevokedOut": {
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "revoked",
+              "pending",
+              "failed"
+            ],
+            "title": "Status"
+          },
           "resource_code": {
             "type": "string",
             "title": "Resource Code"
           },
           "ticket_number": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ticket Number"
           }
         },
         "type": "object",
         "required": [
-          "resource_code",
-          "ticket_number"
+          "status",
+          "resource_code"
         ],
-        "title": "AccessRevokedOut"
+        "title": "AccessRevokedOut",
+        "description": "``pending``: recorded, not done yet. ``failed``: an IT admin has the ticket."
       },
       "AccountStatus": {
         "type": "string",
@@ -7658,6 +7676,11 @@
             "type": "boolean",
             "title": "Removable",
             "description": "False for department and company default groups"
+          },
+          "removal_pending": {
+            "type": "boolean",
+            "title": "Removal Pending",
+            "description": "The account system has yet to take it away"
           }
         },
         "type": "object",
@@ -7670,7 +7693,8 @@
           "sensitivity",
           "granted_via",
           "granted_at",
-          "removable"
+          "removable",
+          "removal_pending"
         ],
         "title": "MyAccessOut"
       },

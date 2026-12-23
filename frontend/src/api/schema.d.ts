@@ -904,7 +904,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke */
+        /**
+         * Revoke
+         * @description With accounts in an external system the removal is carried out after it is recorded; the
+         *     answer says ``pending`` when the system has not confirmed it yet.
+         */
         post: operations["access_revoke"];
         delete?: never;
         options?: never;
@@ -1027,12 +1031,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AccessRevokedOut */
+        /**
+         * AccessRevokedOut
+         * @description ``pending``: recorded, not done yet. ``failed``: an IT admin has the ticket.
+         */
         AccessRevokedOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "revoked" | "pending" | "failed";
             /** Resource Code */
             resource_code: string;
             /** Ticket Number */
-            ticket_number: string;
+            ticket_number?: string | null;
         };
         /**
          * AccountStatus
@@ -1740,6 +1752,11 @@ export interface components {
              * @description False for department and company default groups
              */
             removable: boolean;
+            /**
+             * Removal Pending
+             * @description The account system has yet to take it away
+             */
+            removal_pending: boolean;
         };
         /** MyTicketOut */
         MyTicketOut: {

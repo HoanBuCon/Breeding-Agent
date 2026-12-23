@@ -25,11 +25,13 @@ def refresh_copy(
     *,
     read_at: datetime,
     unrecorded_groups: Collection[str] = (),
+    leaving_groups: Collection[str] = (),
 ) -> None:
     """Make the account row and its memberships say what was just read. The account row is locked
     here. A membership recorded after ``read_at`` is kept: the reading is older.
     ``unrecorded_groups`` are those a pending operation is adding: its completion records the
-    membership with its origin."""
+    membership with its origin. ``leaving_groups`` are those a pending operation is removing:
+    they stay until its completion has written the removal down."""
     account = session.scalars(
         select(Account)
         .where(Account.id == account_id)
@@ -37,7 +39,15 @@ def refresh_copy(
         .execution_options(populate_existing=True)
     ).one()
     _copy_state(account, found, clock)
-    _copy_groups(session, clock, account.id, found.groups, read_at, unrecorded_groups)
+    _copy_groups(
+        session,
+        clock,
+        account.id,
+        found.groups,
+        read_at=read_at,
+        unrecorded=unrecorded_groups,
+        leaving=leaving_groups,
+    )
     session.flush()
 
 
@@ -69,8 +79,10 @@ def _copy_groups(
     clock: Clock,
     account_id: int,
     found: frozenset[str],
+    *,
     read_at: datetime,
     unrecorded: Collection[str],
+    leaving: Collection[str],
 ) -> None:
     """Groups this database does not know are ignored."""
     rows = session.execute(
@@ -78,7 +90,11 @@ def _copy_groups(
         .join(Group, Group.id == GroupMembership.group_id)
         .where(GroupMembership.account_id == account_id)
     ).all()
-    gone = [row.id for row in rows if row.code not in found and row.granted_at <= read_at]
+    gone = [
+        row.id
+        for row in rows
+        if row.code not in found and row.code not in leaving and row.granted_at <= read_at
+    ]
     if gone:
         session.execute(delete(GroupMembership).where(GroupMembership.id.in_(gone)))
     missing = found - {row.code for row in rows} - set(unrecorded)

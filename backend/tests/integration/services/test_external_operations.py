@@ -8,6 +8,7 @@ from access_rows import portal_ctx
 from external_rows import GRANT_GROUP, External
 from sqlalchemy import event, update
 
+from helpdesk.agent.bootstrap import build_configured_run_context
 from helpdesk.agent.gateway import recorded_result
 from helpdesk.agent.llm.provider import ToolCall
 from helpdesk.api.errors import status_of
@@ -25,7 +26,7 @@ from helpdesk.models.integration import ExternalOperation, IntegrationState
 from helpdesk.models.itsm import ApprovalRequest
 from helpdesk.models.org import Employee
 from helpdesk.policy.decision import Decision
-from helpdesk.preflight import check_integration_state
+from helpdesk.preflight import NotReadyError, check_integration_state, require_portal
 from helpdesk.services.identity import accounts, authentication
 from helpdesk.services.integration.identity_operations import (
     FIRST_RETRY_DELAY,
@@ -769,15 +770,26 @@ def test_the_same_refusals_do_not_apply_to_local_accounts(external: External) ->
     assert error.value.code != "identity_external"
 
 
-def test_start_up_is_refused_while_there_is_no_adapter(external: External) -> None:
+def test_the_database_is_ready_but_the_portal_is_not(external: External) -> None:
     keycloak = external.rc.settings.model_copy(
         update={"identity_provider": IdentityProvider.KEYCLOAK}
     )
 
     with external.rc.engine.connect() as connection:
-        problem = check_integration_state(connection, keycloak)
+        assert check_integration_state(connection, keycloak) is None
 
-    assert "adapter" in (problem or "")
+    with pytest.raises(NotReadyError, match="OIDC"):
+        require_portal(keycloak)
+    require_portal(external.rc.settings)
+
+
+def test_a_process_without_the_adapter_is_not_built(external: External) -> None:
+    keycloak = external.rc.settings.model_copy(
+        update={"identity_provider": IdentityProvider.KEYCLOAK}
+    )
+
+    with pytest.raises(NotReadyError, match="adapter"):
+        build_configured_run_context(keycloak)
 
 
 def test_the_worker_takes_up_operations_only_with_an_adapter(external: External) -> None:

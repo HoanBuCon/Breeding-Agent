@@ -168,6 +168,47 @@ class _ResetPassword:
         )
 
 
+class _RevokeAccess:
+    action_type = ActionType.REVOKE_ACCESS
+    must_finish = False
+
+    def send(self, directory, username, group, rng) -> None:  # noqa: ARG002
+        assert group is not None  # noqa: S101 - a removal always has a target
+        directory.remove_from_group(username, group)
+
+    def confirmed(self, found: DirectoryAccount, group: str | None) -> bool:
+        return group not in found.groups
+
+    def present(self, found: DirectoryAccount, account: Account, group: str | None) -> bool:  # noqa: ARG002
+        return self.confirmed(found, group)
+
+    def action(self, operation: ExternalOperation) -> Action:
+        return Action(
+            type=self.action_type,
+            resource_code=operation.target_code,
+            target_employee_id=operation.employee_id,
+        )
+
+    def complete(self, session, operation, ctx, decision, secret, clock) -> ServiceResult:  # noqa: ARG002
+        return access.record_revoke(
+            session,
+            ctx,
+            clock,
+            decision,
+            _resource(session, operation.target_code),
+            session.get_one(Account, operation.account_id),
+        )
+
+    def subject(self, session: Session, operation: ExternalOperation) -> Subject:
+        resource = _resource(session, operation.target_code)
+        return Subject(
+            TicketType.ACCESS_REQUEST,
+            TicketCategory.ACCESS,
+            resource.type,
+            f"Gỡ quyền truy cập {resource.name}",
+        )
+
+
 class _Grant:
     """The commands and checks shared by the two ways a resource is granted."""
 
@@ -227,7 +268,7 @@ def _resource(session: Session, code: str) -> Resource:
 
 
 def group_of(session: Session, operation: ExternalOperation) -> str | None:
-    """The group a grant adds the account to; None for the other kinds."""
+    """The group whose membership the operation changes; None for the other kinds."""
     if not operation.target_code:
         return None
     return session.scalars(
@@ -242,6 +283,7 @@ STEPS: dict[ExternalOperationKind, Step] = {
     ExternalOperationKind.RESET_PASSWORD: _ResetPassword(),
     ExternalOperationKind.GRANT_ACCESS: _GrantAccess(),
     ExternalOperationKind.EXECUTE_APPROVAL: _ExecuteApproval(),
+    ExternalOperationKind.REVOKE_ACCESS: _RevokeAccess(),
 }
 
 

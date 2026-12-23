@@ -2,7 +2,7 @@
 
 > Phiên bản 1.1, 2026-12-23 (v1.1: hai ngoại lệ TH-08 đang chờ duyệt chi tiết, thêm Keycloak, thêm mục phải thử). Quy ước ở mục 2 và 3 **bắt buộc** với mọi việc liên quan đến tích hợp: khảo sát, thiết kế, viết code, sửa lỗi, review.
 > Nguồn: TH-01 đến TH-03 theo quyết định của chủ dự án (2026-12-23); TH-04 đến TH-11 cụ thể hóa từ bất biến kiến trúc, ADR-018 và lần thử API thật, chủ dự án duyệt qua PR của tài liệu này.
-> Trạng thái (2026-12-24): đã có adapter GLPI, đồng bộ hai chiều ([HO-038](../handover/HO-038-dong-bo-glpi.md)). Keycloak chưa có adapter.
+> Trạng thái (2026-12-24): đã có adapter GLPI, đồng bộ hai chiều ([HO-038](../handover/HO-038-dong-bo-glpi.md)). Keycloak có adapter cho mở khóa, đặt lại mật khẩu, đổi nhóm; chưa có đăng nhập OIDC, vòng đời nhân viên, đối soát.
 
 ## 1. Phạm vi
 "Hệ thống ngoài" là phần mềm doanh nghiệp đã có sẵn mà Agent 67 nối vào: helpdesk hoặc ITSM (GLPI, Zammad, Jira Service Management...), kênh chat, thư mục người dùng, email. Nhà cung cấp LLM, embedding và reranker không thuộc tài liệu này (xem TECH_STACK).

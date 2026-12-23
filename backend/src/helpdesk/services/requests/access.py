@@ -24,12 +24,14 @@ from helpdesk.models.enums import (
     USABLE_ACCOUNT_STATUSES,
     ApprovalActionType,
     ExternalOperationKind,
+    ExternalOperationState,
     GrantedVia,
     GroupKind,
     TicketCategory,
     TicketStatus,
     TicketType,
 )
+from helpdesk.models.integration import ExternalOperation
 from helpdesk.models.org import Account, Department
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
@@ -107,6 +109,11 @@ def list_my_access(session: Session, ctx: ActionContext) -> list[dict[str, Any]]
     ]
 
 
+def list_group_codes(session: Session) -> list[str]:
+    """Every group this system knows, the ones an external account system must hold."""
+    return list(session.scalars(select(Group.code).order_by(Group.code)))
+
+
 def _is_default_group(group: Group) -> bool:
     return group.kind == GroupKind.DEPARTMENT_DEFAULT.value or group.code == COMPANY_WIDE_GROUP_CODE
 
@@ -126,6 +133,7 @@ def list_my_memberships(session: Session, ctx: ActionContext) -> list[dict[str, 
         .where(Account.employee_id == employee_id)
         .order_by(Group.code, Resource.code)
     ).all()
+    leaving = _removals_pending(session, employee_id)
     return [
         {
             "group_code": group.code,
@@ -137,6 +145,7 @@ def list_my_memberships(session: Session, ctx: ActionContext) -> list[dict[str, 
             "granted_via": membership.granted_via,
             "granted_at": membership.granted_at,
             "removable": resource is not None and not _is_default_group(group),
+            "removal_pending": resource is not None and resource.code in leaving,
         }
         for membership, group, resource in rows
     ]
@@ -149,15 +158,21 @@ def revoke_own_access(
     *,
     policy: PolicyEngine,
     clock: Clock,
+    external: RefreshCopy | None = None,
 ) -> ServiceResult:
     """SV-05: the logged-in employee leaves the access group of one resource, with a ticket that
-    is already ``resolved``. Raises NotFoundError for an unknown resource and DomainError when
-    they do not hold it (a second click included) or it is a default group."""
-    require_local_identity(session)
+    is already ``resolved``. With an ``external`` account system the removal is returned as a
+    change still to be made, and ``record_revoke`` writes it down. Raises NotFoundError for an
+    unknown resource and DomainError when they do not hold it (a second click included) or it is
+    a default group."""
+    if external is None:
+        require_local_identity(session)
     code = resource_code.strip().upper()
     requester = ctx.authenticated_employee_id
     if requester is not None:
         lock_employee_quota(session, requester)
+    if external is not None:
+        external(session)
     action = Action(type=ActionType.REVOKE_ACCESS, resource_code=code, target_employee_id=requester)
     decision = policy.check(action, ctx, SqlStateView(session))
     if decision.outcome != "allow" or requester is None:
@@ -174,7 +189,7 @@ def revoke_own_access(
     if resource is None:
         raise NotFoundError("resource_not_found", "Không tìm thấy tài nguyên.")
     held = session.execute(
-        select(GroupMembership.id, Group)
+        select(GroupMembership.account_id, Group)
         .join(Group, Group.id == GroupMembership.group_id)
         .join(Account, Account.id == GroupMembership.account_id)
         .where(Account.employee_id == requester, Group.id == resource.access_group_id)
@@ -182,13 +197,44 @@ def revoke_own_access(
     ).first()
     if held is None:
         raise DomainError("access_not_held", "Bạn hiện không có quyền này (có thể đã được gỡ).")
-    membership_id, group = held
+    account_id, group = held
     if _is_default_group(group):
         raise DomainError(
             "default_access_not_removable",
             "Đây là quyền mặc định của phòng hoặc toàn công ty nên không tự gỡ được.",
         )
-    session.execute(delete(GroupMembership).where(GroupMembership.id == membership_id))
+    account = session.get_one(Account, account_id)
+    if external is not None:
+        return ServiceResult(
+            decision,
+            pending=PendingChange(
+                ExternalOperationKind.REVOKE_ACCESS,
+                requester,
+                account.id,
+                ctx,
+                decision,
+                target_code=resource.code,
+            ),
+        )
+    return record_revoke(session, ctx, clock, decision, resource, account)
+
+
+def record_revoke(
+    session: Session,
+    ctx: ActionContext,
+    clock: Clock,
+    decision: Decision,
+    resource: Resource,
+    account: Account,
+) -> ServiceResult:
+    """Write down an allowed removal: the membership, the ticket and the audit row. The membership
+    may already be gone from the copy of an external system."""
+    session.execute(
+        delete(GroupMembership).where(
+            GroupMembership.group_id == resource.access_group_id,
+            GroupMembership.account_id == account.id,
+        )
+    )
     ticket = open_own_ticket(
         session,
         ctx,
@@ -207,12 +253,25 @@ def revoke_own_access(
         session,
         clock,
         ctx,
-        action.type,
+        ActionType.REVOKE_ACCESS,
         decision,
         audit.AuditTarget("resource", resource.id, ticket.id),
         details={"resource_code": resource.code, "ticket_number": ticket.number},
     )
     return ServiceResult(decision, {"resource_code": resource.code, "ticket_number": ticket.number})
+
+
+def _removals_pending(session: Session, employee_id: int) -> set[str]:
+    """Codes of the resources an external system still has to take away from them."""
+    return set(
+        session.scalars(
+            select(ExternalOperation.target_code).where(
+                ExternalOperation.employee_id == employee_id,
+                ExternalOperation.kind == ExternalOperationKind.REVOKE_ACCESS.value,
+                ExternalOperation.state == ExternalOperationState.PENDING.value,
+            )
+        )
+    )
 
 
 def _usable_account(session: Session, employee_id: int) -> Account:
@@ -411,6 +470,12 @@ def request_access(
     if resource is None:
         raise DomainError("resource_not_found", "Không tìm thấy tài nguyên bạn yêu cầu.")
     account = _usable_account(session, requester)
+    if resource.code in _removals_pending(session, requester):
+        # "Already granted" would be untrue in a moment.
+        raise DomainError(
+            "access_removal_pending",
+            "Quyền này đang được gỡ và hệ thống tài khoản chưa xác nhận. Hãy yêu cầu lại sau.",
+        )
     if _is_member(session, account, resource):
         return _already_a_member(session, ctx, clock, decision, resource)
     if decision.outcome == "allow":

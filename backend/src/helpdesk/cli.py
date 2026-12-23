@@ -15,7 +15,7 @@ from helpdesk.agent.checkpoint import setup_checkpoint_tables
 from helpdesk.agent.console import run_console
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
-from helpdesk.core.config import Settings, TicketDesk
+from helpdesk.core.config import IdentityProvider, Settings, TicketDesk
 from helpdesk.core.db import (
     WorkerLock,
     make_engine,
@@ -27,7 +27,11 @@ from helpdesk.core.integrations import CheckOutcome, CheckResult
 from helpdesk.core.logging import configure_logging
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.run_context import build_run_context
+from helpdesk.integrations import build_directory
 from helpdesk.integrations.glpi import GlpiTicketSink
+from helpdesk.integrations.keycloak import KeycloakDirectory
+from helpdesk.integrations.keycloak_client import KeycloakClient
+from helpdesk.integrations.keycloak_permissions import PermissionTargets, verify_permissions
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.models import schema
 from helpdesk.models.upgrade import upgrade_database
@@ -36,6 +40,7 @@ from helpdesk.preflight import (
     DATABASE_CHECKS,
     NotReadyError,
     check_schema_revision,
+    portal_problem,
     require_ready,
 )
 from helpdesk.seed import DEMO_PASSWORD, populate
@@ -54,6 +59,7 @@ from helpdesk.services.knowledge.onnx_models import (
     fetch_files,
     load_retrieval_models,
 )
+from helpdesk.services.requests.access import list_group_codes
 from helpdesk.worker import (
     Worker,
     WorkerBusyError,
@@ -259,7 +265,65 @@ def integration_check() -> None:
                 show(result)
         finally:
             sink.close()
+    if settings.identity_provider is IdentityProvider.KEYCLOAK:
+        directory = KeycloakDirectory(settings)
+        try:
+            for result in directory.diagnose():
+                show(result)
+        finally:
+            directory.close()
+    if problem := portal_problem(settings):
+        show(CheckResult("cổng web", CheckOutcome.WARNING, problem))
     if failed:
+        raise typer.Exit(code=1)
+
+
+@app.command("verify-keycloak-permissions")
+def verify_keycloak_permissions(
+    user: Annotated[str, typer.Option("--user", help="Username of a test user in agent67-managed")],
+    privileged_id: Annotated[
+        str, typer.Option("--privileged-id", help="Keycloak id of a test user in privileged")
+    ],
+    privileged_group: Annotated[
+        str,
+        typer.Option("--privileged-group", help="Business group the privileged user is already in"),
+    ],
+    managed_group_id: Annotated[
+        str | None, typer.Option(help="Keycloak id of the group agent67-managed")
+    ] = None,
+    privileged_group_id: Annotated[
+        str | None, typer.Option(help="Keycloak id of the group privileged")
+    ] = None,
+) -> None:
+    """Try what the recovery service account can and cannot do on the running Keycloak. Changes
+    no password and no membership; ends the sessions and lock counters of the named test users.
+    Run after installing and after every Keycloak upgrade; exits with 1 when a check fails."""
+    settings = _load_settings()
+    _use_utf8_console()
+    if settings.identity_provider is not IdentityProvider.KEYCLOAK:
+        typer.echo("Lệnh này cần IDENTITY_PROVIDER=keycloak", err=True)
+        raise typer.Exit(code=2)
+    engine = make_engine(settings)
+    client = KeycloakClient(settings)
+    try:
+        with make_session_factory(engine)() as session:
+            codes = list_group_codes(session)
+        targets = PermissionTargets(
+            user, privileged_id, privileged_group, managed_group_id, privileged_group_id
+        )
+        results = verify_permissions(client, targets, codes)
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    finally:
+        client.close()
+        engine.dispose()
+    for result in results:
+        detail = f": {result.detail}" if result.detail else ""
+        typer.echo(f"{_CHECK_LABELS[result.outcome]}{result.item}{detail}")
+    failures = sum(result.outcome is CheckOutcome.FAILED for result in results)
+    typer.echo(f"{len(results)} phép thử, {failures} phép hỏng")
+    if failures:
         raise typer.Exit(code=1)
 
 
@@ -272,7 +336,12 @@ def run_worker(
     _use_utf8_console()
     configure_logging()
     engine = make_engine(settings)
-    jobs = configured_jobs(settings, make_session_factory(engine), SystemClock())
+    jobs = configured_jobs(
+        settings,
+        make_session_factory(engine),
+        SystemClock(),
+        directory=build_directory(settings),
+    )
     worker = Worker(engine, jobs, check_ready=lambda: require_ready(engine, settings))
     try:
         if once:
@@ -500,7 +569,8 @@ def chat(
 ) -> None:
     """Talk to the agent in the terminal. Calls the configured LLM, which costs money."""
     _use_utf8_console()
-    rc = build_configured_run_context(_load_settings())
+    settings = _load_settings()
+    rc = build_configured_run_context(settings, directory=build_directory(settings))
     try:
         try:
             require_ready(rc.engine, rc.settings)

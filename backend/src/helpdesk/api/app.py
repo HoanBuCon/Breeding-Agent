@@ -1,11 +1,12 @@
-"""The ASGI application. Run it with ``uv run uvicorn helpdesk.api.app:app``.
+"""The ASGI application. A server runs ``helpdesk.server:app``, which adds the adapters of
+external systems; this module knows only their interfaces.
 
-``create_app()`` with no argument builds the real thing at startup (database, LLM provider,
+``create_app()`` with no ``core`` builds the real thing at startup (database, LLM provider,
 checkpointer). Tests pass an ``AppCore`` of their own and nothing is built.
 """
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import AsyncExitStack, asynccontextmanager
 from importlib.metadata import version
 from pathlib import Path
@@ -38,10 +39,13 @@ from helpdesk.api.routers import (
 from helpdesk.api.schemas.common import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
 from helpdesk.api.web import FRONTEND_DIST, serve_frontend
+from helpdesk.core.config import Settings
+from helpdesk.core.directory import DirectoryAdapter
 from helpdesk.core.logging import configure_logging
+from helpdesk.core.run_context import RunContext
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.preflight import require_ready
+from helpdesk.preflight import require_portal, require_ready
 
 logger = logging.getLogger(__name__)
 
@@ -63,14 +67,25 @@ def _run_ticket_lifecycle_at_startup(core: AppCore) -> None:
         logger.exception("ticket lifecycle at startup failed")
 
 
-def _production_core_lifespan(api: ApiSettings):
+DirectoryBuilder = Callable[[Settings], DirectoryAdapter | None]
+
+
+def _run_context(build_directory: DirectoryBuilder | None) -> RunContext:
+    if build_directory is None:
+        return build_configured_run_context()
+    settings = Settings()  # pyright: ignore[reportCallIssue]
+    return build_configured_run_context(settings, directory=build_directory(settings))
+
+
+def _production_core_lifespan(api: ApiSettings, build_directory: DirectoryBuilder | None = None):
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging()
-        rc = build_configured_run_context()
+        rc = _run_context(build_directory)
         async with AsyncExitStack() as stack:
             stack.callback(rc.close)
             require_ready(rc.engine, rc.settings)
+            require_portal(rc.settings)
             check_configured_model(rc.settings)
             runtime = stack.enter_context(open_configured_runtime(rc))
             runtime.lock_timeout = api.conversation_lock_timeout_seconds
@@ -84,12 +99,17 @@ def _production_core_lifespan(api: ApiSettings):
     return lifespan
 
 
-def create_app(core: AppCore | None = None, *, web_dist: Path = FRONTEND_DIST) -> FastAPI:
+def create_app(
+    core: AppCore | None = None,
+    *,
+    web_dist: Path = FRONTEND_DIST,
+    build_directory: DirectoryBuilder | None = None,
+) -> FastAPI:
     api = core.api if core is not None else ApiSettings()
     app = FastAPI(
         title="IT Helpdesk API",
         version=version("helpdesk"),
-        lifespan=None if core is not None else _production_core_lifespan(api),
+        lifespan=None if core is not None else _production_core_lifespan(api, build_directory),
         dependencies=[Depends(verify_csrf)],
         generate_unique_id_function=_operation_id,
     )

@@ -4,7 +4,7 @@
 |---|---|
 | [requirements/URD.md](requirements/URD.md) | Yêu cầu người dùng: bối cảnh, nhóm người dùng, nhu cầu, phạm vi |
 | [requirements/SRS.md](requirements/SRS.md) | Đặc tả yêu cầu phần mềm: dịch vụ SV-xx, quy tắc BR-xx, FR/NFR, ca sử dụng, truy vết |
-| [requirements/INTEGRATION_SRS.md](requirements/INTEGRATION_SRS.md) | Đặc tả tích hợp GLPI, Keycloak, tách service và kế hoạch từng bước (chưa có code) |
+| [requirements/INTEGRATION_SRS.md](requirements/INTEGRATION_SRS.md) | Đặc tả tích hợp GLPI, Keycloak, tách service và kế hoạch từng bước (tiến độ code theo các HO từ HO-037) |
 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) | Kiến trúc, phân tầng, cấu trúc thư mục, luồng chính, triển khai, đánh đổi |
 | [design/UI_DESIGN.md](design/UI_DESIGN.md) | Chuẩn giao diện web của dự án |
 | [design/MEGA_PROMPT_UI_ENTERPRISE.md](design/MEGA_PROMPT_UI_ENTERPRISE.md) | Prompt thiết kế UI doanh nghiệp chống AI-slop, dùng lại cho dự án khác |
@@ -18,9 +18,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..022: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.43** (2026-12-24).
+Trạng thái chung: **v0.5.44** (2026-12-24).
 
 ## Nhật ký thay đổi
+
+### v0.5.44 — 2026-12-24
+- Adapter Keycloak cho SV-01..08 (mở khóa, đặt lại mật khẩu, cấp, gỡ, thực thi phê duyệt), mới chạy qua dòng lệnh và worker; tự gỡ quyền đi hai bước (migration 0006); agent đọc trạng thái mới từ hệ thống tài khoản; điểm chạy `helpdesk.server:app`; lệnh `verify-keycloak-permissions`. Cổng web chưa chạy ở chế độ `keycloak`. Cập nhật ARCHITECTURE, ERD, INSTALL, TECH_STACK, INTEGRATION.
 
 ### v0.5.43 — 2026-12-24
 - Thực thi hai bước cho mở khóa, đặt lại mật khẩu, cấp quyền và thực thi phê duyệt cấp quyền (FR-EXE-01..07), mới chạy với bản giả của hệ thống danh tính: interface `DirectoryAdapter`, bảng `external_operations` (migration 0005), trạng thái `waiting` của `tool_invocations`, `granted_via=directory`. Cập nhật ERD, ADR-017, AGENT_AND_POLICY, FR-EXE-05. Bàn giao HO-039.
