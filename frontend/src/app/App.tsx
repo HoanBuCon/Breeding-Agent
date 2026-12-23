@@ -35,6 +35,7 @@ const TraceDetailPage = lazy(() =>
 const LockedAccountsPage = lazy(() =>
   import("@/features/security/LockedAccountsPage").then((page) => ({ default: page.LockedAccountsPage })),
 );
+const SyncPage = lazy(() => import("@/features/sync/SyncPage").then((page) => ({ default: page.SyncPage })));
 const PeoplePage = lazy(() => import("@/features/people/PeoplePage").then((page) => ({ default: page.PeoplePage })));
 const MyAccessPage = lazy(() =>
   import("@/features/access/MyAccessPage").then((page) => ({ default: page.MyAccessPage })),
@@ -174,6 +175,16 @@ export function App() {
                   <RequireUser>
                     <RequireItAdmin hint="Chỉ quản trị IT mở khóa được tài khoản đang bị giữ vì lý do bảo mật.">
                       <LockedAccountsPage />
+                    </RequireItAdmin>
+                  </RequireUser>
+                }
+              />
+              <Route
+                path={ROUTES.sync}
+                element={
+                  <RequireUser>
+                    <RequireItAdmin hint="Chỉ quản trị IT xem được tình trạng đồng bộ với hệ thống ticket bên ngoài.">
+                      <SyncPage />
                     </RequireItAdmin>
                   </RequireUser>
                 }

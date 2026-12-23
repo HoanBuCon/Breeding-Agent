@@ -13,7 +13,7 @@ from helpdesk.core.errors import NotFoundError
 from helpdesk.models.enums import TicketEventType, TicketStatus
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.context import ActionContext
-from helpdesk.services.desk import ticket_lifecycle, ticket_views
+from helpdesk.services.desk import ticket_lifecycle, ticket_reply, ticket_views
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 
 # Events a requester may read; notes and handoff summaries are for IT.
@@ -25,6 +25,8 @@ _REQUESTER_EVENTS = (
     TicketEventType.REOPENED,
     TicketEventType.AUTO_CLOSED,
     TicketEventType.LINKED,
+    TicketEventType.EXTERNAL_COMMENT,
+    TicketEventType.REQUESTER_REPLY,
 )
 
 
@@ -87,6 +89,7 @@ def my_ticket_detail(
         "duplicate_of": parent.number if parent is not None and own_parent else None,
         "reopen_until": ticket_lifecycle.reopen_until(ticket),
         "can_cancel": ticket_lifecycle.can_cancel(ticket),
+        "can_reply": ticket_reply.can_reply(ticket.status),
         "description": ticket.description,
         "requester_verification": ticket.requester_verification,
         "agent_summary": ticket.agent_summary,

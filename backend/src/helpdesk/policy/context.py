@@ -77,7 +77,23 @@ class ActionType(StrEnum):
     SWEEP_APPROVALS = "approval.sweep"
     EXPIRE_APPROVAL = "approval.expire"
     REASSIGN_APPROVER = "approval.reassign"
+    RETRY_TICKET_SYNC = "integration.retry_sync"
+    REPLY_TO_TICKET = "ticket.reply"
+    APPLY_EXTERNAL_CHANGE = "integration.apply_change"
+    SWITCH_DESK = "integration.switch_desk"
 
+
+# What moves a ticket along, done by IT staff on the desk. The guards of the desk (who may, and
+# whether the desk is in use at all) both protect this set.
+DESK_ACTIONS = (
+    ActionType.CLAIM_TICKET,
+    ActionType.ASSIGN_TICKET,
+    ActionType.CHANGE_TICKET_GROUP,
+    ActionType.CHANGE_TICKET_STATUS,
+    ActionType.TRIAGE_TICKET,
+    ActionType.ADD_TICKET_NOTE,
+    ActionType.LINK_DUPLICATE_TICKET,
+)
 
 # What people do to their own account through the agent. The guards of BR-01, 03, 04, 05 and 06
 # all protect this same set, so a new action listed here gets every one of them.

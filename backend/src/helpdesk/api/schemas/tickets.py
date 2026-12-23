@@ -15,6 +15,7 @@ from helpdesk.models.enums import (
     TicketStatus,
     TicketType,
 )
+from helpdesk.services.desk.ticket_reply import MAX_REPLY_CHARS
 from helpdesk.services.tickets.filing import MAX_REASON_CHARS
 
 
@@ -51,6 +52,9 @@ class MyTicketOut(TicketSummaryOut):
     can_cancel: bool = Field(
         description="Whether ``POST /tickets/{number}/cancel`` is accepted now (FR-TKT-02)"
     )
+    can_reply: bool = Field(
+        description="Whether ``POST /tickets/{number}/reply`` is accepted now (FR-INT-08)"
+    )
     duplicate_of: str | None = Field(
         description="The ticket this one duplicates; null unless that ticket is also the caller's"
     )
@@ -68,6 +72,10 @@ class TicketPage(BaseModel):
 
 class ReopenRequest(Body):
     reason: str = Field(min_length=1, max_length=MAX_REASON_CHARS)
+
+
+class ReplyRequest(Body):
+    text: str = Field(min_length=1, max_length=MAX_REPLY_CHARS)
 
 
 class TicketActionOut(BaseModel):

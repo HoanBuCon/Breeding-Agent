@@ -100,13 +100,26 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
         "ts", "actor_type", "actor_id", "channel", "action", "target_type", "target_id",
         "outcome", "rule_ids", "details", "conversation_id", "ticket_id", "policy_mode",
     },
+    "integration_state": {"ticket_desk", "identity_provider", "updated_at"},
+    "ticket_sync": {
+        "ticket_id", "external_id", "state", "snapshot", "last_event_id", "requester_attached",
+        "requester_check_at", "attempts", "next_attempt_at", "last_error", "synced_at",
+        "seen", "external_url", "checked_at", "pull_error",
+    },
+    "ticket_sync_conflicts": {
+        "ticket_id", "kind", "core_value", "external_value", "created_at",
+    },
+    "ticket_comment_sync": {"ticket_id", "event_id", "external_comment_id", "created_at"},
+    "worker_job_state": {"name", "started_at", "finished_at", "error", "cursor"},
 }
 # fmt: on
 
 
 def test_every_erd_table_exists_with_exactly_the_documented_columns(owner_engine: Engine) -> None:
     inspector = inspect(owner_engine)
-    assert set(inspector.get_table_names(schema="public")) == EXPECTED_COLUMNS.keys()
+    # alembic_version belongs to the migrations, not to the data model.
+    tables = set(inspector.get_table_names(schema="public")) - {"alembic_version"}
+    assert tables == EXPECTED_COLUMNS.keys()
     for table, columns in EXPECTED_COLUMNS.items():
         actual = {c["name"] for c in inspector.get_columns(table)}
         assert actual == columns | {"id"}, table
@@ -122,7 +135,10 @@ def test_primary_keys_are_bigint_generated_always_identity(owner_engine: Engine)
             )
         ).all()
     assert {r[0] for r in rows} == EXPECTED_COLUMNS.keys()
-    assert {tuple(r[1:]) for r in rows} == {("bigint", "YES", "ALWAYS")}
+    # The single row of integration_state has a fixed key instead of an identity.
+    assert {tuple(r[1:]) for r in rows if r[0] != "integration_state"} == {
+        ("bigint", "YES", "ALWAYS")
+    }
 
 
 def test_all_timestamps_carry_a_time_zone_and_json_is_jsonb(owner_engine: Engine) -> None:

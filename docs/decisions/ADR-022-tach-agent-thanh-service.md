@@ -1,7 +1,7 @@
 # ADR-022: Tách Agent 67 thành service riêng, quy tắc ở Core
 
 ## Status
-Proposed. Chủ dự án đã chốt ngày 2026-12-23: bốn service, quy tắc, phê duyệt và audit cố định ở Core, làm sau khi tích hợp xong. Phần chi tiết chờ duyệt cùng [đặc tả tích hợp](../requirements/INTEGRATION_SRS.md). Chưa có code. Khi làm xong sẽ thay phần modular monolith của ARCHITECTURE.
+Accepted. Chủ dự án chốt hướng và duyệt đặc tả ngày 2026-12-23: bốn service, quy tắc, phê duyệt và audit cố định ở Core, làm sau khi tích hợp xong. Chi tiết ở [đặc tả tích hợp](../requirements/INTEGRATION_SRS.md); tiến độ code theo các HO từ HO-037. Khi làm xong sẽ thay phần modular monolith của ARCHITECTURE.
 
 ## Date
 2026-12-23

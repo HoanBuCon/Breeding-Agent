@@ -1,7 +1,7 @@
 # ADR-021: Keycloak giữ đăng nhập và nhóm; thực thi hai bước
 
 ## Status
-Proposed. Chủ dự án đã chốt ngày 2026-12-23: dùng Keycloak, cho nó giữ trạng thái khóa, mật khẩu và thành viên nhóm, thực thi hai bước, giữ mật khẩu tạm. Phần chi tiết chờ duyệt cùng [đặc tả tích hợp](../requirements/INTEGRATION_SRS.md). Chưa có code. Khi áp dụng sẽ sửa cách thực hiện ở mục 2 của [ADR-017](ADR-017-an-toan-thuc-thi-graph.md), chỉ cho thao tác ra ngoài.
+Accepted. Chủ dự án chốt hướng và duyệt đặc tả ngày 2026-12-23: dùng Keycloak, cho nó giữ trạng thái khóa, mật khẩu và thành viên nhóm, thực thi hai bước, giữ mật khẩu tạm. Chi tiết ở [đặc tả tích hợp](../requirements/INTEGRATION_SRS.md); tiến độ code theo các HO từ HO-037. Khi áp dụng sẽ sửa cách thực hiện ở mục 2 của [ADR-017](ADR-017-an-toan-thuc-thi-graph.md), chỉ cho thao tác ra ngoài.
 
 ## Date
 2026-12-23

@@ -7,6 +7,7 @@ import {
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
+  RefreshCw,
   ScrollText,
   ShieldAlert,
   Ticket,
@@ -149,7 +150,7 @@ function useNavItems(): NavItem[] {
         to: ROUTES.desk,
         label: "Hàng đợi",
         icon: LayoutList,
-        exceptUnder: [ROUTES.audit, ROUTES.lockedAccounts, ROUTES.trace],
+        exceptUnder: [ROUTES.audit, ROUTES.lockedAccounts, ROUTES.trace, ROUTES.sync],
         group: "Hỗ trợ IT",
       });
     if (me.can_manage_people) items.push({ to: ROUTES.people, label: "Nhân sự", icon: Users, group: admin });
@@ -158,6 +159,7 @@ function useNavItems(): NavItem[] {
         { to: ROUTES.audit, label: "Nhật ký kiểm toán", icon: ScrollText, group: admin },
         { to: ROUTES.lockedAccounts, label: "Tài khoản bị khóa", icon: ShieldAlert, group: admin },
         { to: ROUTES.trace, label: "Trace hội thoại", icon: ListTree, group: admin },
+        { to: ROUTES.sync, label: "Đồng bộ", icon: RefreshCw, group: admin },
       );
     }
   }

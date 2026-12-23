@@ -59,18 +59,19 @@ flowchart LR
 ```
  interfaces   │ api/ (FastAPI routers, SSE), cli.py        helpdesk_eval/ (CLI)     frontend/ (React SPA, tách riêng)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
- agent        │ agent/ (LangGraph: graph, state, nodes/, doc_qa/; llm/; prompts/; tools/; gateway); jobs.py (việc nền)
+ agent        │ agent/ (LangGraph: graph, state, nodes/, doc_qa/; llm/; prompts/; tools/; gateway); jobs.py (việc nền); worker.py (tiến trình nền cho tích hợp)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  seed         │ seed/ (dữ liệu mẫu)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  application  │ services/ theo nhóm nghiệp vụ: identity, requests, tickets, desk, people, oversight,
-              │ conversation, knowledge (nạp + phân quyền + truy xuất); phần dùng chung ở gốc (audit...)
+              │ integration (đồng bộ với hệ thống ngoài), conversation, knowledge (nạp + phân quyền + truy xuất); phần dùng chung ở gốc (audit...)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  policy       │ policy/ (Rule Checker: rules BR-xx, decision, modes); services gọi nó, nó đọc dữ liệu qua `StateView`
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  domain       │ models/ (SQLAlchemy)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
- infra        │ core/ (config, db session, clock, rng, errors, logging)
+ infra        │ core/ (config, db session, clock, rng, errors, logging, interface hệ thống ngoài)
+              │ integrations/ (adapter từng hệ thống ngoài; chỉ dùng core, chỉ worker.py và cli.py được import)
 ```
 
 Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
@@ -79,8 +80,9 @@ Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
 3. Mọi service thay đổi dữ liệu nhận một `ActionContext` (ai, kênh nào, hội thoại nào, đã xác minh chưa) và gọi `policy.check()` trước khi ghi, rồi `audit.deny()` hoặc `audit.succeed()` trong **cùng transaction**. Phiên làm việc cho một hội thoại mở bằng `services/context.open_action_context`, hàm này đặt luôn biến RLS.
 4. `agent` chỉ chạm nghiệp vụ qua `ToolGateway`; tool là lớp mỏng gọi service.
 5. `eval` dùng agent và services như một client; không có đường tắt riêng.
-6. Trong `services/`, mỗi nhóm chỉ dùng nhóm ở lớp dưới nó; hai nhóm cùng lớp không gọi nhau. Từ trên xuống: `oversight`, `desk`, `people`; `requests`, `identity`; `tickets`; `conversation`, `knowledge`; các module ở gốc. Thêm module hoặc nhóm mới mà chưa xếp lớp thì `lint-imports` báo lỗi.
+6. Trong `services/`, mỗi nhóm chỉ dùng nhóm ở lớp dưới nó; hai nhóm cùng lớp không gọi nhau. Từ trên xuống: `oversight`, `desk`, `people`, `integration`; `requests`, `identity`; `tickets`; `conversation`, `knowledge`; các module ở gốc. Thêm module hoặc nhóm mới mà chưa xếp lớp thì `lint-imports` báo lỗi.
 7. Trong `helpdesk_eval/`, ba bộ `scenarios` (D1), `intake` (D2), `docqa` (D3) không dùng lẫn nhau; phần chung ở `common/`, phần so sánh lần chạy ở `compare/`.
+8. Không giữ transaction khi gọi hệ thống ngoài. Sổ đồng bộ (`ticket_sync` và các bảng đi kèm) ghi không qua Rule Checker vì chỉ mô tả bản sao; thay đổi nhận về vào ticket thì qua đủ quy tắc và audit.
 
 ### 3.1. Vì sao Rule Checker đặt ở tầng service, không chỉ ở gateway của agent
 - Quy tắc như phân tách nhiệm vụ (BR-08), không cấp quyền cho tài khoản đã vô hiệu (BR-13) phải đúng **với mọi kênh**, kể cả thao tác của người trên cổng và tác vụ hệ thống sau phê duyệt.
@@ -106,13 +108,17 @@ helpdesk-agent/
 │  │  │  ├─ desk/                 # hàng đợi và thao tác của IT, ticket phía người yêu cầu, vòng đời ticket
 │  │  │  ├─ people/               # danh bạ, tiếp nhận, chuyển phòng, nghỉ việc (SV-09..11, chỉ trên cổng)
 │  │  │  ├─ oversight/            # trang chỉ đọc của it_admin: nhật ký, trace hội thoại
+│  │  │  ├─ integration/          # đồng bộ ticket: đọc về, đẩy đi, xung đột, chuyển nơi xử lý
 │  │  │  ├─ conversation/         # hội thoại, trace, outbox thông báo
 │  │  │  └─ knowledge/            # nạp tài liệu, phân quyền, truy xuất, trích dẫn
+│  │  ├─ integrations/            # adapter của từng hệ thống ngoài (GLPI)
 │  │  ├─ seed/                    # dữ liệu giả: persona viết tay (fixtures/) và phần sinh bằng Faker
 │  │  ├─ agent/                   # graph, nodes/, doc_qa/ (hỏi đáp tài liệu), llm/, prompts/, tools/, gateway, runtime
 │  │  ├─ api/                     # ứng dụng FastAPI, cookie và CSRF, SSE, phục vụ giao diện đã build;
 │  │  │                           # routers/ và schemas/ chia theo nhóm endpoint
 │  │  ├─ jobs.py                  # việc nền kênh system: đóng ticket, cờ quá hạn, quét phê duyệt
+│  │  ├─ worker.py                # tiến trình nền cho tích hợp, mỗi CSDL chỉ một worker hoạt động
+│  │  ├─ preflight.py             # điều kiện của CSDL trước khi khởi động: schema, cặp hệ thống đang dùng
 │  │  └─ cli.py                   # lệnh helpdesk-admin
 │  ├─ src/helpdesk_eval/          # harness đánh giá: scenarios/ (D1), intake/ (D2), docqa/ (D3),
 │  │                              # common/ (phần chung), compare/ (so hai lần chạy), cli.py
@@ -259,19 +265,20 @@ Trạng thái tính đến 2026-12-23: **Có** = đã có trong code; **Dự ki�
 | Khả năng mới cho agent | `ToolSpec` trong `agent/tools/`, thêm vào `agent/toolset.py` | graph, gateway | Có |
 | Quy định mới | Một lớp theo `Rule` trong `policy/rules/`, đăng ký ở `policy/rules/registry.py`; loại thao tác mới thêm vào `ActionType` | `policy/engine.py` | Có |
 | Nghiệp vụ mới | Module trong nhóm phù hợp của `services/`, nhận `ActionContext`, trả `ServiceResult` | Các service khác | Có |
-| Loại ticket, danh mục con, nhóm xử lý | Enum và bảng tra trong `services/tickets/taxonomy.py`; enum có ràng buộc trong CSDL thì phải dựng lại CSDL (`helpdesk-admin reset-db`) | Quy trình ticket, SLA | Có |
+| Loại ticket, danh mục con, nhóm xử lý | Enum và bảng tra trong `services/tickets/taxonomy.py`; enum có ràng buộc trong CSDL thì phải thêm migration (`helpdesk-admin upgrade-db`) | Quy trình ticket, SLA | Có |
 | Phần mềm, thiết bị, tài nguyên, phòng ban | Dữ liệu | Toàn bộ code | Có |
 | Tài liệu, quy định nội bộ | File trong `knowledge/`: Markdown khai báo phạm vi xem ở phần đầu file; `.docx` và PDF có lớp chữ khai báo trong `_catalog.yaml` (HO-021, kho hiện chỉ có Markdown) | Nạp, phân quyền, truy xuất | Có |
 | Loại yêu cầu cần phê duyệt | `ApprovalActionType`, một module trong `services/requests/actions/`, một dòng ở `TARGET_LOOKUPS` (BR-09) | Máy trạng thái phê duyệt (`services/requests/approvals.py`) | Có |
 | Nhà cung cấp LLM | Cấu hình `base_url`/`model`, hoặc một lớp theo `ChatProvider` | Graph, tool | Có |
 | Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Có: `bm25`, `hybrid`, `hybrid_rerank` (mặc định `bm25`) |
 | Kênh giao tiếp (Teams, Slack, email) | Module mới ngang hàng với `api/` và `cli.py`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
-| Hệ thống doanh nghiệp (AD, ServiceNow) | Interface ở tầng service, bản cài đặt thay phần mô phỏng; `RunContext` là nơi truyền bản cài đặt vào. Chưa có interface nào trong code (ADR-018 mục 5). Quy ước: [INTEGRATION.md](INTEGRATION.md) | Rule Checker, agent | Dự kiến cho GLPI, Keycloak ([đặc tả](../requirements/INTEGRATION_SRS.md)); hệ thống khác ngoài phạm vi |
+| Hệ thống ticket bên ngoài | Adapter theo `TicketSink` (`core/integrations.py`) trong `integrations/`, lắp ở `worker.py`. Quy ước: [INTEGRATION.md](INTEGRATION.md) | Rule Checker, agent, `services/integration` | Có: GLPI (HO-038) |
+| Hệ thống danh tính (Keycloak, AD) | Interface riêng, theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4, 5 | Rule Checker, agent | Dự kiến cho Keycloak; hệ thống khác ngoài phạm vi |
 | Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho D1, D2, D3 |
 
 ### 9.2. Các bước thêm một nghiệp vụ
 
-1. SRS: thêm mã SV, các FR, quy tắc BR. ERD: thêm bảng hoặc enum nếu cần, rồi dựng lại CSDL bằng `reset-db`. Lệnh này xóa dữ liệu đang có: chưa có migration (ADR-015 mục 9), hệ thống cần giữ dữ liệu thì phải thêm Alembic trước.
+1. SRS: thêm mã SV, các FR, quy tắc BR. ERD: thêm bảng hoặc enum nếu cần, kèm một migration trong `models/migrations/versions/`; có test so schema nâng cấp với schema dựng từ models. Dữ liệu mẫu dựng lại bằng `reset-db` (xóa dữ liệu), CSDL cần giữ dữ liệu chạy `upgrade-db`.
 2. `policy/`: thêm `ActionType` và quy tắc, có test cho phép và test chặn.
 3. `services/`: viết module trong nhóm phù hợp, theo mẫu `services/identity/accounts.py` (kiểm quy tắc, ghi, audit trong cùng transaction).
 4. `agent/tools/`: khai báo `ToolSpec` (tham số, `required_identity`, `natural_key`) và thêm vào `agent/toolset.py`. Registry từ chối tool nhận danh tính người yêu cầu.

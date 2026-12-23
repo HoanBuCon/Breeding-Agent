@@ -140,9 +140,14 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
     logging_set_up: list[object] = []
     monkeypatch.setattr(api_app, "configure_logging", lambda: logging_set_up.append(True))
     fake_rc = SimpleNamespace(
-        clock=real.rc.clock, settings=object(), close=lambda: closed_with.append(True)
+        clock=real.rc.clock,
+        engine=object(),
+        settings=object(),
+        close=lambda: closed_with.append(True),
     )
     monkeypatch.setattr(api_app, "check_configured_model", checked.append)
+    ready: list[tuple[object, object]] = []
+    monkeypatch.setattr(api_app, "require_ready", lambda *args: ready.append(args))
     monkeypatch.setattr(api_app, "build_configured_run_context", lambda: fake_rc)
     monkeypatch.setattr(api_app, "open_configured_runtime", fake_runtime)
     monkeypatch.setattr(
@@ -160,4 +165,5 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
     assert calls[0][0] is fake_rc and calls[0][1] is core.policy
     assert closed_with == [True]
     assert checked == [fake_rc.settings]
+    assert ready == [(fake_rc.engine, fake_rc.settings)]
     assert logging_set_up == [True]

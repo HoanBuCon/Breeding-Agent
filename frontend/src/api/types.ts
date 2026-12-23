@@ -30,6 +30,14 @@ export type AuditEntry = Schemas["AuditEntryOut"];
 export type AuditPage = Schemas["AuditPage"];
 export type LockedAccount = Schemas["LockedAccountOut"];
 export type LockedAccountPage = Schemas["LockedAccountPage"];
+export type SyncOverview = Schemas["SyncOverviewOut"];
+export type SyncState = Schemas["SyncState"];
+export type SyncTicket = Schemas["SyncTicketOut"];
+export type SyncTicketPage = Schemas["SyncTicketPage"];
+export type SyncRetried = Schemas["SyncRetryOut"];
+export type SyncConflict = Schemas["SyncConflictOut"];
+export type SyncConflictKind = Schemas["SyncConflictKind"];
+export type SyncConflictPage = Schemas["SyncConflictPage"];
 export type UnlockedAccount = Schemas["UnlockedOut"];
 export type AuditOutcome = Schemas["AuditOutcome"];
 export type TraceList = Schemas["TraceList"];
@@ -97,6 +105,12 @@ export type DeskFilter = {
 
 export type LockedAccountsFilter = {
   q?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type SyncTicketsFilter = {
+  state?: SyncState;
   limit?: number;
   offset?: number;
 };

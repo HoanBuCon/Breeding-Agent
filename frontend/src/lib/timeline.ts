@@ -23,6 +23,8 @@ export interface TimelineEntry {
   notes: readonly { kind: string; text: string }[];
   /** Only IT can read it, so the entry is marked where IT reads it. */
   internal: boolean;
+  /** A comment from outside is dated when it was written, not when it was copied here. */
+  writtenAt?: string;
 }
 
 const text = (payload: Record<string, unknown>, key: string): string | undefined => {
@@ -38,6 +40,12 @@ const number = (payload: Record<string, unknown>, key: string): number | undefin
 const priorityText = (priority: string) => `${priority} (${priorityLabel(priority).toLowerCase()})`;
 
 const SECONDS_PER_HOUR = 3600;
+
+const EXTERNAL_SOURCE = "external_desk";
+const EXTERNAL_ACTOR = "Từ hệ thống ticket bên ngoài";
+const UNNAMED_TECHNICIAN = "Kỹ thuật viên";
+
+const isExternal = (payload: Record<string, unknown>) => payload.source === EXTERNAL_SOURCE;
 
 function sentenceOf(type: string, payload: Record<string, unknown>): string {
   const from = text(payload, "from");
@@ -59,11 +67,20 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
       if (group)
         return `Chuyển từ nhóm ${groupLabel(text(payload, "from_group"))} sang nhóm ${groupLabel(group)}, chưa có người nhận.`;
       const assignee = text(payload, "assignee_name");
+      if (isExternal(payload) && !assignee) {
+        const outside = text(payload, "external_assignee");
+        if (outside) return `Người xử lý mới ở hệ thống bên ngoài: ${outside}.`;
+        return "external_assignee" in payload ? "Người xử lý mới ở hệ thống bên ngoài." : "Bỏ người xử lý.";
+      }
       // The same event records a claim and an assignment, so the sentence holds for both.
       return assignee ? `Người xử lý mới: ${assignee}.` : "Nhận xử lý ticket.";
     }
     case "escalated":
       return "Chuyển cấp ticket.";
+    case "external_comment":
+      return "Bình luận từ hệ thống ticket bên ngoài.";
+    case "requester_reply":
+      return "Trả lời trên ticket.";
     case "priority_changed":
       return from && to ? `Đổi ưu tiên từ ${priorityText(from)} sang ${priorityText(to)}.` : "Đổi ưu tiên.";
     case "comment":
@@ -134,6 +151,8 @@ function actorOf({
   actor_type,
   payload,
 }: Pick<TicketEvent, "event_type" | "actor_type" | "payload">): string {
+  // An IT member answers their own ticket as its requester, not as IT.
+  if (event_type === "requester_reply") return ACTOR_LABEL.employee;
   const byApprover =
     event_type === "approval_decided" || (event_type === "status_changed" && text(payload, "to") === "rejected");
   return actor_type === "employee" && byApprover ? "Người duyệt" : (ACTOR_LABEL[actor_type] ?? "Hệ thống");
@@ -155,8 +174,11 @@ export function describeEvent(event: Pick<TicketEvent, "event_type" | "actor_typ
     const label = key === "summary" && event.actor_type === "agent" ? AI_SUMMARY_KIND : kind;
     return value ? [{ kind: label, text: noteText(event.event_type, key, value) }] : [];
   });
+  const comment = event.event_type === "external_comment";
+  const outside = isExternal(payload) ? EXTERNAL_ACTOR : undefined;
   return {
-    actor: actorOf(event),
+    actor: comment ? (text(payload, "author") ?? UNNAMED_TECHNICIAN) : (outside ?? actorOf(event)),
+    writtenAt: comment ? text(payload, "written_at") : undefined,
     sentence: sentenceOf(event.event_type, payload),
     notes,
     internal: event.event_type === "comment" || text(payload, "note") !== undefined,

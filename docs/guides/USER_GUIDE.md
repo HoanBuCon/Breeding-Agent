@@ -48,6 +48,8 @@ Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Mở t
 
 Xem trạng thái, hạn và lịch sử. Lý do từ chối phê duyệt hiện ở trang ticket. Ticket đã giải quyết được mở lại trong 3 ngày làm việc, sau đó tự đóng.
 
+**Trả lời IT:** khi ticket còn mở, viết ở ô **Trả lời** trên trang ticket. Nếu IT đang chờ bạn, ticket tự quay lại cho IT. Không ghi mật khẩu hay mã OTP. Trợ lý AI không đọc phần trao đổi này.
+
 **Hủy ticket:** khi ticket còn ở trạng thái Mới, Đã phân loại hoặc Chờ phê duyệt, mở ticket, bấm **Hủy ticket** và xác nhận. Yêu cầu phê duyệt đang chờ và yêu cầu phần mềm, thiết bị đi kèm cũng bị hủy. Không hoàn tác được. Khi IT đã nhận xử lý thì không còn nút này; hãy nhắn trong khung chat.
 
 ## 6. Phê duyệt
@@ -67,6 +69,7 @@ Trưởng phòng có thêm tab **Của phòng tôi**: yêu cầu quyền của n
 - **Xử lý:** **Nhận ticket**, hoặc giao cho người khác; **Bắt đầu xử lý**; chọn trạng thái mới rồi **Cập nhật**. Đóng và hủy phải xác nhận.
 - **Ghi chú nội bộ:** người yêu cầu không thấy.
 - Ticket đang chờ phê duyệt chỉ đổi qua kết quả phê duyệt.
+- Khi công ty dùng GLPI làm nơi xử lý ticket, trang này chỉ để xem, có liên kết mở ticket bên GLPI. Phê duyệt và tài khoản vẫn làm ở đây. Quản trị IT theo dõi việc chép ticket ở trang **Đồng bộ**.
 
 ## 8. Nhật ký kiểm toán
 

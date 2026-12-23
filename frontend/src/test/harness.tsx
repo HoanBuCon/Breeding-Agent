@@ -27,6 +27,7 @@ export const staff: User = {
   pending_approvals: 0,
   department_pending: null,
   can_manage_people: false,
+  ticket_desk: "core",
 };
 
 export const employee: User = {

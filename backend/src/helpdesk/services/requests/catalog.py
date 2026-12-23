@@ -429,6 +429,23 @@ def _has_open_request(session: Session, employee_id: int, item_id: int) -> bool:
     )
 
 
+def follow_status_change(
+    session: Session,
+    ctx: ActionContext,
+    ticket: Ticket,
+    previous: TicketStatus,
+    *,
+    policy: PolicyEngine,
+    clock: Clock,
+) -> None:
+    """What the catalogue request of a ticket does when IT moved the ticket from ``previous``,
+    on the desk here or in an external system (FR-INT-06)."""
+    catalog_state.follow_ticket(session, ticket, clock)
+    reopened = previous == TicketStatus.RESOLVED and ticket.status == TicketStatus.TRIAGED.value
+    if reopened:
+        restore_after_reopen(session, ctx, ticket, policy=policy, clock=clock)
+
+
 def restore_after_reopen(
     session: Session, ctx: ActionContext, ticket: Ticket, *, policy: PolicyEngine, clock: Clock
 ) -> None:

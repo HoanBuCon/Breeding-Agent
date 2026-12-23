@@ -1,6 +1,6 @@
 # Đặc tả yêu cầu tích hợp GLPI, Keycloak và tách service
 
-> Phiên bản 1.0 · 2026-12-23 · Trạng thái: **chờ chủ dự án duyệt, chưa có code**.
+> Phiên bản 1.0 · 2026-12-23 · Trạng thái: **chủ dự án đã duyệt 2026-12-23**; tiến độ code theo các HO từ HO-037.
 > Bổ sung cho [SRS](SRS.md), tuân theo [INTEGRATION](../design/INTEGRATION.md) (TH-01..11). Quyết định và phương án đã loại: [ADR-020](../decisions/ADR-020-glpi-noi-xu-ly-ticket.md), [ADR-021](../decisions/ADR-021-keycloak-va-thuc-thi-hai-buoc.md), [ADR-022](../decisions/ADR-022-tach-agent-thanh-service.md).
 > Cách ghi: **[Đã thử]** = đã gọi API thật bằng script với dữ liệu giả lập ngày 2026-12-23 (GLPI 12.0.3, Keycloak 26.8.4); **[Chưa thử]** = mới theo tài liệu hoặc suy luận, phải thử trước khi viết code phần đó.
 
@@ -228,7 +228,7 @@ Danh sách tool, tham số, mô tả và prompt **không đổi**. Phần khác 
 | Mô phỏng → Keycloak | Nạp người và nhóm; đối chiếu 100%; ghi trạng thái | Mật khẩu không chuyển được: mọi người nhận mật khẩu tạm. Dữ liệu demo dùng mật khẩu mẫu |
 | Keycloak → mô phỏng | Đọc trạng thái và nhóm; ghi trạng thái | Cũng phải đặt lại mật khẩu mọi người |
 
-Đối chiếu lệch thì không ghi trạng thái, hệ thống giữ chế độ cũ. Mọi lần chuyển có dòng audit.
+Đối chiếu lệch thì không ghi trạng thái, hệ thống giữ chế độ cũ. Ticket đang giữ ở trạng thái xung đột cũng chặn việc chuyển, trừ khi người chạy lệnh chấp nhận bằng `--accept-conflicts`. Mọi lần chuyển có dòng audit.
 
 ## 7. Yêu cầu tách service (FR-SVC)
 Chỉ bắt đầu sau khi GLPI và Keycloak đạt nghiệm thu.
@@ -308,6 +308,6 @@ Prompt, tool và cấu hình mặc định không đổi, nên số liệu tập
 | Tài khoản chỉ đọc thấy được người đặc quyền (FR-IDP-14) | Đầu 3b | IT_ADMIN tự xác nhận đã làm, ghi audit |
 | Đăng nhập OIDC với cổng, giới hạn 5 phút của phiên | Đầu 3b | Rút ngắn phiên của cổng |
 | samlSSO với GLPI 12.0.3 và Keycloak 26.8.4 | 3c | Đăng nhập riêng ở GLPI |
-| Cơ chế tự đóng ticket của GLPI có đụng cơ chế của Core không | Đầu giai đoạn 2 | Tắt phía GLPI bằng cấu hình |
+| Cơ chế tự đóng ticket của GLPI có đụng cơ chế của Core không | Đã xem ở giai đoạn 2: bản cài mới để "không bao giờ". Nếu bật, ticket đã giải quyết sẽ sang `closed` ở Core và mất hạn mở lại | Tắt phía GLPI bằng cấu hình |
 | Bốn service cùng chạy trên máy 16 GB khi bật `hybrid_rerank` | Đầu giai đoạn 4 | Demo với `bm25` hoặc không bật GLPI |
 | Chạy Keycloak ngoài chế độ `start-dev` (HTTPS, CSDL riêng) | Trước khi dùng thật | Chỉ được ghi là "bản demo" |

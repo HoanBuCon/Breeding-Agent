@@ -17,6 +17,10 @@ describe("describeEvent", () => {
     expect(event("created", {}, actor).actor).toBe(label);
   });
 
+  it("names the requester for a reply, even when that person works in IT", () => {
+    expect(event("requester_reply", { text: "Vẫn lỗi" }, "staff").actor).toBe("Người yêu cầu");
+  });
+
   it("names the approver, not the requester, for a decision", () => {
     expect(event("approval_decided", { outcome: "rejected" }, "employee").actor).toBe("Người duyệt");
     expect(event("status_changed", { from: "pending_approval", to: "rejected" }, "employee").actor).toBe("Người duyệt");

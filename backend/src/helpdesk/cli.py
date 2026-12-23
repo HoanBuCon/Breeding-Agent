@@ -1,11 +1,13 @@
-"""``helpdesk-admin``: database administration and the terminal chat."""
+"""``helpdesk-admin``: database administration, the worker and the terminal chat."""
 
 import io
 import sys
 from typing import Annotated
 
 import typer
+from pydantic import ValidationError
 from sqlalchemy import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from helpdesk.agent.bootstrap import build_configured_run_context, open_configured_runtime
@@ -13,16 +15,32 @@ from helpdesk.agent.checkpoint import setup_checkpoint_tables
 from helpdesk.agent.console import run_console
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
-from helpdesk.core.config import Settings
-from helpdesk.core.db import make_engine
+from helpdesk.core.config import Settings, TicketDesk
+from helpdesk.core.db import (
+    WorkerLock,
+    make_engine,
+    make_session_factory,
+    other_application_sessions,
+)
 from helpdesk.core.errors import DomainError
+from helpdesk.core.integrations import CheckOutcome, CheckResult
+from helpdesk.core.logging import configure_logging
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.run_context import build_run_context
+from helpdesk.integrations.glpi import GlpiTicketSink
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.models import schema
+from helpdesk.models.upgrade import upgrade_database
 from helpdesk.policy.engine import PolicyEngine
+from helpdesk.preflight import (
+    DATABASE_CHECKS,
+    NotReadyError,
+    check_schema_revision,
+    require_ready,
+)
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
+from helpdesk.services.integration.switch import DeskSwitch, SwitchReport
 from helpdesk.services.knowledge.ingest import (
     IngestReport,
     embed_chunks,
@@ -36,6 +54,12 @@ from helpdesk.services.knowledge.onnx_models import (
     fetch_files,
     load_retrieval_models,
 )
+from helpdesk.worker import (
+    Worker,
+    WorkerBusyError,
+    WorkerLockLostError,
+    configured_jobs,
+)
 
 app = typer.Typer(no_args_is_help=True, help="Helpdesk administration.")
 
@@ -46,9 +70,24 @@ _EmptyOption = Annotated[
 
 def _use_utf8_console() -> None:
     """Vietnamese text on legacy Windows consoles."""
-    for stream in (sys.stdin, sys.stdout):
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(encoding="utf-8")
+
+
+def _load_settings() -> Settings:
+    """Exit with 2 and the names of the wrong variables; their values are never printed."""
+    try:
+        return Settings()  # pyright: ignore[reportCallIssue]
+    except ValidationError as error:
+        _use_utf8_console()
+        typer.echo(f"Cấu hình không hợp lệ: {error}", err=True)
+        raise typer.Exit(code=2) from error
+
+
+def _describe_database_error(error: SQLAlchemyError) -> str:
+    # The message of the driver names the server and the role, never the password.
+    return f"không dùng được CSDL: {str(getattr(error, 'orig', None) or error).strip()}"
 
 
 def _confirm(action: str, database: str, yes: bool) -> None:
@@ -117,7 +156,7 @@ def reset_db(
     empty: _EmptyOption = False,
 ) -> None:
     """Drop and recreate a database: schemas, roles, tables, grants, RLS, checkpoint, data."""
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     name = database or settings.db_name
     _require_managed(name)
     _confirm("Drop and recreate", name, yes)
@@ -134,11 +173,217 @@ def create_template(
     empty: _EmptyOption = False,
 ) -> None:
     """Build the template database that evaluation runs clone, from scratch."""
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     _require_managed(database)
     _confirm("Drop and recreate", database, yes)
     schema.create_template(settings, database, populate=_populate_hook(settings, database, empty))
     typer.echo(f"template database '{database}' created")
+
+
+@app.command("upgrade-db")
+def upgrade_db(
+    database: Annotated[
+        str | None, typer.Option(help="Database to upgrade; default DB_NAME from the settings")
+    ] = None,
+) -> None:
+    """Bring the schema of a database to this version and keep its data (FR-PLT-01)."""
+    settings = _load_settings()
+    name = database or settings.db_name
+    _require_managed(name)
+    _use_utf8_console()
+    try:
+        result = upgrade_database(settings, name)
+    except DomainError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=1) from error
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    if result.previous == result.current:
+        typer.echo(f"database '{name}' is already at revision {result.current}")
+    else:
+        before = result.previous or "v0.3.0"
+        typer.echo(f"database '{name}' upgraded from {before} to revision {result.current}")
+
+
+_CHECK_LABELS = {
+    CheckOutcome.OK: "đạt   ",
+    CheckOutcome.FAILED: "hỏng  ",
+    CheckOutcome.WARNING: "cảnh báo  ",
+    CheckOutcome.UNVERIFIED: "chưa kiểm  ",
+}
+
+
+@app.command("integration-check")
+def integration_check() -> None:
+    """Report whether the settings and the database allow the system to start; changes nothing.
+    Exits with 1 when an item fails (FR-PLT-04)."""
+    _use_utf8_console()
+    failed = False
+
+    def show(result: CheckResult) -> None:
+        nonlocal failed
+        failed = failed or result.outcome is CheckOutcome.FAILED
+        detail = f": {result.detail}" if result.detail else ""
+        typer.echo(f"{_CHECK_LABELS[result.outcome]}{result.item}{detail}")
+
+    def report(item: str, problem: str | None) -> None:
+        outcome = CheckOutcome.OK if problem is None else CheckOutcome.FAILED
+        show(CheckResult(item, outcome, problem))
+
+    try:
+        settings = Settings()  # pyright: ignore[reportCallIssue]
+    except ValidationError as error:
+        report("cấu hình", str(error))
+        raise typer.Exit(code=1) from error
+    report("cấu hình", None)
+
+    engine = make_engine(settings)
+    try:
+        with engine.connect() as connection:
+            report("kết nối CSDL", None)
+            for item, check in DATABASE_CHECKS:
+                problem = check(connection, settings)
+                report(item, problem)
+                if problem:
+                    # The later checks read what this one found missing.
+                    break
+    except SQLAlchemyError as error:
+        report("kết nối CSDL", _describe_database_error(error))
+    finally:
+        engine.dispose()
+    if settings.ticket_desk is TicketDesk.GLPI:
+        sink = GlpiTicketSink(settings)
+        try:
+            for result in sink.diagnose():
+                show(result)
+        finally:
+            sink.close()
+    if failed:
+        raise typer.Exit(code=1)
+
+
+@app.command("run-worker")
+def run_worker(
+    once: Annotated[bool, typer.Option("--once", help="Run one cycle and exit")] = False,
+) -> None:
+    """Run the background worker until Ctrl+C. A second worker waits for the first to stop."""
+    settings = _load_settings()
+    _use_utf8_console()
+    configure_logging()
+    engine = make_engine(settings)
+    jobs = configured_jobs(settings, make_session_factory(engine), SystemClock())
+    worker = Worker(engine, jobs, check_ready=lambda: require_ready(engine, settings))
+    try:
+        if once:
+            failed = worker.run_once()
+            if failed:
+                typer.echo("việc bị lỗi (xem log): " + ", ".join(failed), err=True)
+                raise typer.Exit(code=1)
+        else:
+            worker.run_forever()
+    except DomainError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=1) from error
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    except KeyboardInterrupt:
+        typer.echo("worker đã dừng")
+    finally:
+        engine.dispose()
+
+
+@app.command("switch-desk")
+def switch_desk(
+    to: Annotated[TicketDesk, typer.Option("--to", help="Where IT works on tickets from now on")],
+    include_closed: Annotated[
+        bool, typer.Option("--include-closed", help="Also copy tickets that already ended")
+    ] = False,
+    accept_conflicts: Annotated[
+        bool,
+        typer.Option(
+            "--accept-conflicts",
+            help="Switch although some tickets are held as conflicts; they stay as they are",
+        ),
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", help="The API is stopped; do not ask")] = False,
+) -> None:
+    """Move the ticket desk, copying and comparing the tickets first (FR-INT-14). The API and the
+    worker must be stopped. Nothing is recorded when a ticket differs."""
+    settings = _load_settings()
+    _use_utf8_console()
+    configure_logging()
+    if missing := settings.missing_glpi_settings():
+        typer.echo(f"Thiếu biến trong .env: {', '.join(missing)}", err=True)
+        raise typer.Exit(code=2)
+    engine = make_engine(settings)
+    owner_engine = make_engine(settings, role="owner")
+    lock = WorkerLock(engine)
+    sink = GlpiTicketSink(settings)
+
+    def ensure_lock() -> None:
+        if not lock.is_held():
+            raise WorkerLockLostError
+
+    try:
+        with engine.connect() as connection:
+            if problem := check_schema_revision(connection, settings):
+                raise NotReadyError(problem)
+        if not lock.try_acquire():
+            raise WorkerBusyError
+        with owner_engine.connect() as connection:
+            if other_application_sessions(connection, db_admin.APP_ROLE):
+                raise DomainError(
+                    "application_running",
+                    "Còn tiến trình đang kết nối CSDL bằng tài khoản ứng dụng. Dừng API rồi chạy "
+                    "lại.",
+                )
+        if not yes:
+            typer.confirm(
+                "Lệnh không tự biết chắc API đã dừng. API (và mọi worker) đã dừng hẳn?", abort=True
+            )
+        if to is TicketDesk.GLPI:
+            failed = [r for r in sink.diagnose() if r.outcome is CheckOutcome.FAILED]
+            if failed:
+                problems = "; ".join(f"{r.item}: {r.detail}" for r in failed)
+                raise DomainError("external_not_ready", f"GLPI chưa dùng được. {problems}")
+        report = DeskSwitch(
+            make_session_factory(engine),
+            make_session_factory(owner_engine),
+            SystemClock(),
+            sink,
+            PolicyEngine(SystemClock()),
+            ensure_lock,
+            policy_mode=settings.policy_mode,
+        ).run(to, include_closed=include_closed, accept_conflicts=accept_conflicts)
+    except DomainError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=1) from error
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    finally:
+        lock.release()
+        sink.close()
+        engine.dispose()
+        owner_engine.dispose()
+    _show_switch(to, report)
+
+
+def _show_switch(to: TicketDesk, report: SwitchReport) -> None:
+    typer.echo(f"đã đối chiếu {report.compared} ticket, không đẩy {report.skipped} ticket đã đóng")
+    for difference in report.accepted:
+        typer.echo(f"giữ nguyên {difference.ticket_number}: {difference.reason}")
+    if report.differences:
+        for difference in report.differences:
+            typer.echo(f"lệch {difference.ticket_number}: {difference.reason}", err=True)
+        typer.echo("Chưa chuyển: nơi xử lý ticket vẫn như cũ.", err=True)
+        raise typer.Exit(code=1)
+    if not report.changed:
+        typer.echo(f"CSDL đang dùng TICKET_DESK={to}, không cần chuyển")
+        return
+    typer.echo(f"đã chuyển. Đặt TICKET_DESK={to} trong .env rồi khởi động API và worker")
 
 
 @app.command("ingest-docs")
@@ -148,7 +393,7 @@ def ingest_docs(
     ] = None,
 ) -> None:
     """Load knowledge/ (Markdown, Word, PDF) into the database; skips unchanged, removes deleted."""
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     name = database or settings.db_name
     try:
         db_admin.assert_managed_database(name)
@@ -172,7 +417,7 @@ def fetch_models(
 
     The only command that fetches models from the network (ADR-019); needs the rag group.
     """
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     specs = configured_specs(settings, "hybrid_rerank")
     for spec in specs:
         for file in spec.files:
@@ -193,7 +438,7 @@ def fetch_models(
 @app.command("demo-accounts")
 def demo_accounts_command() -> None:
     """List the persona accounts with their phone-page tokens (demo mode only)."""
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     if not settings.demo_mode:
         typer.echo("demo-accounts needs DEMO_MODE=true: it prints phone-page tokens", err=True)
         raise typer.Exit(code=2)
@@ -220,7 +465,7 @@ def run_housekeeping_command(
     long for the requester (FR-TKT-08, SRS A7). Also flags tickets past their deadline
     (FR-TKT-07), expires overdue approvals and replaces approvers who left (FR-APR-04). Exits
     with 1 when something had to be skipped or an approval has no eligible approver."""
-    settings = Settings()  # pyright: ignore[reportCallIssue]
+    settings = _load_settings()
     name = database or settings.db_name
     _require_managed(name)
     rc = build_run_context(settings, database=name)
@@ -255,8 +500,13 @@ def chat(
 ) -> None:
     """Talk to the agent in the terminal. Calls the configured LLM, which costs money."""
     _use_utf8_console()
-    rc = build_configured_run_context()
+    rc = build_configured_run_context(_load_settings())
     try:
+        try:
+            require_ready(rc.engine, rc.settings)
+        except DomainError as error:
+            typer.echo(error.message, err=True)
+            raise typer.Exit(code=1) from error
         with open_configured_runtime(rc) as runtime:
             run_console(runtime, rc, login_code=login, phone_of=phone)
     finally:

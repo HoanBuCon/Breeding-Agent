@@ -22,7 +22,7 @@ Accepted (chủ dự án xác nhận 2026-12-23) — thay thế phần CSDL củ
 6. **Khóa theo hội thoại** bằng advisory lock của PostgreSQL (`pg_advisory_xact_lock(conversation_id)`) thay khóa trong tiến trình. *(Sửa bởi ADR-017: dùng `pg_advisory_lock` mức session giữ suốt một lượt graph, nhả trong `finally`; khóa mức transaction chỉ dùng cho hạn mức theo nhân viên.)*
 7. **Đánh giá**: seed một lần vào database mẫu `helpdesk_seed`; mỗi lượt chạy tạo `CREATE DATABASE run_<id> TEMPLATE helpdesk_seed`, chạy, chấm, xóa. Chạy song song = nhiều database. Tốc độ sao chép **chưa đo** — đo trong spike tuần 1; nếu quá chậm, phương án dự phòng là xóa dữ liệu nghiệp vụ và nạp lại từ bản dump nhỏ.
 8. Test: unit test chạy trong transaction rollback trên database test; test cần commit thật (eval, checkpointer) dùng database sao từ template.
-9. Chưa dùng Alembic: CSDL tạo lại từ models + DDL bổ sung (extension, RLS, role) + seed + nạp tài liệu. Alembic là P2.
+9. Chưa dùng Alembic: CSDL tạo lại từ models + DDL bổ sung (extension, RLS, role) + seed + nạp tài liệu. Alembic là P2. *Cập nhật 2026-12-23:* đã thêm Alembic vì phải giữ liên kết sang hệ thống ngoài (HO-037).
 
 ## Alternatives Considered
 ### Giữ SQLite (ADR-002 cũ)

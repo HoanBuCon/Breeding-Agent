@@ -3,6 +3,7 @@
 from pydantic import BaseModel, Field
 
 from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS, Body
+from helpdesk.core.config import TicketDesk
 from helpdesk.models.enums import EmployeeRole
 
 
@@ -35,6 +36,9 @@ class UserOut(BaseModel):
         "for someone who heads no department"
     )
     can_manage_people: bool = Field(description="HR or a department head: show the people page")
+    ticket_desk: TicketDesk = Field(
+        description="Where IT works on tickets; unless ``core`` the desk here is read only"
+    )
 
 
 class DemoAccountOut(BaseModel):

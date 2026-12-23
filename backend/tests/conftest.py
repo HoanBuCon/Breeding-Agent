@@ -8,7 +8,7 @@ from typing import NoReturn
 import psycopg
 import pytest
 from pydantic import ValidationError
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, insert, text
 from sqlalchemy.orm import Session
 
 from helpdesk.core import db_admin
@@ -18,10 +18,14 @@ from helpdesk.core.db import make_engine
 from helpdesk.core.rng import SeededRng
 from helpdesk.models import schema
 from helpdesk.models.base import Base
+from helpdesk.models.integration import IntegrationState
 
 # A developer's .env may select a model-backed mode; tests must never load real models by accident
 # (the ones that do are marked ``models`` and build their own settings).
 os.environ["RETRIEVAL_MODE"] = "bm25"
+# Nor may it point the tests at an external system.
+os.environ["TICKET_DESK"] = "core"
+os.environ["IDENTITY_PROVIDER"] = "simulated"
 
 # The database is dropped at the start of a run, so parallel runs need different names.
 TEST_DB = os.environ.get("HELPDESK_TEST_DB", db_admin.TEST_DATABASE)
@@ -90,6 +94,8 @@ def _truncate_if_dirty(engine: Engine, state: dict[str, bool]) -> None:
         names = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
         with engine.begin() as connection:
             connection.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+            # A database always has its one state row; a test may have changed it.
+            connection.execute(insert(IntegrationState))
         state["dirty"] = False
 
 

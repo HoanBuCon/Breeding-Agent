@@ -6,6 +6,7 @@ import type {
   MyTicketsFilter,
   PeopleFilter,
   LockedAccountsFilter,
+  SyncTicketsFilter,
   TraceFilter,
 } from "./types";
 
@@ -43,6 +44,11 @@ export const queryKeys = {
 
   lockedAccounts: ["locked-accounts"] as const,
   lockedAccountList: (filter: LockedAccountsFilter) => ["locked-accounts", filter] as const,
+
+  sync: ["sync"] as const,
+  syncConflicts: (filter: PageFilter) => ["sync", "conflicts", filter] as const,
+  syncOverview: ["sync", "overview"] as const,
+  syncTickets: (filter: SyncTicketsFilter) => ["sync", "tickets", filter] as const,
 
   people: ["people"] as const,
   peopleList: (filter: PeopleFilter) => ["people", "list", filter] as const,

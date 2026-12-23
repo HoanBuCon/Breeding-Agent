@@ -23,6 +23,7 @@ from helpdesk.api.schemas.auth import (
     UserOut,
 )
 from helpdesk.api.security import SESSION_COOKIE, SessionClaims, set_http_only_cookie
+from helpdesk.core.config import TicketDesk
 from helpdesk.core.errors import UnauthenticatedError
 from helpdesk.core.security import demo_phone_token
 from helpdesk.models.enums import EmployeeRole
@@ -33,6 +34,7 @@ from helpdesk.services.identity import authentication, phone
 from helpdesk.services.identity.authentication import LoginResult
 from helpdesk.services.people import employee_lifecycle
 from helpdesk.services.requests import approval_views
+from helpdesk.services.state_view import stored_ticket_desk
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -96,6 +98,7 @@ def user_out(session: Session, ctx: ActionContext, user: CurrentUser) -> UserOut
         pending_approvals=approval_views.count_pending_for(session, ctx),
         department_pending=approval_views.count_department_pending(session, ctx),
         can_manage_people=employee_lifecycle.can_manage_people(session, ctx),
+        ticket_desk=TicketDesk(stored_ticket_desk(session)),
     )
 
 

@@ -10,7 +10,8 @@ from helpdesk.models.access import Resource
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.catalog import CatalogItem, CatalogRequest
 from helpdesk.models.enums import CatalogRequestStatus
-from helpdesk.models.itsm import ApprovalRequest
+from helpdesk.models.integration import IntegrationState
+from helpdesk.models.itsm import ApprovalRequest, Ticket
 from helpdesk.models.org import Account, Department, Employee, OtpChallenge
 from helpdesk.policy.context import ActionType
 from helpdesk.policy.state import (
@@ -38,6 +39,11 @@ def _account_view(account: Account | None) -> AccountView | None:
         lock_reason=account.lock_reason,
         account_id=account.id,
     )
+
+
+def stored_ticket_desk(session: Session) -> str:
+    """Where IT works on tickets, as recorded in this database (FR-PLT-03)."""
+    return session.execute(select(IntegrationState.ticket_desk)).scalar_one()
 
 
 class SqlStateView:
@@ -130,6 +136,14 @@ class SqlStateView:
                 open_now | delivered,
             )
         ).scalar_one()
+
+    def ticket_desk(self) -> str:
+        return stored_ticket_desk(self._session)
+
+    def ticket_requester_id(self, ticket_id: int) -> int | None:
+        return self._session.execute(
+            select(Ticket.requester_id).where(Ticket.id == ticket_id)
+        ).scalar_one_or_none()
 
     def approval(self, approval_id: int) -> ApprovalView | None:
         approval = self._session.get(ApprovalRequest, approval_id)
