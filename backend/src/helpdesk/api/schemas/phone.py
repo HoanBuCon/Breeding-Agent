@@ -4,9 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from helpdesk.models.enums import (
-    DeviceMessageKind,
-)
+from helpdesk.models.enums import DeviceMessageKind
 
 
 class PhoneMessageOut(BaseModel):

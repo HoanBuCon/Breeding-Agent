@@ -6,9 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from helpdesk.api.schemas.common import Body, IdentityLevelName, UiActionName
-from helpdesk.models.enums import (
-    ConversationStatus,
-)
+from helpdesk.models.enums import ConversationStatus
 
 MAX_MESSAGE_CHARS = 4000
 OTP_PATTERN = r"^[0-9]{6}$"

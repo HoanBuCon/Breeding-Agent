@@ -9,9 +9,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from helpdesk.api.schemas.common import UiActionName
-from helpdesk.models.enums import (
-    TicketStatus,
-)
+from helpdesk.models.enums import TicketStatus
 
 
 class ProgressEvent(BaseModel):

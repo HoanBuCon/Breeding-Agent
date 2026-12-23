@@ -5,10 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from helpdesk.models.enums import (
-    AuditOutcome,
-    Channel,
-)
+from helpdesk.models.enums import AuditOutcome, Channel
 
 
 class AuditEntryOut(BaseModel):
