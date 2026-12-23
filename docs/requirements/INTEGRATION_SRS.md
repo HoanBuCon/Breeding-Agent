@@ -162,12 +162,12 @@ Bảng `accounts` và `group_memberships` của Core trở thành bản sao có 
 | FR-IDP-06 | Vòng đời nhân viên (SV-09..11): tạo, đổi nhóm, vô hiệu hóa **kèm ngắt phiên** (không ngắt thì bật lại là phiên cũ sống lại). Khi nghỉ việc giữ người đó trong `agent67-managed`, vì gỡ ra là tài khoản dịch vụ mất quyền với họ. BR-12 kiểm ở cả Keycloak và Core | P1 | Sau nghỉ việc: đăng nhập bị từ chối, 0 nhóm quyền ở cả hai |
 | FR-IDP-07 | Khóa bảo mật: Core ghi lý do, Keycloak bị vô hiệu hóa kèm ngắt phiên. Bị vô hiệu hóa mà Core không có lý do thì coi là `disabled`. Chỉ `it_admin` mở (BR-04) | P1 | Agent bị từ chối ở cả hai trường hợp |
 | FR-IDP-08 | Đăng nhập cổng bằng OIDC Authorization Code có PKCE. Token giữ ở Core, trình duyệt chỉ có cookie của Core. Lần liên kết đầu ghép bằng mã nhân viên do quản trị đặt và Core lưu `sub`; từ đó phải khớp **cả hai**. Không ghép bằng email. Keycloak cho phép trùng mã nhân viên, nên chỉ dùng mã thì đăng nhập nhầm người được | P1 | Đổi email, hoặc tạo người trùng mã nhân viên: không vào nhầm tài khoản |
-| FR-IDP-09 | Phiên của cổng hết hiệu lực trong tối đa 5 phút sau khi tài khoản bị vô hiệu hóa hoặc đổi mật khẩu ở Keycloak. Làm mới token phát hiện được vô hiệu hóa và ngắt phiên, **không** phát hiện được đổi mật khẩu mà không ngắt phiên; trường hợp này cần đọc thời điểm đổi mật khẩu bằng tài khoản chỉ đọc (chờ duyệt, mục 11) | P1 | Vô hiệu hóa thẳng ở Keycloak: phiên cổng hết trong 5 phút |
+| FR-IDP-09 | Phiên của cổng hết hiệu lực trong tối đa 5 phút sau khi tài khoản bị vô hiệu hóa hoặc đổi mật khẩu ở Keycloak. Làm mới token phát hiện được vô hiệu hóa và ngắt phiên, **không** phát hiện được đổi mật khẩu mà không ngắt phiên; trường hợp này cần đọc thời điểm đổi mật khẩu bằng `svc-readonly` | P1 | Vô hiệu hóa thẳng ở Keycloak: phiên cổng hết trong 5 phút |
 | FR-IDP-10 | Trang đăng nhập vẫn có lối "Quên mật khẩu hoặc bị khóa? Chat với IT" khi chưa đăng nhập (FR-AUTH-03); OTP giữ nguyên | P1 | UC-01 chạy trọn với Keycloak |
 | FR-IDP-11 | Tắt đăng nhập nhanh của bản demo và tắt "Forgot password" của Keycloak ở chế độ này | P1 | Hai lối này không dùng được |
 | FR-IDP-12 | Đối soát định kỳ: báo người có quyền ở Keycloak mà Core không có căn cứ. **Chỉ báo, không tự gỡ** | P1 | Thêm nhóm tay ở Keycloak: có cảnh báo |
 | FR-IDP-13 | Lệnh `switch-identity` theo mục 6 | P1 | Chuyển sang Keycloak rồi đối chiếu 100% người và nhóm |
-| FR-IDP-14 | Thao tác lên tài khoản đặc quyền (cấp, gỡ quyền đã duyệt; mở khóa trên cổng IT) không gọi Keycloak, vì tài khoản dịch vụ bị từ chối. Core tạo việc làm tay cho IT_ADMIN và báo ngay; chỉ ghi hoàn thành khi đọc lại Keycloak thấy đúng. Tài khoản dịch vụ không đọc được người đặc quyền, nên việc đọc lại này cần một tài khoản chỉ đọc riêng **[Đã thử, chờ duyệt, mục 11]** | P1 | Duyệt quyền cho người đặc quyền: có việc làm tay, không thử lại 5 lần, chưa `executed` |
+| FR-IDP-14 | Thao tác lên tài khoản đặc quyền (cấp, gỡ quyền đã duyệt; mở khóa trên cổng IT) không gọi Keycloak, vì tài khoản dịch vụ bị từ chối. Core tạo việc làm tay cho IT_ADMIN và báo ngay; chỉ ghi hoàn thành khi đọc lại Keycloak thấy đúng. Tài khoản dịch vụ không đọc được người đặc quyền, nên việc đọc lại này dùng `svc-readonly` **[Đã thử]** | P1 | Duyệt quyền cho người đặc quyền: có việc làm tay, không thử lại 5 lần, chưa `executed` |
 
 ### 4.3. Tài khoản dịch vụ và quyền
 
@@ -175,9 +175,10 @@ Bảng `accounts` và `group_memberships` của Core trở thành bản sao có 
 |---|---|---|
 | `svc-recovery` | Đọc, mở khóa, đặt lại mật khẩu, ngắt phiên, đổi nhóm nghiệp vụ của người trong nhóm `agent67-managed` | SV-01..05 |
 | `svc-lifecycle` | Tạo, vô hiệu hóa, bật lại, đưa người vào `agent67-managed` | SV-09..11, khóa bảo mật |
+| `svc-readonly` | Chỉ đọc hồ sơ, nhóm, phiên và thời điểm đổi mật khẩu của mọi người, kể cả người đặc quyền; mọi lệnh ghi bị từ chối | FR-IDP-09, 12, 14 |
 
 Yêu cầu cấu hình, đều đã thử:
-1. Phân quyền chi tiết (FGAP v2) bật cho realm. Không gán `manage-users`, `view-users` hay `realm-admin`.
+1. Phân quyền chi tiết (FGAP v2) bật cho realm. Không gán `manage-users` hay `realm-admin` cho tài khoản dịch vụ nào. `view-users` chỉ gán cho `svc-readonly` (chủ dự án duyệt 2026-12-24), không kèm quyền nào khác.
 2. Người đặc quyền nằm trong nhóm `privileged`, có quy tắc **mặc định từ chối**, chỉ vai trò `realm-admin` được qua. Không viết theo kiểu "trừ tài khoản X": cách đó để lọt mọi client khác. Quy tắc này thắng cả khi người đó lỡ nằm trong `agent67-managed`.
 3. Không cấp `manage-membership` trên `agent67-managed` và `privileged` cho `svc-recovery`.
 4. Gắn client scope `kc-admin-api` (thiếu thì mọi lệnh trả 401) và tắt Full scope allowed.
@@ -186,7 +187,7 @@ Yêu cầu cấu hình, đều đã thử:
 7. Mỗi cặp nhóm và scope chỉ nằm trong một permission. Thêm permission riêng cho client mới làm client cũ mất quyền.
 8. Ai có vai trò quản trị của Keycloak thì phải nằm trong nhóm `privileged`; đối soát kiểm điều này.
 
-**Rủi ro còn lại:** Keycloak không có quyền riêng cho mở khóa. `svc-recovery` phải có quyền `manage`, nên về kỹ thuật sửa hoặc xóa được người dùng **thường**; `svc-lifecycle` cũng vậy. Giảm bằng: bí mật chỉ ở Core, adapter không có hàm xóa, hai tài khoản tách nhau, bật nhật ký quản trị của Keycloak.
+**Rủi ro còn lại:** Keycloak không có quyền riêng cho mở khóa. `svc-recovery` phải có quyền `manage`, nên về kỹ thuật sửa hoặc xóa được người dùng **thường**; `svc-lifecycle` cũng vậy. Giảm bằng: bí mật chỉ ở Core, adapter không có hàm xóa, các tài khoản tách nhau, bật nhật ký quản trị của Keycloak. Lộ bí mật của `svc-readonly` thì kẻ xấu xem được hồ sơ, nhóm và phiên của mọi người nhưng không sửa được gì; adapter của nó không có hàm ghi.
 
 ### 4.4. Kết quả thử phân quyền [Đã thử]
 54 tài khoản, 16 nhóm, 184 quan hệ thành viên nạp khớp. 46/46 phép thử đạt, trong đó 25 thao tác vượt quyền trên tài khoản đặc quyền, nhóm và cấu hình đều bị từ chối. Đối chứng: bỏ người đặc quyền khỏi nhóm `privileged` thì tài khoản dịch vụ đọc được, tức là chính nhóm này đang chặn. Độ trễ trung vị mỗi lệnh dưới 20 ms, RAM khoảng 0,8 GB.
@@ -307,7 +308,7 @@ Prompt, tool và cấu hình mặc định không đổi, nên số liệu tập
 | Việc | Khi nào | Nếu không đạt |
 |---|---|---|
 | Quyền của `svc-lifecycle` | **Đạt** (2026-12-24) | Vòng đời nhân viên làm bằng tay ở Keycloak, chỉ đối soát |
-| Tài khoản chỉ đọc `svc-readonly` (FR-IDP-09, 12, 14) | Thử đạt với vai trò `view-users`, mọi lệnh ghi đều bị từ chối. Trái với mục 4.3 điểm 1 nên **chờ chủ dự án duyệt** | IT_ADMIN tự xác nhận đã làm, ghi audit |
+| Tài khoản chỉ đọc `svc-readonly` (FR-IDP-09, 12, 14) | Thử đạt với vai trò `view-users`, mọi lệnh ghi đều bị từ chối. **Chủ dự án duyệt 2026-12-24**, ghi ở mục 4.3 | IT_ADMIN tự xác nhận đã làm, ghi audit |
 | Đăng nhập OIDC với cổng, giới hạn 5 phút của phiên | Đạt khi gọi thẳng Keycloak; chưa nối cổng | Rút ngắn phiên của cổng |
 | samlSSO với GLPI 12.0.3 và Keycloak 26.8.4 | 3c | Đăng nhập riêng ở GLPI |
 | Cơ chế tự đóng ticket của GLPI có đụng cơ chế của Core không | Đã xem ở giai đoạn 2: bản cài mới để "không bao giờ". Nếu bật, ticket đã giải quyết sẽ sang `closed` ở Core và mất hạn mở lại | Tắt phía GLPI bằng cấu hình |
