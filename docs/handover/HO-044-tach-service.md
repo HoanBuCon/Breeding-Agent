@@ -44,7 +44,25 @@ Chạy thật bằng Docker Compose trên Windows, LLM thật, `hybrid_rerank`, 
 | Gọi `/internal` không có khóa; gọi cổng Agent 67 từ máy chủ | 401; không kết nối được |
 | Bật Keycloak và GLPI của Compose | Khỏe; container và trình duyệt thấy cùng một địa chỉ Keycloak |
 
-**Chưa kiểm chứng:** Core trong container nối với Keycloak, GLPI của Compose (hai bên mới bật, chưa cấu hình; phần nối đã thử ở HO-038 đến HO-043 với Core chạy trên máy); worker trong container; Linux ngoài CI; nhiều người chat cùng lúc qua HTTP; nâng cấp một CSDL thật có nhiều dữ liệu.
+Chạy thêm cùng ngày, bảy container cùng lúc với `TICKET_DESK=glpi`, `IDENTITY_PROVIDER=keycloak`, truy xuất `bm25`, LLM thật (47 lời gọi, khoảng 0,013 USD). Dữ liệu Keycloak 26.8.4 và GLPI 12.0.3 chép từ môi trường thử đã cấu hình sẵn:
+
+| Phép thử | Kết quả |
+|---|---|
+| `switch-desk`, `switch-identity` chạy trong container `admin` | Đạt, đối chiếu 54 tài khoản trong 30 giây |
+| Đăng nhập cổng qua Keycloak (client HTTP đóng vai trình duyệt) | Đạt; người đã nghỉ việc bị từ chối |
+| Bị Keycloak khóa vì nhập sai, đặt lại mật khẩu bằng OTP | Hết khóa, mật khẩu tạm vào được và bị bắt đổi |
+| Xin quyền, trưởng bộ phận duyệt | Nhóm chỉ xuất hiện ở Keycloak sau khi duyệt |
+| Worker đẩy ticket sang GLPI, kéo bình luận và trạng thái về | Đạt: sang trong 16 giây, về trong 30 giây |
+| Duyệt khi Keycloak tắt | 503, yêu cầu vẫn chờ duyệt |
+| Giết Core giữa lúc cấp quyền | Worker làm nốt sau 68 giây, chỉ một quyền được ghi |
+| Tám người chat cùng lúc, hai lượt mỗi người | 16/16 trả lời, chậm nhất 4,1 giây, không lẫn mã người khác; trang khác dưới 80 ms |
+| Hai tin cùng lúc trong một hội thoại | Cả hai được trả lời |
+| Quét log của Core, Agent 67, worker | Không có mật khẩu, khóa hay mã client |
+| Nâng cấp bản sao một CSDL v0.3.0 (13 MB, chế độ một tiến trình) | Đạt, số dòng của mọi bảng cũ giữ nguyên |
+
+Bộ nhớ với `bm25`: cả bảy container khoảng 2,2 GB.
+
+**Chưa kiểm chứng:** cấu hình Keycloak và GLPI từ đầu ngay trong Compose; đăng nhập kiểu này bằng trình duyệt thật với bản trong container; Linux ngoài CI; hàng chục người chat cùng lúc; nâng cấp một CSDL lớn hoặc chuyển nó sang hai CSDL.
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - Core chỉ chạy được một tiến trình API vì các lượt đang mở nằm trong bộ nhớ.

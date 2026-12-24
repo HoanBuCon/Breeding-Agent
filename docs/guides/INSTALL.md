@@ -195,7 +195,8 @@ make stack-stop    # giữ PostgreSQL
 - Worker chỉ cần khi dùng GLPI hoặc Keycloak: `docker compose up -d worker`.
 - Keycloak và GLPI trong Compose (`docker compose up -d keycloak glpi`) cần `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`, `GLPI_DB_PASSWORD`, rồi cấu hình như mục 7 và 8. Container gọi nhau bằng `http://glpi` và `http://keycloak.localhost:8081` (đổi bằng `STACK_GLPI_URL`, `STACK_KEYCLOAK_URL`). Đường dẫn ticket GLPI hiện trên cổng cũng dùng địa chỉ này, nên trình duyệt không mở được `http://glpi`.
 - Bộ nhớ đo được với `hybrid_rerank`: Agent 67 khoảng 1,9 GB, Core 160 MB, PostgreSQL 400 MB, Keycloak 780 MB, GLPI và MySQL 760 MB. Chạy đủ cần Docker có ít nhất 5 GB.
-- Đã chạy thật ngày 2026-12-24 trên Windows; chưa chạy worker trong container và chưa nối Core với Keycloak, GLPI của Compose (HO-044).
+- `switch-desk` và `switch-identity` chạy bằng `docker compose run --rm admin <lệnh>` sau khi dừng `core` và `worker`, rồi mới đổi `TICKET_DESK`, `IDENTITY_PROVIDER` trong `.env`.
+- Đã chạy thật ngày 2026-12-24 trên Windows, cả khi Core và worker trong container nối với Keycloak và GLPI (HO-044).
 
 ## 10. Sự cố thường gặp
 

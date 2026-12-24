@@ -19,9 +19,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..022: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.46** (2026-12-24).
+Trạng thái chung: **v0.5.49** (2026-12-24).
 
 ## Nhật ký thay đổi
+
+### v0.5.49 — 2026-12-24
+- Chạy thật bản nhiều container nối Keycloak, GLPI, có worker; container `admin` nhận thêm biến đăng nhập cổng để `integration-check` không cảnh báo sai. Cập nhật INSTALL, HO-044.
 
 ### v0.5.48 — 2026-12-24
 - Tách Agent 67 thành service (giai đoạn 4, FR-SVC-01..10): gói `agent67` và `contract`, hai nhóm bảng, bản HTTP có mã lượt và khóa dịch vụ, hai CSDL, Docker Compose; mặc định vẫn một tiến trình. Migration 0009, 0010 của Core; a001, a002 của Agent 67. Thêm SERVICE_SPLIT; cập nhật ARCHITECTURE, AGENT_AND_POLICY, ERD, WORKFLOWS, TECH_STACK, INSTALL, INTEGRATION_SRS, ADR-022. Bàn giao HO-044.

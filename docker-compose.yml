@@ -170,6 +170,10 @@ services:
       AGENT_DB_APP_PASSWORD:
       APP_SECRET_KEY:
       DEMO_MODE:
+      # integration-check also looks at how the portal signs people in
+      KEYCLOAK_PORTAL_CLIENT_ID:
+      KEYCLOAK_PORTAL_CLIENT_SECRET:
+      PORTAL_PUBLIC_URL: ${STACK_PORTAL_URL:-http://127.0.0.1:${STACK_PORT:-8000}}
     volumes: *models
     depends_on:
       db:
