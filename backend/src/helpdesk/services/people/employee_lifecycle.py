@@ -23,14 +23,13 @@ from helpdesk.core.clock import VIETNAM_TIME, Clock
 from helpdesk.core.db import lock_employee_quota
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.core.rng import Rng
-from helpdesk.core.security import Secret, demo_phone_token, hash_token
+from helpdesk.core.security import Secret
 from helpdesk.models.access import Group, GroupMembership, Resource
 from helpdesk.models.catalog import CatalogItem, JmlRequest
 from helpdesk.models.enums import (
     STAFF_ROLES,
     USABLE_ACCOUNT_STATUSES,
     AccountStatus,
-    DeviceKind,
     EmploymentStatus,
     ExternalOperationKind,
     GrantedVia,
@@ -53,9 +52,11 @@ from helpdesk.services.identity.accounts import (
     issue_temporary_password,
     send_temporary_password,
 )
+from helpdesk.services.identity.phone import demo_phone_hash, register_phone, require_free_number
 from helpdesk.services.identity.verification import active_device
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.person_search import person_matches
+from helpdesk.services.requests import departure
 from helpdesk.services.requests.access import COMPANY_WIDE_GROUP_CODE
 from helpdesk.services.result import PendingChange, RefreshCopy, ServiceResult
 from helpdesk.services.state_view import SqlStateView
@@ -71,11 +72,18 @@ class _Subject:
     account: Account | None
 
 
-def _lock_subject(session: Session, employee_code: str) -> _Subject | None:
+def _lock_subject(
+    session: Session,
+    employee_code: str,
+    before_rows: Callable[[Session, int], None] | None = None,
+) -> _Subject | None:
+    """``before_rows`` takes the locks that come between the quota lock and the rows."""
     target = session.scalars(select(Employee.id).where(Employee.code == employee_code)).first()
     if target is None:
         return None
     lock_employee_quota(session, target)
+    if before_rows is not None:
+        before_rows(session, target)
     # NO KEY UPDATE: an approval executing for this person holds their account row and then
     # takes a key share on this row through its foreign keys; FOR UPDATE would deadlock.
     employee = session.scalars(
@@ -93,10 +101,14 @@ def _lock_subject(session: Session, employee_code: str) -> _Subject | None:
     return _Subject(employee, account)
 
 
-def _relock(session: Session, employee_id: int) -> _Subject:
+def _relock(
+    session: Session,
+    employee_id: int,
+    before_rows: Callable[[Session, int], None] | None = None,
+) -> _Subject:
     """``_lock_subject`` for a change confirmed over there, whose person is already known."""
     code = session.scalars(select(Employee.code).where(Employee.id == employee_id)).one()
-    subject = _lock_subject(session, code)
+    subject = _lock_subject(session, code, before_rows)
     assert subject is not None  # noqa: S101 - employees are never deleted
     return subject
 
@@ -110,12 +122,13 @@ def _check(
     policy: PolicyEngine,
     clock: Clock,
     external: RefreshCopy | None,
+    before_rows: Callable[[Session, int], None] | None = None,
 ) -> tuple[Decision, _Subject | None]:
     """Lock the person and ask the rules. A denial is audited here. An unknown code is only
     reported (NotFoundError) to someone the rules would have let act."""
     if external is None:
         require_local_identity(session)
-    subject = _lock_subject(session, employee_code)
+    subject = _lock_subject(session, employee_code, before_rows)
     if external is not None:
         external(session)
     target_id = subject.employee.id if subject else None
@@ -332,33 +345,6 @@ def _device_of_new_hire(
     return device
 
 
-def _demo_phone_hash(employee: Employee, demo_phone_secret: Secret | None) -> str | None:
-    """``demo_phone_secret`` (demo mode only) also gives the phone its simulated page."""
-    if demo_phone_secret is None:
-        return None
-    return hash_token(demo_phone_token(demo_phone_secret, employee.code))
-
-
-def _register_phone(
-    session: Session,
-    employee: Employee,
-    phone_number: str,
-    clock: Clock,
-    token_hash: str | None,
-) -> RegisteredDevice:
-    device = RegisteredDevice(
-        employee_id=employee.id,
-        kind=DeviceKind.PHONE.value,
-        address=phone_number,
-        phone_token_hash=token_hash,
-        is_active=True,
-        registered_at=clock.now(),
-    )
-    session.add(device)
-    session.flush()
-    return device
-
-
 def onboard(
     session: Session,
     ctx: ActionContext,
@@ -383,8 +369,10 @@ def onboard(
         return ServiceResult(decision)
     _device_of_new_hire(session, subject, phone_number)
     employee = subject.employee
+    if phone_number is not None:
+        require_free_number(session, phone_number, employee_id=employee.id)
     account = subject.account or _new_account(session, employee)
-    token_hash = _demo_phone_hash(employee, demo_phone_secret)
+    token_hash = demo_phone_hash(employee, demo_phone_secret)
     if external is not None:
         group_ids = _onboarding_group_ids(session, employee.department_id)
         params = {"add": _group_codes(session, group_ids)}
@@ -466,7 +454,7 @@ def _apply_onboard(
     registering = device is None
     if device is None:
         assert phone_number is not None  # noqa: S101 - _device_of_new_hire refused otherwise
-        device = _register_phone(session, employee, phone_number, clock, phone_token_hash)
+        device = register_phone(session, employee.id, phone_number, clock, phone_token_hash)
     employee.employment_status = EmploymentStatus.ACTIVE.value
     account.status = AccountStatus.ACTIVE.value
     give_password(device)
@@ -682,12 +670,20 @@ def offboard(
     external: RefreshCopy | None = None,
 ) -> ServiceResult:
     """SV-11: mark the employee ``terminated``, disable the account (which ends their sessions),
-    remove every group and deactivate their devices. Raises DomainError while they still head a
-    department or own a resource or catalogue item, when there is nothing left to remove (a second
-    click included) and when the BR-12 check after the change fails."""
+    remove every group, deactivate their devices and close their waiting requests. Raises
+    DomainError while they still head a department or own a resource or catalogue item, when there
+    is nothing left to remove (a second click included) and when the BR-12 check after the change
+    fails."""
     action = ActionType.OFFBOARD_EMPLOYEE
     decision, subject = _check(
-        session, ctx, action, employee_code, policy=policy, clock=clock, external=external
+        session,
+        ctx,
+        action,
+        employee_code,
+        policy=policy,
+        clock=clock,
+        external=external,
+        before_rows=departure.lock_requests_of,
     )
     if decision.outcome != "allow" or subject is None:
         return ServiceResult(decision)
@@ -727,7 +723,8 @@ def record_offboard(
     session: Session, ctx: ActionContext, clock: Clock, decision: Decision, employee_id: int
 ) -> ServiceResult:
     """Write down a leaver whose account the external system has disabled and emptied."""
-    return _apply_offboard(session, ctx, clock, decision, _relock(session, employee_id))
+    subject = _relock(session, employee_id, departure.lock_requests_of)
+    return _apply_offboard(session, ctx, clock, decision, subject)
 
 
 def _apply_offboard(
@@ -750,7 +747,14 @@ def _apply_offboard(
     )
     session.flush()
     _verify_offboarded(session, employee.id)
-    details = {"removed_groups": removed, "devices_deactivated": deactivated}
+    cancelled = departure.cancel_open_requests(
+        session, ctx, employee.id, decision=decision, clock=clock
+    )
+    details = {
+        "removed_groups": removed,
+        "devices_deactivated": deactivated,
+        "cancelled_requests": cancelled,
+    }
     return _finish(
         session, ctx, clock, ActionType.OFFBOARD_EMPLOYEE, decision, subject, ticket, details
     )

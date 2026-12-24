@@ -16,6 +16,8 @@ from helpdesk.policy.rules.br_10_catalog_guard import CatalogGuardRule
 from helpdesk.policy.rules.br_10_catalog_routing import CatalogRoutingRule
 from helpdesk.policy.rules.br_11_jml import JoinerMoverLeaverRule
 from helpdesk.policy.rules.br_13_beneficiary_active import BeneficiaryActiveRule
+from helpdesk.policy.rules.br_17_device_change import DeviceChangeRule
+from helpdesk.policy.rules.fr_access_05_expiry import AccessExpiryRule
 from helpdesk.policy.rules.int_05_system_only import SystemIntegrationRule
 from helpdesk.policy.rules.int_08_ticket_reply import TicketReplyRule
 from helpdesk.policy.rules.int_11_external_desk import ExternalDeskRule
@@ -43,4 +45,6 @@ DEFAULT_RULES: tuple[Rule, ...] = (
     SystemIntegrationRule(),
     TicketReplyRule(),
     ExternalDeskRule(),
+    DeviceChangeRule(),
+    AccessExpiryRule(),
 )

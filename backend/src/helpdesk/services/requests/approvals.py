@@ -306,6 +306,26 @@ def withdraw(session: Session, ctx: ActionContext, approval_id: int, *, clock: C
     return True
 
 
+def close_for_leaver(
+    session: Session,
+    ctx: ActionContext,
+    approval: ApprovalRequest,
+    decision_note: str,
+    *,
+    clock: Clock,
+) -> None:
+    """End a request still pending because its requester left. It ends as ``expired``, like a
+    withdrawn one. The caller holds the row lock and audits."""
+    _close_as_expired(
+        session,
+        ctx,
+        approval,
+        clock,
+        note=f"{approval.number} {decision_note}",
+        decision_note=decision_note,
+    )
+
+
 def lock_approval(session: Session, approval_id: int) -> ApprovalRequest | None:
     return session.scalars(
         select(ApprovalRequest)

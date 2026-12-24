@@ -77,6 +77,7 @@ function AccessTable({ items, onRevoke }: { items: MyAccess[]; onRevoke: (access
           <TableHead className={WIDE_ONLY}>Loại</TableHead>
           <TableHead className={WIDE_ONLY}>Nguồn cấp</TableHead>
           <TableHead className={WIDE_ONLY}>Ngày cấp</TableHead>
+          <TableHead className={WIDE_ONLY}>Hết hạn</TableHead>
           <TableHead>Thao tác</TableHead>
         </tr>
       </thead>
@@ -87,6 +88,7 @@ function AccessTable({ items, onRevoke }: { items: MyAccess[]; onRevoke: (access
               {nameOf(access)}
               <span className="block text-xs text-muted-foreground md:hidden">
                 {access.resource_code ?? access.group_code}
+                {access.expires_at && `, hết hạn ${formatDateTime(access.expires_at)}`}
               </span>
             </TableCell>
             <TableCell className={WIDE_ONLY}>{access.resource_code ?? access.group_code}</TableCell>
@@ -95,6 +97,9 @@ function AccessTable({ items, onRevoke }: { items: MyAccess[]; onRevoke: (access
             </TableCell>
             <TableCell className={WIDE_ONLY}>{labelFrom(SOURCE_LABEL, access.granted_via)}</TableCell>
             <TableCell className={`${WIDE_ONLY} tabular-nums`}>{formatDateTime(access.granted_at)}</TableCell>
+            <TableCell className={`${WIDE_ONLY} tabular-nums`}>
+              {access.expires_at ? formatDateTime(access.expires_at) : "Không"}
+            </TableCell>
             <TableCell>
               {access.removal_pending ? (
                 <span className="text-muted-foreground">Đang gỡ</span>
@@ -127,7 +132,7 @@ export function MyAccessPage() {
         title="Quyền của tôi"
         description="Các nhóm và tài nguyên bạn đang có. Quyền mặc định của phòng và toàn công ty không tự gỡ được."
       />
-      {mine.isPending && <TableSkeleton columns={6} />}
+      {mine.isPending && <TableSkeleton columns={7} />}
       {mine.isError && <ErrorState error={mine.error} onRetry={() => void mine.refetch()} />}
       {mine.data?.length === 0 && <EmptyState title="Bạn chưa có quyền nào." />}
       {mine.data && mine.data.length > 0 && <AccessTable items={mine.data} onRevoke={setRevoking} />}

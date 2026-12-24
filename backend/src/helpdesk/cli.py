@@ -725,7 +725,8 @@ def run_housekeeping_command(
 ) -> None:
     """Close resolved tickets whose reopen window has ended and resolve the ones that waited too
     long for the requester (FR-TKT-08, SRS A7). Also flags tickets past their deadline
-    (FR-TKT-07), expires overdue approvals and replaces approvers who left (FR-APR-04). Exits
+    (FR-TKT-07), expires overdue approvals and replaces approvers who left (FR-APR-04), and
+    removes access that ran out (FR-ACCESS-05). Exits
     with 1 when something had to be skipped or an approval has no eligible approver."""
     settings = _load_settings()
     name = database or settings.db_name
@@ -742,6 +743,10 @@ def run_housekeeping_command(
         )
     for kind in ("expired", "reassigned"):
         typer.echo(f"{kind} {len(report[kind])} approval(s): {', '.join(report[kind]) or '-'}")
+    typer.echo(f"removed expired access: {', '.join(report['access_revoked']) or '-'}")
+    if report["access_overdue"]:
+        overdue_access = ", ".join(report["access_overdue"])
+        typer.echo(f"expired access to remove by hand: {overdue_access}", err=True)
     if report["unrouted"]:
         typer.echo("no eligible approver: " + ", ".join(report["unrouted"]), err=True)
     if report["skipped"]:

@@ -49,9 +49,11 @@ class ActionType(StrEnum):
     UNLOCK_ACCOUNT = "account.unlock"
     RELEASE_SECURITY_HOLD = "account.release_security_hold"
     RELEASE_LOGIN_LOCK = "account.release_login_lock"
+    CHANGE_OTP_DEVICE = "identity.change_device"
     LINK_DUPLICATE_TICKET = "ticket.link_duplicate"
     REQUEST_ACCESS = "access.request"
     REVOKE_ACCESS = "access.revoke"
+    EXPIRE_ACCESS = "access.expire"
     ONBOARD_EMPLOYEE = "jml.onboard"
     TRANSFER_EMPLOYEE = "jml.transfer"
     OFFBOARD_EMPLOYEE = "jml.offboard"
@@ -108,9 +110,9 @@ class Action(BaseModel):
 
     type: ActionType
     # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT, RELEASE_SECURITY_HOLD,
-    # RELEASE_LOGIN_LOCK, the JML actions, REVOKE_ACCESS
+    # RELEASE_LOGIN_LOCK, the JML actions, REVOKE_ACCESS, EXPIRE_ACCESS, CHANGE_OTP_DEVICE
     target_employee_id: int | None = None
-    resource_code: str | None = None  # REQUEST_ACCESS, REVOKE_ACCESS
+    resource_code: str | None = None  # REQUEST_ACCESS, REVOKE_ACCESS, EXPIRE_ACCESS
     item_code: str | None = None  # REQUEST_CATALOG_ITEM
     catalog_request_id: int | None = None  # CANCEL_CATALOG_REQUEST, FULFIL_CATALOG_REQUEST
     approval_id: int | None = None  # DECIDE_APPROVAL, EXECUTE_APPROVAL

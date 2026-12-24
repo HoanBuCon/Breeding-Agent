@@ -68,6 +68,7 @@ export type Onboarded = Schemas["OnboardedOut"];
 export type Transferred = Schemas["TransferredOut"];
 export type Offboarded = Schemas["OffboardedOut"];
 export type MyAccess = Schemas["MyAccessOut"];
+export type DeviceVerification = Schemas["DeviceVerification"];
 export type AccessRevoked = Schemas["AccessRevokedOut"];
 
 /** What the lists accept in their query string. */

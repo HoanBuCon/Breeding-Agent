@@ -87,7 +87,7 @@ from helpdesk.services.integration.identity_steps import (
     step_of,
     unfinished_operations,
 )
-from helpdesk.services.requests import approvals
+from helpdesk.services.requests import approvals, departure
 from helpdesk.services.result import PendingChange, RefreshCopy
 from helpdesk.services.state_view import SqlStateView
 from helpdesk.services.tickets import history
@@ -717,6 +717,9 @@ class IdentityOperations:
     def _lock_subject(self, session: Session, operation: ExternalOperation) -> None:
         if operation.approval_id is None:
             lock_employee_quota(session, operation.employee_id)
+            # A leaver closes their waiting requests: those are locked before the account.
+            if operation.kind == ExternalOperationKind.OFFBOARD.value:
+                departure.lock_requests_of(session, operation.employee_id)
         else:
             approvals.lock_approval(session, operation.approval_id)
         session.execute(

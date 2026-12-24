@@ -31,8 +31,9 @@ _DESK_WRITES = {
     "/desk/tickets/{number}/status": {"status": "cancelled"},
     "/desk/tickets/{number}/notes": {"text": "ghi chú"},
 }
-# Not work on a ticket: the sync page and locked accounts.
-_NOT_TICKET_WORK = ("/desk/sync", "/desk/locked-accounts")
+# Not work on a ticket: the sync page, locked accounts, and the registered device, which stays in
+# Core whatever desk is used (BR-17).
+_NOT_TICKET_WORK = ("/desk/sync", "/desk/locked-accounts", "/desk/tickets/{number}/device")
 
 
 def _use_external_desk(owner_session, desk: str = "glpi") -> None:
