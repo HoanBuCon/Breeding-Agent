@@ -31,10 +31,11 @@ IMPACT_HELP = (
 )
 URGENCY_HELP = (
     "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu. Xét lần "
-    "lượt, lấy mức đầu tiên đúng: high = việc bị ảnh hưởng phải xong hôm nay hoặc ngày mai, máy "
-    "làm việc duy nhất không dùng được, mất dữ liệu, hoặc rủi ro bảo mật (email lừa đảo hoặc "
-    "spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm được việc đang "
-    "cần mà không rõ hạn; low = vẫn làm được việc đó và không có hạn."
+    "lượt, lấy mức đầu tiên đúng: high = việc bị ảnh hưởng phải xong hôm nay hoặc ngày mai (không "
+    "tính khi chính người dùng nói chưa gấp hoặc chỉ mong được xem trong ngày), máy làm việc duy "
+    "nhất không dùng được, mất dữ liệu, hoặc rủi ro bảo mật (email lừa đảo hoặc spam đáng ngờ "
+    "luôn là high); medium = cần trong vài ngày tới, hoặc không làm được việc đang cần mà không "
+    "rõ hạn hay chưa gấp; low = vẫn làm được việc đó và không có hạn."
 )
 CATEGORY_HELP = (
     "Danh mục: account (tài khoản), access (quyền truy cập), software, network, email, "
