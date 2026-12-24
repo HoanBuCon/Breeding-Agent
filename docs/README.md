@@ -17,7 +17,7 @@
 | [handover/](handover/README.md) | Tài liệu bàn giao theo từng tính năng (bắt buộc khi xong tính năng) |
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
-| [decisions/](decisions/) | ADR-001..022: các quyết định kiến trúc và phương án đã loại |
+| [decisions/](decisions/) | ADR-001..023: các quyết định kiến trúc và phương án đã loại |
 
 Trạng thái chung: **v0.5.49** (2026-12-24).
 
