@@ -13,6 +13,8 @@ from helpdesk.gateway.tools.registry import NoArgs, ToolEnv, ToolOutcome, ToolSp
 from helpdesk.services.requests import access
 from helpdesk.services.requests.approvals import MAX_JUSTIFICATION_CHARS
 
+MAX_SUMMARY = 500
+
 
 class SearchResourcesArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -37,7 +39,17 @@ class RequestAccessArgs(BaseModel):
         max_length=MAX_JUSTIFICATION_CHARS,
         description=(
             "Lý do xin quyền, ghi đúng như người dùng nói, không thêm bớt hay tự viết lại. "
-            "Phải hỏi người dùng nếu họ chưa nêu lý do."
+            "Chưa nêu lý do thì hỏi một lần; hỏi rồi mà vẫn không có thì ghi nguyên lời họ đã nói."
+        ),
+    )
+    summary: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=MAX_SUMMARY,
+        description=(
+            "Một hai câu tóm tắt cho người duyệt: người dùng cần gì và điều họ tự khai mà hệ "
+            "thống chưa kiểm chứng (ví dụ nói đã được đồng ý miệng). Không khuyên nên duyệt hay "
+            "từ chối."
         ),
     )
 
@@ -59,6 +71,7 @@ def _request_access(env: ToolEnv, args: RequestAccessArgs) -> ToolOutcome:
         env.ctx,
         resource_code=args.resource_code,
         justification=args.justification,
+        agent_summary=args.summary,
         policy=env.policy,
         clock=env.clock,
         external=env.external,

@@ -30,10 +30,11 @@ IMPACT_HELP = (
     "hoặc phải làm cách khác. Chọn theo đúng lời người dùng, không phóng đại."
 )
 URGENCY_HELP = (
-    "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu: high = "
-    "có việc quan trọng phải xong hôm nay hoặc ngày mai, mất dữ liệu, hoặc rủi ro bảo mật (email "
-    "lừa đảo hoặc spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm "
-    "việc được nhưng không nêu hạn; low = vẫn làm việc được và không có hạn."
+    "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu. Xét lần "
+    "lượt, lấy mức đầu tiên đúng: high = việc bị ảnh hưởng phải xong hôm nay hoặc ngày mai, máy "
+    "làm việc duy nhất không dùng được, mất dữ liệu, hoặc rủi ro bảo mật (email lừa đảo hoặc "
+    "spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm được việc đang "
+    "cần mà không rõ hạn; low = vẫn làm được việc đó và không có hạn."
 )
 CATEGORY_HELP = (
     "Danh mục: account (tài khoản), access (quyền truy cập), software, network, email, "
@@ -43,7 +44,8 @@ SUBCATEGORY_HELP = (
     "Danh mục con, phải khớp danh mục: account: password, lockout, mfa_device · access: "
     "file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, "
     "internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, "
-    "scan, driver · hardware: laptop, monitor, peripheral, request_new · software: "
+    "scan, driver · hardware: laptop (cả pin, sạc, bản lề), monitor (cả màn hình của laptop), "
+    "peripheral (chuột, bàn phím, tai nghe), request_new (xin cấp thiết bị mới) · software: "
     "install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ "
     "ngồi hay khu vực là wifi; không ra được internet là internet."
 )
