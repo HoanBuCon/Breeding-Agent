@@ -125,6 +125,8 @@ export function ApprovalPage() {
         <p role="status" className={PANEL_SECTION}>
           Đã ghi quyết định: {approvalStatusLabel(decide.data.approval_status)}. Ticket {decide.data.ticket_number} ở
           trạng thái {statusLabel(decide.data.ticket_status).toLowerCase()}.
+          {decide.data.manual_ticket_number &&
+            ` Chưa cấp quyền: tài khoản đặc quyền, bộ phận IT làm tay theo ticket ${decide.data.manual_ticket_number}.`}
         </p>
       )}
       <section aria-label="Thuộc tính" className={PANEL_SECTION}>

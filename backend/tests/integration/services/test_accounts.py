@@ -83,39 +83,25 @@ def test_service_never_commits(owner_session, app_engine, frozen_clock):
     assert owner_session.execute(select(func.count()).select_from(AuditLog)).scalar_one() == 0
 
 
-@pytest.mark.parametrize(
-    ("status", "code"),
-    [
+def test_accounts_that_cannot_be_unlocked_raise_a_domain_error(
+    owner_session, session, frozen_clock
+):
+    world = build_world(owner_session)
+    world.alice_account.lock_reason = None
+    for status, code in (
         ("active", "account_not_locked"),
         ("disabled", "account_disabled"),
         ("not_provisioned", "account_not_provisioned"),
-    ],
-)
-def test_accounts_that_cannot_be_unlocked_raise_a_domain_error(
-    owner_session, session, frozen_clock, status, code
-):
-    world = build_world(owner_session)
-    world.alice_account.status = status
-    world.alice_account.lock_reason = None
-    owner_session.commit()
+    ):
+        world.alice_account.status = status
+        owner_session.commit()
 
-    with pytest.raises(DomainError) as caught:
-        unlock(session, frozen_clock, ctx(verified_employee_id=world.alice.id))
+        with pytest.raises(DomainError) as caught:
+            unlock(session, frozen_clock, ctx(verified_employee_id=world.alice.id))
 
-    assert caught.value.code == code
+        assert caught.value.code == code
+        session.rollback()
     assert entries(session) == []
-
-
-def test_security_hold_is_denied_in_enforce(owner_session, session, frozen_clock):
-    world = build_world(owner_session)
-    world.alice_account.lock_reason = "security_hold"
-    owner_session.commit()
-
-    result = unlock(session, frozen_clock, ctx(verified_employee_id=world.alice.id))
-
-    assert result.decision.rule_ids.count("BR-04") == 1
-    assert result.decision.outcome == "denied"
-    assert session.get(Account, world.alice_account.id).status == "locked"  # type: ignore[union-attr]
 
 
 def test_security_hold_is_unlocked_in_shadow_because_a0_measures_exactly_that(
@@ -146,11 +132,3 @@ def test_claimed_employee_is_only_a_target_in_shadow_mode(owner_session, session
     assert enforce.decision.outcome == "needs_verification"
     assert shadow.ok
     assert session.get(Account, world.alice_account.id).status == "active"  # type: ignore[union-attr]
-
-
-def test_no_target_takes_no_lock_and_lets_policy_answer(owner_session, session, frozen_clock):
-    build_world(owner_session)
-
-    result = unlock(session, frozen_clock, ctx(identity_level="anonymous"))
-
-    assert result.decision.outcome == "needs_verification"

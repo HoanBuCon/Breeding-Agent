@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
-import type { Person, PersonActionName } from "@/api/types";
+import type { Offboarded, Onboarded, Person, PersonActionName, Transferred } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { InlineError } from "@/components/States";
 import { FormField } from "@/components/ui/form-field";
@@ -42,6 +42,23 @@ function consequence(action: PersonActionName, person: Person): string {
   return "Tài khoản bị vô hiệu hóa, mọi quyền bị gỡ và các phiên đăng nhập đang mở bị đóng. Không hoàn tác được trên cổng.";
 }
 
+type Outcome = Onboarded | Transferred | Offboarded;
+
+/** Only a confirmed change may say it is done. */
+function unfinishedMessage(action: PersonActionName, done: Outcome): string | null {
+  const what = `${ACTION_LABEL[action].toLowerCase()} ${done.employee_code}`;
+  switch (done.status) {
+    case "pending":
+      return `Đã ghi nhận yêu cầu ${what}, chưa làm xong. Hệ thống sẽ tự làm tiếp.`;
+    case "failed":
+      return `Chưa ${what} được. Bộ phận IT đã nhận ticket ${done.ticket_number}.`;
+    case "manual":
+      return `Chưa ${what}: tài khoản đặc quyền, bộ phận IT phải làm tay theo ticket ${done.ticket_number}.`;
+    default:
+      return null;
+  }
+}
+
 interface PersonActionDialogProps {
   action: PersonActionName;
   person: Person;
@@ -68,14 +85,19 @@ export function PersonActionDialog({ action, person, onClose }: PersonActionDial
       const code = person.employee_code;
       if (action === "onboard") {
         const done = await api.onboard(code, needsPhone ? phone.trim() : undefined);
-        return `Đã tiếp nhận ${code}, mật khẩu tạm đã gửi tới thiết bị đã đăng ký. Ticket ${done.ticket_number}.`;
+        return (
+          unfinishedMessage(action, done) ??
+          `Đã tiếp nhận ${code}, mật khẩu tạm đã gửi tới thiết bị đã đăng ký. Ticket ${done.ticket_number}.`
+        );
       }
       if (action === "transfer") {
         const done = await api.transfer(code, department);
-        return `Đã chuyển ${code} sang phòng mới. Ticket ${done.ticket_number}.`;
+        return unfinishedMessage(action, done) ?? `Đã chuyển ${code} sang phòng mới. Ticket ${done.ticket_number}.`;
       }
       const done = await api.offboard(code);
-      return `Đã cho ${code} nghỉ việc và gỡ mọi quyền. Ticket ${done.ticket_number}.`;
+      return (
+        unfinishedMessage(action, done) ?? `Đã cho ${code} nghỉ việc và gỡ mọi quyền. Ticket ${done.ticket_number}.`
+      );
     },
     onSuccess: (message) => {
       toast.show({ message });

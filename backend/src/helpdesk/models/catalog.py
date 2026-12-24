@@ -5,7 +5,8 @@ from datetime import date, datetime
 from sqlalchemy import Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from helpdesk.models.base import Base, IdMixin, fk, one_of
+from helpdesk.core.model_base import IdMixin, fk, one_of
+from helpdesk.models.base import Base
 from helpdesk.models.enums import (
     CatalogKind,
     CatalogPolicy,

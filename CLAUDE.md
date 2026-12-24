@@ -11,6 +11,12 @@ Hệ thống helpdesk IT nội bộ mô phỏng + AI Agent (LLM qua API tương 
 6. `docs/design/TECH_STACK.md` — công nghệ, phiên bản, vai trò; thêm thư viện phải cập nhật tại đây.
 7. `docs/design/WORKFLOWS.md` — use case, luồng nghiệp vụ, máy trạng thái, sơ đồ thành phần/triển khai.
 8. `docs/handover/README.md` — danh sách tài liệu bàn giao; **đọc bản bàn giao gần nhất của module sắp sửa** trước khi code.
+9. `docs/design/INTEGRATION.md` — **bắt buộc đọc trước mọi việc liên quan đến tích hợp** hệ thống ngoài; yêu cầu và kế hoạch GLPI, Keycloak, tách service ở `docs/requirements/INTEGRATION_SRS.md`.
+
+## Tích hợp hệ thống ngoài (bắt buộc, chủ dự án yêu cầu 2026-12-23)
+- Hệ thống ngoài được coi là cố định: lỗi khi tích hợp thì **sửa phía Agent 67, trong adapter**; không sửa, vá hay fork mã nguồn của họ. Phía họ chỉ đổi bằng cấu hình hoặc plugin chính thức.
+- Không đổi graph, prompt, Rule Checker hay nới quy tắc an toàn để chiều một hệ thống cụ thể.
+- Quy ước đầy đủ TH-01..11, bảng "lỗi ở đâu sửa ở đó" và danh sách phải thử: `docs/design/INTEGRATION.md`. Ngoại lệ cần chủ dự án đồng ý và một ADR.
 
 ## Định nghĩa "xong" một tính năng (bắt buộc)
 Một tính năng = một mục trong ROADMAP hoặc một nhóm FR/BR/tool/trang hoàn chỉnh (ví dụ "Rule Checker + BR-01..08", "OTP + SV-01/02", "truy xuất hybrid"). Chỉ được báo "xong" khi đủ cả:
@@ -21,11 +27,11 @@ Một tính năng = một mục trong ROADMAP hoặc một nhóm FR/BR/tool/tran
 Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, khóa API, nội dung research notes; chỉ ghi điều đã kiểm chứng, phần chưa kiểm chứng phải ghi rõ.
 
 ## Bất biến kiến trúc (không được phá)
-- Chỉ `services/` ghi CSDL. Router API và tool của agent gọi services, không tự ghi.
+- Ở Core chỉ `services/` ghi CSDL; router API và tool của agent gọi services, không tự ghi. Bảng của Agent 67 (tin nhắn, lời gọi LLM, tài liệu, checkpoint) chỉ gói `agent67` ghi. Không bên nào đọc hay ghi bảng của bên kia (ADR-022, `docs/design/SERVICE_SPLIT.md`).
 - Mọi service thay đổi dữ liệu nhận `ActionContext`, gọi `PolicyEngine.check()` trước khi ghi, ghi `audit_log` trong cùng transaction.
 - Tool của agent **không** nhận tham số danh tính người yêu cầu; danh tính lấy từ `ActionContext` do server dựng.
 - OTP và mật khẩu không bao giờ đi qua LLM, không nằm trong `messages`, log hay audit.
-- Mọi hàm truy xuất tài liệu nhận tập tài liệu được phép từ `acl.allowed_document_ids(ctx)` làm tham số bắt buộc; lọc trước khi xếp hạng; reranker ngoài chỉ nhận đoạn đã lọc (BR-19).
+- Mọi hàm truy xuất tài liệu nhận tập tài liệu được phép từ `acl.allowed_document_ids(session, scope)` (`agent67/knowledge/acl.py`; `DocumentScope` do Core quyết định) làm tham số bắt buộc; lọc trước khi xếp hạng; reranker ngoài chỉ nhận đoạn đã lọc (BR-19).
 - `now()` và số ngẫu nhiên chỉ lấy qua `Clock` / `Rng` (để test và đánh giá tái lập được).
 - Tên model, base_url, giá token đọc từ cấu hình — không hardcode.
 - **Mở rộng được** (ADR-018): graph, gateway, engine và harness không rẽ nhánh theo mã dịch vụ hay tên nghiệp vụ; thêm nghiệp vụ theo các bước ở ARCHITECTURE §9. Không dựng lớp trừu tượng trước khi có trường hợp dùng thứ hai.
@@ -41,7 +47,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
   - Node gọi LLM qua `ChatProvider` của dự án (SDK `openai`), không qua lớp chat model của LangChain.
 
   - `doc_qa` biên dịch với `checkpointer=False`, nếu không nguyên văn tài liệu vào bảng checkpoint.
-  - Mọi `invoke`/`stream`/resume của graph chính: `durability="sync"` (subgraph `doc_qa`: `"exit"`), `recursion_limit` tường minh, `context=RunContext`; `config["configurable"]` chỉ chứa `thread_id`.
+  - Mọi `invoke`/`stream`/resume của graph chính: `durability="sync"` (subgraph `doc_qa`: `"exit"`), `recursion_limit` tường minh, `context=GraphContext` (subgraph `doc_qa`: `AgentRunContext`); `config["configurable"]` chỉ chứa `thread_id`.
   - `RetryPolicy` luôn có `retry_on` lọc theo `LLMError.retryable`.
   - Trước khi gọi graph, kiểm `get_state(cfg).interrupts`: gửi input mới vào thread đang chờ OTP sẽ âm thầm hủy bước chờ.
 - **Service**: bị luật từ chối thì trả về `ServiceResult`, không raise (raise sẽ mất dòng audit); lỗi nghiệp vụ thì raise `DomainError`. Mẫu: `services/identity/accounts.py`. Module mới đặt vào nhóm có sẵn trong `services/`; nhóm chỉ dùng nhóm ở lớp dưới (ARCHITECTURE mục 3, `lint-imports` kiểm).
@@ -67,12 +73,14 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - Mỗi hạng mục làm trên nhánh phụ tách từ `develop`, tên `<loại>/<mô-tả-ngắn>` với loại là `feat`, `fix`, `refactor`, `docs`, `test`, `chore`; xong thì tạo PR vào `develop`.
 - PR đã merge thì xóa nhánh phụ trên remote và local (gỡ worktree trước nếu có).
 - Commit message, tiêu đề và mô tả PR, comment trên PR viết bằng **tiếng Việt** (thuật ngữ chuyên ngành giữ tiếng Anh); tên nhánh phụ viết bằng **tiếng Anh** (chủ dự án yêu cầu 2026-12-21). Không đưa thông tin cá nhân vào commit hay PR.
+- PR phát hành `develop` vào `main` nâng số phiên bản ở `backend/pyproject.toml` (rồi `uv lock`), `frontend/package.json` và `package-lock.json`; API đọc số từ gói backend, có test giữ hai số bằng nhau.
 - Hạn chế PR thừa: gom các việc liên quan hoặc cả một hạng mục lớn vào một PR; tài liệu và bàn giao của tính năng đi cùng PR của tính năng đó.
 
 ## Quy ước
 - Python 3.12, quản lý bằng `uv`; định dạng/lint `ruff`; kiểm tra kiểu `pyright`; test `pytest`.
-- CSDL: PostgreSQL 17 + pgvector chạy bằng `docker compose up -d db` (ADR-015); SQLAlchemy 2 + psycopg 3; chưa có migration, đổi schema thì dựng lại bằng `reset-db` (ERD §4). Test cần CSDL dùng cùng image Docker, không thay bằng SQLite.
+- CSDL: PostgreSQL 17 + pgvector chạy bằng `docker compose up -d db` (ADR-015); SQLAlchemy 2 + psycopg 3; đổi schema thì sửa model **và** thêm migration Alembic trong `backend/src/helpdesk/models/migrations/versions/`, có test so hai cách dựng (ERD §4). Test cần CSDL dùng cùng image Docker, không thay bằng SQLite.
 - Agent: LangGraph (Graph API) + `langgraph-checkpoint-postgres`. **Cấm** thêm `langchain`, `langchain-openai`, `langchain-community`, `langchain-deepseek`; `langchain-core` chỉ dùng kiểu message. Test graph bằng `FakeProvider` + checkpointer trong bộ nhớ.
+- Kiểm thử (chủ dự án duyệt 2026-12-24): mỗi hành vi chỉ kiểm ở một tầng, tầng thấp nhất thể hiện được nó; không viết test cho thư viện, công cụ phụ, câu chữ hay chi tiết cài đặt; bảng tham số chỉ giữ 2 đến 5 trường hợp đại diện. Khi đang làm chỉ chạy test liên quan, chạy cả bộ một lần trước khi mở PR.
 - Mỗi quy tắc BR-xx có test cho phép và test chặn. Test không được gọi LLM thật (dùng `FakeProvider`); test gọi API thật đánh dấu `@pytest.mark.llm`.
 - Frontend: React + Vite + TypeScript + Tailwind + shadcn/ui; kiểu API sinh từ OpenAPI, không viết tay.
 - Giao diện và nội dung hội thoại bằng tiếng Việt; tên biến, bảng, cột, log bằng tiếng Anh.

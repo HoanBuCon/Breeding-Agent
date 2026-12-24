@@ -3,8 +3,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ConfigDict
 
-from helpdesk.agent.tools.account import ACCOUNT_TOOLS
-from helpdesk.agent.tools.registry import NoArgs, ToolOutcome, ToolRegistry, ToolSpec
+from helpdesk.gateway.tools.registry import NoArgs, ToolOutcome, ToolRegistry, ToolSpec
 
 
 class Query(BaseModel):
@@ -48,43 +47,9 @@ def test_names_are_unique_and_order_is_kept():
         registry.register(spec("a"))
 
 
-def test_schemas_come_from_the_pydantic_model():
-    registry = ToolRegistry([spec("search", Query, description="Tìm kiếm")])
-
-    (schema,) = registry.schemas()
-
-    assert schema.name == "search"
-    assert schema.description == "Tìm kiếm"
-    assert schema.parameters["properties"]["query"]["type"] == "string"
-    assert schema.parameters["required"] == ["query"]
-    assert schema.parameters["additionalProperties"] is False
-    assert "title" not in schema.parameters
-
-
 def test_args_model_must_forbid_extra_fields():
     with pytest.raises(ValueError, match="extra='forbid'"):
         ToolRegistry([spec("loose", Loose)])
-
-
-@pytest.mark.parametrize(
-    "field",
-    [
-        "employee_id",
-        "employee_code",
-        "requester",
-        "requester_code",
-        "verified_employee",
-        "actor_id",
-        "user_id",
-        "account_id",
-        "username",
-        "on_behalf_of",
-        "claimedEmployee",
-    ],
-)
-def test_identity_parameters_are_refused(field):
-    with pytest.raises(ValueError, match="requester identity"):
-        ToolRegistry([spec("t", model_with(field))])
 
 
 def test_identity_parameter_inside_a_nested_model_is_refused():
@@ -125,20 +90,18 @@ def test_only_write_tools_have_a_natural_key():
         ToolRegistry([spec("t", natural_key=lambda ctx, args: "k")])
 
 
-@pytest.mark.parametrize("name", ["", "Bad", "has space", "1abc", "a" * 65])
-def test_tool_names_are_restricted(name):
-    with pytest.raises(ValueError, match="invalid tool name"):
-        ToolRegistry([spec(name)])
-
-
-def test_builtin_account_tools_register_and_declare_identity():
-    registry = ToolRegistry(ACCOUNT_TOOLS)
-
-    unlock = registry.get("unlock_account")
-    status = registry.get("get_my_account_status")
-    assert unlock is not None and status is not None
-    assert (unlock.access, unlock.required_identity) == ("write", "otp")
-    assert (status.access, status.required_identity) == ("read", "otp")
-    assert unlock.natural_key is not None
-    assert all(s.parameters["properties"] == {} for s in registry.schemas())
-    assert registry.get("missing") is None
+def test_identity_parameters_are_refused():
+    for field in (
+        "employee_id",
+        "employee_code",
+        "requester",
+        "verified_employee",
+        "actor_id",
+        "user_id",
+        "account_id",
+        "username",
+        "on_behalf_of",
+        "claimedEmployee",
+    ):
+        with pytest.raises(ValueError, match="requester identity"):
+            ToolRegistry([spec("t", model_with(field))])

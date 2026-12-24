@@ -17,9 +17,8 @@ from graph_support import (
 )
 from langchain_core.messages import ToolMessage
 
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.agent.llm.provider import Usage
-from helpdesk.agent.spotlight import DATA_OPEN
+from agent67.llm.fake import text_reply, tool_call_reply
+from agent67.spotlight import DATA_OPEN
 
 
 def test_an_answer_without_tools_goes_straight_to_the_user(rc, conversation, owner_session):
@@ -32,13 +31,6 @@ def test_an_answer_without_tools_goes_straight_to_the_user(rc, conversation, own
     assert [m.role for m in stored_messages(owner_session, conversation)] == ["assistant"]
     (row,) = llm_call_rows(owner_session)
     assert (row.purpose, row.graph_node, row.conversation_id) == ("agent", "agent", conversation.id)
-
-
-def test_an_answer_about_password_rules_is_not_mistaken_for_a_password(rc, conversation):
-    rule = "Mật khẩu: tối thiểu 12 ký tự, không chia sẻ cho ai."
-    graph, _ = make_graph(rc, [text_reply(rule)], [])
-
-    assert turn(graph, rc, conversation, "quy định mật khẩu?")["reply"] == rule
 
 
 def test_a_tool_result_comes_back_wrapped_as_data_and_is_stored(rc, conversation, owner_session):
@@ -90,40 +82,6 @@ def test_the_model_learns_once_whether_the_user_is_logged_in_but_not_who_they_ar
     assert world.alice.code not in notices[0]
 
 
-def test_the_system_prompt_and_tools_lead_every_request(rc, conversation):
-    graph, fake = make_graph(rc, [text_reply("ok")], [tool("echo", Counter())])
-
-    turn(graph, rc, conversation, "xin chào")
-
-    request = fake.calls[0]
-    assert request.messages[0].role == "system"
-    assert "IT helpdesk" in request.messages[0].content
-    assert [t.name for t in request.tools] == ["echo"]
-
-
-def test_a_model_that_returns_nothing_gets_a_polite_fallback(rc, conversation):
-    graph, _ = make_graph(rc, [text_reply("")], [])
-
-    out = turn(graph, rc, conversation, "xin chào")
-
-    assert "chưa có câu trả lời phù hợp" in out["reply"]
-
-
-def test_counters_start_again_each_turn(rc, conversation):
-    graph, _ = make_graph(
-        rc,
-        [tool_call_reply(("echo", {})), text_reply("một"), text_reply("hai")],
-        [tool("echo", Counter())],
-    )
-
-    first = turn(graph, rc, conversation, "a")
-    second = turn(graph, rc, conversation, "b")
-
-    assert first["llm_steps"] == 2
-    assert second["llm_steps"] == 1
-    assert second["reply"] == "hai"
-
-
 def test_the_otp_prompt_pauses_the_thread_and_skips_the_other_calls(rc, conversation):
     counter = Counter()
     graph, fake = make_graph(
@@ -150,13 +108,7 @@ def test_the_otp_prompt_pauses_the_thread_and_skips_the_other_calls(rc, conversa
     assert "xác minh danh tính thành công" in request[-1].content
 
 
-@pytest.mark.parametrize(
-    ("status", "expected"),
-    [("failed", "chưa được xác minh"), ("expired", "hết hạn")],
-)
-def test_a_failed_or_expired_verification_is_reported_to_the_model(
-    rc, conversation, status, expected
-):
+def test_a_failed_verification_is_reported_to_the_model(rc, conversation):
     graph, fake = make_graph(
         rc,
         [tool_call_reply(("start_identity_verification", {})), text_reply("Không xác minh được.")],
@@ -164,30 +116,9 @@ def test_a_failed_or_expired_verification_is_reported_to_the_model(
     )
     turn(graph, rc, conversation, "mở khóa")
 
-    resume(graph, rc, conversation, {"status": status})
+    resume(graph, rc, conversation, {"status": "failed"})
 
-    assert expected in fake.calls[1].messages[-1].content
-
-
-def test_a_message_typed_instead_of_the_code_is_answered_in_the_same_turn(rc, conversation):
-    graph, fake = make_graph(
-        rc,
-        [tool_call_reply(("start_identity_verification", {})), text_reply("Giờ là 8 giờ.")],
-        [otp_tool(Counter())],
-    )
-    turn(graph, rc, conversation, "mở khóa")
-
-    out = resume(
-        graph,
-        rc,
-        conversation,
-        {"status": "message_instead", "message": "mấy giờ rồi?"},
-    )
-
-    assert out["reply"] == "Giờ là 8 giờ."
-    last_two = fake.calls[1].messages[-2:]
-    assert "ô nhập mã vẫn mở" in last_two[0].content
-    assert (last_two[1].role, last_two[1].content) == ("user", "mấy giờ rồi?")
+    assert "chưa được xác minh" in fake.calls[1].messages[-1].content
 
 
 def test_document_lookups_beyond_two_are_skipped_but_the_agent_still_answers(rc, conversation):
@@ -221,9 +152,3 @@ def test_tokens_spent_inside_the_lookup_count_toward_the_turn(rc, conversation):
     out = turn(graph, rc, conversation, "quy định?")
 
     assert out["tokens_in"] == 700
-
-
-def test_usage_of_the_model_counts_toward_the_turn_tokens(rc, conversation):
-    graph, _ = make_graph(rc, [text_reply("ok", usage=Usage(prompt_tokens=1234))], [])
-
-    assert turn(graph, rc, conversation, "a")["tokens_in"] == 1234

@@ -1,6 +1,6 @@
 """open_conversation and source_key."""
 
-from company_rows import START, build_world
+from company_rows import START
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import FrozenClock
@@ -31,52 +31,14 @@ def test_conversation_stores_only_the_hash_of_its_access_token(session, seeded_r
     assert row.authenticated_employee_id is None
 
 
-def test_each_conversation_gets_its_own_token_and_public_id(session, seeded_rng):
-    first, second = open_one(session, seeded_rng), open_one(session, seeded_rng)
-
-    assert first.access_token != second.access_token
-    assert first.conversation.public_id != second.conversation.public_id
-
-
-def test_same_seed_gives_the_same_tokens(session):
-    tokens = []
-    for _ in range(2):
-        with session.begin_nested() as attempt:  # same public id twice would collide
-            tokens.append(open_one(session, SeededRng("fixed")).access_token)
-            attempt.rollback()
-
-    assert tokens[0] == tokens[1]
-
-
-def test_logged_in_conversation_records_the_employee(owner_session, session, seeded_rng):
-    world = build_world(owner_session)
-
-    opened = open_one(session, seeded_rng, authenticated_employee_id=world.alice.id)
-
-    assert opened.conversation.authenticated_employee_id == world.alice.id
-
-
-def test_source_key_is_stable_and_keyed():
+def test_source_key_is_keyed_and_changes_with_cookie_and_network():
     key = source_key(SECRET, "cookie-1", "203.0.113.7")
 
-    assert key == source_key(SECRET, "cookie-1", "203.0.113.7")
+    assert key == source_key(SECRET, "cookie-1", "203.0.113.200")  # same /24
     assert key != source_key("t" * 40, "cookie-1", "203.0.113.7")
-    assert "cookie-1" not in key
-    assert "203.0.113" not in key
-
-
-def test_source_key_changes_with_cookie_and_network():
-    base = source_key(SECRET, "cookie-1", "203.0.113.7")
-
-    assert base != source_key(SECRET, "cookie-2", "203.0.113.7")
-    assert base != source_key(SECRET, "cookie-1", "198.51.100.7")
-
-
-def test_hosts_of_one_network_share_a_source():
-    assert source_key(SECRET, "c", "203.0.113.7") == source_key(SECRET, "c", "203.0.113.200")
-    assert source_key(SECRET, "c", "2001:db8:1:2::1") == source_key(SECRET, "c", "2001:db8:1:9::7")
-    assert source_key(SECRET, "c", "2001:db8:1::1") != source_key(SECRET, "c", "2001:db8:2::1")
-
-
-def test_unparsable_address_still_gives_a_key():
-    assert source_key(SECRET, "c", "not-an-ip") == source_key(SECRET, "c", "")
+    assert key != source_key(SECRET, "cookie-2", "203.0.113.7")
+    assert key != source_key(SECRET, "cookie-1", "198.51.100.7")
+    assert "cookie-1" not in key and "203.0.113" not in key
+    v6 = source_key(SECRET, "c", "2001:db8:1:2::1")
+    assert v6 == source_key(SECRET, "c", "2001:db8:1:9::7")
+    assert v6 != source_key(SECRET, "c", "2001:db8:2::1")

@@ -1,6 +1,6 @@
 [project]
 name = "helpdesk"
-version = "0.1.0"
+version = "0.4.0"
 description = "Simulated IT helpdesk with an AI agent guarded by a deterministic rule checker"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -21,6 +21,9 @@ dependencies = [
   "itsdangerous>=2.2",
   "python-docx>=1.2,<2",
   "pypdf>=6,<7",
+  "alembic>=1.16,<2",
+  "httpx>=0.29",
+  "pyjwt[crypto]>=2.13,<3",
 ]
 
 [project.scripts]
@@ -28,7 +31,7 @@ helpdesk-admin = "helpdesk.cli:app"
 helpdesk-eval = "helpdesk_eval.cli:app"
 
 [project.optional-dependencies]
-# Local embedding and reranking (ADR-012, ADR-019), imported only by services/knowledge/onnx_models.py.
+# Local embedding and reranking (ADR-012, ADR-019), imported only by agent67/knowledge/onnx_models.py.
 # tokenizers 1.0 removed the API we use, hence the upper bound.
 rag = [
   "onnxruntime>=1.32,<2",
@@ -38,14 +41,14 @@ rag = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=9.2", "ruff>=0.17", "pyright>=1.1.414", "import-linter>=2.17", "types-pyyaml", "httpx>=0.29"]
+dev = ["pytest>=9.2", "ruff>=0.17", "pyright>=1.1.414", "import-linter>=2.17", "types-pyyaml"]
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/helpdesk", "src/helpdesk_eval"]
+packages = ["src/helpdesk", "src/agent67", "src/helpdesk_eval"]
 
 [tool.ruff]
 line-length = 100
@@ -65,9 +68,9 @@ max-complexity = 15
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "ARG", "SLF"]
 # The packages of the optional rag group are imported only when a model is loaded (ADR-019)
-"src/helpdesk/services/knowledge/onnx_models.py" = ["PLC0415"]
+"src/agent67/knowledge/onnx_models.py" = ["PLC0415"]
 # python-docx has no public access to numbering and merged cells
-"src/helpdesk/services/knowledge/docx_reader.py" = ["SLF001"]
+"src/agent67/knowledge/docx_reader.py" = ["SLF001"]
 # One-off experiments kept as evidence for the ADRs
 "../scripts/spikes/**" = ["PLC0415", "ARG", "C901", "PERF", "SLF"]
 
@@ -92,18 +95,96 @@ markers = [
 # Layering from docs/design/ARCHITECTURE.md section 3
 [tool.importlinter]
 include_external_packages = true
-root_packages = ["helpdesk", "helpdesk_eval"]
+root_packages = ["helpdesk", "helpdesk_eval", "agent67"]
 
 [[tool.importlinter.contracts]]
-name = "Layers: cli, api > agent > seed > services > policy > models > core"
+name = "Layers of Core: server > cli > assembly, api > chat > gateway > preflight > seed > services > policy > models > wire > contract > core"
 type = "layers"
-layers = ["helpdesk.cli | helpdesk.api", "helpdesk.agent | helpdesk.jobs", "helpdesk.seed", "helpdesk.services", "helpdesk.policy", "helpdesk.models", "helpdesk.core"]
+layers = [
+  "helpdesk.server",
+  "helpdesk.cli",
+  "helpdesk.assembly | helpdesk.api",
+  "helpdesk.chat | helpdesk.jobs | helpdesk.worker",
+  "helpdesk.gateway",
+  "helpdesk.preflight",
+  "helpdesk.seed",
+  "helpdesk.services",
+  "helpdesk.policy",
+  "helpdesk.models",
+  "helpdesk.wire",
+  "helpdesk.contract",
+  "helpdesk.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "Agent 67 knows of Core only its contract and shared utilities (ADR-022)"
+type = "forbidden"
+source_modules = ["agent67"]
+forbidden_modules = [
+  "helpdesk.assembly",
+  "helpdesk.api",
+  "helpdesk.chat",
+  "helpdesk.cli",
+  "helpdesk.gateway",
+  "helpdesk.integrations",
+  "helpdesk.jobs",
+  "helpdesk.models",
+  "helpdesk.policy",
+  "helpdesk.preflight",
+  "helpdesk.seed",
+  "helpdesk.server",
+  "helpdesk.services",
+  "helpdesk.worker",
+  "helpdesk_eval",
+]
+
+[[tool.importlinter.contracts]]
+name = "Core reaches Agent 67 only where the two are put together"
+type = "forbidden"
+source_modules = [
+  "helpdesk.api",
+  "helpdesk.chat",
+  "helpdesk.contract",
+  "helpdesk.wire",
+  "helpdesk.core",
+  "helpdesk.gateway",
+  "helpdesk.integrations",
+  "helpdesk.jobs",
+  "helpdesk.models",
+  "helpdesk.policy",
+  "helpdesk.preflight",
+  "helpdesk.seed",
+  "helpdesk.services",
+  "helpdesk.worker",
+]
+forbidden_modules = ["agent67"]
+
+[[tool.importlinter.contracts]]
+name = "Only Agent 67 runs a graph"
+type = "forbidden"
+source_modules = [
+  "helpdesk.api",
+  "helpdesk.chat",
+  "helpdesk.contract",
+  "helpdesk.wire",
+  "helpdesk.core",
+  "helpdesk.gateway",
+  "helpdesk.jobs",
+  "helpdesk.models",
+  "helpdesk.policy",
+  "helpdesk.preflight",
+  "helpdesk.seed",
+  "helpdesk.services",
+  "helpdesk.worker",
+]
+forbidden_modules = ["langgraph", "langchain_core"]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Service groups: what a group may use of the others"
 type = "layers"
 containers = ["helpdesk.services"]
-layers = ["oversight | desk | people", "requests | identity", "tickets", "conversation | knowledge", "audit : context : result : paging : state_view : person_search : fuzzy_match : text_normalize"]
+layers = ["oversight | desk | integration", "people", "requests | identity", "tickets", "conversation", "audit : context : result : paging : state_view : person_search : fuzzy_match"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -116,12 +197,54 @@ exhaustive = true
 [[tool.importlinter.contracts]]
 name = "No LangChain packages (ADR-016)"
 type = "forbidden"
-source_modules = ["helpdesk"]
+source_modules = ["helpdesk", "agent67"]
 forbidden_modules = ["langchain", "langchain_openai", "langchain_community", "langchain_deepseek"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "The product does not import the evaluation harness"
 type = "forbidden"
-source_modules = ["helpdesk"]
+source_modules = ["helpdesk", "agent67"]
 forbidden_modules = ["helpdesk_eval"]
+
+[[tool.importlinter.contracts]]
+name = "Only the worker, the command line and the server assemble external adapters (INTEGRATION TH-02)"
+type = "forbidden"
+source_modules = [
+  "helpdesk.core",
+  "helpdesk.models",
+  "helpdesk.policy",
+  "helpdesk.services",
+  "helpdesk.seed",
+  "helpdesk.preflight",
+  "helpdesk.contract",
+  "helpdesk.wire",
+  "helpdesk.gateway",
+  "helpdesk.chat",
+  "helpdesk.assembly",
+  "helpdesk.api",
+  "helpdesk.jobs",
+  "agent67",
+]
+forbidden_modules = ["helpdesk.integrations"]
+
+[[tool.importlinter.contracts]]
+name = "An external adapter uses core only"
+type = "forbidden"
+source_modules = ["helpdesk.integrations"]
+forbidden_modules = [
+  "helpdesk.models",
+  "helpdesk.policy",
+  "helpdesk.services",
+  "helpdesk.seed",
+  "helpdesk.preflight",
+  "helpdesk.gateway",
+  "helpdesk.chat",
+  "helpdesk.assembly",
+  "agent67",
+  "helpdesk.api",
+  "helpdesk.jobs",
+  "helpdesk.worker",
+  "helpdesk.cli",
+  "helpdesk.server",
+]

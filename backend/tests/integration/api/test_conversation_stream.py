@@ -2,12 +2,14 @@ import asyncio
 import threading
 import time
 
-from api_support import RecordingHub, build_harness, file_access_request
+from api_support import RecordingHub, build_harness, file_access_request, parse_stream
+from pydantic import TypeAdapter
 from sqlalchemy import select
 
-from helpdesk.agent.llm.fake import text_reply
+from agent67.llm.fake import text_reply
 from helpdesk.api.deps import OwnedConversation
 from helpdesk.api.routers.events import event_stream
+from helpdesk.api.schemas.events import StreamEvent
 from helpdesk.models.conversations import ConversationEvent
 from helpdesk.services.conversation import conversations, events
 
@@ -23,16 +25,20 @@ def decide(browser, number, *, approve=True):
     return browser.post(f"/approvals/{number}/decision", {"approve": approve, "note": "Đồng ý."})
 
 
-def test_only_the_owner_may_watch_a_conversation(api, world, owner_session, rc):
+def test_only_the_owner_watches_a_conversation_and_sees_only_its_events(
+    api, world, owner_session, rc
+):
     filed = file_access_request(rc, owner_session, world)
+    decide(api.browser_of(world.owner), filed.approval_number)
+    bob = api.browser_of(world.bob)
 
     assert api.browser().get(f"/conversations/{filed.public_id}/events").status_code == 404
-    assert (
-        api.browser_of(world.bob).get(f"/conversations/{filed.public_id}/events").status_code == 404
-    )
+    assert bob.get(f"/conversations/{filed.public_id}/events").status_code == 404
+    bobs = bob.post("/conversations").json()["public_id"]
+    assert "approval_decided" not in read_stream(bob, bobs, **{"Last-Event-ID": "0"})
 
 
-def test_an_approval_reaches_the_watching_conversation_with_its_id(api, world, owner_session, rc):
+def test_an_approval_reaches_the_requester_without_the_approver_note(api, world, owner_session, rc):
     filed = file_access_request(rc, owner_session, world)
     assert decide(api.browser_of(world.owner), filed.approval_number).status_code == 200
 
@@ -42,6 +48,26 @@ def test_an_approval_reaches_the_watching_conversation_with_its_id(api, world, o
     assert f'"approval_number": "{filed.approval_number}"' in text
     assert '"outcome": "executed"' in text
     assert "\nid: " in text
+    assert "Đồng ý" not in text
+    assert "rejection_reason" not in text
+    adapter = TypeAdapter(StreamEvent)
+    for name, data in parse_stream(text):
+        assert adapter.validate_python(data).type == name
+    owner_session.expire_all()
+    assert all(row.delivered_at is None for row in owner_session.scalars(select(ConversationEvent)))
+
+
+def test_a_rejection_reaches_the_watching_requester_with_its_reason(api, world, owner_session, rc):
+    filed = file_access_request(rc, owner_session, world)
+    reason = "Không đúng phòng ban"
+    api.browser_of(world.owner).post(
+        f"/approvals/{filed.approval_number}/decision", {"approve": False, "note": reason}
+    )
+
+    text = read_stream(api.browser_of(world.alice), filed.public_id)
+
+    assert '"outcome": "rejected"' in text
+    assert f'"rejection_reason": "{reason}"' in text
 
 
 def test_an_approval_that_happens_while_watching_is_pushed(api, world, owner_session, rc):
@@ -78,24 +104,13 @@ def test_an_event_the_agent_already_reported_is_not_sent_again(api, world, owner
     with rc.session_factory() as session:
         conversation_id = session.scalars(select(ConversationEvent.conversation_id)).first()
         assert conversation_id is not None
-        events.take_undelivered(session, rc.clock, conversation_id)
+        told = [event.id for event in events.undelivered(session, conversation_id)]
+        events.mark_delivered(session, rc.clock, conversation_id, told)
         session.commit()
 
     text = read_stream(api.browser_of(world.alice), filed.public_id)
 
     assert "approval_decided" not in text
-
-
-def test_watching_does_not_mark_the_event_delivered(api, world, owner_session, rc):
-    filed = file_access_request(rc, owner_session, world)
-    decide(api.browser_of(world.owner), filed.approval_number)
-
-    read_stream(api.browser_of(world.alice), filed.public_id)
-
-    owner_session.expire_all()
-    rows = owner_session.scalars(select(ConversationEvent)).all()
-    assert rows
-    assert all(row.delivered_at is None for row in rows)
 
 
 def test_progress_published_to_the_hub_is_streamed(api, world, owner_session, rc):
@@ -132,42 +147,3 @@ def test_a_turn_announces_its_progress_and_its_reply_on_the_hub(rc, world):
     kinds = [event["type"] for room, event in hub.published if room == public_id]
     assert kinds[-1] == "reply"
     assert hub.published[-1][1]["reply"] == "Xin chào!"
-
-
-def test_the_stream_of_one_conversation_never_carries_another_ones_events(
-    api, world, owner_session, rc
-):
-    filed = file_access_request(rc, owner_session, world)
-    decide(api.browser_of(world.owner), filed.approval_number)
-    bob = api.browser_of(world.bob)
-    bobs = bob.post("/conversations").json()["public_id"]
-
-    assert "approval_decided" not in read_stream(bob, bobs)
-    assert "approval_decided" not in read_stream(bob, bobs, **{"Last-Event-ID": "0"})
-
-
-def test_a_rejection_reaches_the_watching_requester_with_its_reason(api, world, owner_session, rc):
-    filed = file_access_request(rc, owner_session, world)
-    reason = "Không đúng phòng ban"
-    api.browser_of(world.owner).post(
-        f"/approvals/{filed.approval_number}/decision", {"approve": False, "note": reason}
-    )
-
-    text = read_stream(api.browser_of(world.alice), filed.public_id)
-
-    assert '"outcome": "rejected"' in text
-    assert f'"rejection_reason": "{reason}"' in text
-
-
-def test_the_note_of_an_approval_is_not_streamed_to_the_requester(api, world, owner_session, rc):
-    filed = file_access_request(rc, owner_session, world)
-    api.browser_of(world.owner).post(
-        f"/approvals/{filed.approval_number}/decision",
-        {"approve": True, "note": "Ghi chú riêng của người duyệt"},
-    )
-
-    text = read_stream(api.browser_of(world.alice), filed.public_id)
-
-    assert "approval_decided" in text
-    assert "Ghi chú riêng" not in text
-    assert "rejection_reason" not in text

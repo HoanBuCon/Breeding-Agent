@@ -129,17 +129,14 @@ def test_the_parent_must_still_be_open(make, session, frozen_clock):
     assert child.status == "new"
 
 
-@pytest.mark.parametrize(
-    ("status", "code"),
-    [
+def test_only_a_ticket_it_may_cancel_becomes_a_duplicate(make, session, frozen_clock):
+    parent = make()
+
+    for status, code in (
         (S.PENDING_APPROVAL, "ticket_awaiting_approval"),
         (S.RESOLVED, "invalid_ticket_transition"),
-    ],
-)
-def test_only_a_ticket_it_may_cancel_becomes_a_duplicate(make, session, frozen_clock, status, code):
-    parent, child = make(), make(status=status)
-
-    assert refused(session, frozen_clock, child, parent) == code
+    ):
+        assert refused(session, frozen_clock, make(status=status), parent) == code
 
 
 @pytest.mark.parametrize("same_requester", [True, False])

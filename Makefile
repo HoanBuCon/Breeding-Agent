@@ -12,7 +12,8 @@ BACKEND := uv run --directory backend
 PORT ?= 8000
 
 .PHONY: help quickstart setup env env-check db-up db-stop db-reset db-docs models demo-accounts api web build demo \
-	check check-backend check-web test test-web format openapi requirements
+	check check-backend check-web test test-web format openapi requirements db-upgrade worker \
+	stack-up stack-stop stack-logs
 
 help: ## Hiện danh sách lệnh này
 	@$(PY) scripts/make_help.py
@@ -44,6 +45,9 @@ db-stop: ## Dừng container PostgreSQL của dự án (không xóa container, k
 db-reset: ## XÓA và tạo lại database DB_NAME rồi nạp dữ liệu mẫu (hỏi xác nhận)
 	$(BACKEND) helpdesk-admin reset-db
 
+db-upgrade: ## Nâng schema của database DB_NAME lên bản mã hiện tại, giữ dữ liệu
+	$(BACKEND) helpdesk-admin upgrade-db
+
 db-docs: ## Nạp lại knowledge/*.md vào database (không xóa dữ liệu khác)
 	$(BACKEND) helpdesk-admin ingest-docs
 
@@ -56,16 +60,29 @@ demo-accounts: ## In tài khoản demo và mật khẩu chung (cần DEMO_MODE=t
 
 ##@ Chạy ứng dụng (mỗi lệnh một cửa sổ, Ctrl+C để dừng)
 api: ## API tại http://127.0.0.1:8000 (PORT=... để đổi cổng)
-	$(BACKEND) uvicorn helpdesk.api.app:app --host 127.0.0.1 --port $(PORT)
+	$(BACKEND) uvicorn helpdesk.server:app --host 127.0.0.1 --port $(PORT)
 
 web: ## Giao diện tại http://localhost:5173 (proxy /api sang 127.0.0.1:8000)
 	npm run dev --prefix frontend
+
+worker: ## Tiến trình nền cho tích hợp (chỉ một worker hoạt động, Ctrl+C để dừng)
+	$(BACKEND) helpdesk-admin run-worker
 
 build: ## Build giao diện vào frontend/dist (API sẽ phục vụ bản này tại /)
 	npm run build --prefix frontend
 
 demo: build ## Build rồi chạy một tiến trình, giao diện và API tại http://127.0.0.1:8000
-	$(BACKEND) uvicorn helpdesk.api.app:app --host 127.0.0.1 --port $(PORT)
+	$(BACKEND) uvicorn helpdesk.server:app --host 127.0.0.1 --port $(PORT)
+
+##@ Bốn service bằng Docker (docs/guides/INSTALL.md mục 9)
+stack-up: ## Build rồi bật PostgreSQL, core và agent67; giao diện tại http://127.0.0.1:8000
+	docker compose up -d --build --wait db core agent67
+
+stack-stop: ## Dừng core, worker và agent67 (giữ PostgreSQL và dữ liệu)
+	docker compose stop core worker agent67
+
+stack-logs: ## Xem log của core và agent67 (Ctrl+C để thoát)
+	docker compose logs -f core agent67
 
 ##@ Kiểm tra (không gọi LLM)
 check: check-backend check-web ## Toàn bộ các bước của CI (cần PostgreSQL đang chạy)
@@ -76,6 +93,8 @@ check-backend: ## Như job backend của CI: format, ruff, pyright, lint-imports
 	$(BACKEND) ruff check . ../scripts
 	$(BACKEND) pyright
 	$(BACKEND) lint-imports
+	$(BACKEND) python ../scripts/export_openapi.py --internal ../docs/api
+	git diff --exit-code -- docs/api
 	$(BACKEND) pytest
 
 check-web: ## Như job frontend của CI: api:sync + git diff, typecheck, lint, test, build (cần setup)
@@ -96,8 +115,9 @@ format: ## Tự định dạng code: ruff cho Python, Prettier cho frontend (s�
 	$(BACKEND) ruff format . ../scripts
 	npm run format --prefix frontend
 
-openapi: ## Sinh lại frontend/openapi.json và schema.d.ts sau khi đổi API
+openapi: ## Sinh lại frontend/openapi.json, schema.d.ts và hợp đồng nội bộ docs/api sau khi đổi API
 	npm run api:sync --prefix frontend
+	$(BACKEND) python ../scripts/export_openapi.py --internal ../docs/api
 
 requirements: ## Sinh lại backend/requirements*.txt (phiên bản đã khóa, có hash) từ uv.lock sau khi đổi phụ thuộc
 	@$(PY) scripts/export_requirements.py

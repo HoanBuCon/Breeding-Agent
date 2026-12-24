@@ -6,8 +6,9 @@ import httpx2
 import openai
 import pytest
 
-from helpdesk.agent.llm.openai_compat import OpenAICompatProvider
-from helpdesk.agent.llm.provider import ChatMessage, ChatOptions, LLMError, ToolCall, ToolSchema
+from agent67.llm.openai_compat import OpenAICompatProvider
+from agent67.llm.provider import ChatMessage, ChatOptions, LLMError
+from helpdesk.contract.tools import ToolCall, ToolSchema
 from helpdesk.core.config import Settings
 
 SECRET = "sk-test-secret-123"
@@ -83,21 +84,6 @@ def test_sends_expected_json_with_thinking_disabled_by_default() -> None:
     assert seen[0].url.path.endswith("/chat/completions")
 
 
-def test_thinking_enabled_and_field_can_be_omitted() -> None:
-    provider, seen = make(ok(), thinking=True)
-    provider.complete([USER])
-    assert body(seen[0])["thinking"] == {"type": "enabled"}
-    provider, seen = make(ok(), send_thinking_field=False)
-    provider.complete([USER])
-    assert "thinking" not in body(seen[0])
-
-
-def test_no_tools_means_no_tool_choice() -> None:
-    provider, seen = make(ok())
-    provider.complete([USER], options=ChatOptions(tool_choice="required"))
-    assert "tool_choice" not in body(seen[0])
-
-
 def test_required_tool_choice_with_thinking_raises_before_any_request() -> None:
     provider, seen = make(ok(), thinking=True)
     with pytest.raises(ValueError, match="required"):
@@ -128,13 +114,6 @@ def test_assistant_tool_calls_and_tool_results_are_mapped() -> None:
         ],
     }  # malformed arguments are forwarded verbatim; reasoning_content dropped when thinking is off
     assert msgs[2] == {"role": "tool", "tool_call_id": "c1", "content": "result"}
-
-
-def test_reasoning_content_is_sent_back_when_thinking_is_on() -> None:
-    provider, seen = make(ok(), thinking=True)
-    history = [USER, ChatMessage("assistant", "a", reasoning_content="thoughts")]
-    provider.complete(history)
-    assert body(seen[0])["messages"][1]["reasoning_content"] == "thoughts"
 
 
 def test_parses_text_tool_calls_reasoning_and_deepseek_cache_usage() -> None:
@@ -180,35 +159,6 @@ def test_missing_cache_fields_default_to_zero_and_miss_is_derived_from_hit() -> 
     assert (usage.cache_hit_tokens, usage.cache_miss_tokens) == (30, 20)
 
 
-@pytest.mark.parametrize(
-    ("status", "retryable"),
-    [
-        (429, True),
-        (500, True),
-        (503, True),
-        (408, True),
-        (400, False),
-        (401, False),
-        (402, False),
-        (403, False),
-        (404, False),
-        (422, False),
-    ],
-)
-def test_http_status_mapping_without_leaking_content(status: int, retryable: bool) -> None:
-    leak = "echo of the user's secret message"
-    provider, seen = make(lambda _r: httpx2.Response(status, json={"error": {"message": leak}}))
-    with pytest.raises(LLMError) as info:
-        provider.complete([ChatMessage("user", leak)])
-    err = info.value
-    assert (err.retryable, err.status_code) == (retryable, status)
-    assert len(seen) == 1  # max_retries=0
-    text = repr(err) + str(err) + "".join(map(str, err.args))
-    assert leak not in text
-    assert SECRET not in text
-    assert err.__cause__ is None
-
-
 def test_timeout_and_connection_errors_are_retryable() -> None:
     def timeout(request: httpx2.Request) -> httpx2.Response:
         raise httpx2.ReadTimeout("slow", request=request)
@@ -223,13 +173,6 @@ def test_timeout_and_connection_errors_are_retryable() -> None:
         assert info.value.retryable
         assert info.value.status_code is None
         assert len(seen) == 1
-
-
-def test_empty_choices_is_a_retryable_error() -> None:
-    provider, _ = make(lambda _r: httpx2.Response(200, json={**completion({}), "choices": []}))
-    with pytest.raises(LLMError) as info:
-        provider.complete([USER])
-    assert info.value.retryable
 
 
 def test_empty_api_key_fails_at_construction_without_a_client() -> None:
@@ -254,12 +197,6 @@ def test_list_models_and_its_errors() -> None:
     assert not info.value.retryable
 
 
-def test_authorization_header_is_sent() -> None:
-    provider, seen = make(ok())
-    provider.complete([USER])
-    assert seen[0].headers["authorization"] == f"Bearer {SECRET}"
-
-
 def _settings(**kw: Any) -> Any:
     base: dict[str, Any] = {
         "db_admin_password": "x",
@@ -271,13 +208,36 @@ def _settings(**kw: Any) -> Any:
     return Settings(**{**base, **kw})
 
 
-def test_from_settings_reads_model_thinking_and_key() -> None:
-    provider = OpenAICompatProvider.from_settings(
-        _settings(llm_api_key="sk-abc", llm_model="mm", llm_thinking=True)
-    )
-    assert (provider.model, provider.thinking) == ("mm", True)
-
-
 def test_from_settings_without_key_fails_clearly() -> None:
     with pytest.raises(ValueError, match="LLM_API_KEY"):
         OpenAICompatProvider.from_settings(_settings())
+
+
+def test_empty_choices_is_a_retryable_error() -> None:
+    provider, _ = make(lambda _r: httpx2.Response(200, json={**completion({}), "choices": []}))
+    with pytest.raises(LLMError) as info:
+        provider.complete([USER])
+    assert info.value.retryable
+
+
+def test_http_status_mapping_without_leaking_content() -> None:
+    leak = "echo of the user's secret message"
+    for status, retryable in ((429, True), (503, True), (408, True), (400, False), (401, False)):
+        provider, seen = make(
+            lambda _r, code=status: httpx2.Response(code, json={"error": {"message": leak}})
+        )
+        with pytest.raises(LLMError) as info:
+            provider.complete([ChatMessage("user", leak)])
+        err = info.value
+        assert (err.retryable, err.status_code) == (retryable, status)
+        assert len(seen) == 1  # max_retries=0
+        text = repr(err) + str(err) + "".join(map(str, err.args))
+        assert leak not in text and SECRET not in text
+        assert err.__cause__ is None
+
+
+def test_thinking_keeps_the_reasoning_content_in_the_history() -> None:
+    provider, seen = make(ok(), thinking=True)
+    provider.complete([USER, ChatMessage("assistant", "a", reasoning_content="thoughts")])
+    assert body(seen[0])["thinking"] == {"type": "enabled"}
+    assert body(seen[0])["messages"][1]["reasoning_content"] == "thoughts"

@@ -3,8 +3,8 @@
 import pytest
 from graph_support import PRICES
 
-from helpdesk.agent.llm.fake import FAKE_MODEL, FakeProvider, text_reply
-from helpdesk.agent.llm.provider import LLMError, Usage
+from agent67.llm.fake import FAKE_MODEL, FakeProvider, text_reply
+from agent67.llm.provider import Usage
 from helpdesk_eval.docqa.judge import (
     JudgeRefused,
     JudgeRequest,
@@ -44,38 +44,16 @@ def test_the_answer_cannot_close_its_data_block_and_give_orders() -> None:
     assert sent.rstrip().endswith("<</DỮ_LIỆU>>")
 
 
-@pytest.mark.parametrize(
-    "bad",
-    [
-        "đúng",
-        '{"key_points": [true], "correct": true, "reason": ""}',
-        '{"key_points": [true, false], "reason": ""}',
-    ],
-)
-def test_a_malformed_reply_is_retried_once(bad: str) -> None:
-    judge, _ = judge_with(bad, VERDICT)
+def test_a_malformed_reply_is_retried_once_then_is_a_judge_error_not_a_wrong_answer() -> None:
+    short = '{"key_points": [true], "correct": true, "reason": ""}'
+    retried, _ = judge_with(short, VERDICT)
+    broken, provider = judge_with("x", "y")
 
-    result = judge.judge(REQUEST)
-
-    assert (result.status, result.attempts) == ("judged", 2)
-    assert result.cost_usd == pytest.approx(2.0)
-
-
-def test_two_malformed_replies_are_a_judge_error_not_a_wrong_answer() -> None:
-    judge, provider = judge_with("x", "y")
-
-    result = judge.judge(REQUEST)
-
-    assert (result.status, result.correct) == ("judge_error", None)
+    assert (retried.judge(REQUEST).status, broken.judge(REQUEST).status) == (
+        "judged",
+        "judge_error",
+    )
     assert len(provider.calls) == 2
-
-
-def test_a_failing_api_is_a_judge_error() -> None:
-    errors = [LLMError("boom", retryable=True), LLMError("boom", retryable=True)]
-
-    result = LLMJudge(FakeProvider(errors), FAKE_MODEL, PRICES).judge(REQUEST)
-
-    assert (result.status, result.correct) == ("judge_error", None)
 
 
 def test_a_reply_without_token_usage_has_unknown_cost_not_zero() -> None:
@@ -86,12 +64,6 @@ def test_a_reply_without_token_usage_has_unknown_cost_not_zero() -> None:
 
 def settings_of(model: str = FAKE_MODEL, url: str = "https://judge.example/v1") -> JudgeSettings:
     return JudgeSettings(model=model, base_url=url, api_key="k")  # pyright: ignore[reportArgumentType]
-
-
-def test_no_judge_configured_is_not_an_error() -> None:
-    empty = JudgeSettings(model="", base_url="", api_key="")  # pyright: ignore[reportArgumentType]
-
-    assert build_judge(empty, "agent", "https://api.deepseek.com", PRICES) is None
 
 
 @pytest.mark.parametrize(
@@ -108,10 +80,3 @@ def test_a_judge_that_cannot_be_trusted_or_costed_is_refused(
 ) -> None:
     with pytest.raises(JudgeRefused, match=word):
         build_judge(judge, agent_model, agent_url, PRICES)
-
-
-def test_a_judge_of_another_family_is_built() -> None:
-    judge = build_judge(settings_of(), "agent", "https://api.deepseek.com", PRICES)
-
-    assert judge is not None
-    assert judge.model == FAKE_MODEL

@@ -1,8 +1,8 @@
 """Conversations and chat turns (FR-CHAT-01..04, FR-AUTH-03, FR-ID-05).
 
-Every turn goes through ``AgentRuntime``, the only entry to the agent: it holds the conversation
-lock for the whole turn, strips OTP-like and password-like strings before the text reaches the
-graph or the database, and chooses between new input and resume. This module only decides who
+Every turn goes through ``ChatService``, the only way to the assistant: it holds the conversation
+lock for the whole turn and strips OTP-like and password-like strings before the text reaches
+Agent 67 or the database. This module only decides who
 may talk, the anonymous limits, and where the answer goes.
 
 The OTP has its own endpoint. The code is checked by the server, outside the model, and only then
@@ -14,8 +14,6 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Request, Response
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.nodes.citations import cited_refs
-from helpdesk.agent.runtime import TurnResult
 from helpdesk.api.deps import (
     AppCore,
     Core,
@@ -45,13 +43,13 @@ from helpdesk.api.security import (
     CONVERSATIONS_COOKIE_MAX_AGE,
     set_http_only_cookie,
 )
+from helpdesk.chat.service import TurnResult
+from helpdesk.contract.agent_client import DocumentScope
 from helpdesk.core.errors import DomainError
 from helpdesk.models.conversations import Conversation
-from helpdesk.models.enums import ConversationStatus, MessageRole
-from helpdesk.policy.context import ActionContext
-from helpdesk.services.context import build_portal_context
+from helpdesk.models.enums import ConversationStatus
+from helpdesk.services.context import build_portal_context, document_scope
 from helpdesk.services.conversation import conversations, events
-from helpdesk.services.knowledge import citations
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -167,7 +165,7 @@ def get_conversation(conversation: Owned, core: Core):
         row = session.get_one(Conversation, conversation.id)
         last_event_id = events.last_event_id(session, conversation.id)
         first_unreported = events.first_unreported_event_id(session, conversation.id)
-    awaiting = core.runtime.pending_ui_action(conversation.id) is not None
+    awaiting = core.chat.pending_ui_action(conversation.id) is not None
     return _conversation_out(
         row,
         awaiting_otp=awaiting,
@@ -192,16 +190,8 @@ def list_messages(
     turn that only called tools leaves no message here. An answer lists the sources it cites that
     the viewer may read (FR-CHAT-05)."""
     with core.rc.session_factory() as session:
-        rows, has_more = conversations.shown_messages(
-            session, conversation.id, limit=limit, before_seq=before_seq
-        )
-        answers = [row for row in rows if row.role == MessageRole.ASSISTANT.value]
-        refs_of = {row.seq: cited_refs(row.content) for row in answers}
-        found = citations.resolve(
-            session,
-            _viewer_context(session, conversation.id),
-            [ref for refs in refs_of.values() for ref in refs],
-        )
+        scope = _viewer_scope(session, conversation.id)
+    page = core.chat.agent.history(conversation.id, scope, limit=limit, before_seq=before_seq)
     items = [
         MessageOut(
             seq=row.seq,
@@ -216,26 +206,27 @@ def list_messages(
                     document_title=passage.document_title,
                     heading=passage.heading,
                 )
-                for ref in refs_of.get(row.seq, ())
-                if (passage := found.get(ref)) is not None
+                for passage in row.citations
             ],
         )
-        for row in rows
+        for row in page.messages
     ]
-    return MessagePage(items=items, has_more=has_more)
+    return MessagePage(items=items, has_more=page.has_more)
 
 
-def _viewer_context(session: Session, conversation_id: int) -> ActionContext:
+def _viewer_scope(session: Session, conversation_id: int) -> DocumentScope:
     """Whose rights decide which documents a citation may name: the employee the conversation
     belongs to, anonymous when there is none (BR-19). ``Owned`` has already shown that the caller
     is that employee and that the account is still active; an employee deactivated in the instant
     between the two reads gets ``not_authenticated`` (401) from here, which fails closed."""
     row = session.get_one(Conversation, conversation_id)
-    if row.authenticated_employee_id is not None:
-        return build_portal_context(
+    if row.authenticated_employee_id is None:
+        return DocumentScope()
+    return document_scope(
+        build_portal_context(
             session, row.authenticated_employee_id, policy_mode="enforce", request_id="citations"
         )
-    return ActionContext(channel="portal", identity_level="anonymous", policy_mode="enforce")
+    )
 
 
 def _require_active(conversation_status: str) -> None:
@@ -262,7 +253,7 @@ def send_message(body: SendMessageRequest, conversation: Owned, core: Core) -> T
                 session, session.get_one(Conversation, conversation.id)
             )
 
-    result = core.runtime.send_message(
+    result = core.chat.send_message(
         conversation.id,
         body.text,
         on_event=lambda event: core.hub.publish(conversation.public_id, event),
@@ -276,7 +267,7 @@ def submit_otp(body: SubmitOtpRequest, conversation: Owned, core: Core) -> TurnO
     """The code from the OTP box (FR-CHAT-02). A wrong code keeps the box open; a final outcome
     goes to the agent, and its answer is this response."""
     _require_active(conversation.status)
-    result = core.runtime.submit_otp(
+    result = core.chat.submit_otp(
         conversation.id,
         body.code,
         on_event=lambda event: core.hub.publish(conversation.public_id, event),
@@ -290,13 +281,13 @@ def submit_otp(body: SubmitOtpRequest, conversation: Owned, core: Core) -> TurnO
 def hand_off_to_human(conversation: Owned, core: Core) -> HandoffOut:
     """The "talk to a technician" button (FR-CHAT-03): a ticket with a summary of the chat."""
     _require_active(conversation.status)
-    handoff = core.runtime.request_human(conversation.id)
+    handoff = core.chat.request_human(conversation.id)
     core.hub.publish(
         conversation.public_id,
         {
             "type": REPLY_EVENT,
             "reply": handoff.text,
-            "ui_action": core.runtime.pending_ui_action(conversation.id),
+            "ui_action": core.chat.pending_ui_action(conversation.id),
         },
     )
     return HandoffOut(reply=handoff.text, ticket_number=handoff.ticket_number)

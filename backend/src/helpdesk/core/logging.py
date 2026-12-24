@@ -3,8 +3,10 @@
 import json
 import logging
 import sys
+import traceback
 from contextvars import ContextVar
 from datetime import UTC, datetime
+from pathlib import Path
 
 conversation_id_var: ContextVar[str | None] = ContextVar("conversation_id", default=None)
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
@@ -14,6 +16,13 @@ _STANDARD_ATTRS = frozenset(logging.makeLogRecord({}).__dict__) | {
     "asctime",
     "color_message",  # uvicorn: its message again, with terminal colours
 }
+
+
+def error_facts(exc: Exception) -> dict[str, str]:
+    """What is safe to log: exception text can carry argument values, code locations cannot."""
+    frames = traceback.extract_tb(exc.__traceback__)
+    location = " < ".join(f"{Path(f.filename).name}:{f.lineno}" for f in reversed(frames))
+    return {"error_type": type(exc).__name__, "error_location": location}
 
 
 class JsonFormatter(logging.Formatter):
@@ -56,3 +65,5 @@ def configure_logging(level: int | str = logging.INFO) -> None:
     # One line per call to the model; ``llm_calls`` already records them.
     for name in ("httpx", "httpx2"):  # the LLM client logs under the second name
         logging.getLogger(name).setLevel(logging.WARNING)
+    # Two lines every time the schema revision is read.
+    logging.getLogger("alembic.runtime.migration").setLevel(logging.WARNING)

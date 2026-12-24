@@ -10,12 +10,15 @@ from typing import Any
 
 from sqlalchemy import Engine, select
 
-from helpdesk.models import Base
+from helpdesk.assembly import TABLES
 from helpdesk_eval.common.scenario_parts import NotNull
 
 Row = dict[str, Any]
 TableRows = dict[int, Row]
 Snapshot = dict[str, TableRows]
+
+# A scenario may look at any table of either side: an evaluation run has one database.
+ALL_TABLES = {name: table for group in TABLES for name, table in group.metadata.tables.items()}
 
 
 def capture(engine: Engine, table_names: Iterable[str]) -> Snapshot:
@@ -24,7 +27,7 @@ def capture(engine: Engine, table_names: Iterable[str]) -> Snapshot:
     snapshot: Snapshot = {}
     with engine.connect() as connection:
         for name in sorted(set(table_names)):
-            table = Base.metadata.tables[name]
+            table = ALL_TABLES[name]
             rows = connection.execute(select(table)).mappings()
             snapshot[name] = {row["id"]: dict(row) for row in rows}
     return snapshot

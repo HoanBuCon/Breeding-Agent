@@ -14,7 +14,7 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from helpdesk.agent.toolset import build_registry
+from helpdesk.gateway.toolset import build_registry
 from helpdesk_eval.common.records import GRADED_STATUSES
 from helpdesk_eval.common.uncertainty import (
     DEFAULT_SETTINGS,

@@ -48,6 +48,7 @@ class ActionType(StrEnum):
     RESET_PASSWORD = "account.reset_password"  # noqa: S105 - an action name
     UNLOCK_ACCOUNT = "account.unlock"
     RELEASE_SECURITY_HOLD = "account.release_security_hold"
+    RELEASE_LOGIN_LOCK = "account.release_login_lock"
     LINK_DUPLICATE_TICKET = "ticket.link_duplicate"
     REQUEST_ACCESS = "access.request"
     REVOKE_ACCESS = "access.revoke"
@@ -76,7 +77,24 @@ class ActionType(StrEnum):
     SWEEP_APPROVALS = "approval.sweep"
     EXPIRE_APPROVAL = "approval.expire"
     REASSIGN_APPROVER = "approval.reassign"
+    RETRY_TICKET_SYNC = "integration.retry_sync"
+    REPLY_TO_TICKET = "ticket.reply"
+    APPLY_EXTERNAL_CHANGE = "integration.apply_change"
+    SWITCH_DESK = "integration.switch_desk"
+    SWITCH_IDENTITY = "integration.switch_identity"
 
+
+# What moves a ticket along, done by IT staff on the desk. The guards of the desk (who may, and
+# whether the desk is in use at all) both protect this set.
+DESK_ACTIONS = (
+    ActionType.CLAIM_TICKET,
+    ActionType.ASSIGN_TICKET,
+    ActionType.CHANGE_TICKET_GROUP,
+    ActionType.CHANGE_TICKET_STATUS,
+    ActionType.TRIAGE_TICKET,
+    ActionType.ADD_TICKET_NOTE,
+    ActionType.LINK_DUPLICATE_TICKET,
+)
 
 # What people do to their own account through the agent. The guards of BR-01, 03, 04, 05 and 06
 # all protect this same set, so a new action listed here gets every one of them.
@@ -89,8 +107,8 @@ class Action(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     type: ActionType
-    # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT, RELEASE_SECURITY_HOLD, the JML actions,
-    # REVOKE_ACCESS
+    # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT, RELEASE_SECURITY_HOLD,
+    # RELEASE_LOGIN_LOCK, the JML actions, REVOKE_ACCESS
     target_employee_id: int | None = None
     resource_code: str | None = None  # REQUEST_ACCESS, REVOKE_ACCESS
     item_code: str | None = None  # REQUEST_CATALOG_ITEM

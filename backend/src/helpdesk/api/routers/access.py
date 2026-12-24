@@ -6,8 +6,10 @@ from fastapi import APIRouter, Path, Request
 
 from helpdesk.api.deps import Core, LoggedIn, portal_context, transaction
 from helpdesk.api.errors import denial_response
+from helpdesk.api.external_changes import carry_out_change, record_change
 from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS
 from helpdesk.api.schemas.people import AccessRevokedOut, MyAccessOut
+from helpdesk.services.integration.identity_operations import IdentityOperations
 from helpdesk.services.requests import access
 
 router = APIRouter(prefix="/access", tags=["access"])
@@ -30,11 +32,31 @@ def revoke(
     core: Core,
     user: LoggedIn,
 ):
+    """With accounts in an external system the removal is carried out after it is recorded; the
+    answer says ``pending`` when the system has not confirmed it yet and ``manual`` when an IT
+    admin has to do it."""
+    external = IdentityOperations.of(core.rc, core.policy)
+    observation = external.observe(user.employee_id, changing=True) if external else None
+    recorded = None
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         result = access.revoke_own_access(
-            session, ctx, resource_code, policy=core.policy, clock=core.rc.clock
+            session,
+            ctx,
+            resource_code,
+            policy=core.policy,
+            clock=core.rc.clock,
+            external=external.refresher(observation) if external else None,
         )
         if not result.ok:
             return denial_response(result.decision)
-        return AccessRevokedOut.model_validate(result.data)
+        if external and result.pending:
+            recorded = record_change(session, external, result.pending, observation)
+    if not external or not recorded:
+        return AccessRevokedOut(status="revoked", **result.data)
+    status, data = carry_out_change(external, recorded)
+    return AccessRevokedOut(
+        status="revoked" if status == "done" else status,
+        resource_code=resource_code.strip().upper(),
+        ticket_number=data.get("ticket_number"),
+    )

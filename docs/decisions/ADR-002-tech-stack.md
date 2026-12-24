@@ -12,7 +12,7 @@ Cần backend cho nghiệp vụ + agent + API, frontend cho hai cổng (nhân vi
 ## Decision
 - **Backend**: Python 3.12, quản lý bằng `uv`; FastAPI; SQLAlchemy 2.x (ORM, typed); Pydantic v2 + pydantic-settings; SQLite (WAL); `openai` SDK cho LLM; pytest, ruff, pyright.
 - **Frontend**: React + Vite + TypeScript + Tailwind CSS + shadcn/ui; TanStack Query; kiểu API sinh từ OpenAPI (`openapi-typescript`); chat qua SSE. Build tĩnh, FastAPI phục vụ `web/dist`.
-- **Migration**: chưa dùng Alembic ở giai đoạn đầu — CSDL được tạo lại từ models + seed. Thêm Alembic khi cần giữ dữ liệu giữa các phiên bản (P2).
+- **Migration**: chưa dùng Alembic ở giai đoạn đầu — CSDL được tạo lại từ models + seed. Thêm Alembic khi cần giữ dữ liệu giữa các phiên bản (P2; đã thêm 2026-12-23, HO-037).
 
 ## Alternatives Considered
 ### FastAPI + Jinja2/HTMX

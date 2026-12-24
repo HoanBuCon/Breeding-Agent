@@ -1,7 +1,7 @@
 # ADR-011: Agentic RAG trên tài liệu nội bộ có phân quyền
 
 ## Status
-Proposed — điểm 3 (hai tool + ngân sách 3 tìm/3 đọc trong prompt) **được thay bởi ADR-016**: một tool `consult_documents` chạy subgraph LangGraph `doc_qa` (decompose → retrieve → grade → rewrite ≤2 vòng → expand → generate → verify); ngân sách 2 lần `consult_documents` mỗi lượt. Điểm 1, 2, 4, 5 giữ nguyên (ở điểm 2, `not_found` đồng nhất áp cho node `expand` thay cho `read_document_section`; subgraph là luồng cố định, vẫn không có planner tự do hay agent phụ); truy vấn SQL lọc phạm vi nay chạy trên PostgreSQL (ADR-015).
+Accepted (chủ dự án xác nhận 2026-12-23) — điểm 3 (hai tool + ngân sách 3 tìm/3 đọc trong prompt) **được thay bởi ADR-016**: một tool `consult_documents` chạy subgraph LangGraph `doc_qa` (decompose → retrieve → grade → rewrite ≤2 vòng → expand → generate → verify); ngân sách 2 lần `consult_documents` mỗi lượt. Điểm 1, 2, 4, 5 giữ nguyên (ở điểm 2, `not_found` đồng nhất áp cho node `expand` thay cho `read_document_section`; subgraph là luồng cố định, vẫn không có planner tự do hay agent phụ); truy vấn SQL lọc phạm vi nay chạy trên PostgreSQL (ADR-015).
 
 ## Date
 2026-12-06

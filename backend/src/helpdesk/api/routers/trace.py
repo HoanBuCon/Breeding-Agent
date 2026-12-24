@@ -38,7 +38,7 @@ def list_conversations(
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         rows, total = conversation_trace.list_conversations(
-            session, ctx, flt, limit=limit, offset=offset
+            session, ctx, core.chat.agent, flt, limit=limit, offset=offset
         )
         return TraceList.model_validate({"items": rows, "total": total})
 
@@ -55,5 +55,7 @@ def get_trace(
     """The timeline of one conversation, a page of turns at a time, oldest first."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        found = conversation_trace.get_trace(session, ctx, public_id, limit=limit, offset=offset)
+        found = conversation_trace.get_trace(
+            session, ctx, core.chat.agent, public_id, limit=limit, offset=offset
+        )
         return TraceDetail.model_validate(found)

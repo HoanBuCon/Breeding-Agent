@@ -12,16 +12,16 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, SecretStr, StrictBool, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from helpdesk.agent.llm.openai_compat import OpenAICompatProvider
-from helpdesk.agent.llm.pricing import PriceTable
-from helpdesk.agent.llm.provider import (
+from agent67.llm.openai_compat import OpenAICompatProvider
+from agent67.llm.pricing import PriceTable
+from agent67.llm.provider import (
     ChatMessage,
     ChatOptions,
     ChatProvider,
     ChatResult,
     LLMError,
 )
-from helpdesk.agent.spotlight import strip_markers, wrap_untrusted
+from agent67.spotlight import strip_markers, wrap_untrusted
 from helpdesk_eval.common.paths import REPOSITORY
 from helpdesk_eval.docqa.records import Judgement
 

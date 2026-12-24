@@ -76,8 +76,9 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Drops the cookie of this browser. The session is stateless, so a copied cookie stays valid
-         *     until it expires or the password changes.
+         * @description Drops the cookie of this browser. A session of its own is stateless, so a copied cookie
+         *     stays valid until it expires or the password changes; an external sign-in is ended over there
+         *     and its cookie stops working.
          */
         post: operations["auth_logout"];
         delete?: never;
@@ -317,6 +318,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tickets/{number}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply To My Ticket
+         * @description Answer IT on my own ticket while it is open; a ticket waiting for me goes back to IT.
+         *     Someone else's ticket is reported as not found.
+         */
+        post: operations["tickets_reply_mine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tickets/{number}/cancel": {
         parameters: {
             query?: never;
@@ -363,6 +385,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/approvals/department": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Department
+         * @description Access requests of people in the department I head that another person decides (SV-04),
+         *     newest first, for information. Empty for someone who heads no department.
+         */
+        get: operations["approvals_department"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/approvals/{number}": {
         parameters: {
             query?: never;
@@ -396,6 +439,9 @@ export interface paths {
         /**
          * Decide
          * @description Approve or reject, with an optional note. Someone who is not the approver gets 404.
+         *
+         *     With accounts in an external system an approved access is carried out after the decision is
+         *     committed; the answer then says ``approved`` when the system has not confirmed it yet.
          */
         post: operations["approvals_decide"];
         delete?: never;
@@ -572,6 +618,9 @@ export interface paths {
         /**
          * Change Status
          * @description Move a ticket along its lifecycle, including resolving and closing it.
+         *
+         *     Resolving the ticket of a change made by hand on the external account system is how the IT
+         *     admin says it is made: it is read back there first, and written down only if it shows.
          */
         post: operations["desk_change_status"];
         delete?: never;
@@ -601,7 +650,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/desk/security-holds": {
+    "/api/desk/locked-accounts": {
         parameters: {
             query?: never;
             header?: never;
@@ -609,10 +658,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Security Holds
-         * @description Accounts locked for security reasons, for ``it_admin`` (FR-ACC-03).
+         * Locked Accounts
+         * @description Accounts locked for security reasons or after wrong passwords, for ``it_admin``
+         *     (FR-ACC-03, FR-AUTH-02).
          */
-        get: operations["desk_security_holds"];
+        get: operations["desk_locked_accounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -621,7 +671,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/desk/security-holds/{employee_code}/release": {
+    "/api/desk/locked-accounts/{employee_code}/unlock": {
         parameters: {
             query?: never;
             header?: never;
@@ -631,11 +681,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Release Security Hold
-         * @description Release a ``security_hold`` (FR-ACC-03). Open to any IT role at this door so that the
+         * Unlock Account
+         * @description Open a locked account (FR-ACC-03, FR-AUTH-02). Open to any IT role at this door so that the
          *     attempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied.
          */
-        post: operations["desk_release_security_hold"];
+        post: operations["desk_unlock_account"];
         delete?: never;
         options?: never;
         head?: never;
@@ -858,8 +908,107 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke */
+        /**
+         * Revoke
+         * @description With accounts in an external system the removal is carried out after it is recorded; the
+         *     answer says ``pending`` when the system has not confirmed it yet and ``manual`` when an IT
+         *     admin has to do it.
+         */
         post: operations["access_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["sync_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/sync/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Conflicts
+         * @description Newest first; empty while no external system is selected.
+         */
+        get: operations["sync_conflicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/sync/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tickets
+         * @description Newest ticket first; empty while no external system is selected.
+         */
+        get: operations["sync_tickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/sync/tickets/{number}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry */
+        post: operations["sync_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desk/sync/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retry Failed
+         * @description Every failed ticket; conflicts are retried one by one.
+         */
+        post: operations["sync_retry_failed"];
         delete?: never;
         options?: never;
         head?: never;
@@ -887,12 +1036,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AccessRevokedOut */
+        /**
+         * AccessRevokedOut
+         * @description ``pending``: recorded, not done yet. ``failed``: an IT admin has the ticket. ``manual``:
+         *     an IT admin has to do it by hand.
+         */
         AccessRevokedOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "revoked" | "pending" | "failed" | "manual";
             /** Resource Code */
             resource_code: string;
             /** Ticket Number */
-            ticket_number: string;
+            ticket_number?: string | null;
         };
         /**
          * AccountStatus
@@ -1216,6 +1374,11 @@ export interface components {
             /** Ticket Number */
             ticket_number: string;
             ticket_status: components["schemas"]["TicketStatus"];
+            /**
+             * Manual Ticket Number
+             * @description The IT ticket when the approved change has to be made by hand
+             */
+            manual_ticket_number?: string | null;
         };
         /** DecisionRequest */
         DecisionRequest: {
@@ -1247,6 +1410,35 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+        };
+        /** DepartmentRequestList */
+        DepartmentRequestList: {
+            /** Items */
+            items: components["schemas"]["DepartmentRequestOut"][];
+            /**
+             * Total
+             * @description Before ``limit``/``offset``
+             */
+            total: number;
+        };
+        /** DepartmentRequestOut */
+        DepartmentRequestOut: {
+            /** Approval Number */
+            approval_number: string;
+            /** Requester Code */
+            requester_code: string;
+            /** Requester Name */
+            requester_name: string;
+            /** Resource Name */
+            resource_name: string | null;
+            /** Approver Name */
+            approver_name: string;
+            status: components["schemas"]["ApprovalStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** DeskTicketOut */
         DeskTicketOut: {
@@ -1322,9 +1514,19 @@ export interface components {
             reopen_count: number;
             /**
              * Next Statuses
-             * @description What ``POST /desk/tickets/{number}/status`` accepts from the current status
+             * @description What ``POST /desk/tickets/{number}/status`` accepts from the current status; empty while an external system is the ticket desk
              */
             next_statuses: components["schemas"]["TicketStatus"][];
+            /**
+             * External Url
+             * @description The ticket in the external system; null when it is not copied there
+             */
+            external_url: string | null;
+            /**
+             * External Assignee Name
+             * @description Who handles it in the external system, matched to IT staff here or not
+             */
+            external_assignee_name: string | null;
             /**
              * Parent Number
              * @description The ticket this one was closed as a duplicate of
@@ -1427,7 +1629,7 @@ export interface components {
          * GrantedVia
          * @enum {string}
          */
-        GrantedVia: "seed" | "self_service" | "approval" | "jml" | "portal";
+        GrantedVia: "seed" | "self_service" | "approval" | "jml" | "portal" | "directory";
         /** HandoffOut */
         HandoffOut: {
             /** Reply */
@@ -1444,6 +1646,8 @@ export interface components {
             status: "ok";
             /** Demo Mode */
             demo_mode: boolean;
+            /** External Sign In */
+            external_sign_in: boolean;
         };
         /**
          * Impact
@@ -1454,6 +1658,47 @@ export interface components {
         LinkDuplicateRequest: {
             /** Parent Number */
             parent_number: string;
+        };
+        /**
+         * LockReason
+         * @enum {string}
+         */
+        LockReason: "failed_logins" | "security_hold";
+        /** LockedAccountOut */
+        LockedAccountOut: {
+            /** Employee Code */
+            employee_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Department Name */
+            department_name: string;
+            /** Title */
+            title: string;
+            /** Username */
+            username: string;
+            /** Is Privileged */
+            is_privileged: boolean;
+            lock_reason: components["schemas"]["LockReason"];
+            /**
+             * Locked Until
+             * @description When a lock after wrong passwords ends by itself; null for a security hold
+             */
+            locked_until: string | null;
+            /**
+             * Has Device
+             * @description A registered device can receive a temporary password
+             */
+            has_device: boolean;
+        };
+        /** LockedAccountPage */
+        LockedAccountPage: {
+            /** Items */
+            items: components["schemas"]["LockedAccountOut"][];
+            /**
+             * Total
+             * @description Locked accounts that match ``q``, before ``limit``/``offset``
+             */
+            total: number;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -1520,6 +1765,11 @@ export interface components {
              * @description False for department and company default groups
              */
             removable: boolean;
+            /**
+             * Removal Pending
+             * @description The account system has yet to take it away
+             */
+            removal_pending: boolean;
         };
         /** MyTicketOut */
         MyTicketOut: {
@@ -1564,6 +1814,11 @@ export interface components {
              */
             can_cancel: boolean;
             /**
+             * Can Reply
+             * @description Whether ``POST /tickets/{number}/reply`` is accepted now (FR-INT-08)
+             */
+            can_reply: boolean;
+            /**
              * Duplicate Of
              * @description The ticket this one duplicates; null unless that ticket is also the caller's
              */
@@ -1588,11 +1843,20 @@ export interface components {
         MyTicketSort: "number" | "subject" | "status" | "priority" | "updated_at";
         /** OffboardedOut */
         OffboardedOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
             /** Ticket Number */
-            ticket_number: string;
-            /** Removed Groups */
+            ticket_number?: string | null;
+            /**
+             * Removed Groups
+             * @default []
+             */
             removed_groups: string[];
         };
         /** OnboardRequest */
@@ -1605,17 +1869,26 @@ export interface components {
         };
         /** OnboardedOut */
         OnboardedOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
             /** Ticket Number */
-            ticket_number: string;
-            /** Added Groups */
+            ticket_number?: string | null;
+            /**
+             * Added Groups
+             * @default []
+             */
             added_groups: string[];
             /**
              * Delivered To
              * @description Kind of device the temporary password went to
              */
-            delivered_to: string;
+            delivered_to?: string | null;
         };
         /** PeoplePage */
         PeoplePage: {
@@ -1673,25 +1946,6 @@ export interface components {
          * @enum {string}
          */
         Priority: "P1" | "P2" | "P3" | "P4";
-        /** ReleaseHoldRequest */
-        ReleaseHoldRequest: {
-            /**
-             * Verification Note
-             * @description How the identity of the person was checked; kept in the audit log
-             */
-            verification_note: string;
-            /**
-             * Reset Password
-             * @description Also replace the password with a temporary one sent to the registered device
-             */
-            reset_password: boolean;
-        };
-        /** ReleasedHoldOut */
-        ReleasedHoldOut: {
-            /** Employee Code */
-            employee_code: string;
-            account_status: components["schemas"]["AccountStatus"];
-        };
         /** ReopenRequest */
         ReopenRequest: {
             /** Reason */
@@ -1707,6 +1961,11 @@ export interface components {
             /** Reopen Count */
             reopen_count: number;
         };
+        /** ReplyRequest */
+        ReplyRequest: {
+            /** Text */
+            text: string;
+        };
         /**
          * RequesterVerification
          * @enum {string}
@@ -1717,36 +1976,6 @@ export interface components {
          * @enum {string}
          */
         ResourceType: "file_share" | "vpn" | "repository" | "application" | "shared_mailbox";
-        /** SecurityHoldOut */
-        SecurityHoldOut: {
-            /** Employee Code */
-            employee_code: string;
-            /** Full Name */
-            full_name: string;
-            /** Department Name */
-            department_name: string;
-            /** Title */
-            title: string;
-            /** Username */
-            username: string;
-            /** Is Privileged */
-            is_privileged: boolean;
-            /**
-             * Has Device
-             * @description A registered device can receive a temporary password
-             */
-            has_device: boolean;
-        };
-        /** SecurityHoldPage */
-        SecurityHoldPage: {
-            /** Items */
-            items: components["schemas"]["SecurityHoldOut"][];
-            /**
-             * Total
-             * @description Held accounts that match ``q``, before ``limit``/``offset``
-             */
-            total: number;
-        };
         /** SendMessageRequest */
         SendMessageRequest: {
             /** Text */
@@ -1775,6 +2004,122 @@ export interface components {
             /** Code */
             code: string;
         };
+        /**
+         * SyncConflictKind
+         * @description Why a change over there was not simply taken, or what it overrode (INTEGRATION_SRS 3.4).
+         * @enum {string}
+         */
+        SyncConflictKind: "both_changed" | "reopened_here_wins" | "ended_here_wins" | "changed_after_end" | "waiting_for_approval" | "closed_before_decision" | "deleted_over_there";
+        /** SyncConflictOut */
+        SyncConflictOut: {
+            /** Ticket Number */
+            ticket_number: string;
+            /** Subject */
+            subject: string;
+            kind: components["schemas"]["SyncConflictKind"];
+            /**
+             * Core Value
+             * @description The status or priority here at that moment
+             */
+            core_value: string | null;
+            /**
+             * External Value
+             * @description The status or priority read from outside
+             */
+            external_value: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** SyncConflictPage */
+        SyncConflictPage: {
+            /** Items */
+            items: components["schemas"]["SyncConflictOut"][];
+            /** Total */
+            total: number;
+        };
+        /** SyncOverviewOut */
+        SyncOverviewOut: {
+            ticket_desk: components["schemas"]["TicketDesk"];
+            /**
+             * Enabled
+             * @description False when tickets stay here (``core``)
+             */
+            enabled: boolean;
+            /** Last Run Started At */
+            last_run_started_at: string | null;
+            /** Last Run Finished At */
+            last_run_finished_at: string | null;
+            /**
+             * Last Error
+             * @description Why the last run stopped; null when it did not
+             */
+            last_error: string | null;
+            /**
+             * Pending
+             * @description Tickets waiting to be copied or copied again
+             */
+            pending: number;
+            /** Synced */
+            synced: number;
+            /** Failed */
+            failed: number;
+            /** Conflict */
+            conflict: number;
+            /**
+             * Skipped
+             * @description Ended before the switch and not copied there
+             */
+            skipped: number;
+            /**
+             * Recorded Conflicts
+             * @description Entries of ``GET /desk/sync/conflicts``: changes overridden or left alone
+             */
+            recorded_conflicts: number;
+        };
+        /** SyncRetryOut */
+        SyncRetryOut: {
+            /** Retried */
+            retried: number;
+        };
+        /**
+         * SyncState
+         * @description How far a ticket is copied to the external ticket system.
+         * @enum {string}
+         */
+        SyncState: "pending" | "synced" | "failed" | "conflict" | "skipped";
+        /** SyncTicketOut */
+        SyncTicketOut: {
+            /** Ticket Number */
+            ticket_number: string;
+            /** Subject */
+            subject: string;
+            state: components["schemas"]["SyncState"];
+            /** External Id */
+            external_id: string | null;
+            /** Attempts */
+            attempts: number;
+            /** Next Attempt At */
+            next_attempt_at: string | null;
+            /** Last Error */
+            last_error: string | null;
+            /** Synced At */
+            synced_at: string | null;
+            /** Requester Attached */
+            requester_attached: boolean;
+        };
+        /** SyncTicketPage */
+        SyncTicketPage: {
+            /** Items */
+            items: components["schemas"]["SyncTicketOut"][];
+            /**
+             * Total
+             * @description Tickets that match, before ``limit``/``offset``
+             */
+            total: number;
+        };
         /** TicketActionOut */
         TicketActionOut: {
             /** Ticket Number */
@@ -1793,6 +2138,12 @@ export interface components {
          * @enum {string}
          */
         TicketCategory: "account" | "access" | "software" | "network" | "email" | "printer" | "hardware" | "other";
+        /**
+         * TicketDesk
+         * @description Where IT works on tickets (INTEGRATION_SRS 1.2).
+         * @enum {string}
+         */
+        TicketDesk: "core" | "glpi";
         /** TicketEventOut */
         TicketEventOut: {
             event_type: components["schemas"]["TicketEventType"];
@@ -1814,7 +2165,7 @@ export interface components {
          * TicketEventType
          * @enum {string}
          */
-        TicketEventType: "created" | "status_changed" | "assigned" | "escalated" | "priority_changed" | "comment" | "approval_requested" | "approval_decided" | "sla_paused" | "sla_resumed" | "sla_breached" | "linked" | "reopened" | "cancelled" | "auto_closed";
+        TicketEventType: "created" | "status_changed" | "assigned" | "escalated" | "priority_changed" | "comment" | "approval_requested" | "approval_decided" | "sla_paused" | "sla_resumed" | "sla_breached" | "linked" | "reopened" | "cancelled" | "auto_closed" | "external_comment" | "requester_reply";
         /** TicketPage */
         TicketPage: {
             /** Items */
@@ -2136,17 +2487,29 @@ export interface components {
         };
         /** TransferredOut */
         TransferredOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
             /** Ticket Number */
-            ticket_number: string;
+            ticket_number?: string | null;
             /** From Department */
-            from_department: string;
+            from_department?: string | null;
             /** To Department */
-            to_department: string;
-            /** Removed Groups */
+            to_department?: string | null;
+            /**
+             * Removed Groups
+             * @default []
+             */
             removed_groups: string[];
-            /** Added Groups */
+            /**
+             * Added Groups
+             * @default []
+             */
             added_groups: string[];
         };
         /** TriageRequest */
@@ -2166,6 +2529,37 @@ export interface components {
             reply: string | null;
             /** Ui Action */
             ui_action: "otp_input" | null;
+        };
+        /** UnlockRequest */
+        UnlockRequest: {
+            /**
+             * Verification Note
+             * @description How the identity of the person was checked; kept in the audit log
+             */
+            verification_note: string;
+            /**
+             * Reset Password
+             * @description Also replace the password with a temporary one sent to the registered device
+             */
+            reset_password: boolean;
+        };
+        /** UnlockedOut */
+        UnlockedOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
+            /** Employee Code */
+            employee_code: string;
+            /** @description Only when ``status`` is ``done`` */
+            account_status?: components["schemas"]["AccountStatus"] | null;
+            /**
+             * Ticket Number
+             * @description The IT ticket of a change that failed or is made by hand
+             */
+            ticket_number?: string | null;
         };
         /**
          * Urgency
@@ -2192,10 +2586,17 @@ export interface components {
             /** Pending Approvals */
             pending_approvals: number;
             /**
+             * Department Pending
+             * @description Waiting access requests of my department that another person decides; null for someone who heads no department
+             */
+            department_pending: number | null;
+            /**
              * Can Manage People
              * @description HR or a department head: show the people page
              */
             can_manage_people: boolean;
+            /** @description Where IT works on tickets; unless ``core`` the desk here is read only */
+            ticket_desk: components["schemas"]["TicketDesk"];
         };
         /**
          * ApprovalDecidedEvent
@@ -3663,6 +4064,86 @@ export interface operations {
             };
         };
     };
+    tickets_reply_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketActionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     tickets_cancel_mine: {
         parameters: {
             query?: never;
@@ -3759,6 +4240,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    approvals_department: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentRequestList"];
                 };
             };
             /** @description Unauthorized */
@@ -4767,7 +5325,7 @@ export interface operations {
             };
         };
     };
-    desk_security_holds: {
+    desk_locked_accounts: {
         parameters: {
             query?: {
                 /** @description Part of the employee code or the name */
@@ -4787,7 +5345,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SecurityHoldPage"];
+                    "application/json": components["schemas"]["LockedAccountPage"];
                 };
             };
             /** @description Unauthorized */
@@ -4846,7 +5404,7 @@ export interface operations {
             };
         };
     };
-    desk_release_security_hold: {
+    desk_unlock_account: {
         parameters: {
             query?: never;
             header?: never;
@@ -4857,7 +5415,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ReleaseHoldRequest"];
+                "application/json": components["schemas"]["UnlockRequest"];
             };
         };
         responses: {
@@ -4867,7 +5425,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReleasedHoldOut"];
+                    "application/json": components["schemas"]["UnlockedOut"];
                 };
             };
             /** @description Unauthorized */
@@ -5834,6 +6392,385 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessRevokedOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sync_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncOverviewOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sync_conflicts: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncConflictPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sync_tickets: {
+        parameters: {
+            query?: {
+                state?: components["schemas"]["SyncState"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncTicketPage"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sync_retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncRetryOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    sync_retry_failed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncRetryOut"];
                 };
             };
             /** @description Unauthorized */

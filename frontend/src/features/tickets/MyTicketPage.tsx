@@ -25,6 +25,7 @@ import { BACK_TO, ticketPath } from "@/lib/routes";
 import { useNow } from "@/lib/useNow";
 import { CancelTicketDialog } from "./CancelTicketDialog";
 import { ReopenForm } from "./ReopenForm";
+import { ReplyForm } from "./ReplyForm";
 
 export function MyTicketPage() {
   const { number = "" } = useParams();
@@ -120,6 +121,12 @@ export function MyTicketPage() {
         <p className="max-w-3xl whitespace-pre-wrap">{data.description}</p>
       </div>
       <AiSummary text={data.agent_summary} label={data.agent_summary_label} unlessSameAs={data.description} />
+      <ReplyForm
+        key={data.number}
+        number={data.number}
+        open={data.can_reply}
+        awaited={data.status === "pending_user"}
+      />
       <div>
         <FieldHeading>Lịch sử</FieldHeading>
         <EventList events={data.events} />

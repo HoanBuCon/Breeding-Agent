@@ -32,6 +32,11 @@ class ApprovalAction(Protocol):
         the requester. All ``approvals`` are of this type; it costs one query, not one per row."""
         ...
 
+    def external_target(self, approval: ApprovalRequest) -> tuple[int, str] | None:
+        """The account and the resource code, when carrying the action out changes the external
+        account system; None when it stays in this database."""
+        ...
+
     def execute(self, session: Session, approval: ApprovalRequest, clock: Clock) -> dict[str, Any]:
         """Carry the action out after the rules passed; the details go to the audit row."""
         ...

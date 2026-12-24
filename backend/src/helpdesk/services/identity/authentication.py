@@ -31,6 +31,7 @@ from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit
+from helpdesk.services.context import require_local_identity
 from helpdesk.services.identity import account_state
 from helpdesk.services.state_view import SqlStateView
 
@@ -247,6 +248,7 @@ def login(
     clock: Clock,
 ) -> LoginResult:
     """User name and password. ``ctx`` is the anonymous portal context of the request."""
+    require_local_identity(session)
     found = _find(session, Account.username == username.strip().lower())
 
     def password_is_right(account: Account | None) -> bool:
@@ -266,6 +268,7 @@ def login_as_demo(
 ) -> LoginResult:
     """Quick login of demo mode (FR-AUTH-04): no password, but the state of the account still
     counts, so a locked or disabled persona cannot be entered. The caller checks DEMO_MODE."""
+    require_local_identity(session)
     found = _find(session, Employee.code == employee_code.strip().upper())
     return _attempt(
         session, ctx, found, lambda account: account is not None, policy=policy, clock=clock
@@ -318,6 +321,7 @@ def change_own_password(
     A wrong current password counts like a wrong login, otherwise a stolen session could guess
     the password here without limit. Raises DomainError ``weak_password`` before any write.
     """
+    require_local_identity(session)
     found = _find(session, Account.employee_id == ctx.actor_employee_id)
     if found is None:
         raise UnauthenticatedError("not_authenticated", "Phiên đăng nhập không còn hiệu lực.")

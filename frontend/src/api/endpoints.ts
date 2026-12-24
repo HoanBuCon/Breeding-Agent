@@ -4,6 +4,8 @@ import type {
   ApprovalDetail,
   ApprovalList,
   ApprovalsFilter,
+  DepartmentRequestList,
+  PageFilter,
   AssignedGroup,
   AuditFilter,
   AuditPage,
@@ -27,11 +29,16 @@ import type {
   PeoplePage,
   Phone,
   Priority,
-  ReleasedHold,
+  UnlockedAccount,
   ReopenedTicket,
-  SecurityHoldPage,
-  SecurityHoldsFilter,
+  LockedAccountPage,
+  LockedAccountsFilter,
   StaffMember,
+  SyncConflictPage,
+  SyncOverview,
+  SyncRetried,
+  SyncTicketPage,
+  SyncTicketsFilter,
   TicketAction,
   TicketPage,
   TicketStatus,
@@ -80,9 +87,14 @@ export const api = {
   cancelMyTicket: (number: string) => request<TicketAction>("POST", `/tickets/${enc(number)}/cancel`),
 
   approvals: (filter: ApprovalsFilter) => request<ApprovalList>("GET", "/approvals", { query: filter }),
+  departmentRequests: (filter: PageFilter) =>
+    request<DepartmentRequestList>("GET", "/approvals/department", { query: filter }),
   approval: (number: string) => request<ApprovalDetail>("GET", `/approvals/${enc(number)}`),
   decide: (number: string, approve: boolean, note?: string) =>
     request<Decision>("POST", `/approvals/${enc(number)}/decision`, { body: { approve, note } }),
+
+  replyMyTicket: (number: string, text: string) =>
+    request<TicketAction>("POST", `/tickets/${enc(number)}/reply`, { body: { text } }),
 
   deskQueue: (filter: DeskFilter) => request<DeskTicketPage>("GET", "/desk/tickets", { query: filter }),
   deskTicket: (number: string) => request<DeskTicket>("GET", `/desk/tickets/${enc(number)}`),
@@ -105,12 +117,18 @@ export const api = {
   deskAddNote: (number: string, text: string) =>
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/notes`, { body: { text } }),
 
-  securityHolds: (filter: SecurityHoldsFilter) =>
-    request<SecurityHoldPage>("GET", "/desk/security-holds", { query: filter }),
-  releaseSecurityHold: (employeeCode: string, note: string, resetPassword: boolean) =>
-    request<ReleasedHold>("POST", `/desk/security-holds/${enc(employeeCode)}/release`, {
+  lockedAccounts: (filter: LockedAccountsFilter) =>
+    request<LockedAccountPage>("GET", "/desk/locked-accounts", { query: filter }),
+  unlockAccount: (employeeCode: string, note: string, resetPassword: boolean) =>
+    request<UnlockedAccount>("POST", `/desk/locked-accounts/${enc(employeeCode)}/unlock`, {
       body: { verification_note: note, reset_password: resetPassword },
     }),
+
+  syncOverview: () => request<SyncOverview>("GET", "/desk/sync"),
+  syncTickets: (filter: SyncTicketsFilter) => request<SyncTicketPage>("GET", "/desk/sync/tickets", { query: filter }),
+  syncConflicts: (filter: PageFilter) => request<SyncConflictPage>("GET", "/desk/sync/conflicts", { query: filter }),
+  retrySync: (number: string) => request<SyncRetried>("POST", `/desk/sync/tickets/${enc(number)}/retry`),
+  retryFailedSync: () => request<SyncRetried>("POST", "/desk/sync/retry"),
 
   people: (filter: PeopleFilter) => request<PeoplePage>("GET", "/people", { query: filter }),
   peopleDepartments: () => request<Department[]>("GET", "/people/departments"),

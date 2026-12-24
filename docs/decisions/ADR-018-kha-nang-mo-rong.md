@@ -37,6 +37,6 @@ Hai ràng buộc kéo ngược lại: thời gian 6 tuần, và tiêu chuẩn co
 
 ## Consequences
 - NFR-EXT-01..04 trong SRS là tiêu chí kiểm được. **SV-06..08 là phép thử thật**: đây là nghiệp vụ đầu tiên thêm vào sau khi lõi đã chạy; bản bàn giao của nó phải liệt kê file lõi nào đã phải sửa và vì sao.
-- Thêm giá trị enum hoặc bảng phải sửa ERD và dựng lại CSDL bằng `helpdesk-admin reset-db` (xóa dữ liệu đang có); ràng buộc này là chủ đích, vì CSDL chỉ nhận giá trị hợp lệ. Chưa có migration (ADR-015 mục 9): triển khai nào cần giữ dữ liệu giữa các phiên bản thì phải thêm Alembic trước.
+- Thêm giá trị enum hoặc bảng phải sửa ERD và dựng lại CSDL bằng `helpdesk-admin reset-db` (xóa dữ liệu đang có); ràng buộc này là chủ đích, vì CSDL chỉ nhận giá trị hợp lệ. Chưa có migration (ADR-015 mục 9): triển khai nào cần giữ dữ liệu giữa các phiên bản thì phải thêm Alembic trước. *Cập nhật 2026-12-23:* CSDL cần giữ dữ liệu thì dùng migration và `helpdesk-admin upgrade-db` (HO-037).
 - Mỗi tool mới làm prompt dài hơn và có thể ảnh hưởng hành vi cũ, nên phải chạy lại bộ kịch bản hồi quy.
 - Các chỗ code hiện chưa đạt ghi ở ARCHITECTURE §9.3.

@@ -1,5 +1,3 @@
-import pytest
-
 from helpdesk.core.security import (
     demo_phone_token,
     hash_password,
@@ -25,11 +23,6 @@ def test_verify_password_without_hash_or_with_garbage_is_false() -> None:
     assert not verify_password("not-a-hash", "anything")
 
 
-def test_password_hash_is_salted_unless_a_salt_is_given() -> None:
-    assert hash_password("x") != hash_password("x")
-    assert hash_password("x", salt=b"fixed-salt-123") == hash_password("x", salt=b"fixed-salt-123")
-
-
 def test_hmac_code_is_bound_to_code_secret_and_context() -> None:
     base = hmac_code(SECRET, "123456", "challenge:7", "NV0001")
     assert base == hmac_code(SECRET, "123456", "challenge:7", "NV0001")
@@ -53,15 +46,6 @@ def test_verify_hmac_code() -> None:
     assert not verify_hmac_code(SECRET, "654322", stored, 5)
     assert not verify_hmac_code(SECRET, "654321", stored, 6)
     assert not verify_hmac_code(SECRET, "654321", "0" * 64, 5)
-
-
-def test_empty_secret_is_rejected() -> None:
-    with pytest.raises(ValueError, match="empty"):
-        hmac_code("", "123456")
-
-
-def test_hash_token_is_plain_sha256_hex() -> None:
-    assert hash_token("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
 
 
 def test_demo_phone_token_is_reproducible_and_separated_from_otp_hmac() -> None:

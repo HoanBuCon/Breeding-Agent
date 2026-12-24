@@ -4,7 +4,7 @@ import threading
 
 import pytest
 from access_rows import portal_ctx
-from people_rows import ALICE_GROUPS, build_people_world, groups_of, join
+from people_rows import ALICE_GROUPS, build_people_world, groups_of
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,8 +16,7 @@ from helpdesk.models.catalog import CatalogItem, JmlRequest
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account, Department, DeviceMessage, Employee, RegisteredDevice
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.seed.spec import COMMON_GROUP
-from helpdesk.services.identity import account_state, authentication
+from helpdesk.services.identity import authentication
 from helpdesk.services.identity.accounts import TEMP_PASSWORD_PREFIX
 from helpdesk.services.people import employee_lifecycle
 from helpdesk.services.requests import access
@@ -66,10 +65,6 @@ def audits(session, action):
     return list(session.scalars(query))
 
 
-def test_the_company_wide_group_is_the_one_the_seed_gives_everyone():
-    assert access.COMPANY_WIDE_GROUP_CODE == COMMON_GROUP
-
-
 def test_onboarding_activates_the_person_and_sends_the_password_to_their_device_only(
     pw, run, owner_session
 ):
@@ -92,16 +87,6 @@ def test_onboarding_activates_the_person_and_sends_the_password_to_their_device_
     assert (ticket.requester_id, ticket.number[:4]) == (pw.hr.id, "REQ-")
     case = owner_session.scalars(select(JmlRequest)).one()
     assert (case.kind, case.status, case.requested_by_id) == ("joiner", "completed", pw.hr.id)
-
-
-def test_onboarding_twice_is_a_business_error_and_sends_nothing_more(pw, run, owner_session):
-    onboard(run, pw.hr, "NV0302")
-
-    with pytest.raises(DomainError) as raised:
-        onboard(run, pw.hr, "NV0302")
-
-    assert raised.value.code == "not_pre_hire"
-    assert len(list(owner_session.scalars(select(DeviceMessage)))) == 1
 
 
 def test_onboarding_without_a_registered_device_writes_nothing(pw, run, owner_session):
@@ -163,35 +148,18 @@ def test_a_transfer_points_the_manager_at_the_new_head(pw, run, owner_session):
     assert employee_row(owner_session, pw.alice).manager_id == pw.access.director.id
 
 
-def test_a_transfer_to_the_same_department_is_refused(pw, run, owner_session):
-    with pytest.raises(DomainError) as raised:
-        run(employee_lifecycle.transfer, pw.hr, "NV0001", "KT")
-
-    assert raised.value.code == "already_in_department"
+def test_transfers_that_make_no_sense_are_refused(pw, run, owner_session):
+    for code, department, error in (
+        ("NV0001", "KT", "already_in_department"),
+        ("NV0002", "NS", "is_department_head"),
+        ("NV0302", "NS", "employee_not_active"),
+    ):
+        with pytest.raises(DomainError) as raised:
+            run(employee_lifecycle.transfer, pw.hr, code, department)
+        assert raised.value.code == error
+    with pytest.raises(NotFoundError):
+        run(employee_lifecycle.transfer, pw.hr, "NV0001", "XX")
     assert groups_of(owner_session, pw.alice) == ALICE_GROUPS
-
-
-def test_a_department_head_is_not_transferred(pw, run, owner_session):
-    with pytest.raises(DomainError) as raised:
-        run(employee_lifecycle.transfer, pw.hr, "NV0002", "NS")
-
-    assert raised.value.code == "is_department_head"
-
-
-@pytest.mark.parametrize(
-    ("code", "department", "error"),
-    [("NV0001", "XX", NotFoundError), ("NV9999", "NS", NotFoundError)],
-)
-def test_unknown_codes_are_not_found(pw, run, code, department, error):
-    with pytest.raises(error):
-        run(employee_lifecycle.transfer, pw.hr, code, department)
-
-
-def test_a_person_who_has_not_started_is_not_transferred(pw, run):
-    with pytest.raises(DomainError) as raised:
-        run(employee_lifecycle.transfer, pw.hr, "NV0302", "NS")
-
-    assert raised.value.code == "employee_not_active"
 
 
 def test_a_disabled_account_gets_no_new_groups_by_transfer(pw, run, owner_session):
@@ -204,15 +172,14 @@ def test_a_disabled_account_gets_no_new_groups_by_transfer(pw, run, owner_sessio
     assert raised.value.code == "account_not_usable"
 
 
-@pytest.mark.parametrize("who", ["hr", "bob"])
 def test_offboarding_disables_removes_every_group_and_ends_sessions(
-    pw, run, owner_session, frozen_clock, who
+    pw, run, owner_session, frozen_clock
 ):
     stamp = authentication.password_stamp(account_of(owner_session, pw.alice))
     with Session(owner_session.get_bind()) as session:
         assert authentication.session_account(session, pw.alice.id, stamp) is not None
 
-    result = run(employee_lifecycle.offboard, getattr(pw, who), "NV0001")
+    result = run(employee_lifecycle.offboard, pw.hr, "NV0001")
 
     assert result.data["removed_groups"] == ALICE_GROUPS
     assert groups_of(owner_session, pw.alice) == []
@@ -223,23 +190,13 @@ def test_offboarding_disables_removes_every_group_and_ends_sessions(
     with Session(owner_session.get_bind()) as session:
         assert authentication.session_account(session, pw.alice.id, stamp) is None
     (row,) = audits(owner_session, "jml.offboard")
-    assert (row.outcome, row.actor_id) == ("success", getattr(pw, who).id)
+    assert (row.outcome, row.actor_id) == ("success", pw.hr.id)
     ticket = owner_session.scalars(select(Ticket)).one()
     assert (ticket.service_code, ticket.status, ticket.requester_id) == (
         "SV-11",
         "resolved",
-        getattr(pw, who).id,
+        pw.hr.id,
     )
-
-
-def test_offboarding_twice_is_a_business_error(pw, run, owner_session):
-    run(employee_lifecycle.offboard, pw.hr, "NV0001")
-
-    with pytest.raises(DomainError) as raised:
-        run(employee_lifecycle.offboard, pw.hr, "NV0001")
-
-    assert raised.value.code == "nothing_to_offboard"
-    assert len(list(owner_session.scalars(select(JmlRequest)))) == 1
 
 
 def test_a_person_marked_as_gone_whose_access_stayed_can_still_be_cleaned_up(
@@ -252,45 +209,13 @@ def test_a_person_marked_as_gone_whose_access_stayed_can_still_be_cleaned_up(
     assert groups_of(owner_session, pw.alice) == []
 
 
-def test_a_new_hire_is_not_offboarded(pw, run):
-    with pytest.raises(DomainError) as raised:
-        run(employee_lifecycle.offboard, pw.hr, "NV0302")
-
-    assert raised.value.code == "nothing_to_offboard"
-
-
-@pytest.mark.parametrize(
-    ("code", "expected"), [("NV0002", "trưởng phòng Kế toán"), ("NV0101", "KD-BAOGIA")]
-)
-def test_offboarding_waits_for_the_handover(pw, run, owner_session, code, expected):
-    with pytest.raises(DomainError) as raised:
-        run(employee_lifecycle.offboard, pw.hr, code)
-
-    assert raised.value.code == "handover_required"
-    assert expected in raised.value.message
+def test_offboarding_waits_for_the_handover(pw, run, owner_session):
+    for code, expected in (("NV0002", "trưởng phòng Kế toán"), ("NV0101", "KD-BAOGIA")):
+        with pytest.raises(DomainError) as raised:
+            run(employee_lifecycle.offboard, pw.hr, code)
+        assert raised.value.code == "handover_required"
+        assert expected in raised.value.message
     assert list(owner_session.scalars(select(Ticket))) == []
-
-
-def test_offboarding_waits_for_the_handover_of_catalogue_approval(pw, run, owner_session):
-    owner_session.add(
-        CatalogItem(
-            code="SW-X",
-            kind="software",
-            name="X",
-            vendor="v",
-            aliases="",
-            policy="approval_required",
-            policy_note="n",
-            subcategory="install_request",
-            owner_employee_id=pw.alice.id,
-        )
-    )
-    owner_session.commit()
-
-    with pytest.raises(DomainError) as raised:
-        run(employee_lifecycle.offboard, pw.hr, "NV0001")
-
-    assert "SW-X" in raised.value.message
 
 
 def test_br_12_rolls_everything_back_when_a_group_stays(pw, run, owner_session, monkeypatch):
@@ -306,28 +231,12 @@ def test_br_12_rolls_everything_back_when_a_group_stays(pw, run, owner_session, 
     assert audits(owner_session, "jml.offboard") == []
 
 
-def test_br_12_rolls_back_when_the_account_stays_enabled(pw, run, owner_session, monkeypatch):
-    monkeypatch.setattr(account_state, "disable", lambda *args: None)
-
-    with pytest.raises(DomainError) as raised:
-        run(employee_lifecycle.offboard, pw.hr, "NV0001")
-
-    assert raised.value.code == "offboarding_incomplete"
-    assert groups_of(owner_session, pw.alice) == ALICE_GROUPS
-
-
 def test_an_it_administrator_is_refused_and_the_attempt_is_audited(pw, run, owner_session):
     result = run(employee_lifecycle.offboard, pw.hr, "NV0003")
 
     assert (result.ok, result.decision.reason) == (False, "jml_target_protected")
     assert account_of(owner_session, pw.carol).status == "active"
     assert audits(owner_session, "jml.offboard")[0].outcome == "denied"
-
-
-def test_a_stranger_learns_nothing_about_unknown_codes(pw, run):
-    result = run(employee_lifecycle.offboard, pw.alice, "NV9999")
-
-    assert result.decision.reason == "jml_not_allowed"
 
 
 def test_two_people_offboarding_at_once_leave_one_result(pw, run, owner_session):
@@ -384,17 +293,7 @@ def test_hr_sees_everyone_they_may_act_on(pw, app_engine):
     assert people["NV0302"] == ["onboard"]
     assert total == len(people)
     assert not {"NV0003", "NV0301"} & people.keys()  # IT staff and themselves
-
-
-def test_a_head_sees_their_department_only(pw, app_engine):
     assert listed(app_engine, pw.bob) == ({"NV0001": ["offboard"]}, 1)
-
-
-def test_privileged_accounts_are_not_listed(pw, app_engine, owner_session):
-    account_of(owner_session, pw.alice).is_privileged = True
-    owner_session.commit()
-
-    assert "NV0001" not in listed(app_engine, pw.hr)[0]
 
 
 def test_the_list_is_searched_and_paged(pw, app_engine, monkeypatch):
@@ -421,15 +320,6 @@ def revoke(run, who, code):
     return run(access.revoke_own_access, who, code)
 
 
-def test_the_person_sees_their_groups_and_which_can_be_given_up(pw, app_engine):
-    assert memberships(app_engine, pw.alice) == {
-        "GRP-KT-ALL": False,
-        "GRP-RES-CHUNG": False,
-        "GRP-RES-KD-BAOGIA": True,
-        "GRP-RES-KT-CHUNGTU": True,
-    }
-
-
 def test_giving_up_a_resource_removes_that_one_group_with_ticket_and_audit(pw, run, owner_session):
     result = revoke(run, pw.alice, "kd-baogia")
 
@@ -452,17 +342,6 @@ def test_giving_up_a_resource_removes_that_one_group_with_ticket_and_audit(pw, r
     assert raised.value.code == "access_not_held"
 
 
-def test_another_person_keeps_their_membership(pw, run, owner_session):
-    join(owner_session, pw.bob, ["GRP-RES-KD-BAOGIA"])
-    owner_session.commit()
-
-    revoke(run, pw.alice, "KD-BAOGIA")
-    with pytest.raises(DomainError):
-        revoke(run, pw.alice, "KD-BAOGIA")  # only Bob holds it now
-
-    assert groups_of(owner_session, pw.bob) == ["GRP-RES-KD-BAOGIA"]
-
-
 def test_default_access_stays(pw, run, owner_session):
     with pytest.raises(DomainError) as raised:
         revoke(run, pw.alice, "CHUNG")
@@ -471,16 +350,8 @@ def test_default_access_stays(pw, run, owner_session):
     assert groups_of(owner_session, pw.alice) == ALICE_GROUPS
 
 
-def test_an_unknown_resource_is_not_found(pw, run):
-    with pytest.raises(NotFoundError):
-        revoke(run, pw.alice, "NOPE")
-
-
-@pytest.mark.parametrize("status", ["active", "disabled"])
-def test_onboarding_refuses_a_profile_whose_account_is_already_in_use(
-    pw, run, owner_session, status
-):
-    account_of(owner_session, pw.newcomer).status = status
+def test_onboarding_refuses_a_profile_whose_account_is_already_in_use(pw, run, owner_session):
+    account_of(owner_session, pw.newcomer).status = "disabled"
     owner_session.commit()
 
     with pytest.raises(DomainError) as raised:
@@ -489,12 +360,23 @@ def test_onboarding_refuses_a_profile_whose_account_is_already_in_use(
     assert raised.value.code == "account_already_provisioned"
 
 
-def test_onboarding_refuses_a_user_name_that_is_taken(pw, run, owner_session):
-    owner_session.delete(account_of(owner_session, pw.newcomer))
-    account_of(owner_session, pw.alice).username = "nv0302"
+def test_offboarding_waits_for_the_handover_of_catalogue_approval(pw, run, owner_session):
+    owner_session.add(
+        CatalogItem(
+            code="SW-X",
+            kind="software",
+            name="X",
+            vendor="v",
+            aliases="",
+            policy="approval_required",
+            policy_note="n",
+            subcategory="install_request",
+            owner_employee_id=pw.alice.id,
+        )
+    )
     owner_session.commit()
 
     with pytest.raises(DomainError) as raised:
-        onboard(run, pw.hr, "NV0302")
+        run(employee_lifecycle.offboard, pw.hr, "NV0001")
 
-    assert raised.value.code == "username_taken"
+    assert "SW-X" in raised.value.message

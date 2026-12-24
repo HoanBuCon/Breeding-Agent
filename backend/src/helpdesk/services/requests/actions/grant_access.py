@@ -38,6 +38,10 @@ class GrantAccessAction:
             for resource in (by_code.get(approval.action_params["resource_code"]),)
         }
 
+    def external_target(self, approval: ApprovalRequest) -> tuple[int, str]:
+        params = approval.action_params
+        return params["beneficiary_account_id"], params["resource_code"]
+
     def execute(self, session: Session, approval: ApprovalRequest, clock: Clock) -> dict[str, Any]:
         """Raises DomainError when the resource is gone. ``newly_granted`` is False when the
         beneficiary was already a member, for instance through another route."""

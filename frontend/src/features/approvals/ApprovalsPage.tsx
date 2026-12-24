@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { type KeyboardEvent } from "react";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { ApprovalList, ApprovalsFilter } from "@/api/types";
+import { useMe } from "@/features/auth/session";
 import { ListBody } from "@/components/ListBody";
 import { RowLinkEntry, RowList } from "@/components/Lists";
 import { PageHeader, PageShell } from "@/components/PageShell";
 import { EmptyState } from "@/components/States";
+import { TabList } from "@/components/Tabs";
 import { ApprovalStatusBadge } from "@/components/TicketBadges";
 import { Badge } from "@/components/ui/badge";
 import { RowLink, Table, TableCell, TableHead, TableRow, TruncatedText } from "@/components/ui/table";
@@ -16,6 +17,7 @@ import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { approvalPath, BACK_TO } from "@/lib/routes";
 import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useFilterUpdate, useListPaging, useSearchParam } from "@/lib/useSearchParam";
+import { DepartmentRequests } from "./DepartmentRequests";
 
 const TABS = [
   {
@@ -34,51 +36,10 @@ const TABS = [
   },
 ] as const;
 
-type TabId = (typeof TABS)[number]["id"];
+const DEPARTMENT_TAB = { id: "department", label: "Của phòng tôi" } as const;
 
-const tabFrom = (param: string) => TABS.find((tab) => tab.id === param) ?? TABS[0];
-
-function ApprovalTabs({ active, onChange }: { active: TabId; onChange: (tab: TabId) => void }) {
-  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: TABS.length - 1 }[event.key];
-    if (target === undefined) return;
-    event.preventDefault();
-    const next = TABS[(target + TABS.length) % TABS.length]!;
-    onChange(next.id);
-    document.getElementById(`approvals-tab-${next.id}`)?.focus();
-  };
-  return (
-    <div
-      role="tablist"
-      aria-label="Trạng thái yêu cầu"
-      className="flex shrink-0 gap-4 border-b border-border px-(--page-gutter)"
-    >
-      {TABS.map((tab, index) => {
-        const selected = tab.id === active;
-        return (
-          <button
-            key={tab.id}
-            id={`approvals-tab-${tab.id}`}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            aria-controls="approvals-panel"
-            tabIndex={selected ? 0 : -1}
-            className={
-              selected
-                ? "-mb-px border-b-2 border-primary h-8 font-medium text-foreground pointer-coarse:min-h-11"
-                : "-mb-px border-b-2 border-transparent h-8 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11"
-            }
-            onClick={() => onChange(tab.id)}
-            onKeyDown={(event) => move(event, index)}
-          >
-            {tab.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+type OwnTab = (typeof TABS)[number];
+type Tab = OwnTab | typeof DEPARTMENT_TAB;
 
 interface ApprovalsProps {
   label: string;
@@ -157,11 +118,8 @@ function ApprovalTable({ label, items, busy }: ApprovalsProps) {
   );
 }
 
-export function ApprovalsPage() {
-  const [tabParam] = useSearchParam("tab");
-  const tab = tabFrom(tabParam);
+function OwnApprovals({ tab }: { tab: OwnTab }) {
   const paging = useListPaging();
-  const changeFilter = useFilterUpdate();
   const asList = useMediaQuery(LIST_QUERY);
   const filter: ApprovalsFilter = { status: tab.status, limit: paging.pageSize, offset: paging.offset };
   const approvals = useQuery({
@@ -172,30 +130,47 @@ export function ApprovalsPage() {
   });
   const label = `Danh sách yêu cầu: ${tab.label.toLowerCase()}`;
   return (
+    <ListBody
+      list={approvals}
+      columns={7}
+      paging={paging}
+      backTo={BACK_TO.approvals}
+      empty={<EmptyState title={tab.empty} hint={tab.hint} />}
+    >
+      {(items, busy) =>
+        asList ? (
+          <ApprovalRows label={label} items={items} busy={busy} />
+        ) : (
+          <ApprovalTable label={label} items={items} busy={busy} />
+        )
+      }
+    </ListBody>
+  );
+}
+
+export function ApprovalsPage() {
+  const [tabParam] = useSearchParam("tab");
+  const me = useMe().data;
+  const tabs: readonly Tab[] = typeof me?.department_pending === "number" ? [...TABS, DEPARTMENT_TAB] : TABS;
+  const tab = tabs.find((entry) => entry.id === tabParam) ?? TABS[0];
+  const changeFilter = useFilterUpdate();
+  return (
     <PageShell fill growOnNarrow>
       <PageHeader title="Yêu cầu phê duyệt" />
-      <ApprovalTabs active={tab.id} onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id })} />
+      <TabList
+        label="Trạng thái yêu cầu"
+        prefix="approvals"
+        tabs={tabs}
+        active={tab.id}
+        onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id })}
+      />
       <div
         role="tabpanel"
         id="approvals-panel"
         className="flex min-h-0 flex-1 flex-col"
         aria-labelledby={`approvals-tab-${tab.id}`}
       >
-        <ListBody
-          list={approvals}
-          columns={7}
-          paging={paging}
-          backTo={BACK_TO.approvals}
-          empty={<EmptyState title={tab.empty} hint={tab.hint} />}
-        >
-          {(items, busy) =>
-            asList ? (
-              <ApprovalRows label={label} items={items} busy={busy} />
-            ) : (
-              <ApprovalTable label={label} items={items} busy={busy} />
-            )
-          }
-        </ListBody>
+        {tab.id === "department" ? <DepartmentRequests /> : <OwnApprovals tab={tab} />}
       </div>
     </PageShell>
   );

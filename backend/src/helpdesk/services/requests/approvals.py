@@ -12,6 +12,10 @@ Concurrency: ``decide`` and ``execute`` lock the approval row first, so a second
 waits, then finds the request already handled and is denied. ``execute`` also claims the request
 with a conditional update (``approved`` to ``executed``), which is the invariant of ERD 3.7.
 
+External account system: an approved action that changes it is not run by ``execute``, which
+returns the change still to be made. The request stays ``approved`` until ``complete_execution``,
+called once the external system confirms the change, or ``close_failed_execution``.
+
 Outbox: the result reaches the requester's conversation through one ``approval_decided`` event in
 the same transaction. ``transitions.change_status`` is told not to announce the same transition,
 otherwise the agent would report one decision twice.
@@ -35,6 +39,7 @@ from helpdesk.models.enums import (
     ApprovalActionType,
     ApprovalStatus,
     ConversationEventKind,
+    ExternalOperationKind,
     TicketEventType,
     TicketStatus,
 )
@@ -53,7 +58,7 @@ from helpdesk.services import audit
 from helpdesk.services.context import system_context
 from helpdesk.services.conversation import events
 from helpdesk.services.requests.actions import action_for, describe_approvals
-from helpdesk.services.result import ServiceResult
+from helpdesk.services.result import PendingChange, RefreshCopy, ServiceResult
 from helpdesk.services.state_view import SqlStateView
 from helpdesk.services.tickets import filing, history, transitions
 from helpdesk.services.tickets.filing import TicketDraft
@@ -397,6 +402,7 @@ def decide(
     note: str | None,
     policy: PolicyEngine,
     clock: Clock,
+    external: RefreshCopy | None = None,
 ) -> ServiceResult:
     """The approver's decision (portal channel; the approver is ``ctx.actor_employee_id``).
 
@@ -435,7 +441,9 @@ def decide(
         details={"approval_number": approval.number, "approve": approve},
     )
     if approve:
-        return _approve(session, ctx, approval, ticket, decision, policy=policy, clock=clock)
+        return _approve(
+            session, ctx, approval, ticket, decision, policy=policy, clock=clock, external=external
+        )
     transitions.change_status(
         session,
         ctx,
@@ -461,11 +469,21 @@ def _approve(
     *,
     policy: PolicyEngine,
     clock: Clock,
+    external: RefreshCopy | None,
 ) -> ServiceResult:
-    execution = execute(session, system_context(ctx), approval.id, policy=policy, clock=clock)
+    execution = execute(
+        session, system_context(ctx), approval.id, policy=policy, clock=clock, external=external
+    )
     session.refresh(approval)
     session.refresh(ticket)
-    return ServiceResult(decision, {**_decision_data(approval, ticket), **execution.data})
+    data = {**_decision_data(approval, ticket), **execution.data}
+    return ServiceResult(decision, data, pending=execution.pending)
+
+
+def decision_data(session: Session, approval_id: int) -> dict[str, Any]:
+    """Where a request and its ticket stand now."""
+    approval = session.get_one(ApprovalRequest, approval_id)
+    return _decision_data(approval, session.get_one(Ticket, approval.ticket_id))
 
 
 def _decision_data(approval: ApprovalRequest, ticket: Ticket) -> dict[str, Any]:
@@ -500,6 +518,7 @@ def execute(
     *,
     policy: PolicyEngine,
     clock: Clock,
+    external: RefreshCopy | None = None,
 ) -> ServiceResult:
     """Carry out an approved request on the ``system`` channel.
 
@@ -510,6 +529,8 @@ def execute(
     approval = lock_approval(session, approval_id)
     if approval is not None:
         _lock_beneficiary_account(session, approval)
+    if external is not None:
+        external(session)
     action = Action(type=ActionType.EXECUTE_APPROVAL, approval_id=approval_id)
     decision = policy.check(action, ctx, SqlStateView(session))
     if approval is None:
@@ -517,6 +538,34 @@ def execute(
     ticket = session.get_one(Ticket, approval.ticket_id)
     if decision.outcome != "allow":
         return _fail_execution(session, ctx, approval, ticket, action, decision, clock)
+    target = action_for(approval).external_target(approval) if external is not None else None
+    if target is not None:
+        account_id, resource_code = target
+        return ServiceResult(
+            decision,
+            pending=PendingChange(
+                ExternalOperationKind.EXECUTE_APPROVAL,
+                session.get_one(Account, account_id).employee_id,
+                account_id,
+                ctx,
+                decision,
+                target_code=resource_code,
+            ),
+        )
+    return complete_execution(session, ctx, approval, decision, clock=clock)
+
+
+def complete_execution(
+    session: Session,
+    ctx: ActionContext,
+    approval: ApprovalRequest,
+    decision: Decision,
+    *,
+    clock: Clock,
+) -> ServiceResult:
+    """``approved`` to ``executed``: what the action does here, the ticket, the requester and the
+    audit row. The rules have passed (``execute``) and the caller holds the row lock."""
+    ticket = session.get_one(Ticket, approval.ticket_id)
     if not _claim_for_execution(session, approval, clock):
         raise DomainError(
             "approval_not_approved", "Yêu cầu phê duyệt không còn ở trạng thái đã duyệt."
@@ -537,7 +586,7 @@ def execute(
         session,
         clock,
         ctx,
-        action.type,
+        ActionType.EXECUTE_APPROVAL,
         decision,
         audit.AuditTarget("approval", approval.id, ticket.id),
         details={"approval_number": approval.number, **details},
@@ -575,23 +624,35 @@ def _fail_execution(
     deny(session, clock, ctx, action, decision, approval)
     # Only the system may fail a request: a refused attempt from elsewhere changes nothing.
     if ctx.channel == "system" and approval.status == ApprovalStatus.APPROVED.value:
-        approval.status = ApprovalStatus.EXECUTION_FAILED.value
-        session.flush()
-        action_for(approval).on_closed(session, approval, ApprovalStatus.EXECUTION_FAILED, clock)
-        if ticket.status == TicketStatus.PENDING_APPROVAL.value:
-            transitions.change_status(
-                session,
-                ctx,
-                ticket,
-                TicketStatus.TRIAGED,
-                clock=clock,
-                note=approval.number,
-                announce=False,
-            )
-        _announce_outcome(
-            session, ctx, clock, approval, ticket, "execution_failed", decision.reason
-        )
+        close_failed_execution(session, ctx, approval, decision.reason, clock=clock)
     return ServiceResult(decision, _decision_data(approval, ticket))
+
+
+def close_failed_execution(
+    session: Session,
+    ctx: ActionContext,
+    approval: ApprovalRequest,
+    reason: str,
+    *,
+    clock: Clock,
+) -> None:
+    """An approved request that will not be carried out: ``execution_failed``, its ticket goes to
+    IT and the requester is told."""
+    approval.status = ApprovalStatus.EXECUTION_FAILED.value
+    session.flush()
+    action_for(approval).on_closed(session, approval, ApprovalStatus.EXECUTION_FAILED, clock)
+    ticket = session.get_one(Ticket, approval.ticket_id)
+    if ticket.status == TicketStatus.PENDING_APPROVAL.value:
+        transitions.change_status(
+            session,
+            ctx,
+            ticket,
+            TicketStatus.TRIAGED,
+            clock=clock,
+            note=approval.number,
+            announce=False,
+        )
+    _announce_outcome(session, ctx, clock, approval, ticket, "execution_failed", reason)
 
 
 def approval_id_by_number(session: Session, number: str) -> int | None:

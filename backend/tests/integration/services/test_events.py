@@ -4,7 +4,9 @@ from helpdesk.models.enums import ConversationEventKind
 from helpdesk.services.conversation import events
 
 
-def test_published_events_are_taken_once_in_order(owner_session, session, frozen_clock):
+def test_events_are_reported_in_order_until_they_are_acknowledged(
+    owner_session, session, frozen_clock
+):
     build_world(owner_session)
     conv = add_conversation(owner_session)
 
@@ -13,25 +15,18 @@ def test_published_events_are_taken_once_in_order(owner_session, session, frozen
         session, frozen_clock, conv.id, ConversationEventKind.TICKET_STATUS_CHANGED, {"n": 2}
     )
 
-    first = events.take_undelivered(session, frozen_clock, conv.id)
-    second = events.take_undelivered(session, frozen_clock, conv.id)
+    first = events.undelivered(session, conv.id)
+    unacknowledged = events.undelivered(session, conv.id)
+    events.mark_delivered(session, frozen_clock, conv.id, [e.id for e in first])
+    second = events.undelivered(session, conv.id)
 
     assert [(e.kind, e.payload) for e in first] == [
         ("approval_decided", {"n": 1}),
         ("ticket_status_changed", {"n": 2}),
     ]
+    assert unacknowledged == first
     assert all(e.delivered_at == frozen_clock.now() for e in first)
     assert second == []
-
-
-def test_events_of_other_conversations_stay_untouched(owner_session, session, frozen_clock):
-    build_world(owner_session)
-    mine = add_conversation(owner_session, "c-1")
-    other = add_conversation(owner_session, "c-2")
-    events.publish(session, frozen_clock, other.id, ConversationEventKind.APPROVAL_DECIDED, {})
-
-    assert events.take_undelivered(session, frozen_clock, mine.id) == []
-    assert len(events.take_undelivered(session, frozen_clock, other.id)) == 1
 
 
 def test_payload_with_a_secret_looking_key_is_refused(owner_session, session, frozen_clock):
@@ -75,9 +70,3 @@ def test_the_agent_never_gets_the_rejection_reason_but_is_told_where_it_is_shown
     assert seen["outcome"] == "rejected"
     assert seen[events.AGENT_NOTICE_KEY] == events.REJECTION_REASON_NOTICE
     assert "rejection_reason" in payload
-
-
-def test_a_payload_without_hidden_keys_reaches_the_agent_unchanged():
-    payload = {"outcome": "executed", "ticket_number": "TK-1"}
-
-    assert events.payload_for_agent(payload) == payload

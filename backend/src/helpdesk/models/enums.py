@@ -2,14 +2,11 @@
 
 from enum import StrEnum
 
+from helpdesk.contract.enums import EmployeeRole
 
-class EmployeeRole(StrEnum):
-    EMPLOYEE = "employee"
-    DEPT_HEAD = "dept_head"
-    HR = "hr"
-    EXECUTIVE = "executive"
-    IT_AGENT = "it_agent"
-    IT_ADMIN = "it_admin"
+# Defined in core because the settings validate the same values.
+from helpdesk.core.config import IdentityProvider as IdentityProvider
+from helpdesk.core.config import TicketDesk as TicketDesk
 
 
 class EmploymentStatus(StrEnum):
@@ -59,6 +56,8 @@ class GrantedVia(StrEnum):
     APPROVAL = "approval"
     JML = "jml"
     PORTAL = "portal"
+    # Found in the external account system without a record of why it was granted.
+    DIRECTORY = "directory"
 
 
 class ResourceType(StrEnum):
@@ -215,6 +214,9 @@ class TicketEventType(StrEnum):
     REOPENED = "reopened"
     CANCELLED = "cancelled"
     AUTO_CLOSED = "auto_closed"
+    # A public comment written in the external ticket system, and the requester's answer
+    EXTERNAL_COMMENT = "external_comment"
+    REQUESTER_REPLY = "requester_reply"
 
 
 class ApprovalActionType(StrEnum):
@@ -231,47 +233,16 @@ class ApprovalStatus(StrEnum):
     EXECUTION_FAILED = "execution_failed"
 
 
-class DocumentKind(StrEnum):
-    TROUBLESHOOTING = "troubleshooting"
-    HOWTO = "howto"
-    POLICY = "policy"
-    REGULATION = "regulation"
-    PROCEDURE = "procedure"
-    HANDBOOK = "handbook"
-
-
-class Visibility(StrEnum):
-    PUBLIC = "public"
-    INTERNAL = "internal"
-    RESTRICTED = "restricted"
-
-
-class SourceFormat(StrEnum):
-    MD = "md"
-    DOCX = "docx"
-    PDF = "pdf"
-
-
-class PrincipalType(StrEnum):
-    DEPARTMENT = "department"
-    ROLE = "role"
-
-
 class ConversationStatus(StrEnum):
     ACTIVE = "active"
     CLOSED = "closed"
     HANDED_OFF = "handed_off"
 
 
-class MessageRole(StrEnum):
-    USER = "user"
-    ASSISTANT = "assistant"
-    TOOL = "tool"
-    SYSTEM_EVENT = "system_event"
-
-
 class InvocationState(StrEnum):
     STARTED = "started"
+    # Authorised, waiting for the change in an external system (FR-EXE-04).
+    WAITING = "waiting"
     DONE = "done"
 
 
@@ -284,18 +255,52 @@ class InvocationDecision(StrEnum):
     ERROR = "error"
 
 
+class ExternalOperationKind(StrEnum):
+    UNLOCK_ACCOUNT = "unlock_account"
+    RESET_PASSWORD = "reset_password"  # noqa: S105 - an operation name
+    GRANT_ACCESS = "grant_access"
+    EXECUTE_APPROVAL = "execute_approval"
+    REVOKE_ACCESS = "revoke_access"
+    ONBOARD = "onboard"
+    TRANSFER = "transfer"
+    OFFBOARD = "offboard"
+    ADMIN_UNLOCK = "admin_unlock"
+
+
+class ExternalOperationState(StrEnum):
+    PENDING = "pending"
+    DONE = "done"
+    FAILED = "failed"
+    # Nothing is sent: an IT admin does it by hand (FR-IDP-14)
+    MANUAL = "manual"
+
+
 class ConversationEventKind(StrEnum):
     APPROVAL_DECIDED = "approval_decided"
     TICKET_STATUS_CHANGED = "ticket_status_changed"
 
 
-class LlmPurpose(StrEnum):
-    AGENT = "agent"
-    DOC_QA_DECOMPOSE = "doc_qa_decompose"
-    DOC_QA_REWRITE = "doc_qa_rewrite"
-    DOC_QA_GENERATE = "doc_qa_generate"
-    USER_SIM = "user_sim"
-    JUDGE = "judge"
+class SyncState(StrEnum):
+    """How far a ticket is copied to the external ticket system."""
+
+    PENDING = "pending"
+    SYNCED = "synced"
+    FAILED = "failed"
+    CONFLICT = "conflict"
+    # Ended before the switch to the external system and not copied there
+    SKIPPED = "skipped"
+
+
+class SyncConflictKind(StrEnum):
+    """Why a change over there was not simply taken, or what it overrode (INTEGRATION_SRS 3.4)."""
+
+    BOTH_CHANGED = "both_changed"
+    REOPENED_HERE_WINS = "reopened_here_wins"
+    ENDED_HERE_WINS = "ended_here_wins"
+    CHANGED_AFTER_END = "changed_after_end"
+    WAITING_FOR_APPROVAL = "waiting_for_approval"
+    CLOSED_BEFORE_DECISION = "closed_before_decision"
+    DELETED_OVER_THERE = "deleted_over_there"
 
 
 class AuditOutcome(StrEnum):

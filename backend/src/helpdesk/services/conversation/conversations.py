@@ -18,8 +18,8 @@ from helpdesk.core.errors import RateLimitedError
 from helpdesk.core.rng import Rng
 from helpdesk.core.security import hash_token
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.conversations import Conversation, Message
-from helpdesk.models.enums import AuditOutcome, ConversationStatus, MessageRole
+from helpdesk.models.conversations import Conversation, RequesterMessage
+from helpdesk.models.enums import AuditOutcome, ConversationStatus
 from helpdesk.policy.context import ActionContext
 from helpdesk.services import audit
 
@@ -38,7 +38,6 @@ OPEN_ANONYMOUS_ACTION = "conversation.open_anonymous"
 ANONYMOUS_TURNS_PER_CONVERSATION = 20  # FR-ID-05
 PREVIEW_CHARS = 80
 MAX_LISTED_CONVERSATIONS = 50
-_SHOWN_ROLES = (MessageRole.USER.value, MessageRole.ASSISTANT.value)
 
 _TOKEN_ALPHABET = string.ascii_letters + string.digits
 _ACCESS_TOKEN_LENGTH = 43  # about 256 bits
@@ -162,8 +161,8 @@ def assert_turn_available(session: Session, conversation: Conversation) -> None:
         return
     turns = session.execute(
         select(func.count())
-        .select_from(Message)
-        .where(Message.conversation_id == conversation.id, Message.role == MessageRole.USER.value)
+        .select_from(RequesterMessage)
+        .where(RequesterMessage.conversation_id == conversation.id)
     ).scalar_one()
     if turns >= ANONYMOUS_TURNS_PER_CONVERSATION:
         raise RateLimitedError(
@@ -181,25 +180,6 @@ def is_access_token(conversation: Conversation, token: str) -> bool:
     return hmac.compare_digest(conversation.access_token_hash, hash_token(token))
 
 
-def shown_messages(
-    session: Session, conversation_id: int, *, limit: int, before_seq: int | None = None
-) -> tuple[list[Message], bool]:
-    """A page of what the person said and the assistant answered: the newest ``limit`` messages
-    whose ``seq`` is below ``before_seq`` (all of them without it), in ascending order, and
-    whether older ones are left. Tool calls and results stay in the trace; user messages were
-    already stripped of secrets when they were stored. An assistant message without text (a turn
-    that only called tools) is not shown and does not count towards the page."""
-    query = select(Message).where(
-        Message.conversation_id == conversation_id,
-        Message.role.in_(_SHOWN_ROLES),
-        Message.content.op("~")(r"\S"),  # some character that is not whitespace
-    )
-    if before_seq is not None:
-        query = query.where(Message.seq < before_seq)
-    newest_first = list(session.scalars(query.order_by(Message.seq.desc()).limit(limit + 1)))
-    return newest_first[:limit][::-1], len(newest_first) > limit
-
-
 def list_for_employee(session: Session, employee_id: int) -> list[tuple[Conversation, str]]:
     """The employee's own conversations, newest first, each with the start of the first message."""
     rows = list(
@@ -211,13 +191,10 @@ def list_for_employee(session: Session, employee_id: int) -> list[tuple[Conversa
         )
     )
     firsts = session.scalars(
-        select(Message)
-        .where(
-            Message.conversation_id.in_([row.id for row in rows]),
-            Message.role == MessageRole.USER.value,
-        )
-        .ext(distinct_on(Message.conversation_id))
-        .order_by(Message.conversation_id, Message.seq)
+        select(RequesterMessage)
+        .where(RequesterMessage.conversation_id.in_([row.id for row in rows]))
+        .ext(distinct_on(RequesterMessage.conversation_id))
+        .order_by(RequesterMessage.conversation_id, RequesterMessage.id)
     )
     preview = {m.conversation_id: m.content[:PREVIEW_CHARS] for m in firsts}
     return [(row, preview.get(row.id, "")) for row in rows]

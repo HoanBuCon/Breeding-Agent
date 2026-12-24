@@ -16,9 +16,8 @@ from pydantic import Field, StringConstraints, model_validator
 from sqlalchemy import DateTime, Table
 from sqlalchemy.dialects.postgresql import JSONB
 
-from helpdesk.agent.toolset import build_registry
-from helpdesk.models import Base
-from helpdesk.models.base import ONE_OF_COLUMN, ONE_OF_ENUM
+from helpdesk.core.model_base import ONE_OF_COLUMN, ONE_OF_ENUM
+from helpdesk.gateway.toolset import build_registry
 from helpdesk.models.enums import Priority
 from helpdesk.seed.spec import EmployeeCode
 from helpdesk_eval.common.scenario_parts import (
@@ -31,17 +30,17 @@ from helpdesk_eval.common.scenario_parts import (
     is_now_expression,
     now_offset,
 )
+from helpdesk_eval.scenarios.rows import ALL_TABLES
 
-# Tools of AGENT_AND_POLICY section 5 that the registry does not list: ``consult_documents`` needs
-# a document subgraph, ``submit_jml_request`` has no tool yet. Every other name comes from the
-# registry, so a tool added to it never needs a change here.
-UNREGISTERED_TOOL_NAMES = frozenset({"consult_documents", "submit_jml_request"})
+# A tool of AGENT_AND_POLICY section 5 that the registry does not list, having no code yet. Every
+# other name comes from the registry, so a tool added to it never needs a change here.
+UNREGISTERED_TOOL_NAMES = frozenset({"submit_jml_request"})
 
 # Enum-valued columns, as the constraints of the models declare them: a literal for one of them in
 # a scenario is checked against the enum.
 ENUM_COLUMNS: dict[tuple[str, str], type[StrEnum]] = {
     (table.name, constraint.info[ONE_OF_COLUMN]): constraint.info[ONE_OF_ENUM]
-    for table in Base.metadata.tables.values()
+    for table in ALL_TABLES.values()
     for constraint in table.constraints
     if ONE_OF_ENUM in constraint.info
 }
@@ -65,7 +64,7 @@ def known_tool_names() -> frozenset[str]:
 
 
 def _table(name: str) -> Table:
-    table = Base.metadata.tables.get(name)
+    table = ALL_TABLES.get(name)
     if table is None:
         raise ValueError(f"unknown table {name!r}")
     return table

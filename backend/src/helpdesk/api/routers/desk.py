@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Request
 
 from helpdesk.api.deps import Admin, Core, Staff, portal_context, transaction
 from helpdesk.api.errors import denial_response
+from helpdesk.api.external_changes import carry_out_change, record_change
 from helpdesk.api.params import (
     DEFAULT_PAGE_SIZE,
     MAX_SEARCH_CHARS,
@@ -25,17 +26,18 @@ from helpdesk.api.schemas.desk import (
     DeskTicketPage,
     DeskTicketSummaryOut,
     LinkDuplicateRequest,
-    ReleasedHoldOut,
-    ReleaseHoldRequest,
-    SecurityHoldOut,
-    SecurityHoldPage,
+    LockedAccountOut,
+    LockedAccountPage,
     StaffMemberOut,
     TriageRequest,
+    UnlockedOut,
+    UnlockRequest,
 )
 from helpdesk.api.schemas.tickets import TicketActionOut
 from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
 from helpdesk.services.desk import desk_actions, ticket_queue
 from helpdesk.services.identity import accounts
+from helpdesk.services.integration.identity_operations import IdentityOperations
 from helpdesk.services.paging import SortOrder
 
 router = APIRouter(prefix="/desk", tags=["desk"])
@@ -191,7 +193,15 @@ def triage(number: str, body: TriageRequest, request: Request, core: Core, user:
 def change_status(
     number: str, body: ChangeStatusRequest, request: Request, core: Core, user: Staff
 ):
-    """Move a ticket along its lifecycle, including resolving and closing it."""
+    """Move a ticket along its lifecycle, including resolving and closing it.
+
+    Resolving the ticket of a change made by hand on the external account system is how the IT
+    admin says it is made: it is read back there first, and written down only if it shows."""
+    external = IdentityOperations.of(core.rc, core.policy)
+    manual = None
+    if external and body.status in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
+        manual = external.manual_of(number)
+    found = external.inspect(manual) if external and manual else None
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         result = desk_actions.change_ticket_status(
@@ -205,6 +215,8 @@ def change_status(
         )
         if not result.ok:
             return denial_response(result.decision)
+        if external and manual and found:
+            external.confirm_manual(session, manual, found, role=ctx.role)
         return TicketActionOut.model_validate(result.data)
 
 
@@ -224,8 +236,10 @@ def add_note(number: str, body: AddNoteRequest, request: Request, core: Core, us
         return TicketActionOut.model_validate(result.data)
 
 
-@router.get("/security-holds", operation_id="desk_security_holds", response_model=SecurityHoldPage)
-def security_holds(
+@router.get(
+    "/locked-accounts", operation_id="desk_locked_accounts", response_model=LockedAccountPage
+)
+def locked_accounts(
     request: Request,
     core: Core,
     user: Admin,
@@ -233,32 +247,38 @@ def security_holds(
     limit: Limit = DEFAULT_PAGE_SIZE,
     offset: Offset = 0,
 ):
-    """Accounts locked for security reasons, for ``it_admin`` (FR-ACC-03)."""
+    """Accounts locked for security reasons or after wrong passwords, for ``it_admin``
+    (FR-ACC-03, FR-AUTH-02)."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        rows, total = accounts.list_security_holds(session, ctx, text=q, limit=limit, offset=offset)
-        return SecurityHoldPage(
-            items=[SecurityHoldOut.model_validate(row) for row in rows], total=total
+        rows, total = accounts.list_locked_accounts(
+            session, ctx, clock=core.rc.clock, text=q, limit=limit, offset=offset
+        )
+        return LockedAccountPage(
+            items=[LockedAccountOut.model_validate(row) for row in rows], total=total
         )
 
 
 @router.post(
-    "/security-holds/{employee_code}/release",
-    operation_id="desk_release_security_hold",
-    response_model=ReleasedHoldOut,
+    "/locked-accounts/{employee_code}/unlock",
+    operation_id="desk_unlock_account",
+    response_model=UnlockedOut,
 )
-def release_security_hold(
+def unlock_account(
     employee_code: EmployeeCodePath,
-    body: ReleaseHoldRequest,
+    body: UnlockRequest,
     request: Request,
     core: Core,
     user: Staff,
 ):
-    """Release a ``security_hold`` (FR-ACC-03). Open to any IT role at this door so that the
+    """Open a locked account (FR-ACC-03, FR-AUTH-02). Open to any IT role at this door so that the
     attempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied."""
+    external = IdentityOperations.of(core.rc, core.policy)
+    observation = external.observe_unlock(employee_code) if external else None
+    recorded = None
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        result = accounts.release_security_hold(
+        result = accounts.admin_unlock(
             session,
             ctx,
             employee_code,
@@ -267,7 +287,18 @@ def release_security_hold(
             policy=core.policy,
             clock=core.rc.clock,
             rng=core.rc.rng,
+            external=external.refresher(observation) if external else None,
         )
         if not result.ok:
             return denial_response(result.decision)
-        return ReleasedHoldOut.model_validate(result.data)
+        if external and result.pending:
+            recorded = record_change(session, external, result.pending, observation)
+    if not external or not recorded:
+        return UnlockedOut.model_validate(result.data)
+    status, data = carry_out_change(external, recorded)
+    return UnlockedOut(
+        status=status,
+        employee_code=employee_code,
+        account_status=data.get("account_status"),
+        ticket_number=data.get("ticket_number"),
+    )

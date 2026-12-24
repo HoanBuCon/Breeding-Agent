@@ -12,6 +12,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from helpdesk.api.schemas.common import ErrorBody, ErrorResponse
 from helpdesk.api.security import REQUEST_ID_HEADER, route_label
+from helpdesk.contract.errors import ServiceUnavailableError
+from helpdesk.core.directory import TemporaryDirectoryError
 from helpdesk.core.errors import (
     DomainError,
     ForbiddenError,
@@ -26,6 +28,9 @@ logger = logging.getLogger(__name__)
 
 INTERNAL_MESSAGE = "Hệ thống gặp sự cố. Vui lòng thử lại sau."
 VALIDATION_MESSAGE = "Dữ liệu gửi lên không hợp lệ."
+ASSISTANT_UNAVAILABLE_MESSAGE = (
+    "Trợ lý đang tạm ngừng. Các phần khác của cổng vẫn dùng được, bạn thử lại sau nhé."
+)
 
 # First match wins; anything else is a conflict with the current state.
 _STATUS_BY_CLASS: tuple[tuple[type[DomainError], int], ...] = (
@@ -34,6 +39,7 @@ _STATUS_BY_CLASS: tuple[tuple[type[DomainError], int], ...] = (
     (UnauthenticatedError, 401),
     (RateLimitedError, 429),
     (InvalidInputError, 422),
+    (TemporaryDirectoryError, 503),
 )
 # A denial that says the thing does not exist for this caller must look like any other 404.
 _HIDDEN_DENIALS = frozenset({"approval_not_found", "actor_not_approver"})
@@ -64,6 +70,11 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(DomainError)
     async def _domain(_: Request, error: DomainError) -> JSONResponse:
         return error_response(status_of(error), error.code, error.message)
+
+    @app.exception_handler(ServiceUnavailableError)
+    async def _assistant_down(_: Request, __: ServiceUnavailableError) -> JSONResponse:
+        # The only other service the portal asks is Agent 67.
+        return error_response(503, "assistant_unavailable", ASSISTANT_UNAVAILABLE_MESSAGE)
 
     @app.exception_handler(StarletteHTTPException)
     async def _http(_: Request, error: StarletteHTTPException) -> JSONResponse:

@@ -1,22 +1,9 @@
-import pytest
-
-from helpdesk.agent.nodes.citations import (
+from agent67.nodes.citations import (
     cited_refs,
     invalid_refs,
     retrieved_refs,
     strip_refs,
 )
-
-
-def test_refs_are_found_once_in_order() -> None:
-    text = "Quy định A [IT-POL-01#2], xem thêm [IT-POL-01#2] và [HR-KB-7#10; IT-POL-01#3]."
-
-    assert cited_refs(text) == ["IT-POL-01#2", "HR-KB-7#10", "IT-POL-01#3"]
-
-
-@pytest.mark.parametrize("text", ["[#1]", "[ghi chú]", "[IT-POL#x]", "[1]", "mảng a[0]"])
-def test_brackets_that_are_not_citations_are_ignored(text: str) -> None:
-    assert cited_refs(text) == []
 
 
 def test_only_refs_outside_the_allowed_set_are_invalid() -> None:
@@ -45,3 +32,10 @@ def test_the_codes_of_a_lookup_result_are_collected() -> None:
 
     assert retrieved_refs(content) == ["A-1#1", "B-2#4"]
     assert retrieved_refs({"status": "error", "data": {}}) == []
+
+
+def test_refs_are_found_once_in_order_and_other_brackets_are_ignored() -> None:
+    text = "Quy định A [IT-POL-01#2], xem thêm [IT-POL-01#2] và [HR-KB-7#10; IT-POL-01#3]."
+
+    assert cited_refs(text) == ["IT-POL-01#2", "HR-KB-7#10", "IT-POL-01#3"]
+    assert cited_refs("[#1] [ghi chú] [IT-POL#x] [1] mảng a[0]") == []

@@ -16,6 +16,8 @@ make db-reset     # tạo database và dữ liệu mẫu (hỏi xác nhận trư
 make demo         # build rồi chạy tất cả tại http://127.0.0.1:8000
 ```
 
+Chạy Core, Agent 67, worker và PostgreSQL thành các service riêng bằng Docker: [INSTALL mục 9](docs/guides/INSTALL.md).
+
 Khi sửa code: `make api` và `make web` ở hai cửa sổ, giao diện tại `http://localhost:5173`.
 
 - `make` không tham số liệt kê mọi lệnh; `make -n <lệnh>` in ra lệnh gốc tương ứng nên không có Make vẫn chạy được (xem [HO-016](docs/handover/HO-016-makefile-dong-bo-env.md)).

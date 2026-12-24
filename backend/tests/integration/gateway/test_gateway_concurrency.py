@@ -3,13 +3,14 @@
 import threading
 from datetime import timedelta
 
+from batch_support import run_batch
 from company_rows import START, add_conversation, add_message, build_world
 from sqlalchemy import func, select
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.account import ACCOUNT_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
+from helpdesk.contract.tools import ToolCall
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.account import ACCOUNT_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.models.audit import AuditLog
 from helpdesk.policy.engine import PolicyEngine
 
@@ -45,7 +46,8 @@ def test_daily_limit_holds_under_concurrent_conversations(owner_session, rc):
     def attempt(conv_id: int, msg_id: int) -> None:
         try:
             barrier.wait(timeout=10)
-            batch = gateway.execute_batch(
+            batch = run_batch(
+                gateway,
                 conv_id,
                 msg_id,
                 [ToolCall("c", "unlock_account", "{}")],

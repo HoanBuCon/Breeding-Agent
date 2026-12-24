@@ -1,7 +1,9 @@
 # ADR-014: Bộ dữ liệu đánh giá tự xây (D1–D3), dữ liệu công khai chỉ để tham khảo/chuyển thể có kiểm soát
 
 ## Status
-Proposed — bổ sung ADR-009
+Accepted (chủ dự án xác nhận 2026-12-23) — bổ sung ADR-009
+
+Phạm vi đã làm: D1, D2, D3, mọi mẫu tự viết, chưa chuyển thể từ dữ liệu công khai. D4 (τ²-bench, P2) chưa làm.
 
 ## Date
 2026-12-06

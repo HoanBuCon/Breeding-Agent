@@ -9,11 +9,11 @@ from typing import Annotated, Literal, Self
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.models.enums import (
     AccountStatus,
     CatalogKind,
     CatalogPolicy,
-    EmployeeRole,
     EmploymentStatus,
     LockReason,
     ResourceType,

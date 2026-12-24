@@ -3,8 +3,8 @@
 from graph_support import make_graph, turn
 from sqlalchemy import select
 
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.agent.toolset import build_registry
+from agent67.llm.fake import text_reply, tool_call_reply
+from helpdesk.gateway.toolset import build_registry
 from helpdesk.models.itsm import Ticket
 
 

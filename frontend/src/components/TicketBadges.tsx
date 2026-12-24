@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 
 const BADGE_ICON_CLASS = "size-3.5";
 
-interface Appearance {
+export interface Appearance {
   tone: BadgeTone;
   icon: LucideIcon;
 }

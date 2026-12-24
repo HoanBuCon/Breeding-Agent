@@ -5,12 +5,13 @@ from datetime import date, datetime
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from helpdesk.models.base import Base, IdMixin, false_default, fk, one_of, zero_default
+from helpdesk.contract.enums import EmployeeRole
+from helpdesk.core.model_base import IdMixin, false_default, fk, one_of, zero_default
+from helpdesk.models.base import Base
 from helpdesk.models.enums import (
     AccountStatus,
     DeviceKind,
     DeviceMessageKind,
-    EmployeeRole,
     EmploymentStatus,
     LockReason,
     OtpStatus,
@@ -68,6 +69,8 @@ class Account(IdMixin, Base):
     is_privileged: Mapped[bool] = mapped_column(server_default=false_default())
     password_changed_at: Mapped[datetime | None]
     disabled_at: Mapped[datetime | None]
+    # The account at the external system this one is tied to, from its first sign-in (FR-IDP-08)
+    external_subject: Mapped[str | None] = mapped_column(unique=True)
 
 
 class RegisteredDevice(IdMixin, Base):

@@ -13,8 +13,9 @@ const PAGE_NAMES: Record<string, string> = {
   [ROUTES.changePassword]: "Đổi mật khẩu",
   [ROUTES.desk]: "Hàng đợi",
   [ROUTES.audit]: "Nhật ký kiểm toán",
-  [ROUTES.securityHolds]: "Tài khoản bị giữ",
+  [ROUTES.lockedAccounts]: "Tài khoản bị khóa",
   [ROUTES.trace]: "Trace hội thoại",
+  [ROUTES.sync]: "Đồng bộ",
 };
 
 const RECORD_PATH = /^\/(?:tickets|approvals|desk)\/([A-Za-z]{2,5}-\d+)$/;

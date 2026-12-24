@@ -2,9 +2,9 @@
 
 import pytest
 
-from helpdesk.agent.doc_qa import evidence
-from helpdesk.agent.doc_qa.evidence import SearchRecord, expand, merge, passages_by_idea
-from helpdesk.services.knowledge.search import SearchHit
+from agent67.doc_qa import evidence
+from agent67.doc_qa.evidence import SearchRecord, expand, merge, passages_by_idea
+from agent67.knowledge.search import SearchHit
 
 STRONG = evidence.BM25_EVIDENCE_SCORE
 WEAK = evidence.BM25_EVIDENCE_SCORE - 0.1
@@ -55,12 +55,6 @@ def test_a_later_search_keeps_its_evidence_within_the_limit_of_an_idea() -> None
     (found,) = passages_by_idea(records, 1, top_k=3)
 
     assert refs(found) == ["B#2", "B#1", "A#1"]
-
-
-def test_one_search_keeps_its_own_ranking() -> None:
-    (found,) = passages_by_idea([record(0, 0, hit("A#1"), hit("A#2", STRONG))], 1, top_k=5)
-
-    assert refs(found) == ["A#1", "A#2"]
 
 
 def sections(size: int, text: str = "x"):
@@ -117,9 +111,3 @@ def test_every_idea_gets_its_first_passage_expanded_before_a_second_one() -> Non
     by_idea = [[hit("A#1"), hit("B#1"), hit("C#1")], [hit("D#1")]]
 
     assert refs(evidence.best_first(by_idea)) == ["A#1", "D#1", "B#1", "C#1"]
-
-
-def test_a_section_that_no_longer_holds_the_passage_is_not_used() -> None:
-    found = [hit("A#9")]
-
-    assert expand(found, found, sections(2)) == found

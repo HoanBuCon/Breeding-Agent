@@ -13,13 +13,12 @@ from access_rows import (
     conversation_for,
 )
 from fastapi.testclient import TestClient
-from graph_support import make_runtime
+from graph_support import make_chat
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ticket_rows import incident_draft, logged_in_ctx
 
-from helpdesk.agent.llm.fake import FakeProvider
-from helpdesk.agent.toolset import build_registry
+from agent67.llm.fake import FakeProvider
 from helpdesk.api.app import create_app
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.deps import AppCore
@@ -27,6 +26,7 @@ from helpdesk.api.hub import EventHub
 from helpdesk.api.security import CSRF_HEADER, CSRF_VALUE
 from helpdesk.core.run_context import RunContext
 from helpdesk.core.security import demo_phone_token, hash_password, hash_token
+from helpdesk.gateway.toolset import build_registry
 from helpdesk.models.enums import TicketStatus
 from helpdesk.models.org import Account, Employee, RegisteredDevice
 from helpdesk.policy.engine import PolicyEngine
@@ -168,17 +168,15 @@ def build_harness(
     rc = RunContext(settings, rc.engine, rc.session_factory, rc.clock, rc.rng)
     registry = build_registry()
     tools = [spec for name in registry.names() if (spec := registry.get(name)) is not None]
-    runtime, fake = make_runtime(rc, script, tools)
+    chat, fake = make_chat(rc, script, tools)
     api = ApiSettings(
         cors_origins=[ORIGIN],
         sse_max_seconds=0.6,
         sse_poll_seconds=0.05,
         **(api_settings or {}),
     )
-    runtime.lock_timeout = api.conversation_lock_timeout_seconds
-    core = AppCore(
-        rc=rc, runtime=runtime, api=api, hub=hub or EventHub(), policy=PolicyEngine(rc.clock)
-    )
+    chat.lock_timeout = api.conversation_lock_timeout_seconds
+    core = AppCore(rc=rc, chat=chat, api=api, hub=hub or EventHub(), policy=PolicyEngine(rc.clock))
     return ApiHarness(create_app(core), core, fake)
 
 

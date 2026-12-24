@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from helpdesk.services.knowledge.ingest import has_knowledge_sources
+from agent67.knowledge.ingest import has_knowledge_sources
 
 
 def test_a_directory_with_only_a_word_or_pdf_file_has_sources(tmp_path: Path) -> None:

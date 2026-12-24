@@ -10,12 +10,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError, InvalidInputError, NotFoundError
 from helpdesk.models.enums import (
     TERMINAL_TICKET_STATUSES,
     AssignedGroup,
-    EmployeeRole,
     Priority,
     TicketEventType,
     TicketStatus,
@@ -289,9 +289,7 @@ def change_ticket_status(
             "use_triage", "Chuyển ticket mới sang đã phân loại bằng thao tác phân loại."
         )
     transitions.change_status(session, ctx, ticket, to, clock=clock, note=_clean(note))
-    catalog_state.follow_ticket(session, ticket, clock)
-    if current == TicketStatus.RESOLVED and to == TicketStatus.TRIAGED:
-        catalog.restore_after_reopen(session, ctx, ticket, policy=policy, clock=clock)
+    catalog.follow_status_change(session, ctx, ticket, current, policy=policy, clock=clock)
     return _succeed(
         session, ctx, clock, ticket, action, decision, {"from": current.value, "to": to.value}
     )

@@ -20,3 +20,13 @@ export function isAllowedLink(href: string | undefined): href is string {
   if (parsed.origin !== PROBE_ORIGIN) return false;
   return INTERNAL_ROUTES.some((route) => parsed.pathname === route || parsed.pathname.startsWith(`${route}/`));
 }
+
+/** An address of another system, given by the server: followed only when it is a web page. */
+export function webAddress(href: string | null | undefined): string | undefined {
+  if (!href) return undefined;
+  try {
+    return ["http:", "https:"].includes(new URL(href).protocol) ? href : undefined;
+  } catch {
+    return undefined;
+  }
+}

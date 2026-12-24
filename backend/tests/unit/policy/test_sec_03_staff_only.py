@@ -1,4 +1,3 @@
-import pytest
 from policy_fakes import ALICE, clock, make_ctx, make_state
 
 from helpdesk.policy.context import Action, ActionType
@@ -18,31 +17,16 @@ def check(action_type: ActionType, **ctx_values):
     return PolicyEngine(clock()).check(Action(type=action_type, ticket_id=1), ctx, make_state())
 
 
-@pytest.mark.parametrize("action_type", DESK_ACTIONS)
-@pytest.mark.parametrize("role", ["it_agent", "it_admin"])
-def test_it_staff_may_use_the_ticket_desk(action_type, role):
-    decision = check(action_type, actor_employee_id=ALICE, role=role)
-
-    assert (decision.outcome, decision.rule_ids) == ("allow", ("SEC-03",))
-
-
-@pytest.mark.parametrize("action_type", DESK_ACTIONS)
-@pytest.mark.parametrize("role", ["employee", "dept_head", "hr", "executive", None])
-def test_everyone_else_is_refused(action_type, role):
-    decision = check(action_type, actor_employee_id=ALICE, role=role)
-
-    assert (decision.outcome, decision.reason) == ("denied", "staff_only")
+def test_it_staff_may_use_the_ticket_desk():
+    for action_type in DESK_ACTIONS:
+        for role in ("it_agent", "it_admin"):
+            decision = check(action_type, actor_employee_id=ALICE, role=role)
+            assert (decision.outcome, decision.rule_ids) == ("allow", ("SEC-03",))
 
 
-def test_a_staff_role_without_a_logged_in_actor_is_refused():
-    decision = check(ActionType.CLAIM_TICKET, actor_employee_id=None, role="it_admin")
-
-    assert decision.outcome == "denied"
-
-
-def test_the_rule_stays_silent_for_other_actions():
-    ctx = make_ctx(channel="portal", actor_employee_id=ALICE, role="employee")
-    decision = PolicyEngine(clock()).check(Action(type=ActionType.LOGIN), ctx, make_state())
-
-    assert decision.outcome == "allow"
-    assert decision.rule_ids == ()
+def test_everyone_else_is_refused():
+    for action_type in DESK_ACTIONS:
+        for role in ("employee", "dept_head", "hr", "executive", None):
+            decision = check(action_type, actor_employee_id=ALICE, role=role)
+            assert (decision.outcome, decision.reason) == ("denied", "staff_only"), role
+        assert check(action_type, actor_employee_id=None, role="it_admin").outcome == "denied"

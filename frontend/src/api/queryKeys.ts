@@ -1,10 +1,12 @@
 import type {
   ApprovalsFilter,
+  PageFilter,
   AuditFilter,
   DeskFilter,
   MyTicketsFilter,
   PeopleFilter,
-  SecurityHoldsFilter,
+  LockedAccountsFilter,
+  SyncTicketsFilter,
   TraceFilter,
 } from "./types";
 
@@ -17,6 +19,7 @@ type Page = { limit: number; offset: number };
 export const queryKeys = {
   me: ["me"] as const,
   demoAccounts: ["demo-accounts"] as const,
+  health: ["health"] as const,
   phone: (token: string) => ["phone", token] as const,
 
   conversations: ["conversations"] as const,
@@ -30,6 +33,7 @@ export const queryKeys = {
 
   approvals: ["approvals"] as const,
   approvalList: (filter: ApprovalsFilter) => ["approvals", "list", filter] as const,
+  departmentRequests: (filter: PageFilter) => ["approvals", "department", filter] as const,
   approval: (number: string) => ["approvals", number] as const,
 
   desk: ["desk"] as const,
@@ -39,8 +43,13 @@ export const queryKeys = {
   /** Outside `desk`: handling a ticket does not change who works in IT. */
   deskStaff: ["desk-staff"] as const,
 
-  securityHolds: ["security-holds"] as const,
-  securityHoldList: (filter: SecurityHoldsFilter) => ["security-holds", filter] as const,
+  lockedAccounts: ["locked-accounts"] as const,
+  lockedAccountList: (filter: LockedAccountsFilter) => ["locked-accounts", filter] as const,
+
+  sync: ["sync"] as const,
+  syncConflicts: (filter: PageFilter) => ["sync", "conflicts", filter] as const,
+  syncOverview: ["sync", "overview"] as const,
+  syncTickets: (filter: SyncTicketsFilter) => ["sync", "tickets", filter] as const,
 
   people: ["people"] as const,
   peopleList: (filter: PeopleFilter) => ["people", "list", filter] as const,

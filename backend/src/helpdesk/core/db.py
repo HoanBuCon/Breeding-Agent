@@ -6,43 +6,49 @@ deadlock two services that share a source and an employee.
 """
 
 import hashlib
+import logging
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Literal
+from typing import Any
 
 from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from helpdesk.core.config import Settings
+from helpdesk.core.config import AgentSettings, DatabaseRole, DatabaseSide
 from helpdesk.core.errors import DomainError
 
 # Fixed advisory-lock namespaces (first key of the two-int form). Never reuse a value.
 LOCK_NS_CONVERSATION = 1
 LOCK_NS_EMPLOYEE_QUOTA = 2
 LOCK_NS_SOURCE_QUOTA = 3
+LOCK_NS_WORKER = 4
 
 _INT4_MAX = 2**31 - 1
+# There is one worker per database (FR-PLT-05).
+_WORKER_KEY = {"ns": LOCK_NS_WORKER, "id": 1}
+
+logger = logging.getLogger(__name__)
 
 
 class LockTimeoutError(DomainError):
-    def __init__(self, conversation_id: int) -> None:
-        super().__init__(
-            "conversation_busy", f"conversation {conversation_id} is being processed already"
-        )
+    def __init__(self, message: str) -> None:
+        super().__init__("conversation_busy", message)
 
 
 def make_engine(
-    settings: Settings,
+    settings: AgentSettings,
     *,
-    role: Literal["admin", "owner", "app"] = "app",
+    role: DatabaseRole = "app",
     database: str | None = None,
+    side: DatabaseSide = DatabaseSide.CORE,
     **kwargs: Any,
 ) -> Engine:
     """Engine for one role. Parameters are hidden from error messages and logs."""
     kwargs.setdefault("pool_pre_ping", True)
     kwargs.setdefault("hide_parameters", True)
-    return create_engine(settings.db_url(role, database), **kwargs)
+    return create_engine(settings.db_url(role, database, side=side), **kwargs)
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
@@ -112,7 +118,9 @@ def conversation_lock(
                 )
                 if not held:
                     if time.monotonic() >= deadline:
-                        raise LockTimeoutError(conversation_id)
+                        raise LockTimeoutError(
+                            f"conversation {conversation_id} is being processed already"
+                        )
                     time.sleep(poll_interval)
         yield
     finally:
@@ -130,6 +138,75 @@ def conversation_lock(
             # Never hand a connection that may still hold the lock back to the pool.
             conn.invalidate()
         conn.close()
+
+
+def other_application_sessions(connection: Connection, application_role: str) -> int:
+    """Connections of the application role to this database, apart from the worker lock: a
+    running API keeps some in its pool once it has checked the database at startup."""
+    count = connection.execute(
+        text(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
+            "AND usename = :role AND pid NOT IN (SELECT pid FROM pg_locks WHERE locktype = "
+            "'advisory' AND classid = :ns AND objid = :id AND objsubid = 2)"
+        ),
+        {"role": application_role, **_WORKER_KEY},
+    ).scalar_one()
+    return int(count)
+
+
+class WorkerLock:
+    """Session-level advisory lock of the worker, on a connection of its own."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+        self._connection: Connection | None = None
+
+    def try_acquire(self) -> bool:
+        """Take the lock without waiting; False when another session holds it."""
+        self.release()
+        connection = self._engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+        self._connection = connection
+        taken = connection.execute(
+            text("SELECT pg_try_advisory_lock(:ns, :id)"), _WORKER_KEY
+        ).scalar()
+        if not taken:
+            self.release()
+        return bool(taken)
+
+    def is_held(self) -> bool:
+        """Ask the server. A connection that reconnected by itself answers no."""
+        if self._connection is None:
+            return False
+        try:
+            return (
+                self._connection.execute(
+                    text(
+                        "SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted "
+                        "AND pid = pg_backend_pid() AND classid = :ns AND objid = :id "
+                        "AND objsubid = 2"
+                    ),
+                    _WORKER_KEY,
+                ).first()
+                is not None
+            )
+        except SQLAlchemyError:
+            logger.warning("could not confirm the worker lock", exc_info=True)
+            return False
+
+    def release(self) -> None:
+        """Give up the lock and its connection; safe to call when nothing is held."""
+        connection, self._connection = self._connection, None
+        if connection is None:
+            return
+        try:
+            connection.execute(text("SELECT pg_advisory_unlock(:ns, :id)"), _WORKER_KEY)
+        except SQLAlchemyError:
+            # Closing the session below releases the lock on the server.
+            logger.warning("could not unlock the worker lock", exc_info=True)
+        finally:
+            # Never hand a connection that may still hold the lock back to the pool.
+            connection.invalidate()
+            connection.close()
 
 
 def lock_employee_quota(session: Session, employee_id: int) -> None:
@@ -155,3 +232,8 @@ def lock_text_key(session: Session, key: str) -> None:
     """Serialise work on one named thing until the transaction ends. Uses the single 64-bit key
     form, a separate space from the two-int namespaces above; ``key`` starts with its purpose."""
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})
+
+
+def database_text(text: str) -> str:
+    """``text`` without NUL, which PostgreSQL text and JSONB cannot hold."""
+    return text.replace("\x00", "")

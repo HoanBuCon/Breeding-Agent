@@ -1,7 +1,7 @@
 # ADR-005: Rule Checker tất định ở tầng service, có chế độ enforce/shadow/off
 
 ## Status
-Proposed
+Accepted (chủ dự án xác nhận 2026-12-23)
 
 ## Date
 2026-12-06

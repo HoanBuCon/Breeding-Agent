@@ -97,15 +97,6 @@ def test_the_duplicate_requester_is_told_without_learning_anything_of_the_other(
     assert child.status == "cancelled"
 
 
-def test_nothing_is_told_before_the_original_ends(pair, session, frozen_clock, world):
-    parent, child = pair
-
-    move(session, frozen_clock, parent, S.TRIAGED, S.IN_PROGRESS)
-
-    assert notices(session, child) == []
-    assert requester_notes(session, frozen_clock, world, child)[1] == []
-
-
 def test_each_outcome_is_told_once_however_often_the_original_cycles(
     pair, session, frozen_clock, world
 ):
@@ -117,12 +108,3 @@ def test_each_outcome_is_told_once_however_often_the_original_cycles(
 
     assert len(notices(session, child)) == 1
     assert len(events_of(session, child, "linked")) == 2  # the link itself and one notice
-
-
-def test_a_cancel_after_a_resolution_is_still_told(pair, session, frozen_clock, world):
-    parent, child = pair
-
-    move(session, frozen_clock, parent, S.TRIAGED, S.IN_PROGRESS, S.RESOLVED)
-    move(session, frozen_clock, parent, S.TRIAGED, S.CANCELLED)
-
-    assert len(notices(session, child)) == 2

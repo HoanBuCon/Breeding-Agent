@@ -18,8 +18,8 @@ from pydantic import (
     model_validator,
 )
 
-from helpdesk.agent.tools.intake import Branch
-from helpdesk.agent.tools.ticket_arguments import check_classification
+from helpdesk.gateway.tools.intake import Branch
+from helpdesk.gateway.tools.ticket_arguments import check_classification
 from helpdesk.models.enums import (
     AccountStatus,
     EmploymentStatus,

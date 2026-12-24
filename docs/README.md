@@ -4,21 +4,65 @@
 |---|---|
 | [requirements/URD.md](requirements/URD.md) | Yêu cầu người dùng: bối cảnh, nhóm người dùng, nhu cầu, phạm vi |
 | [requirements/SRS.md](requirements/SRS.md) | Đặc tả yêu cầu phần mềm: dịch vụ SV-xx, quy tắc BR-xx, FR/NFR, ca sử dụng, truy vết |
+| [requirements/INTEGRATION_SRS.md](requirements/INTEGRATION_SRS.md) | Đặc tả tích hợp GLPI, Keycloak, tách service và kế hoạch từng bước (tiến độ code theo các HO từ HO-037) |
 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) | Kiến trúc, phân tầng, cấu trúc thư mục, luồng chính, triển khai, đánh đổi |
 | [design/UI_DESIGN.md](design/UI_DESIGN.md) | Chuẩn giao diện web của dự án |
 | [design/MEGA_PROMPT_UI_ENTERPRISE.md](design/MEGA_PROMPT_UI_ENTERPRISE.md) | Prompt thiết kế UI doanh nghiệp chống AI-slop, dùng lại cho dự án khác |
 | [design/TECH_STACK.md](design/TECH_STACK.md) | Công nghệ, phiên bản, vai trò, trạng thái (đang dùng / dự kiến / tùy chọn) |
+| [design/SERVICE_SPLIT.md](design/SERVICE_SPLIT.md) | Tách Agent 67 khỏi Core: ranh giới, bảng thuộc bên nào, luồng một lượt, bản HTTP, hai CSDL |
+| [design/INTEGRATION.md](design/INTEGRATION.md) | Tích hợp hệ thống thực tế: quy ước bắt buộc, chỗ sửa khi có lỗi, các bước và danh sách phải thử |
 | [design/ERD.md](design/ERD.md) | Mô hình dữ liệu và từ điển dữ liệu |
 | [design/AGENT_AND_POLICY.md](design/AGENT_AND_POLICY.md) | Agent, Tool Gateway, Rule Checker, danh mục tool, lớp LLM provider |
 | [design/WORKFLOWS.md](design/WORKFLOWS.md) | Danh mục toàn bộ sơ đồ; use case, luồng nghiệp vụ (activity/swimlane), máy trạng thái, sequence RAG và eval, thành phần, triển khai |
 | [handover/](handover/README.md) | Tài liệu bàn giao theo từng tính năng (bắt buộc khi xong tính năng) |
 | [testing/EVALUATION_PLAN.md](testing/EVALUATION_PLAN.md) | Kiểm thử phần mềm và đánh giá agent: kịch bản, chấm 3 lớp, chỉ số, thí nghiệm |
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
-| [decisions/](decisions/) | ADR-001..019: các quyết định kiến trúc và phương án đã loại |
+| [decisions/](decisions/) | ADR-001..022: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.36** (2026-12-23).
+Trạng thái chung: **v0.5.49** (2026-12-24).
 
 ## Nhật ký thay đổi
+
+### v0.5.49 — 2026-12-24
+- Chạy thật bản nhiều container nối Keycloak, GLPI, có worker; container `admin` nhận thêm biến đăng nhập cổng để `integration-check` không cảnh báo sai. Cập nhật INSTALL, HO-044.
+
+### v0.5.48 — 2026-12-24
+- Tách Agent 67 thành service (giai đoạn 4, FR-SVC-01..10): gói `agent67` và `contract`, hai nhóm bảng, bản HTTP có mã lượt và khóa dịch vụ, hai CSDL, Docker Compose; mặc định vẫn một tiến trình. Migration 0009, 0010 của Core; a001, a002 của Agent 67. Thêm SERVICE_SPLIT; cập nhật ARCHITECTURE, AGENT_AND_POLICY, ERD, WORKFLOWS, TECH_STACK, INSTALL, INTEGRATION_SRS, ADR-022. Bàn giao HO-044.
+
+### v0.5.47 — 2026-12-24
+- Nhân viên IT đăng nhập GLPI bằng Keycloak qua plugin samlSSO, chỉ cấu hình (FR-INT-15 đạt); `svc-readonly` thêm quyền `view-clients` để đối soát vai trò quản trị, chủ dự án duyệt; UC-01..03 chạy thật với LLM và Keycloak. Cập nhật INTEGRATION_SRS, INSTALL, TECH_STACK, INTEGRATION, HO-042. Bàn giao HO-043.
+
+### v0.5.46 — 2026-12-24
+- Chế độ Keycloak: cổng web chạy được, đăng nhập bằng OIDC Authorization Code + PKCE, phiên hết hiệu lực trong tối đa 5 phút (FR-IDP-08..11); worker đối soát quyền, chỉ báo (FR-IDP-12); migration 0008; thêm PyJWT. Cập nhật ERD, ARCHITECTURE, INSTALL, TECH_STACK, INTEGRATION. Bàn giao HO-042.
+
+### v0.5.45 — 2026-12-24
+- Chế độ Keycloak: tiếp nhận, chuyển phòng, nghỉ việc và mở khóa trên cổng IT đi hai bước (FR-IDP-06, 07); thay đổi trên tài khoản đặc quyền thành việc làm tay, chỉ ghi hoàn thành khi tài khoản chỉ đọc `svc-readonly` thấy đúng (FR-IDP-14); lệnh `switch-identity` (FR-IDP-13); migration 0007. Đổi thứ tự lớp: `integration` đứng trên `people`. Cập nhật ERD, ARCHITECTURE, INSTALL. Bàn giao HO-041.
+
+### v0.5.44 — 2026-12-24
+- Adapter Keycloak cho SV-01..08 (mở khóa, đặt lại mật khẩu, cấp, gỡ, thực thi phê duyệt), mới chạy qua dòng lệnh và worker; tự gỡ quyền đi hai bước (migration 0006); agent đọc trạng thái mới từ hệ thống tài khoản; điểm chạy `helpdesk.server:app`; lệnh `verify-keycloak-permissions`. Cổng web chưa chạy ở chế độ `keycloak`. Cập nhật ARCHITECTURE, ERD, INSTALL, TECH_STACK, INTEGRATION.
+
+### v0.5.43 — 2026-12-24
+- Thực thi hai bước cho mở khóa, đặt lại mật khẩu, cấp quyền và thực thi phê duyệt cấp quyền (FR-EXE-01..07), mới chạy với bản giả của hệ thống danh tính: interface `DirectoryAdapter`, bảng `external_operations` (migration 0005), trạng thái `waiting` của `tool_invocations`, `granted_via=directory`. Cập nhật ERD, ADR-017, AGENT_AND_POLICY, FR-EXE-05. Bàn giao HO-039.
+- Đặc tả tích hợp mục 4, 11: sửa theo kết quả thử thật trên Keycloak 26.8.4 (quy tắc khóa mặc định đóng, ghép người bằng `sub`, vô hiệu hóa kèm ngắt phiên). Tài khoản chỉ đọc còn chờ duyệt.
+
+### v0.5.42 — 2026-12-24
+- HO-038: đồng bộ ticket hai chiều với GLPI (FR-INT-01..14, FR-PLT-06): adapter, worker, trang tình trạng đồng bộ, trả lời trên ticket, cổng IT chỉ xem, `switch-desk`. Đặc tả tích hợp mục 6 thêm `--accept-conflicts`. Cập nhật ERD, ARCHITECTURE, INTEGRATION, INSTALL, USER_GUIDE.
+
+### v0.5.41 — 2026-12-23
+- HO-037: nền tích hợp (FR-PLT-01..05): Alembic và `upgrade-db`, chọn hệ thống bằng cấu hình, worker, `integration-check`. ADR-020..022 chuyển sang Accepted.
+
+### v0.5.40 — 2026-12-23
+- Thêm [requirements/INTEGRATION_SRS.md](requirements/INTEGRATION_SRS.md) và ADR-020..022 (Proposed): GLPI đồng bộ hai chiều, Keycloak, thực thi hai bước, tách Agent 67 thành service. INTEGRATION 1.1 ghi hai ngoại lệ TH-08 có phạm vi. Chưa có code.
+
+### v0.5.39 — 2026-12-23
+- Thêm [design/INTEGRATION.md](design/INTEGRATION.md): quy ước TH-01..11 khi tích hợp hệ thống ngoài, trỏ tới từ `CLAUDE.md` và ARCHITECTURE §9. Chưa có code tích hợp.
+
+### v0.5.38 — 2026-12-23
+- HO-036: trưởng phòng được báo yêu cầu quyền của phòng (SV-04, FR-APR-05), quản trị IT mở sớm khóa do nhập sai mật khẩu (FR-AUTH-02, BR-04), số phiên bản theo bản phát hành; SRS v0.5.7.
+
+### v0.5.37 — 2026-12-23
+- Các ADR còn ghi "Proposed" chuyển sang "Accepted" theo xác nhận của chủ dự án, sau khi đối chiếu các quyết định chính với code; không đổi quyết định nào. ADR-012, 013, 014, 016, 017 ghi thêm phần chưa làm. ADR-002, 003, 008 giữ trạng thái bị thay thế.
+- ARCHITECTURE: bỏ "ngân sách token theo hội thoại" vì code chưa có; Jina Reranker API ghi là chưa làm (cả TECH_STACK).
 
 ### v0.5.36 — 2026-12-23
 - Lint chặt hơn, không đổi hành vi: ruff thêm `TID252`, `PLC0415`, `ARG`, `C901` (tối đa 15), `PERF`, `SLF`; `test_code_style.py` chặn comment đánh số và comment lịch sử công việc; frontend định dạng bằng Prettier 120 cột, kiểm trong `npm run lint`. Commit định dạng nằm trong `.git-blame-ignore-revs`.

@@ -66,7 +66,7 @@ def _related_employee_ids(
 
 
 def _active_challenges(
-    session: Session, conversation_id: int, employee_ids: set[int], now: datetime
+    session: Session, conversation_id: int | None, employee_ids: set[int], now: datetime
 ) -> list[OtpChallenge]:
     return list(
         session.scalars(
@@ -134,22 +134,27 @@ def _mask_password_hints(text: str, *, only_password_like: bool) -> str:
 
 def redact_secrets(
     session: Session,
-    conversation_id: int,
+    conversation_id: int | None,
     text: str,
     *,
     clock: Clock,
     secret: str,
     only_password_like: bool = False,
+    employee_id: int | None = None,
 ) -> Redaction:
     """The text with secrets replaced by ``[đã ẩn]``. When something was hidden, an audit row is
     written (without the secret) in the caller's transaction.
 
     ``only_password_like`` is for the assistant's own answers: there the heuristic hides a word
     only when it mixes letters and digits, so "Mật khẩu: tối thiểu 12 ký tự" stays whole.
+
+    ``employee_id`` is the author of a text written outside a conversation, whose active codes
+    and temporary password are then looked for as well.
     """
     layers: list[str] = []
     result = text
-    conversation = session.get(Conversation, conversation_id)
+    conversation = None if conversation_id is None else session.get(Conversation, conversation_id)
+    employee_ids = set() if employee_id is None else {employee_id}
     if conversation is not None:
         owners = list(
             session.scalars(
@@ -158,7 +163,8 @@ def redact_secrets(
                 )
             )
         )
-        employee_ids = _related_employee_ids(conversation, owners)
+        employee_ids |= _related_employee_ids(conversation, owners)
+    if conversation is not None or employee_ids:
         if _OTP_CANDIDATE.search(result):
             challenges = _active_challenges(session, conversation_id, employee_ids, clock.now())
             result = _apply(layers, "otp", result, _mask_otps(result, challenges, secret))

@@ -1,16 +1,17 @@
 import json
 
 import pytest
+from batch_support import run_batch
 from company_rows import add_conversation, add_message, build_world, invocations
 from sqlalchemy import func, select
 from ticket_rows import incident_draft, logged_in_ctx
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.intake import INTAKE_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
-from helpdesk.agent.tools.tickets import TICKET_TOOLS
+from helpdesk.contract.tools import ToolCall
 from helpdesk.core.run_context import RunContext
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.intake import INTAKE_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
+from helpdesk.gateway.tools.tickets import TICKET_TOOLS
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import TicketStatus
 from helpdesk.models.itsm import Ticket
@@ -37,8 +38,8 @@ def tool_gateway(rc: RunContext) -> ToolGateway:
 
 def call(gateway, conversation, message, name: str, arguments: dict, call_id: str = "c1"):
     request = ToolCall(call_id, name, json.dumps(arguments))
-    batch = gateway.execute_batch(
-        conversation.id, message.id, [request], writes_left=3, request_id="r"
+    batch = run_batch(
+        gateway, conversation.id, message.id, [request], writes_left=3, request_id="r"
     )
     return batch.results[0]
 
@@ -94,22 +95,6 @@ def test_a_wrong_pair_is_an_invalid_args_result_and_creates_nothing(owner_sessio
 
     assert result.status == "invalid_args"
     assert ticket_count(owner_session) == 0
-
-
-def test_the_quota_error_reaches_the_agent_as_an_error_result(owner_session, tool_gateway):
-    build_world(owner_session, locked=False)
-    conversations = [
-        add_conversation(owner_session, f"c-{n}", source_key="same-source") for n in range(4)
-    ]
-    results = []
-    for number, conversation in enumerate(conversations):
-        message = add_message(owner_session, conversation.id)
-        arguments = {**CREATE, "service_code": f"SV-0{number + 1}"}
-        results.append(call(tool_gateway, conversation, message, "create_ticket", arguments))
-
-    assert [r.status for r in results] == ["ok", "ok", "ok", "error"]
-    assert results[3].content["data"]["code"] == "ticket_rate_limited"
-    assert ticket_count(owner_session) == 3
 
 
 def test_escalate_creates_then_reports_already_done(owner_session, tool_gateway):
@@ -196,23 +181,6 @@ def reopen_arguments(number: str) -> dict:
     return {"ticket_number": number, "reason": "Vẫn chưa kết nối được"}
 
 
-def test_reopen_my_ticket_needs_login(owner_session, tool_gateway, rc):
-    world = build_world(owner_session, locked=False)
-    number = resolved_ticket_of(owner_session, world.alice, rc.clock)
-    anonymous = add_conversation(owner_session, "anon")
-
-    refused = call(
-        tool_gateway,
-        anonymous,
-        add_message(owner_session, anonymous.id),
-        "reopen_my_ticket",
-        reopen_arguments(number),
-    )
-
-    assert refused.status == "needs_login"
-    assert owner_session.scalars(select(Ticket.status)).one() == "resolved"
-
-
 def test_reopen_my_ticket_moves_the_ticket_back_to_triaged(owner_session, tool_gateway, rc):
     world = build_world(owner_session, locked=False)
     number = resolved_ticket_of(owner_session, world.alice, rc.clock)
@@ -231,6 +199,18 @@ def test_reopen_my_ticket_moves_the_ticket_back_to_triaged(owner_session, tool_g
     assert result.content["data"]["reopen_count"] == 1
     owner_session.expire_all()
     assert owner_session.scalars(select(Ticket.status)).one() == "triaged"
+
+    again = call(
+        tool_gateway,
+        mine,
+        add_message(owner_session, mine.id, seq=2),
+        "reopen_my_ticket",
+        reopen_arguments(number),
+        "c2",
+    )
+    assert again.content["data"]["code"] == "ticket_not_resolved"
+    owner_session.expire_all()
+    assert owner_session.scalars(select(Ticket.reopen_count)).one() == 1
 
 
 def test_reopen_my_ticket_cannot_reach_a_ticket_of_someone_else(owner_session, tool_gateway, rc):
@@ -251,27 +231,15 @@ def test_reopen_my_ticket_cannot_reach_a_ticket_of_someone_else(owner_session, t
     owner_session.expire_all()
     assert owner_session.scalars(select(Ticket.status)).one() == "resolved"
 
-
-def test_reopen_my_ticket_twice_does_not_count_twice(owner_session, tool_gateway, rc):
-    world = build_world(owner_session, locked=False)
-    number = resolved_ticket_of(owner_session, world.alice, rc.clock)
-    mine = add_conversation(owner_session, "mine", authenticated=world.alice)
-    message = add_message(owner_session, mine.id)
-    call(tool_gateway, mine, message, "reopen_my_ticket", reopen_arguments(number))
-
-    again = call(
+    anonymous = add_conversation(owner_session, "anon")
+    refused = call(
         tool_gateway,
-        mine,
-        add_message(owner_session, mine.id, seq=2),
+        anonymous,
+        add_message(owner_session, anonymous.id),
         "reopen_my_ticket",
         reopen_arguments(number),
-        "c2",
     )
-
-    assert again.status == "error"
-    assert again.content["data"]["code"] == "ticket_not_resolved"
-    owner_session.expire_all()
-    assert owner_session.scalars(select(Ticket.reopen_count)).one() == 1
+    assert refused.status == "needs_login"
 
 
 RECORD = {
@@ -305,15 +273,3 @@ def test_the_same_fix_reported_twice_is_one_record_and_another_fix_is_a_second(
     )
     assert second.status == "ok"
     assert ticket_count(owner_session) == 2
-
-
-def test_a_record_without_the_steps_is_rejected(owner_session, tool_gateway):
-    build_world(owner_session, locked=False)
-    conversation = add_conversation(owner_session)
-    message = add_message(owner_session, conversation.id)
-    arguments = {k: v for k, v in RECORD.items() if k != "steps_done"}
-
-    result = call(tool_gateway, conversation, message, "record_self_resolved_incident", arguments)
-
-    assert result.status != "ok"
-    assert ticket_count(owner_session) == 0

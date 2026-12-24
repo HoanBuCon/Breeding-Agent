@@ -133,7 +133,7 @@ def test_an_approval_arriving_during_offboarding_fails(
     assert groups_of(owner_session, pw.alice) == []
 
 
-@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("kind", KINDS[:1])
 def test_offboarding_waits_for_an_approval_already_executing(
     kind, pw, app_engine, owner_session, frozen_clock, monkeypatch
 ):

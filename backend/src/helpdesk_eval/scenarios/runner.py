@@ -13,8 +13,8 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
-from helpdesk.agent.llm.pricing import PriceTable
-from helpdesk.agent.llm.provider import ChatProvider, LLMError
+from agent67.llm.pricing import PriceTable
+from agent67.llm.provider import ChatProvider, LLMError
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels
@@ -22,7 +22,7 @@ from helpdesk.core.run_context import RunContext
 from helpdesk_eval.common.agent_configs import AgentConfig
 from helpdesk_eval.common.agent_session import (
     ProviderWatch,
-    agent_runtime,
+    chat_service,
     describe_failure,
     open_conversation,
     run_environment,
@@ -206,9 +206,9 @@ class Runner:
         )
         after_turn = turn_guard(watch, owner_engine, user, request.budget_usd)
         started = time.perf_counter()
-        with agent_runtime(rc, watch, self._setup.prices, rc.settings.db_name) as runtime:
+        with chat_service(rc, watch, self._setup.prices, rc.settings.db_name) as service:
             converse(
-                runtime,
+                service,
                 conversation_id,
                 user,
                 attempt.log,

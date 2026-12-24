@@ -9,10 +9,7 @@ from typing import Any
 from sqlalchemy import SQLColumnExpression, case, func, select
 from sqlalchemy.orm import Session
 
-from helpdesk.models.enums import (
-    TicketEventType,
-    TicketStatus,
-)
+from helpdesk.models.enums import TicketEventType, TicketStatus
 from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.services.paging import SortOrder
 from helpdesk.services.tickets import transitions
@@ -59,6 +56,8 @@ _REQUESTER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
     TicketEventType.APPROVAL_DECIDED.value: ("approval_number", "outcome", "rejection_reason"),
     TicketEventType.REOPENED.value: ("reason",),
     TicketEventType.LINKED.value: ("public_note",),
+    TicketEventType.EXTERNAL_COMMENT.value: ("text", "author", "written_at"),
+    TicketEventType.REQUESTER_REPLY.value: ("text",),
 }
 
 

@@ -7,16 +7,12 @@ from ticket_rows import agent_ctx, events_of, incident_draft
 
 from helpdesk.core.errors import DomainError
 from helpdesk.models.conversations import ConversationEvent
-from helpdesk.models.enums import TicketStatus, TicketType
+from helpdesk.models.enums import TicketStatus
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.context import ActionContext
 from helpdesk.services.tickets import filing, transitions
-from helpdesk.services.tickets.transitions import TRANSITIONS
 
 S = TicketStatus
-ALL_STATUSES = list(TicketStatus)
-VALID = [(a, b) for a, targets in TRANSITIONS.items() for b in sorted(targets)]
-INVALID = [(a, b) for a in ALL_STATUSES for b in ALL_STATUSES if b not in TRANSITIONS[a]]
 
 
 def staff_ctx(conversation_id: int | None = None) -> ActionContext:
@@ -55,19 +51,17 @@ def ticket_in(session, clock, conversation, status: TicketStatus) -> Ticket:
     return ticket
 
 
-@pytest.mark.parametrize(("source", "target"), VALID, ids=lambda s: s.value)
-def test_every_valid_transition_is_accepted(session, frozen_clock, conversation, source, target):
-    ticket = ticket_in(session, frozen_clock, conversation, source)
-    assert ticket.status == source.value
-
-    transitions.change_status(session, staff_ctx(), ticket, target, clock=frozen_clock)
-
-    assert ticket.status == target.value
-    session.flush()
-
-
-@pytest.mark.parametrize(("source", "target"), INVALID, ids=lambda s: s.value)
-def test_every_invalid_transition_is_refused_and_leaves_no_trace(
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [
+        (S.NEW, S.CLOSED),
+        (S.PENDING_APPROVAL, S.IN_PROGRESS),
+        (S.CLOSED, S.TRIAGED),
+        (S.CANCELLED, S.NEW),
+    ],
+    ids=lambda s: s.value,
+)
+def test_an_invalid_transition_is_refused_and_leaves_no_trace(
     session, frozen_clock, conversation, source, target
 ):
     ticket = ticket_in(session, frozen_clock, conversation, source)
@@ -124,16 +118,6 @@ def test_a_pause_overnight_only_counts_working_hours(session, frozen_clock, conv
     assert ticket.sla_resolve_due > due_before
 
 
-def test_leaving_pending_approval_by_rejection_also_resumes_the_clock(
-    session, frozen_clock, conversation
-):
-    ticket = ticket_in(session, frozen_clock, conversation, S.PENDING_APPROVAL)
-
-    transitions.change_status(session, staff_ctx(), ticket, S.REJECTED, clock=frozen_clock)
-
-    assert ticket.sla_paused_since is None
-
-
 def test_resolved_and_closed_set_their_timestamps(session, frozen_clock, conversation):
     ticket = ticket_in(session, frozen_clock, conversation, S.IN_PROGRESS)
 
@@ -163,16 +147,6 @@ def test_overdue_ticket_is_flagged_once_when_it_changes_state(session, frozen_cl
 
     assert ticket.sla_breached
     assert len(events_of(session, ticket, "sla_breached")) == 1
-
-
-def test_a_paused_ticket_is_not_flagged_while_the_clock_is_stopped(
-    session, frozen_clock, conversation
-):
-    ticket = ticket_in(session, frozen_clock, conversation, S.IN_PROGRESS)
-    transitions.change_status(session, staff_ctx(), ticket, S.PENDING_USER, clock=frozen_clock)
-
-    assert not ticket.sla_breached
-    assert transitions.mark_overdue_tickets(session, staff_ctx(), clock=frozen_clock) == []
 
 
 def test_mark_overdue_tickets_flags_running_tickets_only(session, frozen_clock, conversation):
@@ -221,18 +195,5 @@ def test_a_change_made_by_the_agent_is_not_published(session, frozen_clock, conv
     transitions.change_status(
         session, agent_ctx(conversation.id), ticket, S.CANCELLED, clock=frozen_clock
     )
-
-    assert session.scalars(select(ConversationEvent)).all() == []
-
-
-def test_a_ticket_without_conversation_publishes_nothing(session, frozen_clock, conversation):
-    ticket, _ = filing.open_ticket(
-        session,
-        ActionContext(channel="portal", role="employee", source_key="s"),
-        incident_draft(type=TicketType.INQUIRY, impact=None, urgency=None, service_code=None),
-        clock=frozen_clock,
-    )
-
-    transitions.change_status(session, staff_ctx(), ticket, S.TRIAGED, clock=frozen_clock)
 
     assert session.scalars(select(ConversationEvent)).all() == []

@@ -1,37 +1,42 @@
-"""Build and rebuild whole databases from the models (no migrations yet: ADR-015 item 9)."""
+"""Build and rebuild whole databases from the models. A database that keeps its data is changed
+by the migrations instead (``helpdesk.models.upgrade``)."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from pathlib import Path
 
-from sqlalchemy import DDL, Engine, Sequence, event
+from sqlalchemy import DDL, Engine, event, select, update
+from sqlalchemy import Sequence as DbSequence
 
 import helpdesk.models  # noqa: F401  # registers every table on Base.metadata
 from helpdesk.core import db_admin
-from helpdesk.core.config import Settings
+from helpdesk.core.config import AgentSettings, DatabaseSide
 from helpdesk.core.db import make_engine
 from helpdesk.core.db_admin import Privilege
+from helpdesk.core.table_group import TableGroup
 from helpdesk.models.base import Base
+from helpdesk.models.integration import IntegrationState
 
-_DEFAULT: tuple[Privilege, ...] = ("SELECT", "INSERT", "UPDATE")
-# Everything not listed here gets _DEFAULT. Append-only tables never see UPDATE; documents are
-# written only by the owner role (ingestion); memberships are the one place rows are removed.
+# Append-only tables never see UPDATE; memberships are the one place rows are removed.
 _OVERRIDES: dict[str, tuple[Privilege, ...]] = {
     "audit_log": ("SELECT", "INSERT"),
     "ticket_events": ("SELECT", "INSERT"),
-    "messages": ("SELECT", "INSERT"),
-    "llm_calls": ("SELECT", "INSERT"),
-    "documents": ("SELECT",),
-    "document_acl": ("SELECT",),
-    "document_chunks": ("SELECT",),
+    "requester_messages": ("SELECT", "INSERT"),
     "group_memberships": ("SELECT", "INSERT", "UPDATE", "DELETE"),
+    "integration_state": ("SELECT",),
+    "ticket_comment_sync": ("SELECT", "INSERT"),
+    "ticket_sync_conflicts": ("SELECT", "INSERT"),
 }
+CORE_TABLES = TableGroup(
+    Base.metadata, _OVERRIDES, Path(__file__).with_name("migrations"), "alembic_version"
+)
 
 # One number sequence per ticket prefix and one for approvals (ERD 2.4). A sequence never blocks
 # concurrent creators; the app role may only draw numbers from it, it cannot create or alter it.
-TICKET_NUMBER_SEQUENCES: dict[str, Sequence] = {
-    prefix: Sequence(f"ticket_number_{prefix.lower()}_seq", metadata=Base.metadata)
+TICKET_NUMBER_SEQUENCES: dict[str, DbSequence] = {
+    prefix: DbSequence(f"ticket_number_{prefix.lower()}_seq", metadata=Base.metadata)
     for prefix in ("INC", "REQ", "INQ")
 }
-APPROVAL_NUMBER_SEQUENCE = Sequence("approval_number_seq", metadata=Base.metadata)
+APPROVAL_NUMBER_SEQUENCE = DbSequence("approval_number_seq", metadata=Base.metadata)
 for _sequence in (*TICKET_NUMBER_SEQUENCES.values(), APPROVAL_NUMBER_SEQUENCE):
     event.listen(
         _sequence,
@@ -43,25 +48,31 @@ for _sequence in (*TICKET_NUMBER_SEQUENCES.values(), APPROVAL_NUMBER_SEQUENCE):
 PopulateHook = Callable[[Engine], None]
 
 
-def app_table_privileges() -> dict[str, tuple[Privilege, ...]]:
-    unknown = _OVERRIDES.keys() - Base.metadata.tables.keys()
-    if unknown:
-        raise RuntimeError(f"privilege overrides for unknown tables: {sorted(unknown)}")
-    return {name: _OVERRIDES.get(name, _DEFAULT) for name in Base.metadata.tables}
-
-
 def reset_database(
-    settings: Settings, database: str, *, populate: PopulateHook | None = None
+    settings: AgentSettings,
+    database: str,
+    groups: Sequence[TableGroup],
+    *,
+    populate: PopulateHook | None = None,
+    side: DatabaseSide = DatabaseSide.CORE,
 ) -> None:
-    """Drop and recreate ``database`` completely: roles, extension, schemas, tables, RLS."""
+    """Drop and recreate ``database`` completely: roles, extension, schemas, the tables of
+    ``groups``, grants, row-level security. ``side`` says whose roles own and use it."""
     db_admin.assert_managed_database(database)
-    db_admin.ensure_roles(settings)
-    db_admin.recreate_database(settings, database)
-    db_admin.prepare_database(settings, database)
-    owner_engine = make_engine(settings, role="owner", database=database)
+    db_admin.ensure_roles(settings, side)
+    db_admin.recreate_database(settings, database, side)
+    db_admin.prepare_database(settings, database, side)
+    app_role = settings.database_roles(side).app
+    owner_engine = make_engine(settings, role="owner", database=database, side=side)
     try:
-        Base.metadata.create_all(owner_engine)
-        db_admin.apply_privileges(settings, database, app_table_privileges())
+        for group in groups:
+            group.metadata.create_all(owner_engine)
+            db_admin.apply_privileges(
+                settings, database, group.app_privileges(), group.row_security, side
+            )
+        with owner_engine.begin() as connection:
+            for group in groups:
+                group.stamp(connection, group.head_revision(), app_role)
         if populate is not None:
             populate(owner_engine)
     finally:
@@ -69,11 +80,23 @@ def reset_database(
 
 
 def create_template(
-    settings: Settings,
-    database: str = db_admin.TEMPLATE_DATABASE,
+    settings: AgentSettings,
+    database: str,
+    groups: Sequence[TableGroup],
     *,
     populate: PopulateHook | None = None,
 ) -> None:
     """Build the database that evaluation runs clone (``CREATE DATABASE run_x TEMPLATE ...``)."""
-    reset_database(settings, database, populate=populate)
+    reset_database(settings, database, groups, populate=populate)
     db_admin.seal_template(settings, database)
+
+
+def write_data_code(owner_engine: Engine, code: str) -> None:
+    """Mark Core's data; Agent 67 must hold the same mark (SERVICE_SPLIT section 5)."""
+    with owner_engine.begin() as connection:
+        connection.execute(update(IntegrationState).values(data_code=code))
+
+
+def read_data_code(engine: Engine) -> str | None:
+    with engine.connect() as connection:
+        return connection.scalar(select(IntegrationState.data_code))

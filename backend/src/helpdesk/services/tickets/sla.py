@@ -99,6 +99,15 @@ def initial_deadlines(created_at: datetime, priority: Priority) -> tuple[datetim
     )
 
 
+def deadlines_for(
+    created_at: datetime, priority: Priority, paused: timedelta
+) -> tuple[datetime, datetime]:
+    """The deadlines of a ticket whose priority changed after it was opened: counted again from
+    the creation time, the resolution one moved by the working time the clock was paused."""
+    response_due, resolve_due = initial_deadlines(created_at, priority)
+    return response_due, add_working_time(resolve_due, paused) if paused else resolve_due
+
+
 def shifted_by_pause(
     resolve_due: datetime, paused_since: datetime, resumed_at: datetime
 ) -> tuple[datetime, timedelta]:

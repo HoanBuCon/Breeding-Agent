@@ -26,6 +26,11 @@ export function WorkSummary({ me }: { me: User }) {
   const open = (tickets.data?.items ?? []).filter((ticket) => !SLA_STOPPED_STATUSES.includes(ticket.status)).length;
   const parts = [
     { to: ROUTES.approvals, count: me.pending_approvals, words: "yêu cầu chờ duyệt" },
+    {
+      to: `${ROUTES.approvals}?tab=department`,
+      count: me.department_pending ?? 0,
+      words: "yêu cầu quyền của phòng chờ người khác duyệt",
+    },
     { to: ROUTES.desk, count: queue.data?.total ?? 0, words: "ticket chờ IT xử lý" },
     { to: ROUTES.tickets, count: open, words: "ticket đang mở" },
   ].filter((part) => part.count > 0);

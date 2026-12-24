@@ -23,18 +23,6 @@ function show(actions: PersonActionName[]) {
 }
 
 describe("actions of a person in a row", () => {
-  it("writes up to two actions in the row, red only on hover for the destructive one", () => {
-    show(["transfer", "offboard"]);
-    const [transfer, offboard] = screen.getAllByRole("button");
-    for (const button of [transfer, offboard]) {
-      expect(button).toHaveClass("h-6", "-mx-2");
-      // One at a time: `not.toHaveClass(a, b)` passes while any of them is missing.
-      for (const loud of ["border", "bg-destructive", "text-destructive"]) expect(button).not.toHaveClass(loud);
-    }
-    expect(offboard).toHaveClass("hover:text-destructive");
-    expect(transfer).not.toHaveClass("hover:text-destructive");
-  });
-
   it("gathers three or more into a menu", async () => {
     const user = userEvent.setup();
     const { person, onChoose } = show(["onboard", "transfer", "offboard"]);

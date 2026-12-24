@@ -1,7 +1,9 @@
 # ADR-012: Pipeline truy xuất BM25 → multilingual-e5 → reranker, bật/tắt theo cấu hình
 
 ## Status
-Proposed — thay thế một phần ADR-008; phần lưu trữ được cập nhật bởi ADR-015 (BM25 bằng Python, vector trong pgvector thay vì SQLite FTS5/BLOB); điểm 2 (PyTorch) được thay bởi ADR-019
+Accepted (chủ dự án xác nhận 2026-12-23) — thay thế một phần ADR-008; phần lưu trữ được cập nhật bởi ADR-015 (BM25 bằng Python, vector trong pgvector thay vì SQLite FTS5/BLOB); điểm 2 (PyTorch) được thay bởi ADR-019
+
+Phạm vi đã cài đặt: ba tầng `bm25`, `hybrid`, `hybrid_rerank`. `jina_api` (P2) chưa làm. Mặc định trong code là `bm25` theo ADR-019 mục 6, không theo kết quả E3 như điểm 4.
 
 ## Date
 2026-12-06

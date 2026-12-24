@@ -1,4 +1,4 @@
-from helpdesk.services.knowledge.text_clean import clean_line
+from agent67.knowledge.text_clean import clean_line
 
 
 def test_control_characters_are_replaced_and_spaces_collapsed() -> None:

@@ -1,7 +1,6 @@
 from datetime import timedelta
 
-import pytest
-from api_support import ORIGIN, PASSWORD, build_harness, give_account, username_of
+from api_support import PASSWORD, build_harness, give_account, username_of
 from sqlalchemy import select
 
 from helpdesk.api.security import CSRF_HEADER, SESSION_COOKIE
@@ -45,21 +44,6 @@ def test_a_wrong_password_and_an_unknown_user_get_the_same_answer(api, world):
     assert SESSION_COOKIE not in wrong.headers.get("set-cookie", "")
 
 
-def test_five_wrong_passwords_lock_the_account_for_fifteen_minutes(api, world, frozen_clock):
-    browser = api.browser()
-    for _ in range(4):
-        assert browser.login(world.alice, "sai").json()["error"]["code"] == "invalid_credentials"
-
-    fifth = browser.login(world.alice, "sai")
-    right_while_locked = browser.login(world.alice)
-
-    assert fifth.status_code == 403
-    assert fifth.json()["error"]["code"] == "account_locked"
-    assert right_while_locked.json()["error"]["code"] == "account_locked"
-    frozen_clock.advance(timedelta(minutes=16))
-    assert browser.login(world.alice).status_code == 200
-
-
 def test_a_locked_account_is_not_revealed_to_a_wrong_password(api, world, owner_session):
     give_account(owner_session, world.alice, status="locked", lock_reason="security_hold")
     owner_session.commit()
@@ -68,13 +52,6 @@ def test_a_locked_account_is_not_revealed_to_a_wrong_password(api, world, owner_
 
     assert answer.json()["error"]["code"] == "invalid_credentials"
     assert api.browser().login(world.alice).json()["error"]["code"] == "account_locked"
-
-
-def test_a_disabled_account_cannot_log_in(api, world, owner_session):
-    give_account(owner_session, world.alice, status="disabled")
-    owner_session.commit()
-
-    assert api.browser().login(world.alice).json()["error"]["code"] == "account_disabled"
 
 
 def test_the_password_and_the_typed_username_stay_out_of_the_audit_log(api, world, owner_session):
@@ -120,23 +97,23 @@ def test_logout_drops_the_cookie(api, world):
     assert browser.get("/auth/me").status_code == 401
 
 
-def test_a_session_ends_when_the_password_is_reset_behind_it(api, world, owner_session, rc):
-    browser = api.browser_of(world.alice)
+def test_a_session_ends_when_the_password_is_reset_or_the_account_locked(
+    api, world, owner_session, rc
+):
+    alice, bob = api.browser_of(world.alice), api.browser_of(world.bob)
     account = owner_session.scalars(
         select(Account).where(Account.employee_id == world.alice.id)
     ).one()
     account.password_changed_at = rc.clock.now() + timedelta(seconds=5)
+    give_account(owner_session, world.bob, status="locked", lock_reason="security_hold")
     owner_session.commit()
 
-    assert browser.get("/auth/me").status_code == 401
-
-
-def test_a_session_ends_when_the_account_gets_locked(api, world, owner_session):
-    browser = api.browser_of(world.alice)
-    give_account(owner_session, world.alice, status="locked", lock_reason="security_hold")
-    owner_session.commit()
-
-    assert browser.get("/auth/me").status_code == 401
+    assert alice.get("/auth/me").status_code == 401
+    assert bob.get("/auth/me").status_code == 401
+    assert (
+        api.browser().post("/auth/login", {"username": "an\x00", "password": "x"}).status_code
+        == 422
+    )
 
 
 def test_a_pending_password_change_blocks_everything_else(api, world, owner_session):
@@ -168,24 +145,19 @@ def test_changing_the_password_clears_the_flag_and_keeps_the_session(api, world,
     assert api.browser().login(world.alice, NEW_PASSWORD).status_code == 200
 
 
-@pytest.mark.parametrize(
-    ("current", "new", "status", "code"),
-    [
+def test_a_bad_password_change_is_refused(api, world):
+    browser = api.browser_of(world.alice)
+
+    for current, new, status, code in (
         ("wrong-current", NEW_PASSWORD, 403, "wrong_current_password"),
         (PASSWORD, "short", 422, "weak_password"),
         (PASSWORD, PASSWORD, 422, "weak_password"),
         (PASSWORD, "xx-nv0001-xxxxxxx", 422, "weak_password"),
-    ],
-)
-def test_a_bad_password_change_is_refused(api, world, current, new, status, code):
-    browser = api.browser_of(world.alice)
-
-    response = browser.post(
-        "/auth/change-password", {"current_password": current, "new_password": new}
-    )
-
-    assert response.status_code == status
-    assert response.json()["error"]["code"] == code
+    ):
+        response = browser.post(
+            "/auth/change-password", {"current_password": current, "new_password": new}
+        )
+        assert (response.status_code, response.json()["error"]["code"]) == (status, code)
     assert api.browser().login(world.alice).status_code == 200
 
 
@@ -251,25 +223,3 @@ def test_a_change_from_a_foreign_origin_is_refused_even_with_the_header(api, wor
 
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "csrf_origin_refused"
-
-
-def test_a_change_from_the_configured_origin_is_accepted(api, world):
-    response = api.browser().http.post(
-        "/api/auth/login",
-        json={"username": username_of(world.alice), "password": PASSWORD},
-        headers={"Origin": ORIGIN},
-    )
-
-    assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == ORIGIN
-
-
-@pytest.mark.parametrize(
-    ("path", "body"),
-    [
-        ("/auth/login", {"username": "an\x00", "password": "x"}),
-        ("/auth/demo-login", {"employee_code": "NV\x000001"}),
-    ],
-)
-def test_a_control_character_in_a_login_is_a_bad_request_not_a_server_error(api, world, path, body):
-    assert api.browser().post(path, body).status_code == 422

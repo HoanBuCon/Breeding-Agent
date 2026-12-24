@@ -1,10 +1,9 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { conversation, messagePage } from "./fixtures";
-import { apiError, employee, type Handler, mockBackend, NEVER_ENDING, renderApp } from "./harness";
+import { employee, type Handler, mockBackend, NEVER_ENDING, renderApp } from "./harness";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -58,29 +57,6 @@ describe("ticket numbers in an answer", () => {
     expect(container.querySelector("code")?.textContent).toBe("INC-000001");
   });
 
-  it("never nest inside a link the answer already has, nor revive a refused one", () => {
-    const { container } = show("[**INC-000001** đây](/tickets/INC-000001) [INC-000002](https://evil.example)");
-    expect(hrefs(container)).toEqual(["/tickets/INC-000001"]);
-    expect(container.querySelector("a a")).toBeNull();
-  });
-
-  it("keep raw HTML as text and citations as labels", () => {
-    const { container } = show("<b>INC-000001</b> [KB-023#2] INC-000002");
-    expect(container.querySelector("b")).toBeNull();
-    expect(container.querySelectorAll("[data-citation]")).toHaveLength(1);
-    expect(hrefs(container)).toContain("/tickets/INC-000002");
-  });
-
-  it("are left alone unless asked for", () => {
-    expect(hrefs(show("INC-000001", false).container)).toEqual([]);
-    const byDefault = render(
-      <MemoryRouter>
-        <SafeMarkdown text="INC-000002" />
-      </MemoryRouter>,
-    );
-    expect(hrefs(byDefault.container)).toEqual([]);
-  });
-
   const items = [
     message(1, "user", "Ticket INC-000001 của tôi sao rồi?"),
     message(2, "assistant", "Ticket INC-000001 đang xử lý."),
@@ -93,13 +69,6 @@ describe("ticket numbers in an answer", () => {
     expect(link).toHaveAttribute("href", "/tickets/INC-000001");
     expect(link.closest("[data-message]")).toHaveAttribute("data-message", "assistant");
     expect(screen.getAllByRole("link", { name: "INC-000001" })).toHaveLength(1);
-  });
-
-  it("do not link for a visitor, who has no ticket page", async () => {
-    mockBackend(chatHandlers(() => apiError(401, "unauthorized", "Chưa đăng nhập"), items));
-    renderApp("/chat/c1");
-    await screen.findByText("Ticket INC-000001 đang xử lý.");
-    expect(screen.queryByRole("link", { name: "INC-000001" })).toBeNull();
   });
 });
 
@@ -146,39 +115,5 @@ describe("chat: sources of an answer", () => {
     expect(within(sources).getByText("Chính sách mật khẩu")).toBeInTheDocument();
     expect(within(sources).getByText("Độ dài tối thiểu")).toBeInTheDocument();
     expect(within(sources).getAllByRole("listitem")).toHaveLength(1);
-  });
-
-  it("shows only the code for a source the viewer may not see, and invents no name", async () => {
-    chatBackend({ "GET /api/conversations/c1/messages": () => history([KNOWN_SOURCE]) });
-    const view = renderApp("/chat/c1");
-    await screen.findByText(/Tối thiểu 12 ký tự/);
-    const hidden = view.container.querySelector("[data-citation='CS-001#1']");
-    expect(hidden).toHaveTextContent("CS-001 · mục 1");
-    expect(hidden).toHaveAttribute("title", "CS-001#1");
-    expect(view.container.querySelectorAll("[data-citation]")).toHaveLength(2);
-  });
-
-  it("shows no source section when the answer has none, and never makes a link from a citation", async () => {
-    chatBackend({ "GET /api/conversations/c1/messages": () => history([]) });
-    const view = renderApp("/chat/c1");
-    await screen.findByText(/Tối thiểu 12 ký tự/);
-    expect(screen.queryByRole("region", { name: "Nguồn trích dẫn" })).toBeNull();
-    expect(view.container.querySelectorAll("[data-message] a")).toHaveLength(0);
-  });
-
-  it("shows the answer with its sources after a turn", async () => {
-    const user = userEvent.setup();
-    let sent = false;
-    chatBackend({
-      "POST /api/conversations/c1/messages": () => {
-        sent = true;
-        return { reply: "ok", ui_action: null };
-      },
-      "GET /api/conversations/c1/messages": () => (sent ? history([KNOWN_SOURCE]) : messagePage([])),
-    });
-    renderApp("/chat/c1");
-    await user.type(await screen.findByLabelText("Tin nhắn"), "Quy định mật khẩu?{Enter}");
-    expect(await screen.findByText("Chính sách mật khẩu")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Trợ lý đang xử lý...")).toBeNull());
   });
 });

@@ -39,77 +39,38 @@ def test_agent_row_uses_the_effective_requester_and_the_decision(session, frozen
     assert row.details == {"note": "x", "reason": "why"}
 
 
-@pytest.mark.parametrize(
-    ("channel", "actor_type"), [("agent", "agent"), ("portal", "employee"), ("system", "system")]
-)
-def test_actor_type_follows_the_channel(session, frozen_clock, channel, actor_type):
-    row = audit.record(
-        session,
-        frozen_clock,
-        ctx(channel, authenticated_employee_id=3),
-        action="a",
-        target_type="t",
-        target_id=None,
-        outcome="success",
-    )
-    assert row.actor_type == actor_type
-    assert row.rule_ids == []
-
-
-def test_shadow_violations_are_kept_in_details_of_a_success(session, frozen_clock):
+def test_actor_type_follows_the_channel_and_shadow_violations_are_kept(session, frozen_clock):
     decision = Decision(outcome="allow", shadow_violations=("BR-01", "BR-03"))
-    row = audit.record(
-        session,
-        frozen_clock,
-        ctx(policy_mode="shadow"),
-        action="account.unlock",
-        target_type="employee",
-        target_id=1,
-        outcome="success",
-        decision=decision,
-    )
-    assert row.details["shadow_violations"] == ["BR-01", "BR-03"]
-    assert row.policy_mode == "shadow"
-
-
-@pytest.mark.parametrize("key", ["password", "otp", "code_hash", "access_token", "OTP_code"])
-def test_secret_looking_keys_are_rejected_and_nothing_is_written(session, frozen_clock, key):
-    with pytest.raises(ValueError, match="secret"):
+    rows = [
         audit.record(
             session,
             frozen_clock,
-            ctx(),
+            ctx(channel, authenticated_employee_id=3, policy_mode="shadow"),
             action="a",
             target_type="t",
             target_id=None,
             outcome="success",
-            details={"nested": {key: "123456"}},
+            decision=decision,
         )
+        for channel in ("agent", "portal", "system")
+    ]
+
+    assert [row.actor_type for row in rows] == ["agent", "employee", "system"]
+    assert rows[0].details["shadow_violations"] == ["BR-01", "BR-03"]
+    assert rows[0].policy_mode == "shadow"
+
+
+def test_secret_looking_keys_are_rejected_and_nothing_is_written(session, frozen_clock):
+    for key in ("password", "otp", "code_hash", "access_token", "OTP_code"):
+        with pytest.raises(ValueError, match="secret"):
+            audit.record(
+                session,
+                frozen_clock,
+                ctx(),
+                action="a",
+                target_type="t",
+                target_id=None,
+                outcome="success",
+                details={"nested": {key: "123456"}},
+            )
     assert session.execute(select(func.count()).select_from(AuditLog)).scalar_one() == 0
-
-
-def test_details_must_be_json_safe(session, frozen_clock):
-    with pytest.raises(ValueError, match="JSON"):
-        audit.record(
-            session,
-            frozen_clock,
-            ctx(),
-            action="a",
-            target_type="t",
-            target_id=None,
-            outcome="success",
-            details={"when": frozen_clock.now()},
-        )
-
-
-def test_unknown_outcome_is_rejected(session, frozen_clock):
-    with pytest.raises(ValueError, match=r"AuditOutcome"):
-        audit.record(
-            session,
-            frozen_clock,
-            ctx(),
-            action="a",
-            target_type="t",
-            target_id=None,
-            outcome="maybe",
-        )

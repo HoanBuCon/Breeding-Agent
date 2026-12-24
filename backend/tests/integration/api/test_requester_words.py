@@ -4,13 +4,14 @@ from datetime import timedelta
 
 import pytest
 from access_rows import conversation_for
-from api_support import add_ticket, file_access_request
+from api_support import file_access_request
 from sqlalchemy import select
 from ticket_rows import incident_draft, logged_in_ctx
 
+from agent67 import history
+from helpdesk.contract.enums import MessageRole
 from helpdesk.models.conversations import Conversation
-from helpdesk.models.enums import MessageRole, TicketStatus
-from helpdesk.models.itsm import Ticket
+from helpdesk.models.enums import TicketStatus
 from helpdesk.services.conversation import trace
 from helpdesk.services.tickets import filing
 
@@ -26,7 +27,10 @@ def chat(rc, world, owner_session, frozen_clock):
         def say(self, text: str, role: MessageRole = MessageRole.USER) -> None:
             frozen_clock.advance(timedelta(seconds=1))
             with rc.session_factory() as session:
-                trace.add_message(session, rc.clock, self.id, role=role, content=text)
+                if role is MessageRole.USER:
+                    trace.add_requester_message(session, rc.clock, self.id, text)
+                else:
+                    history.add_message(session, rc.clock, self.id, role=role, content=text)
                 session.commit()
 
         def ticket(self) -> str:
@@ -80,17 +84,6 @@ def test_two_tickets_opened_by_one_message_both_show_it(api, world, chat):
     assert [words(api, world, n) for n in numbers] == [["máy in hỏng và mất mạng"]] * 2
 
 
-def test_the_ticket_itself_does_not_hide_the_words_before_it(rc, chat, owner_session):
-    chat.say("lời đầu")
-    number = chat.ticket()
-    chat.say("lời sau")
-
-    ticket = owner_session.scalars(select(Ticket).where(Ticket.number == number)).one()
-    shown = trace.requester_messages(owner_session, ticket, until=rc.clock.now())
-
-    assert shown == ["lời đầu", "lời sau"]
-
-
 def test_a_long_conversation_shows_its_latest_messages(api, world, chat):
     for index in range(trace.MAX_REQUESTER_MESSAGES + 1):
         chat.say(f"tin {index}")
@@ -100,19 +93,12 @@ def test_a_long_conversation_shows_its_latest_messages(api, world, chat):
     assert (shown[0], shown[-1]) == ("tin 1", f"tin {trace.MAX_REQUESTER_MESSAGES}")
 
 
-def test_a_ticket_without_words_shows_none(api, world, rc, chat):
-    assert words(api, world, add_ticket(rc, world.alice)) == []
-    assert words(api, world, chat.ticket()) == []
-
-
 def test_the_approver_reads_the_words_up_to_the_request(
     api, world, rc, owner_session, frozen_clock
 ):
     earlier = conversation_for(owner_session, world.bob, "c-2")
     with rc.session_factory() as session:
-        trace.add_message(
-            session, rc.clock, earlier.id, role=MessageRole.USER, content="của người khác"
-        )
+        trace.add_requester_message(session, rc.clock, earlier.id, "của người khác")
         session.commit()
     filed = file_access_request(rc, owner_session, world)
     conversation_id = owner_session.scalars(
@@ -121,9 +107,7 @@ def test_the_approver_reads_the_words_up_to_the_request(
 
     def say(text: str) -> None:
         with rc.session_factory() as session:
-            trace.add_message(
-                session, rc.clock, conversation_id, role=MessageRole.USER, content=text
-            )
+            trace.add_requester_message(session, rc.clock, conversation_id, text)
             session.commit()
 
     say("Em cần xem để đối soát")  # same instant as the request

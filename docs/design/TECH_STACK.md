@@ -32,10 +32,12 @@
 | Faker, PyYAML | 40.69.0 (ghim cứng) / 6.0.4 | Dữ liệu mẫu tất định, fixture persona | Đang dùng | — |
 | FastAPI | 0.168.1 | REST, SSE theo hội thoại, sinh OpenAPI cho kiểu TypeScript | Đang dùng | 002 |
 | Starlette | 1.10.0 | Nền của FastAPI: cookie, CORS, `StreamingResponse` | Đang dùng (kèm FastAPI) | 002 |
-| uvicorn | 0.57.0 | Chạy ứng dụng ASGI: `uvicorn helpdesk.api.app:app` | Đang dùng | 002 |
+| uvicorn | 0.57.0 | Chạy ứng dụng ASGI: `uvicorn helpdesk.server:app` | Đang dùng | 002 |
 | python-docx, pypdf | 1.2.0 (MIT) / 6.21.4 (BSD-3) | Đọc Word (.docx) và PDF dạng văn bản khi nạp tài liệu (FR-DOC-02); python-docx kéo thêm lxml | Đang dùng | — |
 | itsdangerous | 2.2.0 | Ký cookie phiên và cookie hội thoại | Đang dùng | — |
-| httpx | 0.29 (nhóm dev) | Máy khách của `TestClient` trong test API | Đang dùng (dev) | — |
+| PyJWT (`pyjwt[crypto]`, kéo theo `cryptography` 51.0.1) | 2.15.1 | Kiểm chữ ký và claim của ID token khi đăng nhập cổng qua Keycloak; chỉ adapter dùng | Đang dùng | 021 |
+| Plugin GLPI samlSSO (cộng đồng, chỉ cài ở GLPI) | 1.4.0 | Nhân viên IT đăng nhập GLPI bằng Keycloak (tùy chọn) | Đã thử, không đi kèm repo | — |
+| httpx | 0.29 | HTTP client của adapter GLPI và Keycloak; test dùng `MockTransport` và `TestClient` | Đang dùng | — |
 
 ## 3. Agent và LLM
 
@@ -58,7 +60,7 @@
 | `intfloat/multilingual-e5-base` (ONNX, fp32) | Embedding chạy local trên CPU | Đang dùng | 012, 019 |
 | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Xếp hạng lại, chạy local | Đang dùng | 012, 019 |
 | ONNX Runtime + `tokenizers` (<1.0) + `numpy` | Chạy hai model trên bằng CPU, thay PyTorch; nhóm tùy chọn `rag` | Đang dùng | 019 |
-| Jina Reranker API | Reranker ngoài, tắt mặc định | Tùy chọn (P2) | 012 |
+| Jina Reranker API | Reranker ngoài | Tùy chọn (P2), chưa làm | 012 |
 
 Thiếu nhóm `rag` thì hệ thống tự chạy ở chế độ `bm25`.
 
@@ -70,9 +72,10 @@ Thiếu nhóm `rag` thì hệ thống tự chạy ở chế độ `bm25`.
 | pgvector (extension) | 1.0.0 (theo image) | Vector, quét chính xác, không chỉ mục ANN | Đang dùng | 015 |
 | Row-Level Security | có sẵn trong PostgreSQL | Lớp thứ hai chặn đọc tài liệu ngoài phạm vi | Đang dùng | 015, 017 |
 | Advisory lock | có sẵn trong PostgreSQL | Khóa theo hội thoại và theo hạn mức nhân viên | Đang dùng | 017 |
+| Alembic | xem `backend/uv.lock` | Nâng cấp schema, giữ dữ liệu | Đang dùng | 015 |
 | `CREATE DATABASE … TEMPLATE` | có sẵn trong PostgreSQL | Database sạch cho mỗi lượt đánh giá | Đang dùng | 015 |
 
-Chưa dùng Alembic: CSDL dựng lại từ models và seed.
+CSDL dữ liệu mẫu dựng lại từ models và seed (`reset-db`); CSDL cần giữ dữ liệu nâng cấp bằng Alembic (`upgrade-db`, HO-037).
 
 ## 6. Giao diện
 
@@ -103,7 +106,8 @@ Thư mục `frontend/`, phiên bản ghim trong `frontend/package.json` và `pac
 | ruff | 0.17.7 | Định dạng và lint | Đang dùng |
 | pyright | 1.1.414 | Kiểm tra kiểu | Đang dùng |
 | import-linter | 2.17 | Ép phân tầng và cấm gói LangChain | Đang dùng |
-| Docker Compose | 2.1 trở lên (cờ `--wait`) | Chạy PostgreSQL (dev, demo) | Đang dùng |
+| Docker Compose | 2.1 trở lên (cờ `--wait`) | Chạy PostgreSQL (dev, demo); tùy chọn cả bốn service | Đang dùng |
+| Image nền `python:3.12-slim-bookworm`, `node:24-bookworm-slim` | theo thẻ | `Dockerfile`; uv 0.13.13 cài bằng pip trong tầng build | Đang dùng, tùy chọn |
 | GNU Make | 4.0 trở lên (đã thử 4.4.1 ezwinports và 4.3 mingw32-make) | `Makefile`: khởi động nhanh, lệnh tiện ích (NFR-PORT-02) | Đang dùng |
 | GitHub Actions | — | CI: lint, kiểu, phân tầng, test | Đang dùng |
 
@@ -114,7 +118,7 @@ Thư mục `frontend/`, phiên bản ghim trong `frontend/package.json` và `pac
 - `Makefile` dùng cuối dòng LF (khai báo ở `.gitattributes`) vì Make trên Linux không chịu CRLF.
 
 ## 8. Chờ quyết định
-Đóng gói trọn bộ bằng Docker, email thử (Mailpit), OTP qua Telegram, Keycloak và triển khai trên VPS mới là đề xuất, chưa thuộc Tech Stack.
+Email thử (Mailpit), OTP qua Telegram và triển khai trên VPS mới là đề xuất, chưa thuộc Tech Stack.
 
 ## 9. Quy tắc thay đổi
 1. Thêm hoặc đổi thư viện: cập nhật bảng này trong cùng thay đổi với `pyproject.toml`/`package.json`.

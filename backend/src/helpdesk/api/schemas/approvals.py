@@ -58,6 +58,21 @@ class ApprovalList(BaseModel):
     )
 
 
+class DepartmentRequestOut(BaseModel):
+    approval_number: str
+    requester_code: str
+    requester_name: str
+    resource_name: str | None
+    approver_name: str
+    status: ApprovalStatus
+    created_at: datetime
+
+
+class DepartmentRequestList(BaseModel):
+    items: list[DepartmentRequestOut]
+    total: int = Field(description="Before ``limit``/``offset``")
+
+
 class DecisionRequest(Body):
     approve: bool
     note: str | None = Field(default=None, max_length=MAX_NOTE_CHARS)
@@ -68,3 +83,7 @@ class DecisionOut(BaseModel):
     approval_status: ApprovalStatus
     ticket_number: str
     ticket_status: TicketStatus
+    manual_ticket_number: str | None = Field(
+        default=None,
+        description="The IT ticket when the approved change has to be made by hand",
+    )

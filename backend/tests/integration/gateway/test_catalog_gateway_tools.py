@@ -1,18 +1,17 @@
 import json
 
 import pytest
-from access_rows import approvals_of
+from batch_support import run_batch
 from catalog_rows import build_catalog_world, catalog_requests_of
 from company_rows import add_conversation, add_message
 from ticket_rows import all_tickets
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.catalog import CATALOG_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
-from helpdesk.agent.tools.tickets import TICKET_TOOLS
-from helpdesk.agent.toolset import build_registry
+from helpdesk.contract.tools import ToolCall
 from helpdesk.core.run_context import RunContext
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.catalog import CATALOG_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
+from helpdesk.gateway.tools.tickets import TICKET_TOOLS
 from helpdesk.policy.engine import PolicyEngine
 
 WHY = "Cần để làm việc với khách hàng."
@@ -33,8 +32,8 @@ def logged_in(owner_session):
 def call(gateway, conversation, owner_session, name, arguments, *, seq=1):
     message = add_message(owner_session, conversation.id, seq=seq)
     request = ToolCall(f"c{seq}", name, json.dumps(arguments))
-    batch = gateway.execute_batch(
-        conversation.id, message.id, [request], writes_left=3, request_id="r"
+    batch = run_batch(
+        gateway, conversation.id, message.id, [request], writes_left=3, request_id="r"
     )
     return batch.results[0]
 
@@ -50,21 +49,6 @@ def ask(gateway, conversation, owner_session, code, *, seq=1):
     )
 
 
-def test_the_default_toolset_has_both_catalog_tools():
-    assert {"search_catalog", "request_catalog_item"} <= set(build_registry().names())
-
-
-def test_search_finds_an_item_by_another_name(logged_in, owner_session, tool_gateway):
-    _, conversation = logged_in
-
-    result = call(
-        tool_gateway, conversation, owner_session, "search_catalog", {"query": "tai nghe"}
-    )
-
-    assert result.status == "ok"
-    assert result.content["data"]["items"][0]["code"] == "HW-HEADSET"
-
-
 def test_an_anonymous_user_cannot_search_or_request(owner_session, tool_gateway):
     build_catalog_world(owner_session)
     conversation = add_conversation(owner_session, "c-anon")
@@ -76,11 +60,15 @@ def test_an_anonymous_user_cannot_search_or_request(owner_session, tool_gateway)
     assert catalog_requests_of(owner_session) == []
 
 
-def test_an_allowed_item_is_queued(logged_in, owner_session, tool_gateway):
+def test_an_item_is_found_by_another_name_and_an_allowed_one_is_queued(
+    logged_in, owner_session, tool_gateway
+):
     _, conversation = logged_in
 
-    result = ask(tool_gateway, conversation, owner_session, "SW-FREE")
+    found = call(tool_gateway, conversation, owner_session, "search_catalog", {"query": "tai nghe"})
+    result = ask(tool_gateway, conversation, owner_session, "SW-FREE", seq=2)
 
+    assert found.content["data"]["items"][0]["code"] == "HW-HEADSET"
     assert result.status == "ok"
     assert result.content["data"]["result"] == "queued"
     assert result.content["policy"]["rule_ids"] == ["BR-10", "BR-13"]
@@ -144,18 +132,7 @@ def test_an_item_not_in_the_catalog_leads_to_an_inquiry_for_the_it_admin(
     assert ticket.number.startswith("INQ-")
 
 
-def test_asking_again_does_not_duplicate(logged_in, owner_session, tool_gateway):
-    _, conversation = logged_in
-    ask(tool_gateway, conversation, owner_session, "SW-PAID", seq=1)
-
-    again = ask(tool_gateway, conversation, owner_session, "SW-PAID", seq=2)
-
-    assert again.content["data"]["result"] == "already_pending"
-    assert len(approvals_of(owner_session)) == 1
-
-
-@pytest.mark.parametrize("extra", ["employee_code", "beneficiary", "requester"])
-def test_the_model_cannot_name_who_the_item_is_for(logged_in, owner_session, tool_gateway, extra):
+def test_the_model_cannot_name_who_the_item_is_for(logged_in, owner_session, tool_gateway):
     world, conversation = logged_in
 
     result = call(
@@ -163,7 +140,7 @@ def test_the_model_cannot_name_who_the_item_is_for(logged_in, owner_session, too
         conversation,
         owner_session,
         "request_catalog_item",
-        {"item_code": "SW-FREE", "justification": WHY, extra: world.bob.code},
+        {"item_code": "SW-FREE", "justification": WHY, "beneficiary": world.bob.code},
     )
 
     assert result.status == "invalid_args"

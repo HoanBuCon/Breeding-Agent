@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from typer.testing import CliRunner
 
+from helpdesk import assembly
 from helpdesk.api import app as api_app
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.deps import AppCore
@@ -101,28 +102,18 @@ def test_the_admin_command_closes_due_tickets_of_the_given_database(
     assert status_of(owner_session, number) == "closed"
 
 
-@pytest.mark.parametrize(
-    ("problem", "shown"),
-    [("unrouted", "no eligible approver: APR-1"), ("skipped", "skipped (see the log): APR-1")],
-)
 def test_the_admin_command_fails_when_an_approval_needs_attention(
-    test_database: str, monkeypatch: pytest.MonkeyPatch, problem: str, shown: str
+    test_database: str, monkeypatch: pytest.MonkeyPatch
 ):
     keys = ("closed", "resolved", "overdue", "expired", "reassigned", "unrouted", "skipped")
-    report = {key: ["APR-1"] if key == problem else [] for key in keys}
+    report = {key: ["APR-1"] if key == "unrouted" else [] for key in keys}
     monkeypatch.setattr("helpdesk.cli.run_ticket_lifecycle", lambda *_: report)
     monkeypatch.setenv("DB_NAME", test_database)
 
     result = CliRunner().invoke(cli_app, ["close-resolved-tickets", "--database", test_database])
 
     assert result.exit_code == 1
-    assert shown in result.output
-
-
-def test_the_admin_command_refuses_a_database_that_is_not_managed():
-    result = CliRunner().invoke(cli_app, ["close-resolved-tickets", "--database", "postgres"])
-
-    assert result.exit_code == 2
+    assert "no eligible approver: APR-1" in result.output
 
 
 def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
@@ -133,25 +124,34 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
     closed_with: list[object] = []
 
     @contextmanager
-    def fake_runtime(rc):
-        yield SimpleNamespace(lock_timeout=None)
+    def fake_agent(rc, core):
+        yield SimpleNamespace()
 
     checked: list[object] = []
     logging_set_up: list[object] = []
     monkeypatch.setattr(api_app, "configure_logging", lambda: logging_set_up.append(True))
     fake_rc = SimpleNamespace(
-        clock=real.rc.clock, settings=object(), close=lambda: closed_with.append(True)
+        clock=real.rc.clock,
+        engine=SimpleNamespace(connect=nullcontext),
+        session_factory=object(),
+        directory=None,
+        settings=real.rc.settings,
+        close=lambda: closed_with.append(True),
     )
-    monkeypatch.setattr(api_app, "check_configured_model", checked.append)
-    monkeypatch.setattr(api_app, "build_configured_run_context", lambda: fake_rc)
-    monkeypatch.setattr(api_app, "open_configured_runtime", fake_runtime)
+    monkeypatch.setattr(assembly, "check_configured_model", checked.append)
+    monkeypatch.setattr("helpdesk.preflight.revision_problem", lambda *_: None)
+    monkeypatch.setattr(assembly, "open_configured_agent", fake_agent)
+    ready: list[tuple[object, object]] = []
+    monkeypatch.setattr(api_app, "require_ready", lambda *args: ready.append(args))
+    monkeypatch.setattr(api_app, "_run_context", lambda _build_directory: fake_rc)
     monkeypatch.setattr(
         api_app, "run_ticket_lifecycle", lambda rc, policy: calls.append((rc, policy)) or {}
     )
     application = FastAPI()
 
     async def start_and_stop() -> AppCore:
-        async with api_app._production_core_lifespan(ApiSettings())(application):
+        lifespan = api_app._production_core_lifespan(ApiSettings(), assembly.open_chat)
+        async with lifespan(application):
             return application.state.core
 
     core = asyncio.run(start_and_stop())
@@ -160,4 +160,5 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
     assert calls[0][0] is fake_rc and calls[0][1] is core.policy
     assert closed_with == [True]
     assert checked == [fake_rc.settings]
+    assert ready == [(fake_rc.engine, fake_rc.settings)]
     assert logging_set_up == [True]

@@ -1,4 +1,47 @@
 name: helpdesk-agent
+
+# "docker compose up -d db" starts PostgreSQL alone, as before. Everything else belongs to a
+# profile; naming a service starts it. See docs/guides/INSTALL.md section 9.
+# Each service gets only the variables it needs. A name without a value is taken from .env or the
+# shell and stays unset when neither has it. Variables of optional services must not be required
+# (":?"), because Compose reads the whole file even to start the database.
+
+x-core-database: &core-database
+  DB_HOST: db
+  DB_PORT: "5432"
+  # Not DB_NAME: the four services start from two new databases, next to the one used locally.
+  DB_NAME: ${STACK_DB_NAME:-helpdesk_stack}
+  DB_APP_PASSWORD:
+
+x-integrations: &integrations
+  TICKET_DESK:
+  IDENTITY_PROVIDER:
+  # Addresses as the containers see them
+  GLPI_BASE_URL: ${STACK_GLPI_URL:-http://glpi}
+  GLPI_CLIENT_ID:
+  GLPI_CLIENT_SECRET:
+  GLPI_USERNAME:
+  GLPI_PASSWORD:
+  # One name for the browser and for Core: the sign-in records the address it was issued at.
+  KEYCLOAK_BASE_URL: ${STACK_KEYCLOAK_URL:-http://keycloak.localhost:8081}
+  KEYCLOAK_REALM:
+  KEYCLOAK_RECOVERY_CLIENT_ID:
+  KEYCLOAK_RECOVERY_CLIENT_SECRET:
+  KEYCLOAK_LIFECYCLE_CLIENT_ID:
+  KEYCLOAK_LIFECYCLE_CLIENT_SECRET:
+  KEYCLOAK_READONLY_CLIENT_ID:
+  KEYCLOAK_READONLY_CLIENT_SECRET:
+
+x-retrieval: &retrieval
+  RETRIEVAL_MODE:
+  EMBEDDING_MODEL:
+  RERANKER_MODEL:
+  HF_HOME: /models
+
+# The model cache of this machine, read only; download the models beforehand (make models).
+x-models: &models
+  - ${STACK_HF_CACHE:-${HF_HOME:-hf-cache}}:/models:ro
+
 services:
   db:
     image: pgvector/pgvector:pg17
@@ -15,5 +58,192 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  # The web portal. It does not depend on agent67: without it, only the chat is paused.
+  core:
+    profiles: [core]
+    image: helpdesk-agent-core
+    build:
+      context: .
+      target: core
+    environment:
+      <<: [*core-database, *integrations]
+      APP_SECRET_KEY:
+      INTERNAL_API_KEY:
+      AGENT_BASE_URL: http://agent67:8001
+      DEMO_MODE:
+      POLICY_MODE:
+      KEYCLOAK_PORTAL_CLIENT_ID:
+      KEYCLOAK_PORTAL_CLIENT_SECRET:
+      PORTAL_PUBLIC_URL: ${STACK_PORTAL_URL:-http://127.0.0.1:${STACK_PORT:-8000}}
+      API_COOKIE_SECURE:
+      API_SESSION_MAX_AGE_SECONDS:
+    ports:
+      - "127.0.0.1:${STACK_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 768m
+    restart: unless-stopped
+
+  # Useful only with TICKET_DESK=glpi or IDENTITY_PROVIDER=keycloak.
+  worker:
+    profiles: [worker]
+    image: helpdesk-agent-core
+    build:
+      context: .
+      target: core
+    command: ["helpdesk-admin", "run-worker"]
+    environment:
+      <<: [*core-database, *integrations]
+      APP_SECRET_KEY:
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 384m
+    restart: unless-stopped
+
+  # No published port: only the other services reach it. It goes out to the LLM.
+  agent67:
+    profiles: [agent67]
+    image: helpdesk-agent-agent67
+    build:
+      context: .
+      target: agent67
+    environment:
+      <<: *retrieval
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${STACK_DB_NAME:-helpdesk_stack}
+      AGENT_DB_NAME: ${STACK_AGENT_DB_NAME:-helpdesk_agent}
+      AGENT_DB_APP_PASSWORD:
+      INTERNAL_API_KEY:
+      CORE_BASE_URL: http://core:8000
+      LLM_BASE_URL:
+      LLM_API_KEY:
+      LLM_MODEL:
+      LLM_THINKING:
+      LLM_DAILY_BUDGET_USD:
+      DOC_QA_MODE:
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+    volumes: *models
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/internal/v1/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    mem_limit: ${STACK_AGENT_MEMORY:-3g}
+    restart: unless-stopped
+
+  # One-off administration commands, the only container with the admin and owner passwords:
+  # docker compose run --rm admin reset-db
+  admin:
+    profiles: [admin]
+    image: helpdesk-agent-agent67
+    build:
+      context: .
+      target: agent67
+    entrypoint: ["helpdesk-admin"]
+    environment:
+      <<: [*core-database, *integrations, *retrieval]
+      DB_ADMIN_PASSWORD:
+      DB_OWNER_PASSWORD:
+      AGENT_DB_NAME: ${STACK_AGENT_DB_NAME:-helpdesk_agent}
+      AGENT_DB_OWNER_PASSWORD:
+      AGENT_DB_APP_PASSWORD:
+      APP_SECRET_KEY:
+      DEMO_MODE:
+      # integration-check also looks at how the portal signs people in
+      KEYCLOAK_PORTAL_CLIENT_ID:
+      KEYCLOAK_PORTAL_CLIENT_SECRET:
+      PORTAL_PUBLIC_URL: ${STACK_PORTAL_URL:-http://127.0.0.1:${STACK_PORT:-8000}}
+    volumes: *models
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 3g
+
+  keycloak:
+    profiles: [keycloak]
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--http-port=8081"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+    ports:
+      - "127.0.0.1:8081:8081"
+    networks:
+      default:
+        aliases: [keycloak.localhost]
+    volumes:
+      - kc-data:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    mem_limit: 1536m
+
+  glpi:
+    profiles: [glpi]
+    image: glpi/glpi:12.0.3
+    environment:
+      GLPI_DB_HOST: glpi-db
+      GLPI_DB_PORT: "3306"
+      GLPI_DB_NAME: glpi
+      GLPI_DB_USER: glpi
+      GLPI_DB_PASSWORD: ${GLPI_DB_PASSWORD:-}
+    ports:
+      - "127.0.0.1:${STACK_GLPI_PORT:-8080}:80"
+    volumes:
+      - glpi-data:/var/glpi
+    depends_on:
+      glpi-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1/') === false ? 1 : 0);"]
+      interval: 15s
+      timeout: 10s
+      retries: 40
+    mem_limit: 768m
+
+  glpi-db:
+    profiles: [glpi]
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: glpi
+      MYSQL_USER: glpi
+      MYSQL_PASSWORD: ${GLPI_DB_PASSWORD:-}
+    volumes:
+      - glpi-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    mem_limit: 768m
+
 volumes:
   pgdata:
+  hf-cache:
+  kc-data:
+  glpi-data:
+  glpi-db-data:

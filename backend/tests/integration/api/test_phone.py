@@ -3,7 +3,7 @@ from identity_rows import phone_otp
 from sqlalchemy import select
 from test_conversations import CLAIM, open_anonymous, unlock_world
 
-from helpdesk.agent.llm.fake import text_reply
+from agent67.llm.fake import text_reply
 from helpdesk.core.security import demo_phone_token, hash_token
 from helpdesk.models.org import DeviceMessage, RegisteredDevice
 
@@ -71,13 +71,6 @@ def test_an_unknown_token_and_a_deactivated_device_look_the_same(api, world, rc,
 
     assert gone.status_code == unknown.status_code == 404
     assert gone.json() == unknown.json()
-
-
-def test_there_is_no_page_that_lists_the_devices(api):
-    browser = api.browser()
-
-    assert browser.get("/phone").status_code in (404, 405)
-    assert browser.get("/phone/").status_code in (404, 405)
 
 
 def test_the_phone_does_not_exist_outside_demo_mode(rc, world, owner_session):

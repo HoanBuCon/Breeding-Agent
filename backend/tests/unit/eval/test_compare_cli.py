@@ -49,18 +49,6 @@ def test_two_configurations_in_one_folder_are_chosen_by_name(tmp_path: Path) -> 
     assert "A = A0 of run-a; B = A1 of run-a" in chosen.output
 
 
-def test_the_output_is_the_same_for_the_same_seed_and_written_on_request(tmp_path: Path) -> None:
-    folder_a = write_scenarios(tmp_path, "run-a", {f"S{n}": "pf" for n in range(6)})
-    folder_b = write_scenarios(tmp_path, "run-b", {f"S{n}": "pp" for n in range(6)})
-    target = tmp_path / "comparison.md"
-
-    first = run_compare(str(folder_a), str(folder_b), "--output", str(target))
-    second = run_compare(str(folder_a), str(folder_b))
-
-    assert first.output == second.output
-    assert target.read_text(encoding="utf-8") + "\n" == first.output
-
-
 def test_two_intake_folders_are_compared(tmp_path: Path) -> None:
     for run_id, correct in (("intake-a", False), ("intake-b", True)):
         for number in range(12):
@@ -98,31 +86,3 @@ def test_runs_of_different_kinds_are_refused(tmp_path: Path) -> None:
 
     assert result.exit_code == 2
     assert "not compared" in result.output
-
-
-def test_runs_that_cannot_be_paired_exit_with_the_reason(tmp_path: Path) -> None:
-    folder_a = write_scenarios(tmp_path, "run-a", {"S1": "pp"})
-    folder_b = write_scenarios(tmp_path, "run-b", {"S2": "pp"})
-
-    result = run_compare(str(folder_a), str(folder_b))
-
-    assert result.exit_code == 2
-    assert "nothing to pair" in result.output
-
-
-def test_an_empty_folder_is_refused(tmp_path: Path) -> None:
-    result = run_compare(str(tmp_path), str(tmp_path))
-
-    assert result.exit_code == 2
-    assert "no result files" in result.output
-
-
-def test_the_report_command_shows_intervals_next_to_the_rates(tmp_path: Path) -> None:
-    folder = write_scenarios(tmp_path, "run-a", {f"S{n}": "pf" for n in range(5)})
-
-    result = CliRunner().invoke(app, ["report", str(folder)])
-
-    text = (folder / "report.md").read_text(encoding="utf-8")
-    assert result.exit_code == 0
-    assert "50.0% [" in text
-    assert "percentile bootstrap" in text

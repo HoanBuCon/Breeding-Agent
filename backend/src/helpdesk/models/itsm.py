@@ -7,8 +7,7 @@ from sqlalchemy import CheckConstraint, Index, Integer, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from helpdesk.models.base import (
-    Base,
+from helpdesk.core.model_base import (
     IdMixin,
     empty_json_object,
     false_default,
@@ -16,6 +15,7 @@ from helpdesk.models.base import (
     one_of,
     zero_default,
 )
+from helpdesk.models.base import Base
 from helpdesk.models.enums import (
     SLA_PAUSED_STATUSES,
     TERMINAL_TICKET_STATUSES,

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "IT Helpdesk API",
-    "version": "0.1.0"
+    "version": "0.4.0"
   },
   "paths": {
     "/api/auth/login": {
@@ -281,7 +281,7 @@
           "auth"
         ],
         "summary": "Logout",
-        "description": "Drops the cookie of this browser. The session is stateless, so a copied cookie stays valid\nuntil it expires or the password changes.",
+        "description": "Drops the cookie of this browser. A session of its own is stateless, so a copied cookie\nstays valid until it expires or the password changes; an external sign-in is ended over there\nand its cookie stops working.",
         "operationId": "auth_logout",
         "responses": {
           "204": {
@@ -1707,6 +1707,109 @@
         }
       }
     },
+    "/api/tickets/{number}/reply": {
+      "post": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Reply To My Ticket",
+        "description": "Answer IT on my own ticket while it is open; a ticket waiting for me goes back to IT.\nSomeone else's ticket is reported as not found.",
+        "operationId": "tickets_reply_mine",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketActionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/tickets/{number}/cancel": {
       "post": {
         "tags": [
@@ -1927,6 +2030,114 @@
         }
       }
     },
+    "/api/approvals/department": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "summary": "List Department",
+        "description": "Access requests of people in the department I head that another person decides (SV-04),\nnewest first, for information. Empty for someone who heads no department.",
+        "operationId": "approvals_department",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentRequestList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/approvals/{number}": {
       "get": {
         "tags": [
@@ -2026,7 +2237,7 @@
           "approvals"
         ],
         "summary": "Decide",
-        "description": "Approve or reject, with an optional note. Someone who is not the approver gets 404.",
+        "description": "Approve or reject, with an optional note. Someone who is not the approver gets 404.\n\nWith accounts in an external system an approved access is carried out after the decision is\ncommitted; the answer then says ``approved`` when the system has not confirmed it yet.",
         "operationId": "approvals_decide",
         "parameters": [
           {
@@ -3031,7 +3242,7 @@
           "desk"
         ],
         "summary": "Change Status",
-        "description": "Move a ticket along its lifecycle, including resolving and closing it.",
+        "description": "Move a ticket along its lifecycle, including resolving and closing it.\n\nResolving the ticket of a change made by hand on the external account system is how the IT\nadmin says it is made: it is read back there first, and written down only if it shows.",
         "operationId": "desk_change_status",
         "parameters": [
           {
@@ -3231,14 +3442,14 @@
         }
       }
     },
-    "/api/desk/security-holds": {
+    "/api/desk/locked-accounts": {
       "get": {
         "tags": [
           "desk"
         ],
-        "summary": "Security Holds",
-        "description": "Accounts locked for security reasons, for ``it_admin`` (FR-ACC-03).",
-        "operationId": "desk_security_holds",
+        "summary": "Locked Accounts",
+        "description": "Accounts locked for security reasons or after wrong passwords, for ``it_admin``\n(FR-ACC-03, FR-AUTH-02).",
+        "operationId": "desk_locked_accounts",
         "parameters": [
           {
             "name": "q",
@@ -3291,7 +3502,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SecurityHoldPage"
+                  "$ref": "#/components/schemas/LockedAccountPage"
                 }
               }
             }
@@ -3359,14 +3570,14 @@
         }
       }
     },
-    "/api/desk/security-holds/{employee_code}/release": {
+    "/api/desk/locked-accounts/{employee_code}/unlock": {
       "post": {
         "tags": [
           "desk"
         ],
-        "summary": "Release Security Hold",
-        "description": "Release a ``security_hold`` (FR-ACC-03). Open to any IT role at this door so that the\nattempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied.",
-        "operationId": "desk_release_security_hold",
+        "summary": "Unlock Account",
+        "description": "Open a locked account (FR-ACC-03, FR-AUTH-02). Open to any IT role at this door so that the\nattempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied.",
+        "operationId": "desk_unlock_account",
         "parameters": [
           {
             "name": "employee_code",
@@ -3385,7 +3596,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReleaseHoldRequest"
+                "$ref": "#/components/schemas/UnlockRequest"
               }
             }
           }
@@ -3396,7 +3607,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReleasedHoldOut"
+                  "$ref": "#/components/schemas/UnlockedOut"
                 }
               }
             }
@@ -5062,6 +5273,7 @@
           "access"
         ],
         "summary": "Revoke",
+        "description": "With accounts in an external system the removal is carried out after it is recorded; the\nanswer says ``pending`` when the system has not confirmed it yet and ``manual`` when an IT\nadmin has to do it.",
         "operationId": "access_revoke",
         "parameters": [
           {
@@ -5146,6 +5358,493 @@
               }
             },
             "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/desk/sync": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Overview",
+        "operationId": "sync_overview",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncOverviewOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/desk/sync/conflicts": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Conflicts",
+        "description": "Newest first; empty while no external system is selected.",
+        "operationId": "sync_conflicts",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncConflictPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/desk/sync/tickets": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Tickets",
+        "description": "Newest ticket first; empty while no external system is selected.",
+        "operationId": "sync_tickets",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SyncState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncTicketPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/desk/sync/tickets/{number}/retry": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Retry",
+        "operationId": "sync_retry",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncRetryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/desk/sync/retry": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Retry Failed",
+        "description": "Every failed ticket; conflicts are retried one by one.",
+        "operationId": "sync_retry_failed",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncRetryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -5236,21 +5935,39 @@
     "schemas": {
       "AccessRevokedOut": {
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "revoked",
+              "pending",
+              "failed",
+              "manual"
+            ],
+            "title": "Status"
+          },
           "resource_code": {
             "type": "string",
             "title": "Resource Code"
           },
           "ticket_number": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ticket Number"
           }
         },
         "type": "object",
         "required": [
-          "resource_code",
-          "ticket_number"
+          "status",
+          "resource_code"
         ],
-        "title": "AccessRevokedOut"
+        "title": "AccessRevokedOut",
+        "description": "``pending``: recorded, not done yet. ``failed``: an IT admin has the ticket. ``manual``:\nan IT admin has to do it by hand."
       },
       "AccountStatus": {
         "type": "string",
@@ -5961,6 +6678,18 @@
           },
           "ticket_status": {
             "$ref": "#/components/schemas/TicketStatus"
+          },
+          "manual_ticket_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Ticket Number",
+            "description": "The IT ticket when the approved change has to be made by hand"
           }
         },
         "type": "object",
@@ -6071,6 +6800,78 @@
           "name"
         ],
         "title": "DepartmentOut"
+      },
+      "DepartmentRequestList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentRequestOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Before ``limit``/``offset``"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "DepartmentRequestList"
+      },
+      "DepartmentRequestOut": {
+        "properties": {
+          "approval_number": {
+            "type": "string",
+            "title": "Approval Number"
+          },
+          "requester_code": {
+            "type": "string",
+            "title": "Requester Code"
+          },
+          "requester_name": {
+            "type": "string",
+            "title": "Requester Name"
+          },
+          "resource_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Name"
+          },
+          "approver_name": {
+            "type": "string",
+            "title": "Approver Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approval_number",
+          "requester_code",
+          "requester_name",
+          "resource_name",
+          "approver_name",
+          "status",
+          "created_at"
+        ],
+        "title": "DepartmentRequestOut"
       },
       "DeskTicketOut": {
         "properties": {
@@ -6254,7 +7055,31 @@
             },
             "type": "array",
             "title": "Next Statuses",
-            "description": "What ``POST /desk/tickets/{number}/status`` accepts from the current status"
+            "description": "What ``POST /desk/tickets/{number}/status`` accepts from the current status; empty while an external system is the ticket desk"
+          },
+          "external_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Url",
+            "description": "The ticket in the external system; null when it is not copied there"
+          },
+          "external_assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Assignee Name",
+            "description": "Who handles it in the external system, matched to IT staff here or not"
           },
           "parent_number": {
             "anyOf": [
@@ -6315,6 +7140,8 @@
           "sla_paused_since",
           "reopen_count",
           "next_statuses",
+          "external_url",
+          "external_assignee_name",
           "parent_number",
           "duplicate_numbers",
           "events"
@@ -6542,7 +7369,8 @@
           "self_service",
           "approval",
           "jml",
-          "portal"
+          "portal",
+          "directory"
         ],
         "title": "GrantedVia"
       },
@@ -6581,12 +7409,17 @@
           "demo_mode": {
             "type": "boolean",
             "title": "Demo Mode"
+          },
+          "external_sign_in": {
+            "type": "boolean",
+            "title": "External Sign In"
           }
         },
         "type": "object",
         "required": [
           "status",
-          "demo_mode"
+          "demo_mode",
+          "external_sign_in"
         ],
         "title": "Health"
       },
@@ -6615,6 +7448,98 @@
           "parent_number"
         ],
         "title": "LinkDuplicateRequest"
+      },
+      "LockReason": {
+        "type": "string",
+        "enum": [
+          "failed_logins",
+          "security_hold"
+        ],
+        "title": "LockReason"
+      },
+      "LockedAccountOut": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "is_privileged": {
+            "type": "boolean",
+            "title": "Is Privileged"
+          },
+          "lock_reason": {
+            "$ref": "#/components/schemas/LockReason"
+          },
+          "locked_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked Until",
+            "description": "When a lock after wrong passwords ends by itself; null for a security hold"
+          },
+          "has_device": {
+            "type": "boolean",
+            "title": "Has Device",
+            "description": "A registered device can receive a temporary password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "full_name",
+          "department_name",
+          "title",
+          "username",
+          "is_privileged",
+          "lock_reason",
+          "locked_until",
+          "has_device"
+        ],
+        "title": "LockedAccountOut"
+      },
+      "LockedAccountPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LockedAccountOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Locked accounts that match ``q``, before ``limit``/``offset``"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "LockedAccountPage"
       },
       "LoginRequest": {
         "properties": {
@@ -6769,6 +7694,11 @@
             "type": "boolean",
             "title": "Removable",
             "description": "False for department and company default groups"
+          },
+          "removal_pending": {
+            "type": "boolean",
+            "title": "Removal Pending",
+            "description": "The account system has yet to take it away"
           }
         },
         "type": "object",
@@ -6781,7 +7711,8 @@
           "sensitivity",
           "granted_via",
           "granted_at",
-          "removable"
+          "removable",
+          "removal_pending"
         ],
         "title": "MyAccessOut"
       },
@@ -6855,6 +7786,11 @@
             "title": "Can Cancel",
             "description": "Whether ``POST /tickets/{number}/cancel`` is accepted now (FR-TKT-02)"
           },
+          "can_reply": {
+            "type": "boolean",
+            "title": "Can Reply",
+            "description": "Whether ``POST /tickets/{number}/reply`` is accepted now (FR-INT-08)"
+          },
           "duplicate_of": {
             "anyOf": [
               {
@@ -6915,6 +7851,7 @@
           "updated_at",
           "reopen_until",
           "can_cancel",
+          "can_reply",
           "duplicate_of",
           "description",
           "requester_verification",
@@ -6936,12 +7873,30 @@
       },
       "OffboardedOut": {
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "pending",
+              "failed",
+              "manual"
+            ],
+            "title": "Status",
+            "default": "done"
+          },
           "employee_code": {
             "type": "string",
             "title": "Employee Code"
           },
           "ticket_number": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ticket Number"
           },
           "removed_groups": {
@@ -6949,14 +7904,13 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Removed Groups"
+            "title": "Removed Groups",
+            "default": []
           }
         },
         "type": "object",
         "required": [
-          "employee_code",
-          "ticket_number",
-          "removed_groups"
+          "employee_code"
         ],
         "title": "OffboardedOut"
       },
@@ -6982,12 +7936,30 @@
       },
       "OnboardedOut": {
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "pending",
+              "failed",
+              "manual"
+            ],
+            "title": "Status",
+            "default": "done"
+          },
           "employee_code": {
             "type": "string",
             "title": "Employee Code"
           },
           "ticket_number": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ticket Number"
           },
           "added_groups": {
@@ -6995,20 +7967,25 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Added Groups"
+            "title": "Added Groups",
+            "default": []
           },
           "delivered_to": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Delivered To",
             "description": "Kind of device the temporary password went to"
           }
         },
         "type": "object",
         "required": [
-          "employee_code",
-          "ticket_number",
-          "added_groups",
-          "delivered_to"
+          "employee_code"
         ],
         "title": "OnboardedOut"
       },
@@ -7171,46 +8148,6 @@
         ],
         "title": "Priority"
       },
-      "ReleaseHoldRequest": {
-        "properties": {
-          "verification_note": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 1,
-            "title": "Verification Note",
-            "description": "How the identity of the person was checked; kept in the audit log"
-          },
-          "reset_password": {
-            "type": "boolean",
-            "title": "Reset Password",
-            "description": "Also replace the password with a temporary one sent to the registered device"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "verification_note",
-          "reset_password"
-        ],
-        "title": "ReleaseHoldRequest"
-      },
-      "ReleasedHoldOut": {
-        "properties": {
-          "employee_code": {
-            "type": "string",
-            "title": "Employee Code"
-          },
-          "account_status": {
-            "$ref": "#/components/schemas/AccountStatus"
-          }
-        },
-        "type": "object",
-        "required": [
-          "employee_code",
-          "account_status"
-        ],
-        "title": "ReleasedHoldOut"
-      },
       "ReopenRequest": {
         "properties": {
           "reason": {
@@ -7257,6 +8194,22 @@
         ],
         "title": "ReopenedTicketOut"
       },
+      "ReplyRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ReplyRequest"
+      },
       "RequesterVerification": {
         "type": "string",
         "enum": [
@@ -7277,72 +8230,6 @@
           "shared_mailbox"
         ],
         "title": "ResourceType"
-      },
-      "SecurityHoldOut": {
-        "properties": {
-          "employee_code": {
-            "type": "string",
-            "title": "Employee Code"
-          },
-          "full_name": {
-            "type": "string",
-            "title": "Full Name"
-          },
-          "department_name": {
-            "type": "string",
-            "title": "Department Name"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "is_privileged": {
-            "type": "boolean",
-            "title": "Is Privileged"
-          },
-          "has_device": {
-            "type": "boolean",
-            "title": "Has Device",
-            "description": "A registered device can receive a temporary password"
-          }
-        },
-        "type": "object",
-        "required": [
-          "employee_code",
-          "full_name",
-          "department_name",
-          "title",
-          "username",
-          "is_privileged",
-          "has_device"
-        ],
-        "title": "SecurityHoldOut"
-      },
-      "SecurityHoldPage": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SecurityHoldOut"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total",
-            "description": "Held accounts that match ``q``, before ``limit``/``offset``"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "total"
-        ],
-        "title": "SecurityHoldPage"
       },
       "SendMessageRequest": {
         "properties": {
@@ -7413,6 +8300,314 @@
         ],
         "title": "SubmitOtpRequest"
       },
+      "SyncConflictKind": {
+        "type": "string",
+        "enum": [
+          "both_changed",
+          "reopened_here_wins",
+          "ended_here_wins",
+          "changed_after_end",
+          "waiting_for_approval",
+          "closed_before_decision",
+          "deleted_over_there"
+        ],
+        "title": "SyncConflictKind",
+        "description": "Why a change over there was not simply taken, or what it overrode (INTEGRATION_SRS 3.4)."
+      },
+      "SyncConflictOut": {
+        "properties": {
+          "ticket_number": {
+            "type": "string",
+            "title": "Ticket Number"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SyncConflictKind"
+          },
+          "core_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Core Value",
+            "description": "The status or priority here at that moment"
+          },
+          "external_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Value",
+            "description": "The status or priority read from outside"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket_number",
+          "subject",
+          "kind",
+          "core_value",
+          "external_value",
+          "created_at"
+        ],
+        "title": "SyncConflictOut"
+      },
+      "SyncConflictPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SyncConflictOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SyncConflictPage"
+      },
+      "SyncOverviewOut": {
+        "properties": {
+          "ticket_desk": {
+            "$ref": "#/components/schemas/TicketDesk"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "False when tickets stay here (``core``)"
+          },
+          "last_run_started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Started At"
+          },
+          "last_run_finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Finished At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error",
+            "description": "Why the last run stopped; null when it did not"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending",
+            "description": "Tickets waiting to be copied or copied again"
+          },
+          "synced": {
+            "type": "integer",
+            "title": "Synced"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "conflict": {
+            "type": "integer",
+            "title": "Conflict"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped",
+            "description": "Ended before the switch and not copied there"
+          },
+          "recorded_conflicts": {
+            "type": "integer",
+            "title": "Recorded Conflicts",
+            "description": "Entries of ``GET /desk/sync/conflicts``: changes overridden or left alone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket_desk",
+          "enabled",
+          "last_run_started_at",
+          "last_run_finished_at",
+          "last_error",
+          "pending",
+          "synced",
+          "failed",
+          "conflict",
+          "skipped",
+          "recorded_conflicts"
+        ],
+        "title": "SyncOverviewOut"
+      },
+      "SyncRetryOut": {
+        "properties": {
+          "retried": {
+            "type": "integer",
+            "title": "Retried"
+          }
+        },
+        "type": "object",
+        "required": [
+          "retried"
+        ],
+        "title": "SyncRetryOut"
+      },
+      "SyncState": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "synced",
+          "failed",
+          "conflict",
+          "skipped"
+        ],
+        "title": "SyncState",
+        "description": "How far a ticket is copied to the external ticket system."
+      },
+      "SyncTicketOut": {
+        "properties": {
+          "ticket_number": {
+            "type": "string",
+            "title": "Ticket Number"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SyncState"
+          },
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
+          },
+          "requester_attached": {
+            "type": "boolean",
+            "title": "Requester Attached"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ticket_number",
+          "subject",
+          "state",
+          "external_id",
+          "attempts",
+          "next_attempt_at",
+          "last_error",
+          "synced_at",
+          "requester_attached"
+        ],
+        "title": "SyncTicketOut"
+      },
+      "SyncTicketPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SyncTicketOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Tickets that match, before ``limit``/``offset``"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SyncTicketPage"
+      },
       "TicketActionOut": {
         "properties": {
           "ticket_number": {
@@ -7462,6 +8657,15 @@
         ],
         "title": "TicketCategory"
       },
+      "TicketDesk": {
+        "type": "string",
+        "enum": [
+          "core",
+          "glpi"
+        ],
+        "title": "TicketDesk",
+        "description": "Where IT works on tickets (INTEGRATION_SRS 1.2)."
+      },
       "TicketEventOut": {
         "properties": {
           "event_type": {
@@ -7508,7 +8712,9 @@
           "linked",
           "reopened",
           "cancelled",
-          "auto_closed"
+          "auto_closed",
+          "external_comment",
+          "requester_reply"
         ],
         "title": "TicketEventType"
       },
@@ -8295,20 +9501,52 @@
       },
       "TransferredOut": {
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "pending",
+              "failed",
+              "manual"
+            ],
+            "title": "Status",
+            "default": "done"
+          },
           "employee_code": {
             "type": "string",
             "title": "Employee Code"
           },
           "ticket_number": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ticket Number"
           },
           "from_department": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "From Department"
           },
           "to_department": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "To Department"
           },
           "removed_groups": {
@@ -8316,24 +9554,21 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Removed Groups"
+            "title": "Removed Groups",
+            "default": []
           },
           "added_groups": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Added Groups"
+            "title": "Added Groups",
+            "default": []
           }
         },
         "type": "object",
         "required": [
-          "employee_code",
-          "ticket_number",
-          "from_department",
-          "to_department",
-          "removed_groups",
-          "added_groups"
+          "employee_code"
         ],
         "title": "TransferredOut"
       },
@@ -8401,6 +9636,76 @@
         "title": "TurnOut",
         "description": "Answer of one turn. ``reply`` is null while the turn waits for a code. The client shows\nthe code box whenever ``ui_action`` is ``otp_input``, also next to a reply."
       },
+      "UnlockRequest": {
+        "properties": {
+          "verification_note": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Verification Note",
+            "description": "How the identity of the person was checked; kept in the audit log"
+          },
+          "reset_password": {
+            "type": "boolean",
+            "title": "Reset Password",
+            "description": "Also replace the password with a temporary one sent to the registered device"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "verification_note",
+          "reset_password"
+        ],
+        "title": "UnlockRequest"
+      },
+      "UnlockedOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "pending",
+              "failed",
+              "manual"
+            ],
+            "title": "Status",
+            "default": "done"
+          },
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "account_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when ``status`` is ``done``"
+          },
+          "ticket_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Number",
+            "description": "The IT ticket of a change that failed or is made by hand"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code"
+        ],
+        "title": "UnlockedOut"
+      },
       "Urgency": {
         "type": "string",
         "enum": [
@@ -8447,10 +9752,26 @@
             "type": "integer",
             "title": "Pending Approvals"
           },
+          "department_pending": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Pending",
+            "description": "Waiting access requests of my department that another person decides; null for someone who heads no department"
+          },
           "can_manage_people": {
             "type": "boolean",
             "title": "Can Manage People",
             "description": "HR or a department head: show the people page"
+          },
+          "ticket_desk": {
+            "$ref": "#/components/schemas/TicketDesk",
+            "description": "Where IT works on tickets; unless ``core`` the desk here is read only"
           }
         },
         "type": "object",
@@ -8464,7 +9785,9 @@
           "is_it_staff",
           "must_change_password",
           "pending_approvals",
-          "can_manage_people"
+          "department_pending",
+          "can_manage_people",
+          "ticket_desk"
         ],
         "title": "UserOut"
       },

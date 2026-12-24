@@ -6,14 +6,14 @@ import uuid
 
 import pytest
 from company_rows import add_conversation, build_world
-from graph_support import make_runtime, stored_messages
+from graph_support import make_chat, stored_messages
 from identity_rows import add_device, phone_otp, phone_temp_password
 from sqlalchemy import Engine, select, text
 
-from helpdesk.agent.checkpoint import open_checkpointer, setup_checkpoint_tables
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.agent.tools.registry import ToolSpec
-from helpdesk.agent.toolset import build_registry
+from agent67.checkpoint import open_checkpointer, setup_checkpoint_tables
+from agent67.llm.fake import text_reply, tool_call_reply
+from helpdesk.gateway.tools.registry import ToolSpec
+from helpdesk.gateway.toolset import build_registry
 from helpdesk.models.org import Account
 from helpdesk.services.identity.verification import OTP_TTL
 
@@ -63,24 +63,24 @@ def test_an_anonymous_user_unlocks_the_account_after_entering_the_otp(
     rc, owner_session, app_engine, saver
 ):
     world, device, conversation = setup_conversation(owner_session, locked=True)
-    runtime, fake = make_runtime(
+    chat, fake = make_chat(
         rc,
         [CLAIM, tool_call_reply(("unlock_account", {}), id_prefix="u"), text_reply(UNLOCKED_REPLY)],
         all_tools(),
         saver=saver,
     )
 
-    asked = runtime.send_message(conversation.id, "Tài khoản NV0001 của tôi bị khóa, giúp với")
+    asked = chat.send_message(conversation.id, "Tài khoản NV0001 của tôi bị khóa, giúp với")
 
     assert (asked.reply, asked.ui_action) == (None, "otp_input")
     code = phone_otp(owner_session, device.id)
-    wrong = runtime.submit_otp(conversation.id, "000000" if code != "000000" else "111111")
+    wrong = chat.submit_otp(conversation.id, "000000" if code != "000000" else "111111")
     assert wrong.reply is not None
     assert "còn 2 lần" in wrong.reply
     assert wrong.ui_action == "otp_input"
     assert len(fake.calls) == 1
 
-    done = runtime.submit_otp(conversation.id, code)
+    done = chat.submit_otp(conversation.id, code)
 
     assert (done.reply, done.ui_action) == (UNLOCKED_REPLY, None)
     assert account_status(owner_session, world) == "active"
@@ -94,16 +94,16 @@ def test_an_otp_typed_into_the_chat_is_hidden_and_does_not_verify(
     rc, owner_session, app_engine, saver
 ):
     world, device, conversation = setup_conversation(owner_session, locked=True)
-    runtime, fake = make_runtime(
+    chat, fake = make_chat(
         rc,
         [CLAIM, text_reply("Đừng gửi mã vào khung chat, hãy nhập vào ô xác minh.")],
         all_tools(),
         saver=saver,
     )
-    runtime.send_message(conversation.id, "Tài khoản NV0001 bị khóa")
+    chat.send_message(conversation.id, "Tài khoản NV0001 bị khóa")
     code = phone_otp(owner_session, device.id)
 
-    result = runtime.send_message(conversation.id, f"mã của tôi là {code}")
+    result = chat.send_message(conversation.id, f"mã của tôi là {code}")
 
     assert result.reply == "Đừng gửi mã vào khung chat, hãy nhập vào ô xác minh."
     assert account_status(owner_session, world) == "locked"
@@ -115,7 +115,7 @@ def test_an_otp_typed_into_the_chat_is_hidden_and_does_not_verify(
 
 def test_the_code_still_works_after_the_user_wrote_messages_instead(rc, owner_session, saver):
     world, device, conversation = setup_conversation(owner_session, locked=True)
-    runtime, fake = make_runtime(
+    chat, fake = make_chat(
         rc,
         [
             CLAIM,
@@ -127,44 +127,44 @@ def test_the_code_still_works_after_the_user_wrote_messages_instead(rc, owner_se
         all_tools(),
         saver=saver,
     )
-    runtime.send_message(conversation.id, "Tài khoản NV0001 bị khóa")
+    chat.send_message(conversation.id, "Tài khoản NV0001 bị khóa")
 
-    first = runtime.send_message(conversation.id, "mã gửi về đâu vậy?")
-    second = runtime.send_message(conversation.id, "ok để mình xem")
+    first = chat.send_message(conversation.id, "mã gửi về đâu vậy?")
+    second = chat.send_message(conversation.id, "ok để mình xem")
 
     assert (first.ui_action, second.ui_action) == ("otp_input", "otp_input")
     assert second.reply == "Bạn nhập mã vào ô giúp mình nhé."
     code = phone_otp(owner_session, device.id)
-    wrong = runtime.submit_otp(conversation.id, "000000" if code != "000000" else "111111")
+    wrong = chat.submit_otp(conversation.id, "000000" if code != "000000" else "111111")
     assert wrong.ui_action == "otp_input"
     assert len(fake.calls) == 3
 
-    done = runtime.submit_otp(conversation.id, code)
+    done = chat.submit_otp(conversation.id, code)
 
     assert (done.reply, done.ui_action) == (UNLOCKED_REPLY, None)
     assert "đã xác minh danh tính thành công" in fake.calls[3].messages[-1].content
     assert account_status(owner_session, world) == "active"
-    again = runtime.submit_otp(conversation.id, code)
+    again = chat.submit_otp(conversation.id, code)
     assert again.reply == "Hiện không có yêu cầu xác minh nào đang chờ mã."
 
 
 def test_the_box_closes_when_the_code_runs_out(rc, owner_session, frozen_clock, saver):
     world, device, conversation = setup_conversation(owner_session, locked=True)
-    runtime, fake = make_runtime(
+    chat, fake = make_chat(
         rc,
         [CLAIM, text_reply("Chờ bạn nhé."), text_reply("Vâng."), text_reply("Mã đã hết hạn.")],
         all_tools(),
         saver=saver,
     )
-    runtime.send_message(conversation.id, "Tài khoản NV0001 bị khóa")
-    runtime.send_message(conversation.id, "đợi chút")
+    chat.send_message(conversation.id, "Tài khoản NV0001 bị khóa")
+    chat.send_message(conversation.id, "đợi chút")
     code = phone_otp(owner_session, device.id)
     frozen_clock.advance(OTP_TTL)
 
-    later = runtime.send_message(conversation.id, "mình quay lại rồi")
+    later = chat.send_message(conversation.id, "mình quay lại rồi")
     assert later.ui_action is None
-    assert runtime.pending_ui_action(conversation.id) is None
-    late = runtime.submit_otp(conversation.id, code)
+    assert chat.pending_ui_action(conversation.id) is None
+    late = chat.submit_otp(conversation.id, code)
 
     assert (late.reply, late.ui_action) == ("Mã đã hết hạn.", None)
     assert "đã hết hạn" in fake.calls[-1].messages[-1].content
@@ -176,15 +176,15 @@ def test_a_password_reset_never_leaves_the_temporary_password_in_the_checkpoint(
 ):
     _, device, conversation = setup_conversation(owner_session, locked=False)
     reply = "Mình đã đặt lại mật khẩu, mật khẩu tạm đã gửi tới điện thoại của bạn."
-    runtime, fake = make_runtime(
+    chat, fake = make_chat(
         rc,
         [CLAIM, tool_call_reply(("reset_password", {}), id_prefix="r"), text_reply(reply)],
         all_tools(),
         saver=saver,
     )
-    runtime.send_message(conversation.id, "Tôi là NV0001, quên mật khẩu")
+    chat.send_message(conversation.id, "Tôi là NV0001, quên mật khẩu")
 
-    done = runtime.submit_otp(conversation.id, phone_otp(owner_session, device.id))
+    done = chat.submit_otp(conversation.id, phone_otp(owner_session, device.id))
 
     assert done.reply == reply
     temporary = phone_temp_password(owner_session, device.id)
@@ -199,14 +199,14 @@ def test_a_password_reset_never_leaves_the_temporary_password_in_the_checkpoint(
 
 def test_a_user_who_claims_a_code_that_does_not_exist_learns_nothing(rc, owner_session, saver):
     _, _, conversation = setup_conversation(owner_session, locked=True)
-    runtime, _ = make_runtime(
+    chat, _ = make_chat(
         rc,
         [tool_call_reply(("start_identity_verification", {"employee_code": "NV9999"}))],
         all_tools(),
         saver=saver,
     )
 
-    asked = runtime.send_message(conversation.id, "Tôi là NV9999")
+    asked = chat.send_message(conversation.id, "Tôi là NV9999")
 
     assert (asked.reply, asked.ui_action) == (None, "otp_input")
 

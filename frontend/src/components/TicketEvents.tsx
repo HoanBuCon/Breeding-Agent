@@ -9,13 +9,14 @@ export function EventList({ events }: { events: readonly TicketEvent[] }) {
     <ol aria-label="Dòng thời gian" className="flex flex-col gap-2">
       {events.map((event, index) => {
         const entry = describeEvent(event);
+        const at = entry.writtenAt ?? event.created_at;
         return (
           <li
             key={`${event.created_at}-${index}`}
             className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]"
           >
-            <time dateTime={event.created_at} className="w-36 text-muted-foreground tabular-nums max-sm:text-xs">
-              {formatDateTime(event.created_at)}
+            <time dateTime={at} className="w-36 text-muted-foreground tabular-nums max-sm:text-xs">
+              {formatDateTime(at)}
             </time>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="font-medium">{entry.actor}</span>

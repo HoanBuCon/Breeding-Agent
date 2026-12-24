@@ -22,12 +22,7 @@ from helpdesk.core.errors import DomainError
 from helpdesk.core.rng import Rng
 from helpdesk.core.security import hmac_code, verify_hmac_code
 from helpdesk.models.conversations import Conversation
-from helpdesk.models.enums import (
-    AuditOutcome,
-    DeviceMessageKind,
-    EmploymentStatus,
-    OtpStatus,
-)
+from helpdesk.models.enums import AuditOutcome, DeviceMessageKind, EmploymentStatus, OtpStatus
 from helpdesk.models.org import DeviceMessage, Employee, OtpChallenge, RegisteredDevice
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision

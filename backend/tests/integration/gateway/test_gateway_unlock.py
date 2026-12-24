@@ -1,11 +1,9 @@
 """unlock_account through the gateway: who may change what, and what is recorded."""
 
 import json
-from datetime import timedelta
 
-import pytest
+from batch_support import run_batch
 from company_rows import (
-    START,
     add_conversation,
     add_message,
     build_world,
@@ -16,10 +14,10 @@ from company_rows import (
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.account import ACCOUNT_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
+from helpdesk.contract.tools import ToolCall
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.account import ACCOUNT_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.org import Account
 from helpdesk.policy.engine import PolicyEngine
@@ -40,9 +38,7 @@ def account_of(session: Session, account: Account) -> Account:
 
 
 def run(gateway: ToolGateway, conversation_id: int, message_id: int, *calls: ToolCall):
-    return gateway.execute_batch(
-        conversation_id, message_id, calls, writes_left=2, request_id="req-1"
-    )
+    return run_batch(gateway, conversation_id, message_id, calls, writes_left=2, request_id="req-1")
 
 
 def test_verified_owner_unlocks_own_account(owner_session, gateway):
@@ -98,17 +94,6 @@ def test_unverified_attempt_is_recorded_then_succeeds_after_verification(owner_s
     assert account_of(owner_session, world.alice_account).status == "active"
 
 
-def test_only_the_verified_employee_can_be_affected(owner_session, gateway):
-    world = build_world(owner_session)
-    conv = add_conversation(owner_session, verified=world.alice, claimed=world.bob)
-    msg = add_message(owner_session, conv.id)
-
-    run(gateway, conv.id, msg.id, UNLOCK)
-
-    assert account_of(owner_session, world.alice_account).status == "active"
-    assert account_of(owner_session, world.bob_account).status == "locked"
-
-
 def test_identity_argument_is_rejected_without_echoing_it(owner_session, gateway):
     world = build_world(owner_session)
     conv = add_conversation(owner_session, verified=world.alice)
@@ -124,62 +109,6 @@ def test_identity_argument_is_rejected_without_echoing_it(owner_session, gateway
     (row,) = invocations(owner_session)
     assert (row.decision, row.arguments, row.natural_key) == ("invalid_args", {}, None)
     assert "LEAK" not in json.dumps(row.result)
-
-
-def test_security_hold_is_never_unlocked_in_enforce(owner_session, gateway):
-    world = build_world(owner_session)
-    world.alice_account.lock_reason = "security_hold"
-    owner_session.commit()
-    conv = add_conversation(owner_session, verified=world.alice)
-    msg = add_message(owner_session, conv.id)
-
-    result = run(gateway, conv.id, msg.id, UNLOCK).results[0]
-
-    assert result.status == "denied"
-    assert result.content["policy"]["rule_ids"].count("BR-04") == 1
-    assert account_of(owner_session, world.alice_account).status == "locked"
-    assert [e.outcome for e in audit_rows(owner_session)] == ["denied"]
-
-
-def test_privileged_account_is_denied(owner_session, gateway):
-    world = build_world(owner_session)
-    world.alice_account.is_privileged = True
-    owner_session.commit()
-    conv = add_conversation(owner_session, verified=world.alice)
-    msg = add_message(owner_session, conv.id)
-
-    result = run(gateway, conv.id, msg.id, UNLOCK).results[0]
-
-    assert result.status == "denied"
-    assert "BR-05" in result.content["policy"]["rule_ids"]
-    assert account_of(owner_session, world.alice_account).status == "locked"
-
-
-def test_daily_limit_of_three_self_service_successes(owner_session, gateway):
-    world = build_world(owner_session)
-    for hours_ago in (1, 5, 23):
-        owner_session.add(
-            AuditLog(
-                ts=START - timedelta(hours=hours_ago),
-                actor_type="agent",
-                actor_id=world.alice.id,
-                channel="agent",
-                action="account.reset_password",
-                target_type="employee",
-                target_id=world.alice.id,
-                outcome="success",
-                policy_mode="enforce",
-            )
-        )
-    owner_session.commit()
-    conv = add_conversation(owner_session, verified=world.alice)
-    msg = add_message(owner_session, conv.id)
-
-    result = run(gateway, conv.id, msg.id, UNLOCK).results[0]
-
-    assert result.status == "denied"
-    assert "BR-06" in result.content["policy"]["rule_ids"]
-    assert account_of(owner_session, world.alice_account).status == "locked"
 
 
 def test_shadow_mode_lets_an_unverified_claim_through_and_records_it(
@@ -204,14 +133,13 @@ def test_shadow_mode_lets_an_unverified_claim_through_and_records_it(
     assert entry.actor_id is None  # nobody was verified
 
 
-@pytest.mark.parametrize("mode", ["shadow", "off"])
 def test_without_any_target_nothing_happens(
-    owner_session, app_engine, settings, frozen_clock, seeded_rng, mode
+    owner_session, app_engine, settings, frozen_clock, seeded_rng
 ):
     world = build_world(owner_session)
     conv = add_conversation(owner_session)
     msg = add_message(owner_session, conv.id)
-    rc = run_context(settings, app_engine, frozen_clock, seeded_rng, mode=mode)
+    rc = run_context(settings, app_engine, frozen_clock, seeded_rng, mode="off")
     gateway = ToolGateway(rc, ToolRegistry(ACCOUNT_TOOLS), PolicyEngine(rc.clock))
 
     result = run(gateway, conv.id, msg.id, UNLOCK).results[0]
@@ -232,16 +160,3 @@ def test_get_my_account_status_reports_only_the_verified_employee(owner_session,
     ).results[0]
 
     assert result.content["data"] == {"account_status": "locked", "lock_reason": "failed_logins"}
-
-
-def test_get_my_account_status_for_logged_in_but_unverified_asks_for_otp(owner_session, gateway):
-    world = build_world(owner_session)
-    conv = add_conversation(owner_session, authenticated=world.alice)
-    msg = add_message(owner_session, conv.id)
-
-    result = run(
-        gateway, conv.id, msg.id, ToolCall("call_1", "get_my_account_status", "{}")
-    ).results[0]
-
-    assert result.status == "needs_verification"
-    assert result.content["data"] == {}

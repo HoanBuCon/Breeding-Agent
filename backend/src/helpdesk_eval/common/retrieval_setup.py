@@ -7,9 +7,9 @@ would silently run as bm25 and the result would be read as the other mode.
 from collections.abc import Iterable
 from typing import TypedDict
 
+from agent67.knowledge.search import missing_models
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels
-from helpdesk.services.knowledge.search import missing_models
 from helpdesk_eval.common.records import RunMetadata
 
 

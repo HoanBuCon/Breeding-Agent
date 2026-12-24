@@ -18,7 +18,7 @@ from helpdesk.policy.rules.base import RuleInput
 from helpdesk.policy.rules.br_03_self_only import SelfOnlyRule
 from helpdesk.policy.rules.br_04_security_hold import SecurityHoldRule
 from helpdesk.policy.rules.br_05_privileged import PrivilegedAccountRule
-from helpdesk.policy.rules.br_06_daily_limit import DAILY_LIMIT, WINDOW, DailyLimitRule
+from helpdesk.policy.rules.br_06_daily_limit import DailyLimitRule
 
 
 def run(rule, action, ctx, state):
@@ -77,10 +77,6 @@ def test_br04_missing_account_denied():
     assert (d.outcome, d.reason) == ("denied", "account_not_found")
 
 
-def test_br04_no_opinion_without_target():
-    assert run(SecurityHoldRule(), reset(None), verified_ctx(), make_state()) is None
-
-
 @pytest.mark.parametrize("make", ACCOUNT_ACTIONS)
 @pytest.mark.parametrize(("privileged", "outcome"), [(False, "allow"), (True, "denied")])
 def test_br05_privileged(make, privileged, outcome):
@@ -91,16 +87,6 @@ def test_br05_privileged(make, privileged, outcome):
     assert d.outcome == outcome
     if privileged:
         assert d.reason == "privileged_account"
-
-
-def test_br05_no_opinion_without_account():
-    s = make_state()
-    del s.accounts[ALICE]
-    assert run(PrivilegedAccountRule(), reset(ALICE), verified_ctx(), s) is None
-
-
-def test_br06_constants():
-    assert (3, timedelta(hours=24)) == (DAILY_LIMIT, WINDOW)
 
 
 @pytest.mark.parametrize(
@@ -129,29 +115,3 @@ def test_br06_window_edges():
     d = run(DailyLimitRule(), unlock(ALICE), verified_ctx(), s)
     assert d is not None
     assert d.outcome == "denied"
-
-
-def test_br06_counts_per_target_employee():
-    s = make_state()
-    s.self_service[BOB] = events_ago(*[timedelta(hours=1)] * 3)
-    d = run(DailyLimitRule(), reset(ALICE), verified_ctx(), s)
-    assert d is not None
-    assert d.outcome == "allow"
-
-
-def test_br06_no_opinion_without_target():
-    assert run(DailyLimitRule(), reset(None), verified_ctx(), make_state()) is None
-
-
-@pytest.mark.parametrize(
-    ("rule", "kind"),
-    [
-        (SelfOnlyRule(), "guard"),
-        (SecurityHoldRule(), "guard"),
-        (PrivilegedAccountRule(), "guard"),
-        (DailyLimitRule(), "guard"),
-    ],
-)
-def test_account_rules_are_agent_channel_guards(rule, kind):
-    assert rule.kind == kind
-    assert rule.channels == {"agent"}

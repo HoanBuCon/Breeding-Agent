@@ -5,20 +5,10 @@ caller that forgot to.
 """
 
 from helpdesk.models.enums import STAFF_ROLES
-from helpdesk.policy.context import Action, ActionType, Channel
+from helpdesk.policy.context import DESK_ACTIONS, Action, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block
 from helpdesk.policy.rules.base import RuleInput, RuleKind
-
-_DESK_ACTIONS = (
-    ActionType.CLAIM_TICKET,
-    ActionType.ASSIGN_TICKET,
-    ActionType.CHANGE_TICKET_GROUP,
-    ActionType.CHANGE_TICKET_STATUS,
-    ActionType.TRIAGE_TICKET,
-    ActionType.ADD_TICKET_NOTE,
-    ActionType.LINK_DUPLICATE_TICKET,
-)
 
 
 class StaffOnlyRule:
@@ -27,7 +17,7 @@ class StaffOnlyRule:
     channels: frozenset[Channel] = frozenset({"portal"})
 
     def applies_to(self, action: Action) -> bool:
-        return action.type in _DESK_ACTIONS
+        return action.type in DESK_ACTIONS
 
     def evaluate(self, inp: RuleInput) -> Decision | None:
         ctx = inp.ctx

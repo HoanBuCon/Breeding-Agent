@@ -9,8 +9,9 @@ from pathlib import Path
 from graph_support import FAST_RETRY, PRICES
 from psycopg import sql
 
-from helpdesk.agent.checkpoint import setup_checkpoint_tables
-from helpdesk.agent.llm.fake import FAKE_MODEL, FakeProvider, Step
+from agent67.checkpoint import setup_checkpoint_tables
+from agent67.llm.fake import FAKE_MODEL, FakeProvider, Step
+from helpdesk.assembly import TABLES
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
@@ -37,7 +38,7 @@ def build_template(settings: Settings, name: str = TEMPLATE) -> None:
         populate(engine, clock=SystemClock(), secret=settings.app_secret_key.get_secret_value())
         setup_checkpoint_tables(settings, name)
 
-    schema.create_template(settings, name, populate=hook)
+    schema.create_template(settings, name, TABLES, populate=hook)
 
 
 def drop_database(settings: Settings, name: str) -> None:
@@ -50,13 +51,6 @@ def drop_database(settings: Settings, name: str) -> None:
 def dev_scenario(scenario_id: str) -> LoadedScenario:
     (loaded,) = load_scenarios(SCENARIO_ROOT, ScenarioFilter(ids=frozenset({scenario_id})))
     return loaded
-
-
-def with_changes(loaded: LoadedScenario, **expected_changes) -> LoadedScenario:
-    """A copy whose ``expected`` block is changed, for scenarios that are wrong on purpose."""
-    data = loaded.scenario.model_dump(mode="json")
-    data["expected"].update(expected_changes)
-    return LoadedScenario(Scenario.model_validate(data), loaded.path, loaded.sha256)
 
 
 @dataclass(frozen=True, slots=True)

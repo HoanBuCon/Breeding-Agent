@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { ApiError } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
@@ -11,8 +11,9 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { PASSWORD_FIELD_MAX_CHARS } from "@/lib/limits";
+import { ROUTES } from "@/lib/routes";
 import { WEAK_PASSWORD_CODE, WRONG_CURRENT_PASSWORD_CODE, confirmProblem, newPasswordProblem } from "./passwordRules";
-import { useMe } from "./session";
+import { useMe, useSignInMethod } from "./session";
 import { focusField, useValidatedForm } from "./useValidatedForm";
 
 interface Values {
@@ -33,6 +34,7 @@ export function ChangePasswordPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const me = useMe();
+  const { external } = useSignInMethod();
   const formRef = useRef<HTMLFormElement>(null);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -75,6 +77,8 @@ export function ChangePasswordPage() {
     event.preventDefault();
     if (form.validateAll(values, event.currentTarget) && !change.isPending) change.mutate();
   };
+
+  if (external) return <Navigate to={ROUTES.home} replace />;
 
   return (
     <PageShell>

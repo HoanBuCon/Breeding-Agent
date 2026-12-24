@@ -7,8 +7,9 @@ export interface Crumb {
 /** Pages under the IT portal that are not a ticket number. */
 const DESK_PAGES: Record<string, string> = {
   audit: "Nhật ký kiểm toán",
-  "security-holds": "Tài khoản bị giữ",
+  "locked-accounts": "Tài khoản bị khóa",
   trace: "Trace hội thoại",
+  sync: "Đồng bộ",
 };
 
 /** A conversation id is too long for the one-line bar on a phone; the page shows it itself. */
