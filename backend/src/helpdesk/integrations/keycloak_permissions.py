@@ -12,7 +12,7 @@ from typing import Any
 
 from helpdesk.core.directory import DirectoryError
 from helpdesk.core.integrations import CheckOutcome, CheckResult
-from helpdesk.integrations.keycloak import group_id, groups_of, user_id
+from helpdesk.integrations.keycloak import administration_client_id, group_id, groups_of, user_id
 from helpdesk.integrations.keycloak_client import Call, KeycloakClient, Reply
 
 # Below the minimum the installation asks for, so that no password is ever changed
@@ -174,6 +174,11 @@ def _lifecycle_refused_privileged(probe: _Probe, targets: PermissionTargets) -> 
     probe.expect("vòng đời: chặn đọc người đặc quyền", _FORBIDDEN, lambda c: c.request("GET", user))
 
 
+def _administrative_roles_are_visible(call: Call) -> str | None:
+    administration_client_id(call)
+    return None
+
+
 def _readonly_sees_and_writes_nothing(probe: _Probe, targets: PermissionTargets) -> None:
     account = targets.privileged_id
     user = f"/users/{account}"
@@ -184,7 +189,12 @@ def _readonly_sees_and_writes_nothing(probe: _Probe, targets: PermissionTargets)
             200,
             lambda c, path=path: c.request("GET", path),
         )
+    probe.run("chỉ đọc: thấy vai trò quản trị", _administrative_roles_are_visible)
     refused: tuple[tuple[str, Callable[[Call], Reply]], ...] = (
+        (
+            "đọc khóa của client",
+            lambda c: c.request("GET", f"/clients/{administration_client_id(c)}/client-secret"),
+        ),
         ("tạo người dùng", lambda c: c.request("POST", "/users", body={})),
         ("sửa người dùng", lambda c: c.request("PUT", user, body={})),
         ("đặt mật khẩu", lambda c: _set_password(c, account)),

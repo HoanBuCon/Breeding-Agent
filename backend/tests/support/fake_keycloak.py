@@ -49,6 +49,7 @@ class Person:
         self.actions: list[str] = []
         self.groups = set(groups)
         self.attributes: dict[str, list[str]] = {}
+        self.administers = False
 
 
 Override = Callable[[httpx.Request], httpx.Response | None]
@@ -68,6 +69,7 @@ class FakeKeycloak:
         self.lifecycle_tokens: set[str] = set()
         self.readonly_tokens: set[str] = set()
         self.lets: set[str] = set()
+        self.reader_sees_clients = True
 
     def add(self, username: str, **kw: Any) -> Person:
         person = Person(username, **kw)
@@ -122,7 +124,8 @@ class FakeKeycloak:
                 return self._forbidden("administration")
 
     def _read_only(self, request: httpx.Request, parts: list[str]) -> httpx.Response:
-        """``view-users``: every user and group may be read, nothing may be written."""
+        """``view-users`` and ``view-clients``: users, groups and roles may be read, nothing may be
+        written."""
         if request.method != "GET":
             return self._forbidden("writes by the reader")
         match parts:
@@ -132,6 +135,15 @@ class FakeKeycloak:
                 return self._groups(request.url.params, everybody=True)
             case ["groups", group_id, "members"]:
                 return self._members(group_id.removeprefix("gid-"), request.url.params)
+            case ["clients"] if self.reader_sees_clients:
+                return httpx.Response(200, json=[{"id": "cid-rm", "clientId": "realm-management"}])
+            case ["clients"]:
+                return self._forbidden("clients")
+            case ["clients", _, "client-secret"]:
+                return self._forbidden("writes by the reader")
+            case ["users", user_id, "role-mappings", "clients", "cid-rm", "composite"]:
+                held = self.people[user_id].administers
+                return httpx.Response(200, json=[{"name": "view-events"}] if held else [])
             case ["users", user_id, *rest] if user_id in self.people:
                 person = self.people[user_id]
                 if not rest:

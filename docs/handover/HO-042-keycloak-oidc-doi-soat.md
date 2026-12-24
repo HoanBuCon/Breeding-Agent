@@ -28,6 +28,7 @@
 - "Forgot password" của realm không đọc được bằng tài khoản dịch vụ: ghi vào [INSTALL](../guides/INSTALL.md), không xin thêm quyền.
 - Đối soát coi là "không có căn cứ": nhóm mà ở đây chỉ có dòng `granted_via=directory` hoặc không có dòng nào, trừ nhóm mà một thao tác đang chờ hoặc việc làm tay còn mở đang thêm. Nhóm mà ở đây không biết thì bỏ qua.
 - Đăng nhập lại trong cùng trình duyệt chỉ bỏ phiên cổng cũ, không kết thúc phiên ở Keycloak: hai lần đăng nhập dùng chung một phiên SSO, kết thúc phiên cũ thì phiên mới chết theo (đã tái hiện với Keycloak thật).
+- Đối soát vai trò quản trị cần thêm quyền `view-clients` cho `svc-readonly` (chủ dự án duyệt 2026-12-24): chỉ với `view-users`, Keycloak trả vai trò rỗng và phép kiểm luôn báo sạch. Đọc vai trò có hiệu lực, gồm cả vai trò nhận qua nhóm; không thấy được vai trò thì báo lỗi, không báo sạch.
 - Đối soát ghi vào audit, không tạo ticket và không gửi thông báo.
 
 ## 4. Cách chạy và kiểm chứng
@@ -53,7 +54,6 @@ Chạy thật với Keycloak 26.8.4 (`start-dev`), CSDL thử, người dùng t�
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - Chưa có lệnh gỡ liên kết `external_subject` khi tài khoản ở Keycloak bị tạo lại.
-- **Phần đối soát vai trò quản trị (INTEGRATION_SRS 4.3 điểm 8) chưa có tác dụng với Keycloak thật**: với quyền `view-users`, `svc-readonly` đọc `role-mappings` được trả về rỗng, kể cả vai trò gán trực tiếp, nên phép kiểm luôn báo sạch. Test chỉ chạy với bản giả nên không lộ. Đã thử trên client tạm: thêm `view-clients` thì thấy vai trò của `realm-management` (khóa của client khác vẫn bị che); `view-realm` chỉ cho thấy vai trò cấp realm. Quyền này chưa được duyệt; cho tới lúc đó phải kiểm bằng tay. Vai trò nhận qua nhóm cũng chưa được kiểm.
 - Vô hiệu hóa rồi bật lại trong khoảng giữa hai lần kiểm mà không ngắt phiên thì phiên cổng vẫn sống.
 - Chưa xem giao diện đăng nhập trên trình duyệt thật.
 - Chưa thử: HTTPS và `COOKIE_SECURE`, Keycloak ngoài `start-dev`, Keycloak tắt khi đang có phiên trên cổng thật (mới thử bằng bản giả), UC-01..03 với LLM thật.

@@ -52,7 +52,7 @@ def test_the_intended_permissions_pass_and_nothing_changes(server: FakeKeycloak)
     ("allowed", "expected"),
     [
         ("privileged users", 9),
-        ("writes by the reader", 7),
+        ("writes by the reader", 8),
         ("administration", 5),
     ],
 )

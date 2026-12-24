@@ -41,10 +41,10 @@ _NAME_TAKEN = (
 _PAGE_SIZE = 100
 _PASSWORD_CHANGE = "UPDATE_PASSWORD"  # noqa: S105 - the name of a required action
 _ADMIN_CLIENT = "realm-management"
-_ADMIN_ROLE = "admin"
 _NOT_VISIBLE = (
     "Hệ thống tài khoản không cho thấy tài khoản này (không có, hoặc nằm ngoài phạm vi được phép)."
 )
+_ROLES_NOT_VISIBLE = "Tài khoản chỉ đọc không thấy vai trò quản trị (thiếu quyền view-clients)."
 _GROUP_NOT_USABLE = "Hệ thống tài khoản không cho thấy đúng một nhóm mang mã cần dùng."
 _UNEXPECTED = "Hệ thống tài khoản trả về dữ liệu không đúng dạng."
 
@@ -87,6 +87,16 @@ def group_id(call: Call, code: str) -> str:
     matches = [row for row in rows if row.get("name") == code and row.get("path") == f"/{code}"]
     if len(matches) != 1:
         raise DirectoryRejectedError(_GROUP_NOT_USABLE)
+    return checked_identifier(matches[0].get("id"))
+
+
+def administration_client_id(call: Call) -> str:
+    """The client that holds the administrative roles of the realm. Without the permission to see
+    it Keycloak shows every account as having no such role, hence the error."""
+    rows = _rows(call, "/clients", "tìm vai trò quản trị", clientId=_ADMIN_CLIENT)
+    matches = [row for row in rows if row.get("clientId") == _ADMIN_CLIENT]
+    if len(matches) != 1:
+        raise DirectoryRejectedError(_ROLES_NOT_VISIBLE)
     return checked_identifier(matches[0].get("id"))
 
 
@@ -188,26 +198,24 @@ class KeycloakReader:
         return {username: frozenset(codes) for username, codes in groups.items()}
 
     def administrators_outside_privileged(self) -> frozenset[str]:
-        """Sees roles given to the account itself, not those a group passes on."""
+        """Roles count however they are held: directly, through a group or in a composite."""
         privileged = self.privileged_usernames()
+        roles = f"role-mappings/clients/{administration_client_id(self._client.call())}/composite"
         found: set[str] = set()
         first = 0
         while True:
             rows = _rows(self._client.call(), "/users", "liệt kê", first=first, max=_PAGE_SIZE)
             for row in rows:
                 username = str(row.get("username", "")).casefold()
-                if username not in privileged and self._is_administrator(row.get("id")):
+                if username in privileged:
+                    continue
+                path = f"/users/{checked_identifier(row.get('id'))}/{roles}"
+                # A call each: the requests of one call share one time limit.
+                if _rows(self._client.call(), path, "đọc vai trò"):
                     found.add(username)
             if len(rows) < _PAGE_SIZE:
                 return frozenset(found)
             first += _PAGE_SIZE
-
-    def _is_administrator(self, account_id: object) -> bool:
-        path = f"/users/{checked_identifier(account_id)}/role-mappings"
-        roles = _record(self._client.call(), path, "đọc vai trò")
-        if _ADMIN_CLIENT in (roles.get("clientMappings") or {}):
-            return True
-        return any(row.get("name") == _ADMIN_ROLE for row in roles.get("realmMappings") or [])
 
     def _members(self, group_code: str) -> frozenset[str]:
         call = self._client.call()
@@ -224,6 +232,7 @@ class KeycloakReader:
     def check(self) -> None:
         """Raises ``DirectoryError`` when it cannot do what it is for."""
         self.privileged_usernames()
+        administration_client_id(self._client.call())
 
 
 class KeycloakDirectory:

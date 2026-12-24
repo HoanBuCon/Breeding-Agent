@@ -108,7 +108,7 @@ Quay về: dừng API và worker, `uv run helpdesk-admin switch-desk --to core`,
 
 Mặc định không cần phần này. Đã thử với Keycloak 26.8.4 ở chế độ `start-dev` trên một máy; bản khác, HTTPS và chế độ chạy thật chưa thử.
 
-1. Trong Keycloak: tạo nhóm cấp cao nhất trùng mã nhóm ở đây, thuộc tính người dùng `employeeCode`, nhóm `agent67-managed`, nhóm `privileged` cho người đặc quyền và ba tài khoản dịch vụ với quyền theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4.3. Chỉ tài khoản chỉ đọc (`svc-readonly`) được gán vai trò `view-users`; không tài khoản nào được gán `manage-users` hay `realm-admin`.
+1. Trong Keycloak: tạo nhóm cấp cao nhất trùng mã nhóm ở đây, thuộc tính người dùng `employeeCode`, nhóm `agent67-managed`, nhóm `privileged` cho người đặc quyền và ba tài khoản dịch vụ với quyền theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4.3. Chỉ tài khoản chỉ đọc (`svc-readonly`) được gán hai vai trò `view-users` và `view-clients` của `realm-management` (gán cho service account và thêm vào scope của client, vì Full scope allowed đã tắt); không tài khoản nào được gán `manage-users` hay `realm-admin`.
 2. Điền các biến `KEYCLOAK_*` trong `.env`, gồm cả ba cặp client.
 3. Trong `backend/`: `uv run helpdesk-admin integration-check` đọc thử bằng từng tài khoản.
 4. Kiểm quyền bằng một người dùng thử (trong `agent67-managed`) và một người đặc quyền thử:
@@ -152,7 +152,7 @@ Khi chạy ở chế độ này:
 - Lần đăng nhập đầu gắn tài khoản Keycloak với nhân viên theo `employeeCode`; sau đó phải khớp cả mã lẫn `sub`. Chưa có lệnh gỡ liên kết: nếu quản trị xóa rồi tạo lại tài khoản ở Keycloak thì người đó không đăng nhập được cho tới khi cột `accounts.external_subject` được xóa bằng tay.
 - Vô hiệu hóa, ngắt phiên hoặc đổi mật khẩu ở Keycloak làm phiên cổng hết trong tối đa 5 phút. Keycloak không trả lời quá 5 phút thì phiên cũng hết.
 - Khởi động lại API thì mọi người đăng nhập lại.
-- Worker đối soát mỗi 10 phút. Ai có nhóm quyền ở Keycloak mà ở đây không có căn cứ được ghi một dòng nhật ký kiểm toán `integration.access_unexplained` (trang Nhật ký, chỉ `it_admin`); hết thì ghi `integration.access_explained`. Hệ thống không tự gỡ gì. Người có vai trò quản trị Keycloak mà không thuộc `privileged` **chưa được phát hiện tự động** vì `svc-readonly` không thấy vai trò; phải kiểm bằng tay.
+- Worker đối soát mỗi 10 phút. Ai có nhóm quyền ở Keycloak mà ở đây không có căn cứ được ghi một dòng nhật ký kiểm toán `integration.access_unexplained` (trang Nhật ký, chỉ `it_admin`); hết thì ghi `integration.access_explained`. Hệ thống không tự gỡ gì. Người có vai trò quản trị Keycloak, kể cả qua nhóm, mà không thuộc `privileged` cũng được báo theo cách này. Thiếu quyền `view-clients` thì `integration-check` và việc đối soát báo lỗi.
 
 Cả hai chiều đều từ chối khi còn thao tác tài khoản đang chờ worker, hoặc việc làm tay mà ticket chưa bị hủy hay từ chối.
 

@@ -301,3 +301,16 @@ def test_a_sign_in_the_server_cannot_handle_is_not_blamed_on_the_settings(
 
     with pytest.raises(TemporaryDirectoryError, match="HTTP 500"):
         directory.read_account("annv")
+
+
+def test_administrators_must_be_privileged_and_roles_must_be_visible(
+    directory: KeycloakDirectory, server: FakeKeycloak
+) -> None:
+    server.add("quan.tri", groups=("privileged",)).administers = True
+    server.people["id-annv"].administers = True
+
+    assert directory.administrators_outside_privileged() == {"annv"}
+
+    server.reader_sees_clients = False
+    with pytest.raises(DirectoryRejectedError):
+        directory.administrators_outside_privileged()
