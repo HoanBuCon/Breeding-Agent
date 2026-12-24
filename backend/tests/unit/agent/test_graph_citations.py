@@ -1,4 +1,4 @@
-from helpdesk.agent.nodes.citations import (
+from agent67.nodes.citations import (
     cited_refs,
     invalid_refs,
     retrieved_refs,

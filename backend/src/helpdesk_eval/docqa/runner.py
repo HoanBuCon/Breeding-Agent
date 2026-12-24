@@ -12,20 +12,20 @@ from pathlib import Path
 from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
-import helpdesk.agent.prompts
-from helpdesk.agent.llm.pricing import PriceTable
-from helpdesk.agent.llm.provider import ChatProvider, LLMError
-from helpdesk.agent.nodes.finalize import CITATION_REJECTED_ACTION
+import agent67.prompts
+from agent67.llm.pricing import PriceTable
+from agent67.llm.provider import ChatProvider, LLMError
+from agent67.models.documents import Document, DocumentChunk
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import DocQaModeName, Settings
 from helpdesk.core.db import make_engine
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.run_context import RunContext
-from helpdesk.models.documents import Document, DocumentChunk
+from helpdesk.gateway.core_client import CITATION_REJECTED_ACTION
 from helpdesk_eval.common.agent_configs import agent_config
 from helpdesk_eval.common.agent_session import (
     ProviderWatch,
-    agent_runtime,
+    chat_service,
     describe_failure,
     open_conversation,
     run_environment,
@@ -46,7 +46,7 @@ from helpdesk_eval.docqa.records import DocqaRecord
 from helpdesk_eval.docqa.retrieval import readable_document_codes
 
 AGENT_CONFIG = "A1"
-PROMPTS_DIR = Path(helpdesk.agent.prompts.__file__).parent
+PROMPTS_DIR = Path(agent67.prompts.__file__).parent
 DOC_QA_PROMPTS = "doc_qa*.md"
 CONSULT_DOCUMENTS = "consult_documents"
 
@@ -198,10 +198,10 @@ class DocqaRunner:
         user = ScriptedUser([Say(request.sample.question)])
         watch = ProviderWatch(self._setup.agent_provider(request.sample))
         after_turn = turn_guard(watch, owner_engine, user, request.budget_usd)
-        with agent_runtime(rc, watch, self._setup.prices, rc.settings.db_name) as runtime:
+        with chat_service(rc, watch, self._setup.prices, rc.settings.db_name) as service:
             started = time.perf_counter()
             converse(
-                runtime,
+                service,
                 conversation_id,
                 user,
                 attempt.log,

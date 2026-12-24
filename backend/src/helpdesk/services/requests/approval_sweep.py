@@ -11,11 +11,7 @@ from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
 from helpdesk.core.errors import ForbiddenError
-from helpdesk.models.enums import (
-    ApprovalStatus,
-    EmploymentStatus,
-    TicketEventType,
-)
+from helpdesk.models.enums import ApprovalStatus, EmploymentStatus, TicketEventType
 from helpdesk.models.itsm import ApprovalRequest, Ticket
 from helpdesk.models.org import Employee
 from helpdesk.policy.context import Action, ActionContext, ActionType

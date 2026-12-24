@@ -7,21 +7,22 @@ needs more than a gigabyte of memory.
 import math
 
 import pytest
+from ingest_support import ingest
 from knowledge_corpus import add_departments, write_doc
 
-from helpdesk.core.config import Settings
-from helpdesk.policy.context import ActionContext
-from helpdesk.services.knowledge import onnx_models
-from helpdesk.services.knowledge.acl import allowed_document_ids
-from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
-from helpdesk.services.knowledge.onnx_models import (
+from agent67.knowledge import onnx_models
+from agent67.knowledge.acl import allowed_document_ids
+from agent67.knowledge.ingest import embed_chunks
+from agent67.knowledge.onnx_models import (
     EMBEDDING_MODELS,
     ModelUnavailable,
     load_embedder,
     load_reranker,
     load_retrieval_models,
 )
-from helpdesk.services.knowledge.search import search
+from agent67.knowledge.search import search
+from helpdesk.contract.agent_client import DocumentScope
+from helpdesk.core.config import Settings
 
 pytestmark = pytest.mark.models
 
@@ -151,10 +152,10 @@ def test_the_whole_pipeline_with_real_models_puts_the_relevant_chunk_first(
             f"# {other.replace(chr(10), chr(10) * 2)}\n",
             visibility="public",
         )
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     embed_chunks(owner_session, models.embedder)
     owner_session.commit()
-    ctx = ActionContext(channel="agent", conversation_id=1)
+    ctx = DocumentScope()
 
     result = search(
         session,

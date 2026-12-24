@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from helpdesk.services.knowledge.ingest import source_files
-from helpdesk.services.knowledge.markdown import parse_markdown
+from agent67.knowledge.ingest import source_files
+from agent67.knowledge.markdown import parse_markdown
 
 KNOWLEDGE = Path(__file__).resolve().parents[4] / "knowledge"
 FILES = list(source_files(KNOWLEDGE)) if KNOWLEDGE.is_dir() else []

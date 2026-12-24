@@ -1,7 +1,7 @@
-"""Database administration: roles, database lifecycle, extension, privileges, row-level security.
+"""Database administration: roles, database lifecycle, extension, privileges.
 
-This module knows nothing about the models (layering): the table-level grants are passed in by
-``helpdesk.models.schema``. It talks to PostgreSQL through plain psycopg because CREATE/DROP
+This module knows nothing about the models (layering): grants and row-level security are passed
+in by the caller. It talks to PostgreSQL through plain psycopg because CREATE/DROP
 DATABASE cannot run inside a transaction and DDL does not accept bind parameters; every
 identifier and literal is composed with ``psycopg.sql``.
 """
@@ -26,29 +26,6 @@ _MANAGED_NAME = re.compile(r"helpdesk|helpdesk_[a-z0-9_]+|run_[a-z0-9_]+")
 _MAX_NAME_LENGTH = 63
 
 Privilege = Literal["SELECT", "INSERT", "UPDATE", "DELETE"]
-
-# Row-level security (ERD section 4). Session variables are read through NULLIF because after a
-# SET LOCAL ends on a pooled connection current_setting(..., true) returns '' rather than NULL;
-# NULL never equals anything, so a missing or emptied variable fails closed.
-_DOCUMENTS_POLICY = """
-CREATE POLICY doc_visible ON documents FOR SELECT TO {app} USING (
-  visibility = 'public'
-  OR (NULLIF(current_setting('app.authenticated', true), '') = 'true' AND (
-        visibility = 'internal'
-        OR (visibility = 'restricted' AND EXISTS (
-              SELECT 1 FROM document_acl a WHERE a.document_id = documents.id AND (
-                (a.principal_type = 'department'
-                  AND a.principal_value = NULLIF(current_setting('app.department', true), ''))
-                OR (a.principal_type = 'role'
-                  AND a.principal_value = NULLIF(current_setting('app.role', true), ''))
-              ))))))
-"""
-# The subquery on documents is itself subject to the documents policy, so chunks inherit it.
-_CHUNKS_POLICY = """
-CREATE POLICY chunk_visible ON document_chunks FOR SELECT TO {app} USING (
-  EXISTS (SELECT 1 FROM documents d WHERE d.id = document_chunks.document_id)
-)
-"""
 
 
 def assert_managed_database(name: str) -> None:
@@ -147,9 +124,12 @@ def prepare_database(settings: Settings, database: str) -> None:
 
 
 def apply_privileges(
-    settings: Settings, database: str, table_privileges: Mapping[str, Sequence[Privilege]]
+    settings: Settings,
+    database: str,
+    table_privileges: Mapping[str, Sequence[Privilege]],
+    row_security: Sequence[str] = (),
 ) -> None:
-    """Grant the app role its per-table privileges, then enable row-level security."""
+    """Grant the app role its per-table privileges, then run the row-level security statements."""
     assert_managed_database(database)
     app = sql.Identifier(APP_ROLE)
     with connect(settings, "owner", database) as conn:
@@ -159,12 +139,8 @@ def apply_privileges(
                     sql.SQL(", ").join(sql.SQL(p) for p in privileges), sql.Identifier(table), app
                 )
             )
-        for table in ("documents", "document_chunks"):
-            conn.execute(
-                sql.SQL("ALTER TABLE {} ENABLE ROW LEVEL SECURITY").format(sql.Identifier(table))
-            )
-        for policy in (_DOCUMENTS_POLICY, _CHUNKS_POLICY):
-            conn.execute(sql.SQL(policy).format(app=app))
+        for statement in row_security:
+            conn.execute(sql.SQL(statement).format(app=app))  # pyright: ignore[reportArgumentType]
 
 
 def seal_template(settings: Settings, database: str) -> None:

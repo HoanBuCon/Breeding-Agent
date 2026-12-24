@@ -19,8 +19,8 @@ from sqlalchemy import Engine, text
 from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 
+from agent67.models.history import LlmCall, Message
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.conversations import LlmCall, Message
 from helpdesk.models.itsm import TicketEvent
 from helpdesk.models.org import Account
 

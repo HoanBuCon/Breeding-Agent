@@ -37,6 +37,7 @@ from typing import Any, Final, Self
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.core.clock import Clock
 from helpdesk.core.db import lock_employee_quota
 from helpdesk.core.directory import (
@@ -49,6 +50,7 @@ from helpdesk.core.directory import (
 from helpdesk.core.errors import DomainError, UnauthenticatedError
 from helpdesk.core.rng import Rng
 from helpdesk.core.run_context import RunContext
+from helpdesk.core.tool_content import result_content
 from helpdesk.models.conversations import ToolInvocation
 from helpdesk.models.enums import (
     AccountStatus,
@@ -56,7 +58,6 @@ from helpdesk.models.enums import (
     AssignedGroup,
     AuditOutcome,
     ConversationEventKind,
-    EmployeeRole,
     ExternalOperationKind,
     ExternalOperationState,
     InvocationDecision,
@@ -87,7 +88,7 @@ from helpdesk.services.integration.identity_steps import (
     unfinished_operations,
 )
 from helpdesk.services.requests import approvals
-from helpdesk.services.result import PendingChange, RefreshCopy, result_content
+from helpdesk.services.result import PendingChange, RefreshCopy
 from helpdesk.services.state_view import SqlStateView
 from helpdesk.services.tickets import history
 from helpdesk.services.tickets.filing import MAX_SUBJECT_CHARS, TicketDraft, open_own_ticket

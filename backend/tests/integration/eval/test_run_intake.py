@@ -9,8 +9,8 @@ from intake_support import (
     vpn_sample,
 )
 
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.agent.llm.provider import Usage
+from agent67.llm.fake import text_reply, tool_call_reply
+from agent67.llm.provider import Usage
 from helpdesk_eval.common.simulator import Say
 from helpdesk_eval.intake import runner as intake_runner
 from helpdesk_eval.intake.results import read_intake_records

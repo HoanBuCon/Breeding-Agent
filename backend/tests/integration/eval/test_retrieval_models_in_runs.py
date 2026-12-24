@@ -5,21 +5,23 @@ from pathlib import Path
 
 import pytest
 from eval_support import Playbook, dev_scenario, drop_database, make_runner, request_for
+from ingest_support import ingest
 from intake_support import intake_request, make_intake_runner, vpn_sample
 from knowledge_corpus import write_doc
 from retrieval_fakes import FakeEmbedder, fake_models
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.checkpoint import setup_checkpoint_tables
-from helpdesk.agent.llm.fake import text_reply
+from agent67.checkpoint import setup_checkpoint_tables
+from agent67.knowledge.ingest import embed_chunks
+from agent67.llm.fake import text_reply
+from agent67.models.documents import DocumentChunk
+from helpdesk.assembly import TABLES
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import Embedder, RetrievalModels
 from helpdesk.models import schema
-from helpdesk.models.documents import DocumentChunk
 from helpdesk.seed import populate
-from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
 from helpdesk_eval.common.agent_configs import AGENT_CONFIGS
 from helpdesk_eval.common.database import require_vectors
 from helpdesk_eval.common.simulator import Say
@@ -41,12 +43,12 @@ def build_documents_template(
     def hook(engine: Engine) -> None:
         populate(engine, clock=SystemClock(), secret=settings.app_secret_key.get_secret_value())
         with Session(engine) as session, session.begin():
-            ingest_knowledge(session, knowledge, clock=SystemClock())
+            ingest(session, knowledge, clock=SystemClock())
             if embedder:
                 embed_chunks(session, embedder)
         setup_checkpoint_tables(settings, name)
 
-    schema.create_template(settings, name, populate=hook)
+    schema.create_template(settings, name, TABLES, populate=hook)
 
 
 @pytest.fixture(scope="module")
@@ -83,7 +85,7 @@ def test_require_vectors_accepts_only_complete_vectors_of_the_loaded_embedder(
     owner_session: Session, owner_engine: Engine, tmp_path: Path
 ) -> None:
     write_doc(tmp_path, "KB-001", "# A\n\nx\n", visibility="public")
-    ingest_knowledge(owner_session, tmp_path, clock=SystemClock())
+    ingest(owner_session, tmp_path, clock=SystemClock())
     models, embedder, _ = fake_models()
     owner_session.commit()
 

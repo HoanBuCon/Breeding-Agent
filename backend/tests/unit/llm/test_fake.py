@@ -1,12 +1,12 @@
 import pytest
 
-from helpdesk.agent.llm.fake import (
+from agent67.llm.fake import (
     FakeProvider,
     HistoryRejected,
     text_reply,
     tool_call_reply,
 )
-from helpdesk.agent.llm.provider import ChatMessage
+from agent67.llm.provider import ChatMessage
 
 USER = ChatMessage("user", "hi")
 

@@ -9,9 +9,9 @@ import pytest
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
+from agent67.models.documents import Document, DocumentAcl, DocumentChunk
 from helpdesk.models.access import Group, GroupMembership
 from helpdesk.models.conversations import Conversation, ToolInvocation
-from helpdesk.models.documents import Document, DocumentAcl, DocumentChunk
 from helpdesk.models.itsm import ApprovalRequest, Ticket
 from helpdesk.models.org import Account, Department, Employee
 

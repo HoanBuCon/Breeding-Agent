@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from helpdesk.core.config import Settings
-from helpdesk.services.knowledge.onnx_models import (
+from agent67.knowledge.onnx_models import (
     EMBEDDING_MODELS,
     ModelUnavailable,
     OnnxEmbedder,
@@ -15,6 +14,7 @@ from helpdesk.services.knowledge.onnx_models import (
     find_files,
     load_retrieval_models,
 )
+from helpdesk.core.config import Settings
 
 
 @pytest.fixture

@@ -12,18 +12,19 @@ from docqa_support import (
     question,
 )
 from eval_support import TEMPLATE, drop_database
+from ingest_support import ingest
 from knowledge_corpus import write_doc
 from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
-from helpdesk.agent.checkpoint import setup_checkpoint_tables
-from helpdesk.agent.llm.fake import FakeProvider, text_reply
-from helpdesk.agent.llm.provider import LLMError
+from agent67.checkpoint import setup_checkpoint_tables
+from agent67.llm.fake import FakeProvider, text_reply
+from agent67.llm.provider import LLMError
+from helpdesk.assembly import TABLES
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.models import schema
 from helpdesk.seed import populate
-from helpdesk.services.knowledge.ingest import ingest_knowledge
 from helpdesk_eval.cli import app
 from helpdesk_eval.docqa import cli
 from helpdesk_eval.docqa.batch import run_docqa_batch
@@ -59,10 +60,10 @@ def docs_template(
     def hook(engine) -> None:
         populate(engine, clock=SystemClock(), secret=settings.app_secret_key.get_secret_value())
         with Session(engine) as session, session.begin():
-            ingest_knowledge(session, knowledge, clock=SystemClock())
+            ingest(session, knowledge, clock=SystemClock())
         setup_checkpoint_tables(settings, DOCQA_TEMPLATE)
 
-    schema.create_template(settings, DOCQA_TEMPLATE, populate=hook)
+    schema.create_template(settings, DOCQA_TEMPLATE, TABLES, populate=hook)
     yield DOCQA_TEMPLATE
     drop_database(settings, DOCQA_TEMPLATE)
 

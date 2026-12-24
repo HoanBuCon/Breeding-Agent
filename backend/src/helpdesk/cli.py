@@ -12,9 +12,23 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.bootstrap import build_configured_run_context, open_configured_runtime
-from helpdesk.agent.checkpoint import setup_checkpoint_tables
-from helpdesk.agent.console import run_console
+from agent67.checkpoint import setup_checkpoint_tables
+from agent67.knowledge.ingest import (
+    IngestReport,
+    embed_chunks,
+    has_knowledge_sources,
+    ingest_knowledge,
+)
+from agent67.knowledge.onnx_models import (
+    ModelUnavailable,
+    cache_dir,
+    configured_specs,
+    fetch_files,
+    load_retrieval_models,
+)
+from agent67.models.schema import AGENT_TABLES
+from helpdesk import assembly
+from helpdesk.chat.console import run_console
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import IdentityProvider, Settings, TicketDesk
@@ -37,6 +51,7 @@ from helpdesk.integrations.keycloak_client import KeycloakClient
 from helpdesk.integrations.keycloak_permissions import PermissionTargets, verify_permissions
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.models import schema
+from helpdesk.models.schema import CORE_TABLES
 from helpdesk.models.upgrade import upgrade_database
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.preflight import (
@@ -44,25 +59,15 @@ from helpdesk.preflight import (
     NotReadyError,
     check_schema_revision,
     portal_problem,
+    require_directory,
     require_ready,
+    revision_problem,
 )
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
 from helpdesk.services.integration.identity_switch import IdentitySwitch, IdentitySwitchReport
 from helpdesk.services.integration.switch import DeskSwitch, SwitchReport
-from helpdesk.services.knowledge.ingest import (
-    IngestReport,
-    embed_chunks,
-    has_knowledge_sources,
-    ingest_knowledge,
-)
-from helpdesk.services.knowledge.onnx_models import (
-    ModelUnavailable,
-    cache_dir,
-    configured_specs,
-    fetch_files,
-    load_retrieval_models,
-)
+from helpdesk.services.people.directory import reference_codes
 from helpdesk.services.requests.access import list_group_codes
 from helpdesk.worker import (
     Worker,
@@ -111,7 +116,14 @@ def _ingest_documents(
     """Make the document tables match ``KNOWLEDGE_DIR``, then embed the chunks that lack a vector
     when an embedder is loaded (None means no embedder); needs the owner role."""
     with Session(engine) as session, session.begin():
-        report = ingest_knowledge(session, settings.knowledge_dir, clock=SystemClock())
+        departments, employees = reference_codes(session)
+        report = ingest_knowledge(
+            session,
+            settings.knowledge_dir,
+            clock=SystemClock(),
+            department_codes=departments,
+            employee_codes=employees,
+        )
         embedded = embed_chunks(session, models.embedder) if models.embedder else None
         return report, embedded
 
@@ -170,7 +182,9 @@ def reset_db(
     name = database or settings.db_name
     _require_managed(name)
     _confirm("Drop and recreate", name, yes)
-    schema.reset_database(settings, name, populate=_populate_hook(settings, name, empty))
+    schema.reset_database(
+        settings, name, assembly.TABLES, populate=_populate_hook(settings, name, empty)
+    )
     typer.echo(f"database '{name}' recreated")
 
 
@@ -186,7 +200,9 @@ def create_template(
     settings = _load_settings()
     _require_managed(database)
     _confirm("Drop and recreate", database, yes)
-    schema.create_template(settings, database, populate=_populate_hook(settings, database, empty))
+    schema.create_template(
+        settings, database, assembly.TABLES, populate=_populate_hook(settings, database, empty)
+    )
     typer.echo(f"template database '{database}' created")
 
 
@@ -202,7 +218,7 @@ def upgrade_db(
     _require_managed(name)
     _use_utf8_console()
     try:
-        result = upgrade_database(settings, name)
+        result = upgrade_database(settings, name, CORE_TABLES, [AGENT_TABLES])
     except DomainError as error:
         typer.echo(error.message, err=True)
         raise typer.Exit(code=1) from error
@@ -254,6 +270,8 @@ def integration_check() -> None:
             report("kết nối CSDL", None)
             for item, check in DATABASE_CHECKS:
                 problem = check(connection, settings)
+                if item == "schema" and problem is None:
+                    problem = revision_problem(connection, AGENT_TABLES)
                 report(item, problem)
                 if problem:
                     # The later checks read what this one found missing.
@@ -670,14 +688,20 @@ def chat(
     """Talk to the agent in the terminal. Calls the configured LLM, which costs money."""
     _use_utf8_console()
     settings = _load_settings()
-    rc = build_configured_run_context(settings, directory=build_directory(settings))
+    directory = build_directory(settings)
+    try:
+        require_directory(settings, directory is not None)
+    except DomainError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=1) from error
+    rc = build_run_context(settings, directory=directory)
     try:
         try:
             require_ready(rc.engine, rc.settings)
-        except DomainError as error:
+            with assembly.open_chat(rc) as service:
+                run_console(service, rc, login_code=login, phone_of=phone)
+        except NotReadyError as error:
             typer.echo(error.message, err=True)
             raise typer.Exit(code=1) from error
-        with open_configured_runtime(rc) as runtime:
-            run_console(runtime, rc, login_code=login, phone_of=phone)
     finally:
         rc.close()

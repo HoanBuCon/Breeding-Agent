@@ -11,10 +11,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.errors import DomainError
+from helpdesk.core.text_normalize import normalize
 from helpdesk.models.enums import EmploymentStatus
 from helpdesk.models.org import Department, Employee
 from helpdesk.policy.context import ActionContext
-from helpdesk.services.text_normalize import normalize
 
 MIN_QUERY_CHARS = 3
 MAX_QUERY_CHARS = 100
@@ -96,3 +96,11 @@ def lookup_directory(session: Session, ctx: ActionContext, query: str) -> dict[s
             for employee, department in matches
         ],
     }
+
+
+def reference_codes(session: Session) -> tuple[frozenset[str], frozenset[str]]:
+    """Every department code and every employee code: what a knowledge file may name."""
+    return (
+        frozenset(session.scalars(select(Department.code))),
+        frozenset(session.scalars(select(Employee.code))),
+    )

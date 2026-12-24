@@ -3,8 +3,8 @@
 import pytest
 from graph_support import PRICES
 
-from helpdesk.agent.llm.fake import FAKE_MODEL, FakeProvider, text_reply
-from helpdesk.agent.llm.provider import Usage
+from agent67.llm.fake import FAKE_MODEL, FakeProvider, text_reply
+from agent67.llm.provider import Usage
 from helpdesk_eval.docqa.judge import (
     JudgeRefused,
     JudgeRequest,

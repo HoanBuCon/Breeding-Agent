@@ -1,16 +1,17 @@
 import json
 
 import pytest
+from batch_support import run_batch
 from catalog_rows import build_catalog_world, catalog_requests_of
 from company_rows import add_conversation, add_message
 from ticket_rows import all_tickets
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.catalog import CATALOG_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
-from helpdesk.agent.tools.tickets import TICKET_TOOLS
+from helpdesk.contract.tools import ToolCall
 from helpdesk.core.run_context import RunContext
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.catalog import CATALOG_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
+from helpdesk.gateway.tools.tickets import TICKET_TOOLS
 from helpdesk.policy.engine import PolicyEngine
 
 WHY = "Cần để làm việc với khách hàng."
@@ -31,8 +32,8 @@ def logged_in(owner_session):
 def call(gateway, conversation, owner_session, name, arguments, *, seq=1):
     message = add_message(owner_session, conversation.id, seq=seq)
     request = ToolCall(f"c{seq}", name, json.dumps(arguments))
-    batch = gateway.execute_batch(
-        conversation.id, message.id, [request], writes_left=3, request_id="r"
+    batch = run_batch(
+        gateway, conversation.id, message.id, [request], writes_left=3, request_id="r"
     )
     return batch.results[0]
 

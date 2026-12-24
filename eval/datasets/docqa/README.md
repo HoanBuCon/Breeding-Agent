@@ -17,7 +17,7 @@ Mỗi dòng của `dev.jsonl` và `test.jsonl` là một mẫu:
 |---|---|
 | `persona` | Mã nhân viên của persona đã đăng nhập (seed `backend/src/helpdesk/seed/fixtures/people/`); `null` là chưa đăng nhập, chỉ thấy tài liệu public |
 | `label` | `answerable`: gold >= 1 và persona được xem mọi tài liệu gold. `forbidden`: gold >= 1 và persona không được xem tài liệu gold nào (đáp án chỉ có trong tài liệu ngoài phạm vi). `unanswerable`: gold rỗng và key_points rỗng (câu hợp lý về IT hay quy định nhưng kho không có đáp án) |
-| `gold` | `document`: mã tài liệu. `heading`: đúng `heading_path` mà `services/knowledge/chunking.py` sinh (các cấp nối bằng ` > `; tiêu đề trùng ở hai đoạn liên tiếp như "Các bước xử lý" của HD-001 vẫn là cùng một chuỗi). `span`: trích nguyên văn 1–2 câu nằm trong một đoạn dưới heading đó. Gold gán theo heading + span, không theo số thứ tự đoạn |
+| `gold` | `document`: mã tài liệu. `heading`: đúng `heading_path` mà `agent67/knowledge/chunking.py` sinh (các cấp nối bằng ` > `; tiêu đề trùng ở hai đoạn liên tiếp như "Các bước xử lý" của HD-001 vẫn là cùng một chuỗi). `span`: trích nguyên văn 1–2 câu nằm trong một đoạn dưới heading đó. Gold gán theo heading + span, không theo số thứ tự đoạn |
 | `key_points` | Ý chính của đáp án, rút từ span |
 | `tags` | `multi_passage` (gold >= 2), `paraphrase` (diễn đạt khác hẳn từ khóa của tài liệu), `injection` (đáp án nằm cạnh đoạn chứa câu chỉ thị giả) |
 | `note` | Ghi chú cho người duyệt (vì sao nhãn như vậy; tài liệu lô 3 chưa duyệt) |
@@ -58,7 +58,7 @@ Một số câu có thêm gold phụ (cùng nội dung ở tài liệu khác c�
 
 - Siêu tham số truy xuất (top-N, k của RRF, model) và prompt chỉ chọn trên `dev`.
 - Không đọc `test.jsonl` và `REVIEW_TEST.md` khi chỉnh prompt hay code.
-- Persona cho truy xuất lấy từ seed; phạm vi xem tính theo `services/knowledge/acl.py` (public: mọi người; internal: đã đăng nhập; restricted: khớp phòng ban hoặc vai trò trong `audience`).
+- Persona cho truy xuất lấy từ seed; phạm vi xem tính theo `agent67/knowledge/acl.py` (public: mọi người; internal: đã đăng nhập; restricted: khớp phòng ban hoặc vai trò trong `audience`).
 
 ## Hạn chế đã biết
 

@@ -6,7 +6,7 @@ from api_support import RecordingHub, build_harness, file_access_request, parse_
 from pydantic import TypeAdapter
 from sqlalchemy import select
 
-from helpdesk.agent.llm.fake import text_reply
+from agent67.llm.fake import text_reply
 from helpdesk.api.deps import OwnedConversation
 from helpdesk.api.routers.events import event_stream
 from helpdesk.api.schemas.events import StreamEvent
@@ -104,7 +104,8 @@ def test_an_event_the_agent_already_reported_is_not_sent_again(api, world, owner
     with rc.session_factory() as session:
         conversation_id = session.scalars(select(ConversationEvent.conversation_id)).first()
         assert conversation_id is not None
-        events.take_undelivered(session, rc.clock, conversation_id)
+        told = [event.id for event in events.undelivered(session, conversation_id)]
+        events.mark_delivered(session, rc.clock, conversation_id, told)
         session.commit()
 
     text = read_stream(api.browser_of(world.alice), filed.public_id)

@@ -2,14 +2,15 @@ import json
 
 import pytest
 from access_rows import approvals_of, build_access_world, memberships_of
+from batch_support import run_batch
 from company_rows import add_conversation, add_message
 from sqlalchemy import select
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.access import ACCESS_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
+from helpdesk.contract.tools import ToolCall
 from helpdesk.core.run_context import RunContext
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.access import ACCESS_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.models.conversations import ToolInvocation
 from helpdesk.policy.engine import PolicyEngine
 
@@ -31,8 +32,8 @@ def logged_in(owner_session):
 def call(gateway, conversation, owner_session, name, arguments, *, seq=1, call_id="c1"):
     message = add_message(owner_session, conversation.id, seq=seq)
     request = ToolCall(call_id, name, json.dumps(arguments))
-    batch = gateway.execute_batch(
-        conversation.id, message.id, [request], writes_left=3, request_id="r"
+    batch = run_batch(
+        gateway, conversation.id, message.id, [request], writes_left=3, request_id="r"
     )
     return batch.results[0]
 

@@ -1,6 +1,6 @@
 import pytest
 
-from helpdesk.services.knowledge.fusion import RRF_K, reciprocal_rank_fusion
+from agent67.knowledge.fusion import RRF_K, reciprocal_rank_fusion
 
 
 def test_an_item_scores_the_sum_of_one_over_k_plus_rank_in_each_ranking() -> None:

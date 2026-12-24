@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from helpdesk.services.knowledge.catalog import CATALOG_FILE, read_catalog
+from agent67.knowledge.catalog import CATALOG_FILE, read_catalog
 
 ENTRY = """\
   policies/a.docx:

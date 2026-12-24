@@ -8,8 +8,8 @@ import pytest
 from api_support import build_harness
 from sqlalchemy import select
 
-from helpdesk.agent.llm.fake import text_reply
-from helpdesk.agent.llm.provider import LLMError
+from agent67.llm.fake import text_reply
+from agent67.llm.provider import LLMError
 from helpdesk.core.logging import JsonFormatter
 from helpdesk.models.conversations import Conversation
 
@@ -34,13 +34,15 @@ class _Lines(logging.Handler):
 @pytest.fixture
 def lines() -> Iterator[_Lines]:
     handler = _Lines()
-    logger = logging.getLogger("helpdesk")
-    level = logger.level
-    logger.addHandler(handler)
-    logger.setLevel(logging.INFO)
+    loggers = [logging.getLogger("helpdesk"), logging.getLogger("agent67")]
+    levels = [logger.level for logger in loggers]
+    for logger in loggers:
+        logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
     yield handler
-    logger.setLevel(level)
-    logger.removeHandler(handler)
+    for logger, level in zip(loggers, levels, strict=True):
+        logger.setLevel(level)
+        logger.removeHandler(handler)
 
 
 def test_a_line_written_during_a_turn_carries_both_ids(rc, world, owner_session, lines):

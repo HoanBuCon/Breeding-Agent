@@ -4,19 +4,19 @@ from dataclasses import replace
 
 import pytest
 from company_rows import build_world
-from graph_support import make_runtime
+from graph_support import make_chat
 from identity_rows import add_device, phone_otp
 from sqlalchemy import select
 
-from helpdesk.agent.console import (
+from agent67.llm.fake import text_reply, tool_call_reply
+from helpdesk.chat.console import (
     BANNER,
     CODE_PROMPT,
     LOGIN_NEEDS_DEMO,
     ConsoleIO,
     run_console,
 )
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.agent.toolset import build_registry
+from helpdesk.gateway.toolset import build_registry
 from helpdesk.models.conversations import Conversation
 
 
@@ -56,7 +56,7 @@ def demo_rc(rc):
 def test_anonymous_chat_with_the_otp_box_and_the_phone(demo_rc, owner_session):
     world = build_world(owner_session, locked=True)
     device = add_device(owner_session, world.alice)
-    runtime, _ = make_runtime(
+    chat, _ = make_chat(
         demo_rc,
         [
             tool_call_reply(("start_identity_verification", {"employee_code": "NV0001"})),
@@ -70,7 +70,7 @@ def test_anonymous_chat_with_the_otp_box_and_the_phone(demo_rc, owner_session):
         read_code=lambda: phone_otp(owner_session, device.id),
     )
 
-    run_console(runtime, demo_rc, phone_of="nv0001", io=script.io)
+    run_console(chat, demo_rc, phone_of="nv0001", io=script.io)
 
     assert script.output[0] == BANNER
     phone_line = next(i for i, line in enumerate(script.output) if line.startswith("[Điện thoại"))
@@ -82,10 +82,10 @@ def test_anonymous_chat_with_the_otp_box_and_the_phone(demo_rc, owner_session):
 
 def test_login_is_refused_outside_demo_mode(rc, owner_session):
     build_world(owner_session, locked=False)
-    runtime, _ = make_runtime(rc, [], [])
+    chat, _ = make_chat(rc, [], [])
     script = Script(["/thoat"])
 
-    run_console(runtime, rc, login_code="NV0001", io=script.io)
+    run_console(chat, rc, login_code="NV0001", io=script.io)
 
     owner_session.expire_all()
     assert owner_session.scalars(select(Conversation)).one().authenticated_employee_id is None
@@ -95,13 +95,13 @@ def test_login_is_refused_outside_demo_mode(rc, owner_session):
 def test_the_phone_stays_hidden_outside_demo_mode(rc, owner_session):
     world = build_world(owner_session, locked=True)
     add_device(owner_session, world.alice)
-    runtime, _ = make_runtime(
+    chat, _ = make_chat(
         rc,
         [tool_call_reply(("start_identity_verification", {"employee_code": "NV0001"}))],
         all_tools(),
     )
     script = Script(["", "Tôi là NV0001", "/thoat"], read_code=lambda: "")
 
-    run_console(runtime, rc, phone_of="NV0001", io=script.io)
+    run_console(chat, rc, phone_of="NV0001", io=script.io)
 
     assert not any("Điện thoại" in line for line in script.output)

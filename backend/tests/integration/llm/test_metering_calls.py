@@ -4,14 +4,14 @@ import pytest
 from company_rows import add_conversation, build_world, run_context
 from sqlalchemy import select
 
-from helpdesk.agent.llm.fake import FAKE_MODEL, FakeProvider, text_reply
-from helpdesk.agent.llm.metering import LLMBudgetError, MeteredProvider
-from helpdesk.agent.llm.pricing import PriceTable
-from helpdesk.agent.llm.provider import ChatMessage, LLMError, Usage
+from agent67 import history
+from agent67.llm.fake import FAKE_MODEL, FakeProvider, text_reply
+from agent67.llm.metering import LLMBudgetError, MeteredProvider
+from agent67.llm.pricing import PriceTable
+from agent67.llm.provider import ChatMessage, LLMError, Usage
+from agent67.models.enums import LlmPurpose
+from agent67.models.history import LlmCall
 from helpdesk.core.clock import FrozenClock
-from helpdesk.models.conversations import LlmCall
-from helpdesk.models.enums import LlmPurpose
-from helpdesk.services.conversation import trace
 
 PRICES = PriceTable.from_dict(
     {FAKE_MODEL: {"input_hit": 0, "input_miss": 1.0, "output": 2.0, "effective_date": "2026-12-01"}}
@@ -113,7 +113,7 @@ def test_the_budget_day_is_the_vietnamese_day(conversation, owner_session, rc):
     midnight_vn = datetime(2026, 1, 4, 17, 0, tzinfo=UTC)  # 00:00 on 2026-01-05 in UTC+7
 
     def spend(at: datetime, cost: float) -> None:
-        trace.record_llm_call(
+        history.record_llm_call(
             owner_session,
             FrozenClock(at),
             conversation_id=conversation.id,
@@ -131,4 +131,4 @@ def test_the_budget_day_is_the_vietnamese_day(conversation, owner_session, rc):
     owner_session.commit()
 
     with rc.session_factory() as session:
-        assert trace.llm_cost_today_usd(session, rc.clock) == pytest.approx(0.75)
+        assert history.llm_cost_today_usd(session, rc.clock) == pytest.approx(0.75)

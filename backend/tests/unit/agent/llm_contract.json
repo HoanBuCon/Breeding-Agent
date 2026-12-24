@@ -800,6 +800,36 @@
         ],
         "type": "object"
       }
+    },
+    {
+      "name": "consult_documents",
+      "description": "Tra cứu tài liệu nội bộ (hướng dẫn IT, chính sách, quy trình) để trả lời câu hỏi. Chỉ tìm trong tài liệu người dùng hiện tại được phép xem; hệ thống tự xác định, bạn không chọn được. Kết quả gồm bản nháp câu trả lời, trạng thái (answered, partial, not_found) và các trích dẫn kèm tiêu đề, mục, câu trích. Chỉ nêu cho người dùng những gì có trong kết quả; nếu not_found hoặc partial thì nói rõ phần chưa có và có thể đề nghị tạo phiếu hỗ trợ.",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "description": "Câu hỏi cần tra cứu, viết đầy đủ ý, bằng tiếng Việt.",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "purpose": {
+            "description": "troubleshooting: xử lý sự cố, thao tác; policy: quy định, chính sách.",
+            "enum": [
+              "troubleshooting",
+              "policy"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "purpose"
+        ],
+        "type": "object"
+      }
     }
   ]
 }

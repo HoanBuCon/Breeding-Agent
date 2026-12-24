@@ -231,3 +231,8 @@ def lock_text_key(session: Session, key: str) -> None:
     """Serialise work on one named thing until the transaction ends. Uses the single 64-bit key
     form, a separate space from the two-int namespaces above; ``key`` starts with its purpose."""
     session.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"), {"key": key})
+
+
+def database_text(text: str) -> str:
+    """``text`` without NUL, which PostgreSQL text and JSONB cannot hold."""
+    return text.replace("\x00", "")

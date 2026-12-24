@@ -1489,7 +1489,7 @@ def q08(env: Env) -> None:
 
 # Q9 RetryPolicy and dependency injection
 try:
-    from helpdesk.agent.llm.provider import LLMError
+    from agent67.llm.provider import LLMError
 except Exception:  # fallback keeps the spike runnable if the module moves
 
     class LLMError(Exception):  # type: ignore[no-redef]

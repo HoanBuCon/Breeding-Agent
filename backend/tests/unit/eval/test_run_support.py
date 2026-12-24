@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from eval_records import run_record
 
-from helpdesk.agent.llm.pricing import PriceTable
+from agent67.llm.pricing import PriceTable
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk_eval.common.agent_configs import AGENT_CONFIGS
 from helpdesk_eval.common.run_support import require_runnable

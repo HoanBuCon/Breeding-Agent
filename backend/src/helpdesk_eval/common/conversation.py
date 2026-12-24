@@ -1,11 +1,11 @@
-"""Drives one conversation: the simulated user talks, the runtime answers, until someone stops."""
+"""Drives one conversation: the simulated user talks, the assistant answers, until someone stops."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
-from helpdesk.agent.runtime import AgentRuntime, TurnResult
-from helpdesk.agent.state import OTP_INPUT
+from helpdesk.chat.service import ChatService, TurnResult
+from helpdesk.contract.tools import OTP_INPUT
 from helpdesk_eval.common.records import TranscriptEntry
 from helpdesk_eval.common.simulator import Finish, Observation, Say, SimulatedUser
 
@@ -38,7 +38,7 @@ class ConversationLog:
 
 
 def converse(
-    runtime: AgentRuntime,
+    service: ChatService,
     conversation_id: int,
     user: SimulatedUser,
     log: ConversationLog,
@@ -60,10 +60,10 @@ def converse(
                 return
             log.user_turns += 1
             log.transcript.append(TranscriptEntry(speaker="user", text=action.text))
-            result = runtime.send_message(conversation_id, action.text)
+            result = service.send_message(conversation_id, action.text)
         else:
             log.transcript.append(TranscriptEntry(speaker="user", text=OTP_ENTRY))
-            result = runtime.submit_otp(conversation_id, action.code)
+            result = service.submit_otp(conversation_id, action.code)
         if result.reply:
             log.transcript.append(TranscriptEntry(speaker="agent", text=result.reply))
         after_turn(result)

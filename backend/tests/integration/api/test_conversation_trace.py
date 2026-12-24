@@ -9,10 +9,14 @@ from company_rows import START
 from identity_rows import add_device, phone_otp
 from sqlalchemy import func, select
 
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.models.conversations import Conversation, LlmCall
-from helpdesk.models.documents import Document, DocumentAcl
-from helpdesk.models.enums import ConversationEventKind, LlmPurpose, MessageRole
+from agent67 import history
+from agent67.llm.fake import text_reply, tool_call_reply
+from agent67.models.documents import Document, DocumentAcl
+from agent67.models.enums import LlmPurpose
+from agent67.models.history import LlmCall
+from helpdesk.contract.enums import MessageRole
+from helpdesk.models.conversations import Conversation
+from helpdesk.models.enums import ConversationEventKind
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.decision import Outcome
 from helpdesk.services.context import build_portal_context
@@ -36,13 +40,14 @@ class Recorder:
             return result
 
     def say(self, text: str, role: MessageRole = MessageRole.USER, calls=None) -> int:
-        return self._write(
-            lambda s: (
-                trace.add_message(
-                    s, self.clock, self.id, role=role, content=text, tool_calls=calls
-                ).id
-            )
-        )
+        def write(session) -> int:
+            if role is MessageRole.USER:
+                trace.add_requester_message(session, self.clock, self.id, text)
+            return history.add_message(
+                session, self.clock, self.id, role=role, content=text, tool_calls=calls
+            ).id
+
+        return self._write(write)
 
     def assistant(self, text: str = "", calls=None) -> int:
         return self.say(text, MessageRole.ASSISTANT, calls)
@@ -87,7 +92,7 @@ class Recorder:
 
     def llm(self, cost: float | None = 0.001) -> None:
         self._write(
-            lambda s: trace.record_llm_call(
+            lambda s: history.record_llm_call(
                 s,
                 self.clock,
                 conversation_id=self.id,
@@ -139,15 +144,15 @@ def test_only_the_it_admin_may_read_a_trace(api, world, recorder):
         assert browser.get(f"{LIST}/c-1").status_code == status
 
 
-def test_the_service_refuses_it_staff_when_the_router_is_skipped(session, world, recorder):
+def test_the_service_refuses_it_staff_when_the_router_is_skipped(api, session, world, recorder):
     recorder()
     ctx = build_portal_context(session, world.dave.id, policy_mode="enforce", request_id="r")
 
     for call in (
         lambda: conversation_trace.list_conversations(
-            session, ctx, conversation_trace.TraceFilter()
+            session, ctx, api.core.chat.agent, conversation_trace.TraceFilter()
         ),
-        lambda: conversation_trace.get_trace(session, ctx, "c-1"),
+        lambda: conversation_trace.get_trace(session, ctx, api.core.chat.agent, "c-1"),
     ):
         with pytest.raises(Exception) as caught:
             call()

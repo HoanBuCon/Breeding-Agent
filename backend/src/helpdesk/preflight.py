@@ -8,8 +8,9 @@ from sqlalchemy import Connection, Engine, select
 
 from helpdesk.core.config import IdentityProvider, Settings
 from helpdesk.core.errors import DomainError
+from helpdesk.core.table_group import TableGroup
 from helpdesk.models.integration import IntegrationState
-from helpdesk.models.upgrade import current_revision, head_revision, is_known_revision
+from helpdesk.models.schema import CORE_TABLES
 
 # Returns what is wrong, or None. The message never holds a secret.
 Check = Callable[[Connection, Settings], str | None]
@@ -22,15 +23,19 @@ class NotReadyError(DomainError):
         super().__init__("not_ready", message)
 
 
-def check_schema_revision(connection: Connection, _settings: Settings) -> str | None:
-    revision = current_revision(connection)
-    if revision == head_revision():
+def revision_problem(connection: Connection, group: TableGroup) -> str | None:
+    revision = group.current_revision(connection)
+    if revision == group.head_revision():
         return None
     if revision is None:
         return f"CSDL chưa ghi số phiên bản schema. {_UPGRADE_HINT}"
-    if is_known_revision(revision):
+    if group.is_known_revision(revision):
         return f"Schema của CSDL đã cũ (revision {revision}). {_UPGRADE_HINT}"
     return f"CSDL ở revision {revision} mà bản mã này không biết. Cập nhật mã nguồn."
+
+
+def check_schema_revision(connection: Connection, _settings: Settings) -> str | None:
+    return revision_problem(connection, CORE_TABLES)
 
 
 def check_integration_state(connection: Connection, settings: Settings) -> str | None:
@@ -96,3 +101,12 @@ def require_ready(engine: Engine, settings: Settings) -> None:
             problem = check(connection, settings)
             if problem:
                 raise NotReadyError(problem)
+
+
+def require_directory(settings: Settings, has_directory: bool) -> None:
+    """Without the adapter, changes would be made on the copy in this database only."""
+    if settings.identity_provider is not IdentityProvider.SIMULATED and not has_directory:
+        raise NotReadyError(
+            f"IDENTITY_PROVIDER={settings.identity_provider}: tiến trình này không được dựng kèm "
+            "adapter. Chạy API bằng helpdesk.server:app."
+        )

@@ -1,6 +1,6 @@
 # AGENT_AND_POLICY — Thiết kế Agent, Tool Gateway và Rule Checker
 
-> Phiên bản 0.5.3 · 2026-12-23 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.3: BR-11, BR-12 xếp lại loại theo code. v0.5.2: nguyên tắc mở rộng — ADR-018. v0.5: an toàn thực thi theo ADR-017 — hạn mức OTP theo nguồn, idempotency hai lớp, tool call khép kín, khóa hội thoại mức session, lọc bí mật trước graph, quyền tool theo danh tính, outbox phê duyệt. v0.4: điều phối bằng LangGraph — graph chính + subgraph `doc_qa`, interrupt cho OTP, checkpointer PostgreSQL; không dùng gói LangChain)
+> Phiên bản 0.6 · 2026-12-24 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.6: tách gói `agent67` khỏi Core, [SERVICE_SPLIT](SERVICE_SPLIT.md). v0.5.3: BR-11, BR-12 xếp lại loại theo code. v0.5.2: nguyên tắc mở rộng — ADR-018. v0.5: an toàn thực thi theo ADR-017 — hạn mức OTP theo nguồn, idempotency hai lớp, tool call khép kín, khóa hội thoại mức session, lọc bí mật trước graph, quyền tool theo danh tính, outbox phê duyệt. v0.4: điều phối bằng LangGraph — graph chính + subgraph `doc_qa`, interrupt cho OTP, checkpointer PostgreSQL; không dùng gói LangChain)
 > Liên quan: [ARCHITECTURE](ARCHITECTURE.md) · [WORKFLOWS §7](WORKFLOWS.md) (sơ đồ graph) · [SRS §3.2 quy tắc BR](../requirements/SRS.md) · ADR-004, ADR-005, ADR-011, ADR-012, ADR-015, ADR-016, ADR-017
 
 ## 1. Nguyên tắc
@@ -15,29 +15,36 @@
 ## 2. Các thành phần
 
 ```
-agent/
+agent67/                  # chỉ import agent67, helpdesk.core, helpdesk.contract
 ├─ llm/provider.py      # interface ChatProvider: complete(messages, tools, options) -> ChatResult
 ├─ llm/openai_compat.py # SDK openai, base_url DeepSeek; KHÔNG dùng chat model LangChain
 ├─ llm/convert.py       # chuyển message của state LangGraph <-> định dạng OpenAI, giữ reasoning_content
 ├─ llm/metering.py      # ghi llm_calls, tính chi phí, chặn khi chạm trần ngày
 ├─ llm/pricing.py       # bảng giá token
 ├─ llm/fake.py          # provider kịch bản hóa cho test (không gọi mạng)
-├─ state.py             # AgentState (TypedDict), reducer, hằng ngân sách
+├─ state.py, context.py # AgentState (TypedDict), reducer, hằng ngân sách; GraphContext (không vào checkpoint)
 ├─ graph.py             # dựng và biên dịch graph chính
 ├─ nodes/               # prepare, agent_step, gateway_step, await_otp, finalize, handoff, routing, citations
-├─ doc_qa/              # subgraph tra tài liệu: subgraph, planning, evidence, answer (§5.1)
-├─ runtime.py           # cổng vào một lượt: khóa hội thoại, lọc bí mật, invoke/resume, phục hồi lỗi
+├─ doc_qa/              # subgraph tra tài liệu: subgraph, planning, evidence, answer, lookup (§5.1)
+├─ knowledge/           # nạp tài liệu, phân quyền, truy xuất, trích dẫn
+├─ runtime.py           # AgentClient trong tiến trình: invoke/resume, lịch sử, phục hồi lỗi
+├─ history.py           # ghi và đọc messages, llm_calls
 ├─ checkpoint.py        # checkpointer PostgreSQL (schema lg)
-├─ toolset.py           # danh sách tool của agent, thứ tự cố định
-├─ tools/registry.py    # ToolSpec: tên, mô tả, Pydantic args, handler, read/write, required_identity, natural_key
-├─ tools/*.py           # handler mỏng gọi services
-├─ gateway.py           # ToolGateway: dựng lại ActionContext từ CSDL mỗi lời gọi, ép required_identity, validate,
-│                       # idempotency hai lớp (ADR-017), trả lời đủ mọi tool call, gọi handler
 ├─ spotlight.py         # bọc dữ liệu không tin cậy, loại chuỗi đánh dấu giả (kể cả lồng nhau)
-├─ prompts/             # system.vN.md, doc_qa_{decompose,rewrite,generate}.vN.md (tiếng Việt, có phiên bản)
-└─ console.py           # chat trên terminal
-services/identity/secret_filter.py    # bộ lọc OTP/mật khẩu, gọi trước graph và kiểm lại trong prepare, finalize
-services/conversation/trace.py        # ghi messages, tool_invocations, llm_calls
+└─ prompts/             # system.vN.md, doc_qa_{decompose,rewrite,generate}.vN.md (tiếng Việt, có phiên bản)
+helpdesk/
+├─ contract/            # AgentClient, CoreClient và kiểu dữ liệu đi qua ranh giới
+├─ chat/service.py      # cổng vào một lượt: khóa hội thoại, lọc bí mật, lưu lời người yêu cầu, kiểm OTP, mã lượt
+├─ chat/console.py      # chat trên terminal
+├─ gateway/turns.py     # mã lượt HMAC và tập lượt đang mở
+├─ gateway/core_client.py # CoreClient trong tiến trình, kiểm mã lượt ở mọi lời gọi
+├─ gateway/gateway.py   # ToolGateway: dựng lại ActionContext từ CSDL mỗi lời gọi, ép required_identity, validate,
+│                       # idempotency hai lớp (ADR-017), trả lời đủ mọi tool call, gọi handler
+├─ gateway/toolset.py   # danh sách tool của agent, thứ tự cố định
+├─ gateway/tools/       # registry.py (ToolSpec: tên, mô tả, Pydantic args, handler, read/write, required_identity,
+│                       # natural_key) và handler mỏng gọi services; consult_documents không có handler ở Core
+├─ services/identity/secret_filter.py    # bộ lọc OTP/mật khẩu: chat, begin và release_answer
+└─ services/conversation/trace.py        # ghi lời người yêu cầu và tool_invocations
 policy/
 ├─ context.py           # ActionContext, Action
 ├─ decision.py          # Decision(outcome, rule_ids, reason, user_hint)
@@ -186,7 +193,7 @@ Agent chính gọi `consult_documents`; node `gateway` thực thi bằng cách c
 
 Cạnh: `decompose → retrieve → grade →` (thiếu và còn vòng) `rewrite → retrieve` │ (đủ hoặc hết vòng) `expand → generate → verify → END`. Sơ đồ: WORKFLOWS §2.5 và §7.
 
-**Pipeline truy xuất** (trong `services/knowledge`, gọi từ node `retrieve`):
+**Pipeline truy xuất** (trong `agent67/knowledge`, gọi từ node `retrieve`):
 
 ```
 query ──► chuẩn hóa VN ──► [1] tập tài liệu được phép: acl.allowed_document_ids(ctx) (BR-19)
@@ -215,12 +222,12 @@ query ──► chuẩn hóa VN ──► [1] tập tài liệu được phép: 
 
 State: `messages` (reducer `add_messages`), `conversation_id` (gateway dựng lại `ActionContext` từ CSDL theo khóa này; state không chứa danh tính, không cache context), bộ đếm ngân sách (`llm_steps`, `write_calls`, `doc_calls`, `tokens_in`), `write_skipped`, `reply`, `pending_ui` (ví dụ ô OTP), `retrieved_refs` (mã đoạn đã truy xuất hợp lệ), `citation_retry`.
 
-**Trước graph (tầng API):** kiểm chủ quyền hội thoại → lấy khóa `pg_advisory_lock(ns_conversation, conversation_id)` mức session trên kết nối riêng, giữ hết lượt (kể cả resume), nhả trong `finally` → **lọc bí mật tin nhắn** (ADR-017) → `graph.invoke`. Lỗi `GraphRecursionError`/không phục hồi được bắt tại đây: bổ sung `ToolMessage` thiếu + câu xin lỗi vào state, tạo ticket chuyển người (idempotent).
+**Trước graph (Core, `chat/service.py`):** kiểm chủ quyền hội thoại (tầng API) → lấy khóa `pg_advisory_lock(ns_conversation, conversation_id)` mức session trên kết nối riêng, giữ hết lượt (kể cả resume), nhả trong `finally` → **lọc bí mật tin nhắn** (ADR-017) → lưu `requester_messages` → mở lượt và cấp mã lượt → Agent 67 chạy `graph.invoke`. Lỗi `GraphRecursionError`/không phục hồi được bắt tại đây: bổ sung `ToolMessage` thiếu + câu xin lỗi vào state, tạo ticket chuyển người (idempotent).
 
 | Node | Việc |
 |---|---|
-| `prepare` | Kiểm lại bộ lọc bí mật (lớp phòng thủ thứ hai); đọc `conversation_events` chưa báo (kết quả phê duyệt) và chèn message sự kiện có cấu trúc, đánh dấu đã báo; đặt lại bộ đếm của lượt; đầu hội thoại báo cho model người dùng đã đăng nhập hay chưa, **không** kèm danh tính |
-| `agent` | Gọi `ChatProvider` (SDK `openai`, DeepSeek) với system prompt + tool schema + `messages`; retry policy của node cho 429/5xx/timeout; ghi `llm_calls` qua `services/conversation/trace`; cộng token vào ngân sách |
+| `prepare` | Gọi `begin`: Core kiểm lại bộ lọc bí mật (lớp phòng thủ thứ hai) và trả `conversation_events` chưa báo (kết quả phê duyệt); chèn message sự kiện có cấu trúc, lưu bản sao rồi `acknowledge`; đặt lại bộ đếm của lượt; đầu hội thoại báo cho model người dùng đã đăng nhập hay chưa, **không** kèm danh tính |
+| `agent` | Gọi `ChatProvider` (SDK `openai`, DeepSeek) với system prompt + tool schema + `messages`; retry policy của node cho 429/5xx/timeout; ghi `llm_calls` qua `agent67/history.py`; cộng token vào ngân sách |
 | `gateway` | Thực thi tuần tự các tool call qua `ToolGateway` (dựng ActionContext → `required_identity` → validate → idempotency hai lớp → service + PolicyEngine + trace **trong cùng transaction**); `consult_documents` chạy subgraph `doc_qa`; trả `ToolMessage` đã spotlight cho **mọi** tool call của lô (call bị bỏ qua → `skipped`) |
 | `await_otp` | `interrupt({"ui_action": "otp_input"})` — dừng thread; không có tác dụng phụ trước interrupt |
 | `finalize` | BR-20 trên câu trả lời cuối (sai → quay `agent` 1 lần kèm phản hồi; vẫn sai → gỡ + cảnh báo); lọc bí mật đầu ra; ghi `messages` bản hiển thị |

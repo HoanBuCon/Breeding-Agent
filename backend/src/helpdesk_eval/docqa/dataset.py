@@ -22,10 +22,10 @@ from pydantic import (
     model_validator,
 )
 
+from agent67.knowledge.ingest import source_files
+from agent67.knowledge.markdown import parse_markdown
 from helpdesk.models.enums import AccountStatus, EmploymentStatus
 from helpdesk.seed.spec import EmployeeCode, Fixtures
-from helpdesk.services.knowledge.ingest import source_files
-from helpdesk.services.knowledge.markdown import parse_markdown
 
 Split = Literal["dev", "test"]
 Label = Literal["answerable", "unanswerable", "forbidden"]

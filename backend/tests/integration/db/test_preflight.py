@@ -11,9 +11,9 @@ from sqlalchemy import Engine, text
 from typer.testing import CliRunner
 
 from helpdesk import cli, server
-from helpdesk.agent.bootstrap import build_configured_run_context
 from helpdesk.api import app as api_app
 from helpdesk.api.config import ApiSettings
+from helpdesk.assembly import TABLES
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
@@ -21,7 +21,7 @@ from helpdesk.core.db import make_engine, make_session_factory
 from helpdesk.core.run_context import build_run_context
 from helpdesk.integrations.keycloak import KeycloakDirectory
 from helpdesk.models import schema
-from helpdesk.models.upgrade import head_revision
+from helpdesk.models.schema import CORE_TABLES
 from helpdesk.preflight import NotReadyError, require_ready
 from helpdesk.services.integration.cycle import JOB_NAME
 from helpdesk.worker import configured_jobs
@@ -47,7 +47,7 @@ BROKEN = {
 @pytest.fixture(scope="module")
 def database(settings: Settings, test_database: str) -> Iterator[str]:
     name = f"{test_database}_preflight"
-    schema.reset_database(settings, name)
+    schema.reset_database(settings, name, TABLES)
     yield name
     with db_admin.connect(settings, "admin", "postgres") as conn:
         conn.execute(
@@ -77,7 +77,10 @@ def owner(settings: Settings, database: str) -> Iterator[Engine]:
     yield engine
     _run(engine, *RESTORE)
     with engine.begin() as conn:
-        conn.execute(text("INSERT INTO alembic_version VALUES (:head)"), {"head": head_revision()})
+        conn.execute(
+            text("INSERT INTO alembic_version VALUES (:head)"),
+            {"head": CORE_TABLES.head_revision()},
+        )
     engine.dispose()
 
 
@@ -135,16 +138,18 @@ def test_the_api_does_not_start_on_the_wrong_database(
     opened: list[object] = []
 
     @contextmanager
-    def runtime(_rc):
+    def chat(_rc):
         opened.append(_rc)
         yield
 
     monkeypatch.setattr(api_app, "configure_logging", lambda: None)
-    monkeypatch.setattr(api_app, "build_configured_run_context", lambda: rc)
-    monkeypatch.setattr(api_app, "open_configured_runtime", runtime)
+    monkeypatch.setattr(api_app, "_run_context", lambda _build_directory: rc)
 
     async def start() -> None:
-        async with api_app._production_core_lifespan(ApiSettings())(FastAPI()):
+        async with api_app._production_core_lifespan(
+            ApiSettings(),
+            chat,  # pyright: ignore[reportArgumentType]
+        )(FastAPI()):
             pass
 
     with pytest.raises(NotReadyError, match="switch-desk"):
@@ -269,7 +274,7 @@ def on_keycloak(cli_database: str, owner: Engine, monkeypatch: pytest.MonkeyPatc
 
 def test_a_process_without_an_adapter_is_not_built_for_keycloak(on_keycloak: None) -> None:
     with pytest.raises(NotReadyError, match=r"helpdesk\.server"):
-        build_configured_run_context()
+        api_app._run_context(None)
 
 
 def test_the_server_brings_the_adapter_and_still_stops_at_sign_in(
@@ -289,11 +294,11 @@ def test_the_chat_is_given_the_adapter(on_keycloak: None, monkeypatch: pytest.Mo
     given: list[object] = []
 
     @contextmanager
-    def runtime(rc):
+    def chat(rc):
         given.append(rc.directory)
         yield
 
-    monkeypatch.setattr(cli, "open_configured_runtime", runtime)
+    monkeypatch.setattr("helpdesk.assembly.open_chat", chat)
     monkeypatch.setattr(cli, "run_console", lambda *_args, **_kwargs: None)
 
     result = CliRunner().invoke(cli.app, ["chat"])

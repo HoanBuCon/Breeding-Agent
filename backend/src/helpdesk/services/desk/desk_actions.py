@@ -10,12 +10,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError, InvalidInputError, NotFoundError
 from helpdesk.models.enums import (
     TERMINAL_TICKET_STATUSES,
     AssignedGroup,
-    EmployeeRole,
     Priority,
     TicketEventType,
     TicketStatus,

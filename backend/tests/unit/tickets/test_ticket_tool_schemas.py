@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from helpdesk.agent.tool_arguments import parse_arguments
-from helpdesk.agent.tools.intake import INTAKE_TOOLS, RECORD_INTAKE
-from helpdesk.agent.tools.tickets import (
+from helpdesk.gateway.tool_arguments import parse_arguments
+from helpdesk.gateway.tools.intake import INTAKE_TOOLS, RECORD_INTAKE
+from helpdesk.gateway.tools.tickets import (
     CREATE_TICKET,
     ESCALATE_TO_HUMAN,
     GET_MY_TICKETS,

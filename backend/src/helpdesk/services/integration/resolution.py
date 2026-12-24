@@ -6,11 +6,7 @@ from collections import deque
 from dataclasses import dataclass
 
 from helpdesk.core.integrations import RemoteStatus
-from helpdesk.models.enums import (
-    FINAL_TICKET_STATUSES,
-    SyncConflictKind,
-    TicketStatus,
-)
+from helpdesk.models.enums import FINAL_TICKET_STATUSES, SyncConflictKind, TicketStatus
 from helpdesk.services.tickets.transitions import TRANSITIONS
 
 # ``new`` over there changes nothing here.

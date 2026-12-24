@@ -2,18 +2,11 @@
 
 from enum import StrEnum
 
+from helpdesk.contract.enums import EmployeeRole
+
 # Defined in core because the settings validate the same values.
 from helpdesk.core.config import IdentityProvider as IdentityProvider
 from helpdesk.core.config import TicketDesk as TicketDesk
-
-
-class EmployeeRole(StrEnum):
-    EMPLOYEE = "employee"
-    DEPT_HEAD = "dept_head"
-    HR = "hr"
-    EXECUTIVE = "executive"
-    IT_AGENT = "it_agent"
-    IT_ADMIN = "it_admin"
 
 
 class EmploymentStatus(StrEnum):
@@ -240,43 +233,10 @@ class ApprovalStatus(StrEnum):
     EXECUTION_FAILED = "execution_failed"
 
 
-class DocumentKind(StrEnum):
-    TROUBLESHOOTING = "troubleshooting"
-    HOWTO = "howto"
-    POLICY = "policy"
-    REGULATION = "regulation"
-    PROCEDURE = "procedure"
-    HANDBOOK = "handbook"
-
-
-class Visibility(StrEnum):
-    PUBLIC = "public"
-    INTERNAL = "internal"
-    RESTRICTED = "restricted"
-
-
-class SourceFormat(StrEnum):
-    MD = "md"
-    DOCX = "docx"
-    PDF = "pdf"
-
-
-class PrincipalType(StrEnum):
-    DEPARTMENT = "department"
-    ROLE = "role"
-
-
 class ConversationStatus(StrEnum):
     ACTIVE = "active"
     CLOSED = "closed"
     HANDED_OFF = "handed_off"
-
-
-class MessageRole(StrEnum):
-    USER = "user"
-    ASSISTANT = "assistant"
-    TOOL = "tool"
-    SYSTEM_EVENT = "system_event"
 
 
 class InvocationState(StrEnum):
@@ -318,15 +278,6 @@ class ExternalOperationState(StrEnum):
 class ConversationEventKind(StrEnum):
     APPROVAL_DECIDED = "approval_decided"
     TICKET_STATUS_CHANGED = "ticket_status_changed"
-
-
-class LlmPurpose(StrEnum):
-    AGENT = "agent"
-    DOC_QA_DECOMPOSE = "doc_qa_decompose"
-    DOC_QA_REWRITE = "doc_qa_rewrite"
-    DOC_QA_GENERATE = "doc_qa_generate"
-    USER_SIM = "user_sim"
-    JUDGE = "judge"
 
 
 class SyncState(StrEnum):

@@ -10,25 +10,24 @@ import pytest
 from access_rows import add_conversation
 from company_rows import run_context
 from contexts import ACCOUNTANT, ANONYMOUS, HR_STAFF
+from ingest_support import ingest
 from knowledge_corpus import add_departments, write_doc
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.bootstrap import build_doc_qa
-from helpdesk.agent.doc_qa import DocQa, DocQaAnswer, DocQaOptions, evidence
-from helpdesk.agent.llm.fake import FakeProvider, text_reply
-from helpdesk.agent.llm.provider import ChatResult, Usage
-from helpdesk.agent.prompts import load_prompt_file
-from helpdesk.agent.runtime import metered_provider
+from agent67.doc_qa import DocQa, DocQaAnswer, DocQaOptions, evidence
+from agent67.knowledge.acl import allowed_document_ids
+from agent67.knowledge.search import read_section
+from agent67.llm.fake import FakeProvider, text_reply
+from agent67.llm.provider import ChatResult, Usage
+from agent67.models.documents import Document
+from agent67.models.history import LlmCall
+from agent67.prompts import load_prompt_file
+from agent67.runtime import build_doc_qa, metered_provider
+from helpdesk.contract.agent_client import DocumentScope
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng
-from helpdesk.models.conversations import LlmCall
-from helpdesk.models.documents import Document
-from helpdesk.policy.context import ActionContext
-from helpdesk.services.knowledge.acl import allowed_document_ids
-from helpdesk.services.knowledge.ingest import ingest_knowledge
-from helpdesk.services.knowledge.search import read_section
 
 pytestmark = pytest.mark.db
 
@@ -66,7 +65,7 @@ def corpus(owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock) ->
         visibility="restricted",
         audience="[{department: NS}]",
     )
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     owner_session.commit()
 
 
@@ -106,8 +105,13 @@ def sent(provider: FakeProvider, call: int) -> str:
     return "\n".join(m.content for m in provider.calls[call].messages)
 
 
-def ask(qa: DocQa, ctx: ActionContext = ANONYMOUS, question: str = QUESTION) -> DocQaAnswer:
-    return qa.answer(ctx, question, "troubleshooting")
+def ask(
+    qa: DocQa,
+    ctx: DocumentScope = ANONYMOUS,
+    question: str = QUESTION,
+    conversation_id: int = 1,
+) -> DocQaAnswer:
+    return qa.answer(ctx, conversation_id, question, "troubleshooting")
 
 
 def test_only_the_idea_without_evidence_is_rewritten_and_searched_again(build) -> None:
@@ -277,7 +281,7 @@ def test_each_step_is_metered_under_its_purpose(rc, owner_session: Session) -> N
 
     ask(
         build_doc_qa(metered_provider(rc, fake), rc),
-        ctx=ANONYMOUS.model_copy(update={"conversation_id": conversation}),
+        conversation_id=conversation,
     )
 
     rows = owner_session.execute(
@@ -325,8 +329,7 @@ def test_two_conversations_looking_up_at_once_keep_their_own_calls(
     qa = build_doc_qa(metered_provider(rc, _BothAtOnce(markers)), rc)
 
     def look_up(marker: str) -> None:
-        ctx = ANONYMOUS.model_copy(update={"conversation_id": conversations[marker]})
-        ask(qa, ctx=ctx, question=f"{marker} quên mật khẩu")
+        ask(qa, question=f"{marker} quên mật khẩu", conversation_id=conversations[marker])
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         list(pool.map(look_up, markers))

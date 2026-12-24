@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from helpdesk.services.knowledge import bm25
+from agent67.knowledge import bm25
 
 
 def test_score_matches_the_formula_computed_by_hand() -> None:

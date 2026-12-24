@@ -2,20 +2,21 @@
 
 import json
 
+from batch_support import run_batch
 from company_rows import add_conversation, add_message, build_world, invocations
 from gw_dummies import Runs, dummy, otp_prompt
 from sqlalchemy import func, select
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.registry import ToolOutcome, ToolRegistry
+from helpdesk.contract.tools import ToolCall
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.registry import ToolOutcome, ToolRegistry
 from helpdesk.models.audit import AuditLog
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
 
 
 def batch(gateway, conv, msg, *calls, writes_left=3):
-    return gateway.execute_batch(conv.id, msg.id, calls, writes_left=writes_left, request_id="r")
+    return run_batch(gateway, conv.id, msg.id, calls, writes_left=writes_left, request_id="r")
 
 
 def audit_count(session) -> int:

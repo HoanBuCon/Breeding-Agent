@@ -22,10 +22,10 @@ from helpdesk.api.schemas.auth import (
     UserOut,
 )
 from helpdesk.api.security import SESSION_COOKIE, SessionClaims, set_http_only_cookie
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.core.config import TicketDesk
 from helpdesk.core.errors import UnauthenticatedError
 from helpdesk.core.security import demo_phone_token
-from helpdesk.models.enums import EmployeeRole
 from helpdesk.policy.context import ActionContext
 from helpdesk.seed.demo import demo_accounts
 from helpdesk.services.identity import authentication, phone

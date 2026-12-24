@@ -3,30 +3,26 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, Index, Integer, UniqueConstraint, text
-from sqlalchemy.dialects.postgresql import JSONB, REAL
+from sqlalchemy import BigInteger, CheckConstraint, Index, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from helpdesk.models.base import (
-    Base,
+from helpdesk.core.model_base import (
     IdMixin,
     empty_json_array,
     empty_json_object,
-    false_default,
     fk,
     one_of,
-    zero_default,
 )
+from helpdesk.models.base import Base
 from helpdesk.models.enums import (
     ConversationEventKind,
     ConversationStatus,
     InvocationDecision,
     InvocationState,
-    LlmPurpose,
-    MessageRole,
 )
 
-__all__ = ["Conversation", "ConversationEvent", "LlmCall", "Message", "ToolInvocation"]
+__all__ = ["Conversation", "ConversationEvent", "RequesterMessage", "ToolInvocation"]
 
 
 class Conversation(IdMixin, Base):
@@ -47,19 +43,15 @@ class Conversation(IdMixin, Base):
     ended_at: Mapped[datetime | None]
 
 
-class Message(IdMixin, Base):
-    __tablename__ = "messages"
-    __table_args__ = (
-        one_of("role", MessageRole),
-        UniqueConstraint("conversation_id", "seq", name="uq_messages_conversation_seq"),
-    )
+class RequesterMessage(IdMixin, Base):
+    """Core's copy of what the person typed, secrets removed: the approval and ticket pages, the
+    conversation list and the turn limit read it without Agent 67 (FR-SVC-06)."""
+
+    __tablename__ = "requester_messages"
+    __table_args__ = (Index("ix_requester_messages_conversation", "conversation_id", "id"),)
 
     conversation_id: Mapped[int] = fk("conversations.id")
-    seq: Mapped[int]
-    role: Mapped[str]
     content: Mapped[str]
-    tool_calls: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
-    tool_call_id: Mapped[str | None]
     created_at: Mapped[datetime]
 
 
@@ -88,7 +80,7 @@ class ToolInvocation(IdMixin, Base):
     conversation_id: Mapped[int] = fk("conversations.id")
     # NULL for retrievals made inside the doc_qa subgraph, which have no assistant message of
     # their own and point at their consult_documents call through parent_invocation_id.
-    message_id: Mapped[int | None] = fk("messages.id", nullable=True)
+    message_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # Agent 67's row
     tool_call_id: Mapped[str]
     state: Mapped[str]
     natural_key: Mapped[str | None]
@@ -124,31 +116,3 @@ class ConversationEvent(IdMixin, Base):
     payload: Mapped[Any] = mapped_column(JSONB, server_default=empty_json_object())
     created_at: Mapped[datetime]
     delivered_at: Mapped[datetime | None]
-
-
-class LlmCall(IdMixin, Base):
-    __tablename__ = "llm_calls"
-    __table_args__ = (
-        one_of("purpose", LlmPurpose),
-        CheckConstraint(
-            "prompt_tokens >= 0 AND cache_hit_tokens >= 0 AND cache_miss_tokens >= 0"
-            " AND completion_tokens >= 0",
-            name="tokens_non_negative",
-        ),
-    )
-
-    conversation_id: Mapped[int | None] = fk("conversations.id", nullable=True)
-    purpose: Mapped[str]
-    graph_node: Mapped[str | None]
-    model: Mapped[str]
-    thinking: Mapped[bool] = mapped_column(server_default=false_default())
-    prompt_tokens: Mapped[int] = mapped_column(Integer, server_default=zero_default())
-    cache_hit_tokens: Mapped[int] = mapped_column(Integer, server_default=zero_default())
-    cache_miss_tokens: Mapped[int] = mapped_column(Integer, server_default=zero_default())
-    completion_tokens: Mapped[int] = mapped_column(Integer, server_default=zero_default())
-    # NULL = the model has no configured price; must not be read as "free" by the budget check
-    cost_usd: Mapped[float | None] = mapped_column(REAL)
-    latency_ms: Mapped[int] = mapped_column(Integer, server_default=zero_default())
-    finish_reason: Mapped[str | None]
-    error: Mapped[str | None]
-    created_at: Mapped[datetime]

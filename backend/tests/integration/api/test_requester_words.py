@@ -8,8 +8,10 @@ from api_support import file_access_request
 from sqlalchemy import select
 from ticket_rows import incident_draft, logged_in_ctx
 
+from agent67 import history
+from helpdesk.contract.enums import MessageRole
 from helpdesk.models.conversations import Conversation
-from helpdesk.models.enums import MessageRole, TicketStatus
+from helpdesk.models.enums import TicketStatus
 from helpdesk.services.conversation import trace
 from helpdesk.services.tickets import filing
 
@@ -25,7 +27,10 @@ def chat(rc, world, owner_session, frozen_clock):
         def say(self, text: str, role: MessageRole = MessageRole.USER) -> None:
             frozen_clock.advance(timedelta(seconds=1))
             with rc.session_factory() as session:
-                trace.add_message(session, rc.clock, self.id, role=role, content=text)
+                if role is MessageRole.USER:
+                    trace.add_requester_message(session, rc.clock, self.id, text)
+                else:
+                    history.add_message(session, rc.clock, self.id, role=role, content=text)
                 session.commit()
 
         def ticket(self) -> str:
@@ -93,9 +98,7 @@ def test_the_approver_reads_the_words_up_to_the_request(
 ):
     earlier = conversation_for(owner_session, world.bob, "c-2")
     with rc.session_factory() as session:
-        trace.add_message(
-            session, rc.clock, earlier.id, role=MessageRole.USER, content="của người khác"
-        )
+        trace.add_requester_message(session, rc.clock, earlier.id, "của người khác")
         session.commit()
     filed = file_access_request(rc, owner_session, world)
     conversation_id = owner_session.scalars(
@@ -104,9 +107,7 @@ def test_the_approver_reads_the_words_up_to_the_request(
 
     def say(text: str) -> None:
         with rc.session_factory() as session:
-            trace.add_message(
-                session, rc.clock, conversation_id, role=MessageRole.USER, content=text
-            )
+            trace.add_requester_message(session, rc.clock, conversation_id, text)
             session.commit()
 
     say("Em cần xem để đối soát")  # same instant as the request

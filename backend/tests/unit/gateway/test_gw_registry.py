@@ -3,7 +3,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ConfigDict
 
-from helpdesk.agent.tools.registry import NoArgs, ToolOutcome, ToolRegistry, ToolSpec
+from helpdesk.gateway.tools.registry import NoArgs, ToolOutcome, ToolRegistry, ToolSpec
 
 
 class Query(BaseModel):

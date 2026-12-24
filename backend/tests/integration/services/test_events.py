@@ -4,7 +4,9 @@ from helpdesk.models.enums import ConversationEventKind
 from helpdesk.services.conversation import events
 
 
-def test_published_events_are_taken_once_in_order(owner_session, session, frozen_clock):
+def test_events_are_reported_in_order_until_they_are_acknowledged(
+    owner_session, session, frozen_clock
+):
     build_world(owner_session)
     conv = add_conversation(owner_session)
 
@@ -13,13 +15,16 @@ def test_published_events_are_taken_once_in_order(owner_session, session, frozen
         session, frozen_clock, conv.id, ConversationEventKind.TICKET_STATUS_CHANGED, {"n": 2}
     )
 
-    first = events.take_undelivered(session, frozen_clock, conv.id)
-    second = events.take_undelivered(session, frozen_clock, conv.id)
+    first = events.undelivered(session, conv.id)
+    unacknowledged = events.undelivered(session, conv.id)
+    events.mark_delivered(session, frozen_clock, conv.id, [e.id for e in first])
+    second = events.undelivered(session, conv.id)
 
     assert [(e.kind, e.payload) for e in first] == [
         ("approval_decided", {"n": 1}),
         ("ticket_status_changed", {"n": 2}),
     ]
+    assert unacknowledged == first
     assert all(e.delivered_at == frozen_clock.now() for e in first)
     assert second == []
 

@@ -4,9 +4,9 @@ import pytest
 from office_files import pdf_bytes
 from pypdf import PdfReader, PdfWriter
 
-from helpdesk.services.knowledge.chunking import BlockElement, HeadingElement
-from helpdesk.services.knowledge.markdown import KnowledgeFormatError
-from helpdesk.services.knowledge.pdf_reader import read_pdf
+from agent67.knowledge.chunking import BlockElement, HeadingElement
+from agent67.knowledge.markdown import KnowledgeFormatError
+from agent67.knowledge.pdf_reader import read_pdf
 
 
 def read(*pages: list[str]):

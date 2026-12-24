@@ -8,14 +8,17 @@ from psycopg import sql
 from sqlalchemy import Engine, text
 from typer.testing import CliRunner
 
-from helpdesk.agent.checkpoint import setup_checkpoint_tables
+from agent67.checkpoint import setup_checkpoint_tables
+from agent67.models.schema import AGENT_TABLES
+from helpdesk.assembly import TABLES
 from helpdesk.cli import app
 from helpdesk.core import db_admin
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
 from helpdesk.core.errors import DomainError
 from helpdesk.models import schema
-from helpdesk.models.upgrade import head_revision, upgrade_database
+from helpdesk.models.schema import CORE_TABLES
+from helpdesk.models.upgrade import UpgradeResult, upgrade_database
 
 pytestmark = pytest.mark.db
 
@@ -73,6 +76,32 @@ def _build_v030(settings: Settings, name: str) -> None:
         conn.execute(script)  # pyright: ignore[reportArgumentType, reportCallIssue]
 
 
+def _upgrade(settings: Settings, name: str) -> UpgradeResult:
+    return upgrade_database(settings, name, CORE_TABLES, [AGENT_TABLES])
+
+
+# A release 0.3.0 database in use: a conversation with a typed message and an answer, and a
+# document with an owner.
+DATA_V030 = (
+    "INSERT INTO departments (code, name) VALUES ('IT', 'IT'), ('HR', 'HR')",
+    "INSERT INTO employees (code, full_name, email, department_id, title, role, "
+    "employment_status) SELECT 'NV0001', 'A', 'a@example.test', id, 'x', 'employee', 'active' "
+    "FROM departments WHERE code = 'IT'",
+    "INSERT INTO conversations (public_id, access_token_hash, source_key, status, "
+    "agent_config, started_at) VALUES ('c-1', 'h', 's', 'active', 'A1', now())",
+    "INSERT INTO messages (conversation_id, seq, role, content, created_at) "
+    "SELECT id, 1, 'user', 'máy in hỏng', now() FROM conversations",
+    "INSERT INTO messages (conversation_id, seq, role, content, created_at) "
+    "SELECT id, 2, 'assistant', 'đã ghi nhận', now() FROM conversations",
+    "INSERT INTO documents (code, title, kind, visibility, owner_employee_id, version, "
+    "effective_date, source_path, source_format, content_hash, ingested_at) "
+    "SELECT 'CS-001', 't', 'policy', 'public', id, '1', '2026-01-01', 'CS-001.md', 'md', 'h', "
+    "now() FROM employees",
+    "INSERT INTO lg.checkpoint_migrations (v) VALUES (0)",
+    "SELECT nextval('ticket_number_inc_seq')",
+)
+
+
 def _run(engine: Engine, *statements: str) -> None:
     with engine.begin() as conn:
         for statement in statements:
@@ -112,23 +141,20 @@ def test_an_upgraded_release_keeps_its_data_and_matches_a_new_database(
     _build_v030(settings, database)
     engine = make_engine(settings, role="owner", database=database)
     try:
-        _run(
-            engine,
-            "INSERT INTO departments (code, name) VALUES ('IT', 'IT'), ('HR', 'HR')",
-            "INSERT INTO lg.checkpoint_migrations (v) VALUES (0)",
-            "SELECT nextval('ticket_number_inc_seq')",
-        )
+        _run(engine, *DATA_V030)
         before = _row_counts(engine)
 
-        result = upgrade_database(settings, database)
+        result = _upgrade(settings, database)
 
         after = _row_counts(engine)
-        assert (result.previous, result.current) == (None, head_revision())
+        assert (result.previous, result.current) == (None, CORE_TABLES.head_revision())
         assert {table: after[table] for table in before} == before
         assert after.keys() - before.keys() == {
+            "public.agent67_alembic_version",
             "public.alembic_version",
             "public.external_operations",
             "public.integration_state",
+            "public.requester_messages",
             "public.ticket_comment_sync",
             "public.ticket_sync",
             "public.ticket_sync_conflicts",
@@ -137,17 +163,26 @@ def test_an_upgraded_release_keeps_its_data_and_matches_a_new_database(
         assert _rows(engine, "SELECT last_value FROM ticket_number_inc_seq") == ["(1,)"]
         state = "SELECT id, ticket_desk, identity_provider FROM integration_state"
         assert _rows(engine, state) == ["(1, 'core', 'simulated')"]
+        copied = "SELECT content FROM requester_messages"
+        assert _rows(engine, copied) == ["('máy in hỏng',)"]
+        assert _rows(engine, "SELECT owner_code FROM documents") == ["('NV0001',)"]
 
         upgraded = _snapshot(settings, database)
         stamped = _rows(engine, "SELECT xmin::text, version_num FROM alembic_version")
-        again = upgrade_database(settings, database)
-        assert (again.previous, again.current) == (head_revision(), head_revision())
+        again = _upgrade(settings, database)
+        assert (again.previous, again.current) == (
+            CORE_TABLES.head_revision(),
+            CORE_TABLES.head_revision(),
+        )
         assert _rows(engine, "SELECT xmin::text, version_num FROM alembic_version") == stamped
     finally:
         engine.dispose()
 
     schema.reset_database(
-        settings, database, populate=lambda _engine: setup_checkpoint_tables(settings, database)
+        settings,
+        database,
+        TABLES,
+        populate=lambda _engine: setup_checkpoint_tables(settings, database),
     )
     built = _snapshot(settings, database)
     for part in SCHEMA_QUERIES:
@@ -156,7 +191,7 @@ def test_an_upgraded_release_keeps_its_data_and_matches_a_new_database(
     try:
         assert _rows(engine, state) == ["(1, 'core', 'simulated')"]
         assert _rows(engine, "SELECT version_num FROM alembic_version") == [
-            repr((head_revision(),))
+            repr((CORE_TABLES.head_revision(),))
         ]
     finally:
         engine.dispose()
@@ -172,7 +207,7 @@ def test_a_database_that_is_not_release_0_3_0_is_refused_untouched(
         before = _snapshot(settings, database)
 
         with pytest.raises(DomainError, match=r"v0\.3\.0"):
-            upgrade_database(settings, database)
+            _upgrade(settings, database)
 
         assert _snapshot(settings, database) == before
     finally:
@@ -202,7 +237,7 @@ def test_a_failing_migration_leaves_the_database_as_it_was(
 def test_the_application_role_only_reads_the_revision_and_the_state(
     settings: Settings, database: str
 ) -> None:
-    schema.reset_database(settings, database)
+    schema.reset_database(settings, database, TABLES)
     app_engine = make_engine(settings, role="app", database=database)
     owner_engine = make_engine(settings, role="owner", database=database)
     try:
@@ -226,20 +261,15 @@ def test_the_application_role_only_reads_the_revision_and_the_state(
 def test_a_database_behind_at_a_known_revision_is_brought_forward(
     settings: Settings, database: str
 ) -> None:
-    schema.reset_database(settings, database)
+    _build_v030(settings, database)
     engine = make_engine(settings, role="owner", database=database)
     try:
-        _run(
-            engine,
-            "DROP TABLE integration_state, ticket_sync, ticket_comment_sync, worker_job_state, "
-            "ticket_sync_conflicts, external_operations",
-            "ALTER TABLE accounts DROP COLUMN external_subject",
-            "UPDATE alembic_version SET version_num = '0001'",
-        )
+        with engine.begin() as connection:
+            CORE_TABLES.stamp(connection, "0001")
 
-        result = upgrade_database(settings, database)
+        result = _upgrade(settings, database)
 
-        assert (result.previous, result.current) == ("0001", head_revision())
+        assert (result.previous, result.current) == ("0001", CORE_TABLES.head_revision())
         assert _rows(engine, "SELECT count(*) FROM integration_state") == ["(1,)"]
     finally:
         engine.dispose()

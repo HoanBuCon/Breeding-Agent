@@ -3,8 +3,8 @@
 from pydantic import BaseModel, Field
 
 from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS, Body
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.core.config import TicketDesk
-from helpdesk.models.enums import EmployeeRole
 
 
 class LoginRequest(Body):

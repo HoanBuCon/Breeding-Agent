@@ -1,6 +1,6 @@
 # ERD — Mô hình dữ liệu
 
-> Phiên bản 0.5.2 · 2026-12-23 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.2: cập nhật trạng thái. v0.5: sửa sau rà soát đối kháng — ADR-017; vòng đời ticket bỏ `escalated` khỏi trạng thái, thêm `cancelled`; ưu tiên theo loại ticket; hạn mức OTP theo nguồn; `conversation_events`; idempotency hai lớp. v0.4: PostgreSQL 17 + pgvector — ADR-015; checkpoint LangGraph — ADR-016. v0.3: `catalog_*`, `document_*`, ticket có danh mục con/tạm dừng SLA/mở lại)
+> Phiên bản 0.6 · 2026-12-24 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.6: tách nhóm bảng của Agent 67, bảng `requester_messages`, `documents.owner_code`. v0.5.2: cập nhật trạng thái. v0.5: sửa sau rà soát đối kháng — ADR-017; vòng đời ticket bỏ `escalated` khỏi trạng thái, thêm `cancelled`; ưu tiên theo loại ticket; hạn mức OTP theo nguồn; `conversation_events`; idempotency hai lớp. v0.4: PostgreSQL 17 + pgvector — ADR-015; checkpoint LangGraph — ADR-016. v0.3: `catalog_*`, `document_*`, ticket có danh mục con/tạm dừng SLA/mở lại)
 > CSDL: PostgreSQL 17 + pgvector (SQLAlchemy 2, psycopg 3). Tên bảng/cột tiếng Anh. Mọi bảng có `id BIGINT GENERATED ALWAYS AS IDENTITY PK`. Ánh xạ kiểu trong từ điển dưới đây: `TEXT` (enum = `TEXT` + `CHECK`), `INT`, `BOOL` → `BOOLEAN`, `DATE`, `DATETIME` → `TIMESTAMPTZ` (UTC), `JSON` → `JSONB`, `FK` → `BIGINT REFERENCES`.
 > Tên trạng thái/ưu tiên ticket tham khảo thông lệ công khai của GLPI, Zammad và ITIL 4 (incident, service request, ma trận impact × urgency).
 
@@ -30,17 +30,17 @@ erDiagram
   tickets ||--o{ approval_requests : "cần duyệt"
   employees ||--o{ approval_requests : "duyệt"
   employees ||--o{ jml_requests : "HR gửi"
-  conversations ||--o{ messages : "gồm"
+  conversations ||--o{ requester_messages : "lời người yêu cầu"
   conversations ||--o{ tool_invocations : "gọi tool"
-  conversations ||--o{ llm_calls : "gọi LLM"
   conversations ||--o{ conversation_events : "outbox thông báo"
   tickets ||--o{ tickets : "ticket cha - con"
   catalog_requests ||--o| approval_requests : "cần duyệt"
   conversations ||--o{ tickets : "sinh ra"
   documents ||--o{ document_chunks : "chia đoạn"
   documents ||--o{ document_acl : "phạm vi xem"
-  employees ||--o{ documents : "chủ tài liệu"
 ```
+
+Bảng chia hai nhóm, mỗi nhóm một metadata và một chuỗi Alembic ([SERVICE_SPLIT](SERVICE_SPLIT.md)): `messages`, `llm_calls`, `documents`, `document_acl`, `document_chunks` thuộc Agent 67 (`agent67/models/`, bảng phiên bản `agent67_alembic_version`); còn lại thuộc Core. Giữa hai nhóm không có khóa ngoại: `conversation_id` ở `messages`, `llm_calls` và `message_id` ở `tool_invocations` chỉ là số tham chiếu.
 
 Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`, `target_id`) tới mọi đối tượng để chỉ ghi thêm và không bị ràng buộc xóa.
 
@@ -252,7 +252,7 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | title | TEXT | |
 | kind | TEXT | `troubleshooting` \| `howto` \| `policy` \| `regulation` \| `procedure` \| `handbook` |
 | visibility | TEXT | `public` \| `internal` \| `restricted` (BR-19) |
-| owner_employee_id | FK NULL | Chủ tài liệu (C/A trong RACI) |
+| owner_code | TEXT NULL | Mã nhân viên của chủ tài liệu (C/A trong RACI), kiểm với Core lúc nạp |
 | version, effective_date | TEXT, DATE | |
 | source_path | TEXT | Đường dẫn trong `knowledge/` |
 | source_format | TEXT | `md` \| `docx` \| `pdf` |
@@ -295,21 +295,28 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | agent_config | TEXT | Ví dụ `A1` — phục vụ đánh giá |
 | started_at, ended_at | DATETIME | |
 
-**messages** — bản ghi **hiển thị và kiểm toán** của hội thoại, **ghi ngay khi phát sinh** qua `services/conversation/trace` (tin người dùng ở API, tin assistant/tool ở node `agent`/`gateway`) để lượt dừng ở interrupt hay lỗi vẫn đủ vết. Ngữ cảnh gửi LLM, kể cả `reasoning_content`, nằm trong checkpoint LangGraph — §2.7
+**requester_messages** (Core) — lời người yêu cầu đã lọc bí mật, ghi trước khi đến Agent 67; dùng cho giới hạn lượt, xem trước hội thoại, trang duyệt và ticket, tóm tắt chuyển người
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
-| conversation_id | FK | |
+| conversation_id | FK conversations | Chỉ mục (`conversation_id`, `id`) |
+| content | TEXT | Đã qua bộ lọc bí mật |
+| created_at | DATETIME | `helpdesk_app` chỉ `SELECT, INSERT` |
+
+**messages** (Agent 67) — bản ghi **hiển thị và kiểm toán** của hội thoại, **ghi ngay khi phát sinh** qua `agent67/history.py` (tin người dùng khi lượt tới Agent 67, tin assistant/tool ở node `agent`/`gateway`) để lượt dừng ở interrupt hay lỗi vẫn đủ vết. Ngữ cảnh gửi LLM, kể cả `reasoning_content`, nằm trong checkpoint LangGraph — §2.7
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| conversation_id | BIGINT | Số hội thoại bên Core |
 | seq | INT | UNIQUE cùng `conversation_id` |
 | role | TEXT | `user` \| `assistant` \| `tool` \| `system_event` |
 | content | TEXT | Đã qua bộ lọc bí mật (BR-14) |
 | tool_calls | JSON NULL | |
-| tool_call_id | TEXT NULL | |
+| tool_call_id | TEXT NULL | Với `system_event` là bản sao sự kiện outbox: `event-<id sự kiện>`, để chạy lại node không lưu hai lần |
 | created_at | DATETIME | |
 
 **tool_invocations**
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
-| conversation_id, message_id | FK | `message_id` trỏ tới message assistant chứa tool call (đã ghi trước khi gateway chạy) |
+| conversation_id, message_id | FK, BIGINT NULL | `message_id` tham chiếu (không khóa ngoại) tới message assistant chứa tool call (đã ghi trước khi gateway chạy) |
 | tool_call_id | TEXT | UNIQUE cùng `conversation_id` — khóa idempotency kỹ thuật (ADR-017) |
 | state | TEXT | `started` \| `waiting` \| `done` — dòng `started` được INSERT rồi service chạy **trong cùng transaction**, cập nhật `done` trước commit. `waiting`: thao tác ra hệ thống ngoài đã được phép và đang chờ (`external_operations`); `result` lúc đó nói rõ chưa hoàn tất |
 | natural_key | TEXT NULL | Khóa idempotency nghiệp vụ của tool ghi (ví dụ `reset_password:<conv>:<emp>`); trùng → `already_done`. Chỉ ghi khi thao tác có hiệu lực |
@@ -331,12 +338,12 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | kind | TEXT | `approval_decided` \| `ticket_status_changed` |
 | payload | JSON | Số ticket/phê duyệt, kết quả — do server sinh (`ticket_status_changed` có thêm `note` khi hệ thống nêu lý do; thông báo ticket trùng có `from_status` = `to_status`); riêng `rejection_reason` là lời của người duyệt, chỉ cho giao diện, `prepare` loại trước khi đưa cho agent |
 | created_at | DATETIME | Ghi **cùng transaction** với thay đổi nghiệp vụ |
-| delivered_at | DATETIME NULL | Node `prepare` đặt khi đã chèn vào lượt kế tiếp |
+| delivered_at | DATETIME NULL | Đặt khi Agent 67 xác nhận đã lưu bản sao sự kiện (`acknowledge`); chết trước đó thì lượt sau báo lại |
 
-**llm_calls**
+**llm_calls** (Agent 67)
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
-| conversation_id | FK NULL | NULL cho user simulator nếu lưu riêng |
+| conversation_id | BIGINT NULL | NULL cho user simulator nếu lưu riêng |
 | purpose | TEXT | `agent` \| `doc_qa_decompose` \| `doc_qa_rewrite` \| `doc_qa_generate` \| `user_sim` \| `judge` |
 | graph_node | TEXT NULL | Node LangGraph đã gọi LLM |
 | model, thinking | TEXT, BOOL | |

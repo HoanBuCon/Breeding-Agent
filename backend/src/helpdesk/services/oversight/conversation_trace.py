@@ -2,8 +2,8 @@
 
 Only ``it_admin`` may read it (SRS 2.2). Nothing here writes, so like the audit log a read
 leaves no audit row. The checkpoint, where the model's reasoning lives, and the device messages,
-where OTP codes and temporary passwords live, are never read: the trace is built from the
-tables of ERD 2.6, whose message texts were secret-filtered before they were stored.
+where OTP codes and temporary passwords live, are never read: the trace is built from Core's
+tables and the record Agent 67 gives, whose message texts were secret-filtered before storage.
 
 Document text is different: a lookup made for someone allowed to read a restricted document
 keeps quotes of it, and the admin reading the trace may not be allowed to. Every document
@@ -15,29 +15,33 @@ text written by the model is withheld, because it can repeat that content.
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, cast
+from typing import Any
 
 from sqlalchemy import ColumnElement, exists, false, func, or_, select
 from sqlalchemy.orm import Session
 
+from helpdesk.contract.agent_client import (
+    AgentClient,
+    DocumentScope,
+    TracedLlmCall,
+    TracedMessage,
+)
+from helpdesk.contract.enums import MessageRole
 from helpdesk.core.errors import NotFoundError
+from helpdesk.core.passage_refs import split_ref
 from helpdesk.models.conversations import (
     Conversation,
     ConversationEvent,
-    LlmCall,
-    Message,
+    RequesterMessage,
     ToolInvocation,
 )
-from helpdesk.models.documents import Document
-from helpdesk.models.enums import InvocationDecision, MessageRole
+from helpdesk.models.enums import InvocationDecision
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Employee
 from helpdesk.policy.context import ActionContext
 from helpdesk.services.audit import public_json
-from helpdesk.services.context import require_admin
+from helpdesk.services.context import document_scope, require_admin
 from helpdesk.services.conversation import events
-from helpdesk.services.knowledge import acl
-from helpdesk.services.knowledge.citations import split_ref
 from helpdesk.services.paging import MAX_PAGE_SIZE
 
 # A call a rule stopped. ``needs_approval`` is not one: the request went on to an approver.
@@ -134,8 +138,9 @@ def _header(conversation: Conversation, people: dict[int, dict[str, str]]) -> di
     }
 
 
-def _counts(session: Session, ids: Sequence[int]) -> dict[int, dict[str, Any]]:
-    """Totals of each conversation of a page, one statement per source table."""
+def _counts(session: Session, agent: AgentClient, ids: Sequence[int]) -> dict[int, dict[str, Any]]:
+    """Totals of each conversation of a page, one statement per source table and one question
+    to Agent 67 for what the calls cost."""
     totals: dict[int, dict[str, Any]] = {
         i: {"turns": 0, "tool_calls": 0, "blocked_calls": 0, "cost_usd": 0.0, "unpriced_calls": 0}
         for i in ids
@@ -143,9 +148,9 @@ def _counts(session: Session, ids: Sequence[int]) -> dict[int, dict[str, Any]]:
     if not ids:
         return totals
     for conversation_id, turns in session.execute(
-        select(Message.conversation_id, func.count())
-        .where(Message.conversation_id.in_(ids), Message.role == MessageRole.USER.value)
-        .group_by(Message.conversation_id)
+        select(RequesterMessage.conversation_id, func.count())
+        .where(RequesterMessage.conversation_id.in_(ids))
+        .group_by(RequesterMessage.conversation_id)
     ):
         totals[conversation_id]["turns"] = turns
     for conversation_id, calls, blocked in session.execute(
@@ -158,22 +163,15 @@ def _counts(session: Session, ids: Sequence[int]) -> dict[int, dict[str, Any]]:
         .group_by(ToolInvocation.conversation_id)
     ):
         totals[conversation_id].update(tool_calls=calls, blocked_calls=blocked)
-    for conversation_id, cost, unpriced in session.execute(
-        select(
-            LlmCall.conversation_id,
-            func.coalesce(func.sum(LlmCall.cost_usd), 0.0),
-            func.count().filter(LlmCall.cost_usd.is_(None)),
-        )
-        .where(LlmCall.conversation_id.in_(ids))
-        .group_by(LlmCall.conversation_id)
-    ):
-        totals[cast(int, conversation_id)].update(cost_usd=float(cost), unpriced_calls=unpriced)
+    for conversation_id, spend in agent.spend_of(ids).items():
+        totals[conversation_id].update(cost_usd=spend.cost_usd, unpriced_calls=spend.unpriced_calls)
     return totals
 
 
 def list_conversations(
     session: Session,
     ctx: ActionContext,
+    agent: AgentClient,
     flt: TraceFilter,
     *,
     limit: int = 50,
@@ -195,7 +193,7 @@ def list_conversations(
         )
     )
     people = _people(session, conversations)
-    counts = _counts(session, [c.id for c in conversations])
+    counts = _counts(session, agent, [c.id for c in conversations])
     return [{**_header(c, people), **counts[c.id]} for c in conversations], total
 
 
@@ -224,13 +222,8 @@ class _Permissions:
     """Which of the passages a conversation names the viewer may read (BR-19). A document that
     no longer exists counts as not readable."""
 
-    def __init__(self, session: Session, ctx: ActionContext, refs: Iterable[str]) -> None:
-        self._codes: frozenset[str] = frozenset()
-        if any(refs):
-            allowed = acl.allowed_document_ids(session, ctx)
-            self._codes = frozenset(
-                session.scalars(select(Document.code).where(Document.id.in_(allowed)))
-            )
+    def __init__(self, agent: AgentClient, scope: DocumentScope, refs: Iterable[str]) -> None:
+        self._codes = agent.readable_documents(scope) if any(refs) else frozenset[str]()
 
     def may_read(self, ref: str) -> bool:
         parts = split_ref(ref)
@@ -264,7 +257,7 @@ class _Timeline:
 
     def __init__(
         self,
-        messages: Sequence[Message],
+        messages: Sequence[TracedMessage],
         invocations: Sequence[ToolInvocation],
         permissions: _Permissions,
     ) -> None:
@@ -279,7 +272,7 @@ class _Timeline:
                 self._by_message.setdefault(row.message_id, []).append(row)
         self._taint_seq = self._first_hidden_seq(messages)
 
-    def _first_hidden_seq(self, messages: Sequence[Message]) -> int | None:
+    def _first_hidden_seq(self, messages: Sequence[TracedMessage]) -> int | None:
         """The assistant message whose lookup first reached something the viewer may not read."""
         for message in messages:
             rows = list(self._by_message.get(message.id, []))
@@ -297,7 +290,7 @@ class _Timeline:
     def turn_of_time(self, moment: datetime) -> int:
         return sum(1 for m in self._user_messages if m.created_at <= moment)
 
-    def message_items(self, message: Message) -> list[tuple[Any, dict[str, Any]]]:
+    def message_items(self, message: TracedMessage) -> list[tuple[Any, dict[str, Any]]]:
         """The text of the message and its tool calls. Tool and event rows are copies of what
         the invocations and the outbox already hold."""
         if message.role not in (MessageRole.USER.value, MessageRole.ASSISTANT.value):
@@ -328,7 +321,7 @@ class _Timeline:
             items.append((key, item))
         return items
 
-    def _calls(self, message: Message) -> list[tuple[str, ToolInvocation | None]]:
+    def _calls(self, message: TracedMessage) -> list[tuple[str, ToolInvocation | None]]:
         """The calls of a message with the row each one left. A call the gateway answered
         without running it (budget, waiting for a code, interrupted turn) leaves none."""
         rows = {row.tool_call_id: row for row in self._by_message.get(message.id, [])}
@@ -388,7 +381,7 @@ def _not_run_item(at: datetime, tool_name: str) -> dict[str, Any]:
     }
 
 
-def _llm_item(call: LlmCall) -> dict[str, Any]:
+def _llm_item(call: TracedLlmCall) -> dict[str, Any]:
     return {
         "kind": "llm",
         "at": call.created_at,
@@ -418,7 +411,9 @@ def _event_item(event: ConversationEvent) -> dict[str, Any]:
 
 
 def _summary(
-    messages: Sequence[Message], invocations: Sequence[ToolInvocation], calls: Sequence[LlmCall]
+    messages: Sequence[TracedMessage],
+    invocations: Sequence[ToolInvocation],
+    calls: Sequence[TracedLlmCall],
 ) -> dict[str, Any]:
     return {
         "turns": sum(1 for m in messages if m.role == MessageRole.USER.value),
@@ -462,6 +457,7 @@ def _rows_of(session: Session, model: Any, conversation_id: int, *order: Any) ->
 def get_trace(
     session: Session,
     ctx: ActionContext,
+    agent: AgentClient,
     public_id: str,
     *,
     limit: int = DEFAULT_TURNS_PER_PAGE,
@@ -474,13 +470,16 @@ def get_trace(
     conversation = session.scalar(select(Conversation).where(Conversation.public_id == public_id))
     if conversation is None:
         raise NotFoundError("conversation_not_found", "Không tìm thấy hội thoại.")
-    messages = _rows_of(session, Message, conversation.id, Message.seq)
+    record = agent.record_of(conversation.id)
+    messages = record.messages
     invocations = _rows_of(session, ToolInvocation, conversation.id, ToolInvocation.id)
-    calls = _rows_of(session, LlmCall, conversation.id, LlmCall.id)
+    calls = record.llm_calls
     outbox = _rows_of(session, ConversationEvent, conversation.id, ConversationEvent.id)
     tickets = _ticket_rows(session, conversation.id)
     permissions = _Permissions(
-        session, ctx, (ref for row in invocations for ref in _document_refs(row.result))
+        agent,
+        document_scope(ctx),
+        (ref for row in invocations for ref in _document_refs(row.result)),
     )
     timeline = _Timeline(messages, invocations, permissions)
 

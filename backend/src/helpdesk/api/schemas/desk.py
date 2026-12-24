@@ -11,11 +11,11 @@ from helpdesk.api.schemas.common import (
     OperationStatus,
 )
 from helpdesk.api.schemas.tickets import TicketEventOut, TicketSummaryOut
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.models.enums import (
     AccountStatus,
     AssignedGroup,
     Channel,
-    EmployeeRole,
     Impact,
     LockReason,
     Priority,

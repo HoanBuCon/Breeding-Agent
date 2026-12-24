@@ -11,13 +11,13 @@ from pydantic import ValidationError
 from sqlalchemy import Engine, insert, text
 from sqlalchemy.orm import Session
 
+from helpdesk.assembly import TABLES
 from helpdesk.core import db_admin
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
 from helpdesk.core.rng import SeededRng
 from helpdesk.models import schema
-from helpdesk.models.base import Base
 from helpdesk.models.integration import IntegrationState
 
 # A developer's .env may select a model-backed mode; tests must never load real models by accident
@@ -64,7 +64,7 @@ def test_database(settings: Settings) -> str:
         db_admin.connect(settings, "admin", "postgres").close()
     except psycopg.OperationalError as error:
         _unavailable(f"PostgreSQL is not reachable: {type(error).__name__}")
-    schema.reset_database(settings, TEST_DB)
+    schema.reset_database(settings, TEST_DB, TABLES)
     return TEST_DB
 
 
@@ -91,7 +91,9 @@ def _truncate_if_dirty(engine: Engine, state: dict[str, bool]) -> None:
     # Cleaning at the start of the next test, not at teardown: an app-role transaction of the
     # finishing test may still hold locks that TRUNCATE would wait for.
     if state["dirty"]:
-        names = ", ".join(f'"{table.name}"' for table in Base.metadata.sorted_tables)
+        names = ", ".join(
+            f'"{table.name}"' for group in TABLES for table in group.metadata.sorted_tables
+        )
         with engine.begin() as connection:
             connection.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
             # A database always has its one state row; a test may have changed it.

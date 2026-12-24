@@ -19,8 +19,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from helpdesk.agent.nodes.citations import cited_refs, retrieved_refs
-from helpdesk.services.knowledge.citations import split_ref
+from agent67.nodes.citations import cited_refs, retrieved_refs
+from helpdesk.core.passage_refs import split_ref
 from helpdesk_eval.docqa.dataset import Sample
 from helpdesk_eval.docqa.retrieval import hit_matches
 

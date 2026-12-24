@@ -2,6 +2,7 @@
 
 import json
 
+from batch_support import run_batch
 from company_rows import (
     add_conversation,
     add_message,
@@ -13,10 +14,10 @@ from company_rows import (
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.account import ACCOUNT_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
+from helpdesk.contract.tools import ToolCall
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.account import ACCOUNT_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.org import Account
 from helpdesk.policy.engine import PolicyEngine
@@ -37,9 +38,7 @@ def account_of(session: Session, account: Account) -> Account:
 
 
 def run(gateway: ToolGateway, conversation_id: int, message_id: int, *calls: ToolCall):
-    return gateway.execute_batch(
-        conversation_id, message_id, calls, writes_left=2, request_id="req-1"
-    )
+    return run_batch(gateway, conversation_id, message_id, calls, writes_left=2, request_id="req-1")
 
 
 def test_verified_owner_unlocks_own_account(owner_session, gateway):

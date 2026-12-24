@@ -11,7 +11,7 @@ from langgraph.types import Command, interrupt
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import ProgrammingError
 
-from helpdesk.agent.checkpoint import open_checkpointer, setup_checkpoint_tables
+from agent67.checkpoint import open_checkpointer, setup_checkpoint_tables
 from helpdesk.core.config import Settings
 
 

@@ -1,11 +1,12 @@
-"""required_identity x identity level x access x mode (module doc of agent/gateway.py)."""
+"""required_identity x identity level x access x mode (module doc of gateway/gateway.py)."""
 
+from batch_support import run_batch
 from company_rows import add_conversation, add_message, build_world, run_context
 from gw_dummies import Runs, dummy
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.registry import ToolRegistry
+from helpdesk.contract.tools import ToolCall
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.policy.engine import PolicyEngine
 
 ACCESS = ("read", "write", "meta")
@@ -47,7 +48,8 @@ def test_identity_gate_matrix(owner_session, app_engine, settings, frozen_clock,
             for identity in IDENTITIES:
                 for access in ACCESS:
                     before = runs.calls
-                    result = gateway.execute_batch(
+                    result = run_batch(
+                        gateway,
                         conv.id,
                         msg.id,
                         [ToolCall(f"c_{identity}_{access}", f"{identity}_{access}", "{}")],

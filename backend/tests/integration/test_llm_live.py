@@ -7,11 +7,11 @@ import json
 
 import pytest
 
-from helpdesk.agent.llm.openai_compat import OpenAICompatProvider
-from helpdesk.agent.llm.provider import ChatMessage
-from helpdesk.agent.tools.account import ACCOUNT_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
+from agent67.llm.openai_compat import OpenAICompatProvider
+from agent67.llm.provider import ChatMessage
 from helpdesk.core.config import Settings
+from helpdesk.gateway.tools.account import ACCOUNT_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
 
 pytestmark = pytest.mark.llm
 

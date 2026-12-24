@@ -5,7 +5,7 @@ An invariant on every channel: with no rule to speak for it the engine would all
 so the agent and system channels are refused here, also when the guards are switched off.
 """
 
-from helpdesk.models.enums import EmployeeRole
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block

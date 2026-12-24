@@ -8,12 +8,13 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
+from agent67.models.documents import Document, DocumentChunk
 from helpdesk import cli
+from helpdesk.assembly import TABLES
 from helpdesk.cli import app
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
 from helpdesk.models import schema
-from helpdesk.models.documents import Document, DocumentChunk
 from helpdesk_eval.common.database import run_database
 
 pytestmark = pytest.mark.db
@@ -89,7 +90,9 @@ def test_a_template_built_with_an_embedder_already_holds_the_vectors(
     monkeypatch.setattr(cli, "load_retrieval_models", lambda settings: models)
     custom = settings.model_copy(update={"knowledge_dir": tmp_path})
 
-    schema.create_template(custom, name, populate=cli._populate_hook(custom, name, empty=False))
+    schema.create_template(
+        custom, name, TABLES, populate=cli._populate_hook(custom, name, empty=False)
+    )
     try:
         # A template accepts no connections: look at a clone, as an evaluation run does
         with run_database(settings, name) as clone:

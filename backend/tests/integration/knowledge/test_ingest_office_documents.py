@@ -5,17 +5,20 @@ from pathlib import Path
 
 import pytest
 import yaml
+from ingest_support import ingest
 from knowledge_corpus import add_departments, write_doc
 from office_files import HEADING, LIST_ITEM, PARAGRAPH, write_docx, write_pdf
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agent67.knowledge.acl import allowed_document_ids
+from agent67.knowledge.catalog import CATALOG_FILE
+from agent67.knowledge.ingest import KnowledgeIngestError
+from agent67.models.documents import Document, DocumentAcl, DocumentChunk
+from helpdesk.contract.agent_client import DocumentScope
 from helpdesk.core.clock import FrozenClock
-from helpdesk.models.documents import Document, DocumentAcl, DocumentChunk
 from helpdesk.policy.context import ActionContext
-from helpdesk.services.knowledge.acl import allowed_document_ids
-from helpdesk.services.knowledge.catalog import CATALOG_FILE
-from helpdesk.services.knowledge.ingest import KnowledgeIngestError, ingest_knowledge
+from helpdesk.services.context import document_scope
 
 pytestmark = pytest.mark.db
 
@@ -52,14 +55,16 @@ def write_catalog(directory: Path, entries: dict[str, dict]) -> None:
     )
 
 
-def ctx(level: str, department: str | None = None, role: str | None = None) -> ActionContext:
-    return ActionContext(
-        channel="agent",
-        conversation_id=1,
-        identity_level=level,  # type: ignore[arg-type]
-        department_code=department,
-        role=role,
-        authenticated_employee_id=1 if level == "authenticated" else None,
+def ctx(level: str, department: str | None = None, role: str | None = None) -> DocumentScope:
+    return document_scope(
+        ActionContext(
+            channel="agent",
+            conversation_id=1,
+            identity_level=level,  # type: ignore[arg-type]
+            department_code=department,
+            role=role,
+            authenticated_employee_id=1 if level == "authenticated" else None,
+        )
     )
 
 
@@ -104,7 +109,7 @@ def chunks_of(session: Session, code: str) -> list[DocumentChunk]:
 def test_markdown_docx_and_pdf_are_stored_with_their_format_and_metadata(
     owner_session: Session, knowledge: Path, frozen_clock: FrozenClock
 ) -> None:
-    report = ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    report = ingest(owner_session, knowledge, clock=frozen_clock)
 
     assert report.created == ("CS-050", "HD-050", "KB-001")
     assert [
@@ -129,7 +134,7 @@ def test_markdown_docx_and_pdf_are_stored_with_their_format_and_metadata(
 def test_chunks_follow_the_headings_of_each_format(
     owner_session: Session, knowledge: Path, frozen_clock: FrozenClock
 ) -> None:
-    ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    ingest(owner_session, knowledge, clock=frozen_clock)
 
     assert [(c.ord, c.heading_path) for c in chunks_of(owner_session, "CS-050")] == [
         (1, "Phạm vi"),
@@ -147,10 +152,10 @@ def test_chunks_follow_the_headings_of_each_format(
 def test_visibility_follows_the_catalog_for_every_requester(
     owner_session: Session, knowledge: Path, frozen_clock: FrozenClock
 ) -> None:
-    ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    ingest(owner_session, knowledge, clock=frozen_clock)
     codes = {row.id: row.code for row in owner_session.scalars(select(Document))}
 
-    def visible(context: ActionContext) -> set[str]:
+    def visible(context: DocumentScope) -> set[str]:
         return {codes[i] for i in allowed_document_ids(owner_session, context)}
 
     assert visible(ctx("anonymous")) == {"KB-001"}
@@ -161,10 +166,10 @@ def test_visibility_follows_the_catalog_for_every_requester(
 def test_a_second_ingest_changes_nothing(
     owner_session: Session, knowledge: Path, frozen_clock: FrozenClock
 ) -> None:
-    ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    ingest(owner_session, knowledge, clock=frozen_clock)
     first_ids = [c.id for c in chunks_of(owner_session, "CS-050")]
 
-    report = ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    report = ingest(owner_session, knowledge, clock=frozen_clock)
 
     assert report.created == report.updated == report.removed == ()
     assert report.unchanged == ("CS-050", "HD-050", "KB-001")
@@ -174,7 +179,7 @@ def test_a_second_ingest_changes_nothing(
 def test_a_changed_catalog_entry_recomputes_the_document(
     owner_session: Session, knowledge: Path, frozen_clock: FrozenClock
 ) -> None:
-    ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    ingest(owner_session, knowledge, clock=frozen_clock)
     write_catalog(
         knowledge,
         {
@@ -189,7 +194,7 @@ def test_a_changed_catalog_entry_recomputes_the_document(
         },
     )
 
-    report = ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    report = ingest(owner_session, knowledge, clock=frozen_clock)
 
     assert (report.updated, report.unchanged) == (("CS-050",), ("HD-050", "KB-001"))
     assert document(owner_session, "CS-050").title == "Quy chế VPN mới"
@@ -199,10 +204,10 @@ def test_a_changed_catalog_entry_recomputes_the_document(
 def test_changed_file_bytes_recompute_the_document_and_clear_its_vectors(
     owner_session: Session, knowledge: Path, frozen_clock: FrozenClock
 ) -> None:
-    ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    ingest(owner_session, knowledge, clock=frozen_clock)
     write_docx(knowledge / DOCX_PATH, [*DOCX_ITEMS, (PARAGRAPH, "Bổ sung mới.")])
 
-    report = ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    report = ingest(owner_session, knowledge, clock=frozen_clock)
 
     assert report.updated == ("CS-050",)
     assert "Bổ sung mới." in chunks_of(owner_session, "CS-050")[-1].text
@@ -211,11 +216,11 @@ def test_changed_file_bytes_recompute_the_document_and_clear_its_vectors(
 def test_removing_a_file_and_its_entry_removes_the_document(
     owner_session: Session, knowledge: Path, frozen_clock: FrozenClock
 ) -> None:
-    ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    ingest(owner_session, knowledge, clock=frozen_clock)
     (knowledge / PDF_PATH).unlink()
     write_catalog(knowledge, {DOCX_PATH: entry("CS-050", "Quy chế VPN")})
 
-    report = ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    report = ingest(owner_session, knowledge, clock=frozen_clock)
 
     assert report.removed == ("HD-050",)
     assert owner_session.scalars(select(Document.code).order_by(Document.code)).all() == [
@@ -227,7 +232,7 @@ def test_removing_a_file_and_its_entry_removes_the_document(
 
 def problems_of(owner_session: Session, knowledge: Path, clock: FrozenClock) -> list[str]:
     with pytest.raises(KnowledgeIngestError) as error:
-        ingest_knowledge(owner_session, knowledge, clock=clock)
+        ingest(owner_session, knowledge, clock=clock)
     return error.value.message.splitlines()
 
 
@@ -287,4 +292,4 @@ def test_office_lock_files_and_readme_are_not_ingested(
     (tmp_path / "README.pdf").write_bytes(b"x")
     (tmp_path / "_draft.docx").write_bytes(b"x")
 
-    assert ingest_knowledge(owner_session, tmp_path, clock=frozen_clock).created == ()
+    assert ingest(owner_session, tmp_path, clock=frozen_clock).created == ()

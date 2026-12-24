@@ -3,7 +3,7 @@ from identity_rows import phone_otp
 from sqlalchemy import select
 from test_conversations import CLAIM, open_anonymous, unlock_world
 
-from helpdesk.agent.llm.fake import text_reply
+from agent67.llm.fake import text_reply
 from helpdesk.core.security import demo_phone_token, hash_token
 from helpdesk.models.org import DeviceMessage, RegisteredDevice
 

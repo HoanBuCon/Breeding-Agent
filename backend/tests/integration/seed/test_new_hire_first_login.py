@@ -9,7 +9,7 @@ from company_rows import run_context
 from seed_helpers import NOW, scalar
 from sqlalchemy import Engine
 
-from helpdesk.agent.llm.fake import FAKE_MODEL
+from agent67.llm.fake import FAKE_MODEL
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng

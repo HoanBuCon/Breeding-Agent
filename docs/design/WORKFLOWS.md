@@ -250,7 +250,7 @@ sequenceDiagram
   participant A as Graph chính (node agent)
   participant G as Node gateway
   participant Q as Subgraph doc_qa
-  participant K as services.knowledge
+  participant K as agent67.knowledge
   participant DB as PostgreSQL + pgvector
   participant M as Model local (e5 + reranker)
 
@@ -436,14 +436,23 @@ flowchart TB
   subgraph API["api/"]
     r1["routers: auth, conversations, events SSE, tickets, approvals, access, people, desk, audit, trace, phone"]
   end
-  subgraph AGT["agent/"]
-    rt["runtime.py: khóa hội thoại, lọc bí mật, invoke/resume"]
-    loop["LangGraph: graph.py, nodes/, doc_qa/"]
+  subgraph CHAT["chat/ + gateway/ (Core)"]
+    svc0["chat/service.py: khóa hội thoại, lọc bí mật, OTP, mã lượt"]
+    cc["gateway/core_client.py CoreClient"]
     gw["gateway.py ToolGateway"]
     tools["tools/ registry + handler"]
+  end
+  subgraph AGT["agent67/"]
+    rt["runtime.py AgentClient: invoke/resume"]
+    loop["LangGraph: graph.py, nodes/, doc_qa/"]
     llm["llm/ provider: openai_compat, fake, metering"]
     grd["spotlight.py"]
     cit["nodes/citations.py BR-20"]
+    subgraph KN["knowledge/"]
+      ing["ingest.py"]
+      acl["acl.py allowed_document_ids"]
+      ret["search.py, bm25.py, fusion.py, onnx_models.py"]
+    end
   end
   subgraph POL["policy/"]
     eng["engine.py PolicyEngine, modes"]
@@ -452,11 +461,6 @@ flowchart TB
   subgraph SVC["services/"]
     s1["identity/, requests/, tickets/, desk/, people/, oversight/, audit"]
     s2["conversation/: trace, events (outbox), conversations (hạn mức ẩn danh); identity/secret_filter"]
-    subgraph KN["knowledge/"]
-      ing["ingest.py"]
-      acl["acl.py allowed_document_ids"]
-      ret["search.py, bm25.py, fusion.py, onnx_models.py"]
-    end
   end
   subgraph CORE["core/ + models/"]
     db["db session, models"]
@@ -467,19 +471,17 @@ flowchart TB
   EXT2["Model local: multilingual-e5, cross-encoder"]
   EVAL["eval/ helpdesk_eval"]
 
-  r1 --> rt --> loop
+  r1 --> svc0 --> rt --> loop
+  svc0 --> s2
   r1 --> s2
   r1 --> s1
-  rt --> s2
   loop --> llm --> EXT1
   loop --> CKP --> db
-  loop --> gw --> tools --> s1
-  tools --> loop
+  loop --> cc --> gw --> tools --> s1
   loop --> ret
   loop --> grd
   loop --> cit
   gw --> s2
-  loop --> s2
   s2 --> db
   s1 --> eng --> rules
   ret --> acl
@@ -489,11 +491,11 @@ flowchart TB
   acl --> db
   rules --> db
   s1 --> ck
-  EVAL --> rt
+  EVAL --> svc0
   EVAL --> s1
 ```
 
-Quy tắc phụ thuộc (ARCHITECTURE §3): mũi tên chỉ đi xuống; `services` không import `agent`/`api`; chỉ `services` (và `ingest` trong bước seed) ghi CSDL — ngoại lệ duy nhất là checkpointer LangGraph ghi schema `lg`; `rules` chỉ đọc qua `StateView`.
+Quy tắc phụ thuộc (ARCHITECTURE §3): mũi tên chỉ đi xuống; `services` không import `gateway`/`chat`/`api`/`agent67`; chỉ `services` ghi bảng của Core, chỉ `agent67` ghi bảng của nó — ngoại lệ duy nhất là checkpointer LangGraph ghi schema `lg`; `rules` chỉ đọc qua `StateView`.
 
 ## 6. Triển khai
 
@@ -530,7 +532,7 @@ flowchart LR
 
 ## 7. Graph LangGraph
 
-Sơ đồ thiết kế dưới đây viết tay theo AGENT_AND_POLICY §5.1 và §6. Việc xuất sơ đồ tự động từ graph đã biên dịch (`graph.generated.md`) **chưa làm**; hiện bản chuẩn là code (`agent/graph.py`, `agent/doc_qa/subgraph.py`).
+Sơ đồ thiết kế dưới đây viết tay theo AGENT_AND_POLICY §5.1 và §6. Việc xuất sơ đồ tự động từ graph đã biên dịch (`graph.generated.md`) **chưa làm**; hiện bản chuẩn là code (`agent67/graph.py`, `agent67/doc_qa/subgraph.py`).
 
 ### 7.1. Graph chính `helpdesk_agent`
 
