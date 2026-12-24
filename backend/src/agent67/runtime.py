@@ -51,7 +51,7 @@ from helpdesk.contract.handoff import (
     REASON_RECURSION,
 )
 from helpdesk.core.db import database_text
-from helpdesk.core.run_context import RunContext
+from helpdesk.core.run_context import AgentRunContext
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +62,7 @@ _STREAM_MODES: list[StreamMode] = ["custom", "updates"]
 
 
 class AgentRuntime:
-    def __init__(self, run_context: RunContext, graph: GraphApp, core: CoreClient) -> None:
+    def __init__(self, run_context: AgentRunContext, graph: GraphApp, core: CoreClient) -> None:
         self._rc = run_context
         self._graph = graph
         self._core = core
@@ -245,7 +245,7 @@ class AgentRuntime:
 
 
 def metered_provider(
-    run_context: RunContext, provider: ChatProvider, prices: PriceTable | None = None
+    run_context: AgentRunContext, provider: ChatProvider, prices: PriceTable | None = None
 ) -> MeteredProvider:
     """The provider wrapped with cost metering. One instance per process: the agent and the
     document subgraph share it, so that both count against the same daily budget.
@@ -264,7 +264,7 @@ def metered_provider(
     )
 
 
-def build_doc_qa(metered: MeteredProvider, rc: RunContext) -> DocQa:
+def build_doc_qa(metered: MeteredProvider, rc: AgentRunContext) -> DocQa:
     """The document subgraph with each LLM step metered under its own purpose and node name."""
 
     def tagged(purpose: LlmPurpose, graph_node: str) -> ChatProvider:
@@ -279,7 +279,7 @@ def build_doc_qa(metered: MeteredProvider, rc: RunContext) -> DocQa:
 
 
 def build_runtime(
-    run_context: RunContext,
+    run_context: AgentRunContext,
     *,
     core: CoreClient,
     metered: MeteredProvider,

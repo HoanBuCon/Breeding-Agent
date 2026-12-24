@@ -106,7 +106,8 @@ Thư mục `frontend/`, phiên bản ghim trong `frontend/package.json` và `pac
 | ruff | 0.17.7 | Định dạng và lint | Đang dùng |
 | pyright | 1.1.414 | Kiểm tra kiểu | Đang dùng |
 | import-linter | 2.17 | Ép phân tầng và cấm gói LangChain | Đang dùng |
-| Docker Compose | 2.1 trở lên (cờ `--wait`) | Chạy PostgreSQL (dev, demo) | Đang dùng |
+| Docker Compose | 2.1 trở lên (cờ `--wait`) | Chạy PostgreSQL (dev, demo); tùy chọn cả bốn service | Đang dùng |
+| Image nền `python:3.12-slim-bookworm`, `node:24-bookworm-slim` | theo thẻ | `Dockerfile`; uv 0.13.13 cài bằng pip trong tầng build | Đã viết, chưa build thử |
 | GNU Make | 4.0 trở lên (đã thử 4.4.1 ezwinports và 4.3 mingw32-make) | `Makefile`: khởi động nhanh, lệnh tiện ích (NFR-PORT-02) | Đang dùng |
 | GitHub Actions | — | CI: lint, kiểu, phân tầng, test | Đang dùng |
 
@@ -117,7 +118,7 @@ Thư mục `frontend/`, phiên bản ghim trong `frontend/package.json` và `pac
 - `Makefile` dùng cuối dòng LF (khai báo ở `.gitattributes`) vì Make trên Linux không chịu CRLF.
 
 ## 8. Chờ quyết định
-Đóng gói trọn bộ bằng Docker, email thử (Mailpit), OTP qua Telegram, Keycloak và triển khai trên VPS mới là đề xuất, chưa thuộc Tech Stack.
+Email thử (Mailpit), OTP qua Telegram và triển khai trên VPS mới là đề xuất, chưa thuộc Tech Stack.
 
 ## 9. Quy tắc thay đổi
 1. Thêm hoặc đổi thư viện: cập nhật bảng này trong cùng thay đổi với `pyproject.toml`/`package.json`.

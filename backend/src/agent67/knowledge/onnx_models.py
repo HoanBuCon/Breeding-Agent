@@ -18,7 +18,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from helpdesk.core.config import EmbeddingModelName, RerankerModelName, RetrievalModeName, Settings
+from helpdesk.core.config import (
+    AgentSettings,
+    EmbeddingModelName,
+    RerankerModelName,
+    RetrievalModeName,
+)
 from helpdesk.core.retrieval import Embedder, Reranker, RetrievalModels
 
 logger = logging.getLogger(__name__)
@@ -110,7 +115,9 @@ RERANKER_MODELS: dict[RerankerModelName, ModelSpec] = {
 }
 
 
-def configured_specs(settings: Settings, mode: RetrievalModeName | None = None) -> list[ModelSpec]:
+def configured_specs(
+    settings: AgentSettings, mode: RetrievalModeName | None = None
+) -> list[ModelSpec]:
     """Models ``mode`` (default: the setting) needs; none for bm25."""
     mode = mode or settings.retrieval_mode
     specs: list[ModelSpec] = []
@@ -121,7 +128,7 @@ def configured_specs(settings: Settings, mode: RetrievalModeName | None = None) 
     return specs
 
 
-def cache_dir(settings: Settings) -> Path | None:
+def cache_dir(settings: AgentSettings) -> Path | None:
     """The Hugging Face hub folder under ``HF_HOME``; None leaves the library default."""
     return settings.hf_home / "hub" if settings.hf_home else None
 
@@ -180,20 +187,20 @@ def fetch_files(spec: ModelSpec, cache: Path | None) -> list[Path]:
     return paths
 
 
-def load_embedder(settings: Settings) -> Embedder:
+def load_embedder(settings: AgentSettings) -> Embedder:
     spec = EMBEDDING_MODELS[settings.embedding_model]
     files = find_files(spec, cache_dir(settings))
     return OnnxEmbedder(spec, files[spec.onnx.name], files[spec.tokenizer.name])
 
 
-def load_reranker(settings: Settings) -> Reranker:
+def load_reranker(settings: AgentSettings) -> Reranker:
     spec = RERANKER_MODELS[settings.reranker_model]
     files = find_files(spec, cache_dir(settings))
     return OnnxReranker(spec, files[spec.onnx.name], files[spec.tokenizer.name])
 
 
 def load_retrieval_models(
-    settings: Settings, mode: RetrievalModeName | None = None
+    settings: AgentSettings, mode: RetrievalModeName | None = None
 ) -> RetrievalModels:
     """Loads only what ``mode`` (default: ``RETRIEVAL_MODE``) needs. A slot that cannot be
     loaded stays None and one warning names the fix, so the search falls back (FR-DOC-07)."""

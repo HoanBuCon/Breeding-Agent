@@ -13,10 +13,15 @@ from typing import Any, Literal
 import psycopg
 from psycopg import sql
 
-from helpdesk.core.config import Settings
+from helpdesk.core.config import (
+    CORE_ROLES,
+    AgentSettings,
+    DatabaseRole,
+    DatabaseSide,
+)
 
-OWNER_ROLE = "helpdesk_owner"
-APP_ROLE = "helpdesk_app"
+OWNER_ROLE = CORE_ROLES.owner
+APP_ROLE = CORE_ROLES.app
 TEMPLATE_DATABASE = "helpdesk_seed"
 TEST_DATABASE = "helpdesk_test"
 CHECKPOINT_SCHEMA = "lg"
@@ -37,10 +42,14 @@ def assert_managed_database(name: str) -> None:
 
 
 def connect(
-    settings: Settings, role: Literal["admin", "owner", "app"], database: str
+    settings: AgentSettings,
+    role: DatabaseRole,
+    database: str,
+    *,
+    side: DatabaseSide = DatabaseSide.CORE,
 ) -> psycopg.Connection[Any]:
     """Autocommit connection; the caller closes it."""
-    url = settings.db_url(role, database)
+    url = settings.db_url(role, database, side=side)
     return psycopg.connect(
         host=url.host,
         port=url.port,
@@ -52,11 +61,13 @@ def connect(
     )
 
 
-def ensure_roles(settings: Settings) -> None:
-    """Create or update the two login roles. Passwords come from settings and are never logged."""
+def ensure_roles(settings: AgentSettings, side: DatabaseSide = DatabaseSide.CORE) -> None:
+    """Create or update the two login roles of one side. Passwords come from settings and are
+    never logged."""
+    names = settings.database_roles(side)
     roles = (
-        (OWNER_ROLE, settings.db_owner_password.get_secret_value()),
-        (APP_ROLE, settings.db_app_password.get_secret_value()),
+        (names.owner, settings.db_url("owner", side=side).password),
+        (names.app, settings.db_url("app", side=side).password),
     )
     with connect(settings, "admin", "postgres") as conn:
         # Roles belong to the whole server: two resets at once would fail on each other's update.
@@ -75,16 +86,20 @@ def ensure_roles(settings: Settings) -> None:
             )
 
 
-def recreate_database(settings: Settings, database: str) -> None:
-    """DROP (with FORCE: disconnects sessions) and CREATE the database, owned by the owner role."""
+def recreate_database(
+    settings: AgentSettings, database: str, side: DatabaseSide = DatabaseSide.CORE
+) -> None:
+    """DROP (with FORCE: disconnects sessions) and CREATE the database, owned by the owner role.
+    Only the two roles of ``side`` may connect to it."""
     assert_managed_database(database)
+    roles = settings.database_roles(side)
     with connect(settings, "admin", "postgres") as conn:
         conn.execute(
             sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(database))
         )
         conn.execute(
             sql.SQL("CREATE DATABASE {} OWNER {}").format(
-                sql.Identifier(database), sql.Identifier(OWNER_ROLE)
+                sql.Identifier(database), sql.Identifier(roles.owner)
             )
         )
         conn.execute(
@@ -92,15 +107,18 @@ def recreate_database(settings: Settings, database: str) -> None:
         )
         conn.execute(
             sql.SQL("GRANT CONNECT ON DATABASE {} TO {}, {}").format(
-                sql.Identifier(database), sql.Identifier(OWNER_ROLE), sql.Identifier(APP_ROLE)
+                sql.Identifier(database), sql.Identifier(roles.owner), sql.Identifier(roles.app)
             )
         )
 
 
-def prepare_database(settings: Settings, database: str) -> None:
+def prepare_database(
+    settings: AgentSettings, database: str, side: DatabaseSide = DatabaseSide.CORE
+) -> None:
     """Superuser-only steps on an empty database: extension, schemas and privilege defaults."""
     assert_managed_database(database)
-    app, owner, lg = (sql.Identifier(x) for x in (APP_ROLE, OWNER_ROLE, CHECKPOINT_SCHEMA))
+    roles = settings.database_roles(side)
+    app, owner, lg = (sql.Identifier(x) for x in (roles.app, roles.owner, CHECKPOINT_SCHEMA))
     statements = [
         sql.SQL("CREATE EXTENSION IF NOT EXISTS vector"),
         sql.SQL("REVOKE CREATE ON SCHEMA public FROM PUBLIC"),
@@ -124,15 +142,16 @@ def prepare_database(settings: Settings, database: str) -> None:
 
 
 def apply_privileges(
-    settings: Settings,
+    settings: AgentSettings,
     database: str,
     table_privileges: Mapping[str, Sequence[Privilege]],
     row_security: Sequence[str] = (),
+    side: DatabaseSide = DatabaseSide.CORE,
 ) -> None:
     """Grant the app role its per-table privileges, then run the row-level security statements."""
     assert_managed_database(database)
-    app = sql.Identifier(APP_ROLE)
-    with connect(settings, "owner", database) as conn:
+    app = sql.Identifier(settings.database_roles(side).app)
+    with connect(settings, "owner", database, side=side) as conn:
         for table, privileges in table_privileges.items():
             conn.execute(
                 sql.SQL("GRANT {} ON {} TO {}").format(
@@ -143,7 +162,7 @@ def apply_privileges(
             conn.execute(sql.SQL(statement).format(app=app))  # pyright: ignore[reportArgumentType]
 
 
-def seal_template(settings: Settings, database: str) -> None:
+def seal_template(settings: AgentSettings, database: str) -> None:
     """Refuse new connections so nothing can block CREATE DATABASE ... TEMPLATE (ERD section 4)."""
     assert_managed_database(database)
     with connect(settings, "admin", "postgres") as conn:

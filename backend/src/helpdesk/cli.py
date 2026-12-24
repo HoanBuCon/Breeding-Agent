@@ -31,7 +31,13 @@ from helpdesk import assembly
 from helpdesk.chat.console import run_console
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
-from helpdesk.core.config import IdentityProvider, Settings, TicketDesk
+from helpdesk.core.config import (
+    DatabaseRole,
+    DatabaseSide,
+    IdentityProvider,
+    Settings,
+    TicketDesk,
+)
 from helpdesk.core.db import (
     WorkerLock,
     make_engine,
@@ -50,9 +56,8 @@ from helpdesk.integrations.keycloak import KeycloakDirectory
 from helpdesk.integrations.keycloak_client import KeycloakClient
 from helpdesk.integrations.keycloak_permissions import PermissionTargets, verify_permissions
 from helpdesk.jobs import run_ticket_lifecycle
-from helpdesk.models import schema
 from helpdesk.models.schema import CORE_TABLES
-from helpdesk.models.upgrade import upgrade_database
+from helpdesk.models.upgrade import upgrade_database, upgrade_group
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.preflight import (
     DATABASE_CHECKS,
@@ -110,13 +115,42 @@ def _confirm(action: str, database: str, yes: bool) -> None:
         typer.confirm(f"{action} database '{database}'? All its data is lost", abort=True)
 
 
+def _require_database_passwords(settings: Settings, *roles: DatabaseRole) -> None:
+    """Exit with 2 naming the variables an administration command lacks."""
+    sides = (DatabaseSide.CORE, DatabaseSide.AGENT) if settings.agent_db_name else ()
+    missing = [
+        variable
+        for side in sides or (DatabaseSide.CORE,)
+        for variable in settings.missing_database_passwords(roles, side)
+    ]
+    if missing:
+        _use_utf8_console()
+        typer.echo(f"Thiếu biến trong .env: {', '.join(missing)}", err=True)
+        raise typer.Exit(code=2)
+
+
+def _core_database(settings: Settings, database: str | None) -> str:
+    """The database a command works on. With two databases the names come from the settings,
+    so that Core's cannot be changed without the one of Agent 67."""
+    if settings.agent_db_name and database not in (None, settings.db_name):
+        _use_utf8_console()
+        typer.echo(
+            "AGENT_DB_NAME đang đặt: hai CSDL đi cùng nhau, tên lấy từ DB_NAME và AGENT_DB_NAME. "
+            "Bỏ --database.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+    return database or settings.db_name
+
+
 def _ingest_documents(
-    engine: Engine, settings: Settings, models: RetrievalModels
+    core_engine: Engine, agent_engine: Engine, settings: Settings, models: RetrievalModels
 ) -> tuple[IngestReport, int | None]:
     """Make the document tables match ``KNOWLEDGE_DIR``, then embed the chunks that lack a vector
     when an embedder is loaded (None means no embedder); needs the owner role."""
-    with Session(engine) as session, session.begin():
+    with Session(core_engine) as session:
         departments, employees = reference_codes(session)
+    with Session(agent_engine) as session, session.begin():
         report = ingest_knowledge(
             session,
             settings.knowledge_dir,
@@ -138,24 +172,28 @@ def _describe(report: IngestReport, embedded: int | None) -> str:
     return text
 
 
-def _populate_hook(settings: Settings, database: str, empty: bool) -> schema.PopulateHook:
-    """Sample data and documents (unless ``empty``) and the checkpoint tables, as the owner role.
+def _populate_hook(
+    settings: Settings, database: str, empty: bool
+) -> Callable[[Engine, Engine], None]:
+    """Sample data and documents (unless ``empty``) and the checkpoint tables, as the owner
+    roles. ``database`` is Core's; the checkpoint tables go where Agent 67's tables are.
 
     cli is the top module, so it is the one that composes seed and agent.checkpoint.
     """
 
-    def hook(engine: Engine) -> None:
+    def hook(core_engine: Engine, agent_engine: Engine) -> None:
         if not empty:
             counts = populate(
-                engine,
+                core_engine,
                 clock=SystemClock(),
                 secret=settings.app_secret_key.get_secret_value(),
             )
             typer.echo("seeded: " + ", ".join(f"{n} {kind}" for kind, n in counts.items()))
             if settings.knowledge_dir.is_dir() and has_knowledge_sources(settings.knowledge_dir):
                 models = load_retrieval_models(settings)
-                typer.echo(_describe(*_ingest_documents(engine, settings, models)))
-        setup_checkpoint_tables(settings, database)
+                report = _ingest_documents(core_engine, agent_engine, settings, models)
+                typer.echo(_describe(*report))
+        setup_checkpoint_tables(settings, settings.agent_db_name or database)
 
     return hook
 
@@ -177,15 +215,19 @@ def reset_db(
     yes: Annotated[bool, typer.Option("--yes", help="Do not ask for confirmation")] = False,
     empty: _EmptyOption = False,
 ) -> None:
-    """Drop and recreate a database: schemas, roles, tables, grants, RLS, checkpoint, data."""
+    """Drop and recreate a database: schemas, roles, tables, grants, RLS, checkpoint, data.
+    With AGENT_DB_NAME set, both databases are recreated."""
     settings = _load_settings()
-    name = database or settings.db_name
-    _require_managed(name)
-    _confirm("Drop and recreate", name, yes)
-    schema.reset_database(
-        settings, name, assembly.TABLES, populate=_populate_hook(settings, name, empty)
-    )
-    typer.echo(f"database '{name}' recreated")
+    name = _core_database(settings, database)
+    names = [name, settings.agent_db_name] if settings.agent_db_name else [name]
+    for each in names:
+        _require_managed(each)
+    _require_database_passwords(settings, "admin", "owner", "app")
+    for each in names:
+        _confirm("Drop and recreate", each, yes)
+    assembly.reset_databases(settings, name, populate=_populate_hook(settings, name, empty))
+    for each in names:
+        typer.echo(f"database '{each}' recreated")
 
 
 @app.command("create-template")
@@ -197,12 +239,12 @@ def create_template(
     empty: _EmptyOption = False,
 ) -> None:
     """Build the template database that evaluation runs clone, from scratch."""
-    settings = _load_settings()
+    # Evaluation runs keep everything in one database, whatever AGENT_DB_NAME says.
+    settings = _load_settings().model_copy(update={"agent_db_name": ""})
     _require_managed(database)
+    _require_database_passwords(settings, "admin", "owner", "app")
     _confirm("Drop and recreate", database, yes)
-    schema.create_template(
-        settings, database, assembly.TABLES, populate=_populate_hook(settings, database, empty)
-    )
+    assembly.create_template(settings, database, populate=_populate_hook(settings, database, empty))
     typer.echo(f"template database '{database}' created")
 
 
@@ -212,13 +254,18 @@ def upgrade_db(
         str | None, typer.Option(help="Database to upgrade; default DB_NAME from the settings")
     ] = None,
 ) -> None:
-    """Bring the schema of a database to this version and keep its data (FR-PLT-01)."""
+    """Bring the schema of a database to this version and keep its data (FR-PLT-01). With
+    AGENT_DB_NAME set, both databases are upgraded."""
     settings = _load_settings()
-    name = database or settings.db_name
+    name = _core_database(settings, database)
     _require_managed(name)
+    _require_database_passwords(settings, "owner")
     _use_utf8_console()
+    apart = settings.agent_db_name
     try:
-        result = upgrade_database(settings, name, CORE_TABLES, [AGENT_TABLES])
+        result = upgrade_database(settings, name, CORE_TABLES, [] if apart else [AGENT_TABLES])
+        if apart:
+            upgrade_group(settings, apart, AGENT_TABLES, DatabaseSide.AGENT)
     except DomainError as error:
         typer.echo(error.message, err=True)
         raise typer.Exit(code=1) from error
@@ -230,6 +277,8 @@ def upgrade_db(
     else:
         before = result.previous or "v0.3.0"
         typer.echo(f"database '{name}' upgraded from {before} to revision {result.current}")
+    if apart:
+        typer.echo(f"database '{apart}' of Agent 67 is at revision {AGENT_TABLES.head_revision()}")
 
 
 _CHECK_LABELS = {
@@ -238,6 +287,22 @@ _CHECK_LABELS = {
     CheckOutcome.WARNING: "cảnh báo  ",
     CheckOutcome.UNVERIFIED: "chưa kiểm  ",
 }
+
+
+def _check_agent_schema(settings: Settings) -> CheckResult:
+    """The schema of Agent 67's own database, when this process may read it."""
+    item = "schema của Agent 67"
+    if settings.missing_database_passwords(("app",), DatabaseSide.AGENT):
+        return CheckResult(item, CheckOutcome.UNVERIFIED, "không có AGENT_DB_APP_PASSWORD")
+    engine = make_engine(settings, side=DatabaseSide.AGENT)
+    try:
+        with engine.connect() as connection:
+            problem = revision_problem(connection, AGENT_TABLES)
+    except SQLAlchemyError as error:
+        problem = _describe_database_error(error)
+    finally:
+        engine.dispose()
+    return CheckResult(item, CheckOutcome.OK if problem is None else CheckOutcome.FAILED, problem)
 
 
 @app.command("integration-check")
@@ -270,7 +335,7 @@ def integration_check() -> None:
             report("kết nối CSDL", None)
             for item, check in DATABASE_CHECKS:
                 problem = check(connection, settings)
-                if item == "schema" and problem is None:
+                if item == "schema" and problem is None and not settings.agent_db_name:
                     problem = revision_problem(connection, AGENT_TABLES)
                 report(item, problem)
                 if problem:
@@ -280,6 +345,8 @@ def integration_check() -> None:
         report("kết nối CSDL", _describe_database_error(error))
     finally:
         engine.dispose()
+    if settings.agent_db_name:
+        show(_check_agent_schema(settings))
     if settings.ticket_desk is TicketDesk.GLPI:
         sink = GlpiTicketSink(settings)
         try:
@@ -581,15 +648,23 @@ def ingest_docs(
 ) -> None:
     """Load knowledge/ (Markdown, Word, PDF) into the database; skips unchanged, removes deleted."""
     settings = _load_settings()
-    name = database or settings.db_name
+    name = _core_database(settings, database)
+    _require_database_passwords(settings, "owner")
     try:
         db_admin.assert_managed_database(name)
         models = load_retrieval_models(settings)
         engine = make_engine(settings, role="owner", database=name)
+        agent_engine = make_engine(
+            settings,
+            role="owner",
+            database=settings.agent_db_name or name,
+            side=DatabaseSide.AGENT,
+        )
         try:
-            report, embedded = _ingest_documents(engine, settings, models)
+            report, embedded = _ingest_documents(engine, agent_engine, settings, models)
         finally:
             engine.dispose()
+            agent_engine.dispose()
     except (ValueError, DomainError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(code=2) from error
@@ -688,6 +763,10 @@ def chat(
     """Talk to the agent in the terminal. Calls the configured LLM, which costs money."""
     _use_utf8_console()
     settings = _load_settings()
+    if settings.agent_base_url:
+        # The other service would call back the API server, which did not open the turn.
+        typer.echo("Chat trên terminal chỉ chạy khi AGENT_BASE_URL để trống.", err=True)
+        raise typer.Exit(code=2)
     directory = build_directory(settings)
     try:
         require_directory(settings, directory is not None)

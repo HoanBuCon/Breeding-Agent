@@ -76,9 +76,21 @@ Cấu hình:
 | `INTERNAL_API_KEY` | Bắt buộc ở cả hai bên khi dùng HTTP |
 | `AGENT_DB_NAME`, `AGENT_DB_OWNER_PASSWORD`, `AGENT_DB_APP_PASSWORD` | Trống: chung CSDL với Core. Có giá trị: CSDL và hai tài khoản riêng |
 
+`INTERNAL_API_KEY` dài tối thiểu 32 ký tự. Bốn service bằng Docker Compose: [INSTALL mục 9](../guides/INSTALL.md).
+
 Tiến trình Agent 67 khởi động được khi không có `APP_SECRET_KEY`, mật khẩu CSDL của Core, khóa GLPI hay Keycloak. Tiến trình Core khởi động được khi không có `LLM_API_KEY`, mật khẩu CSDL của Agent 67. Mật khẩu quản trị và chủ sở hữu CSDL chỉ dùng cho lệnh quản trị.
 
 Hai CSDL luôn được dựng lại cùng nhau: `conversation_id` là số do Core cấp, dựng lại riêng Core sẽ làm hội thoại mới trùng số với lịch sử cũ của Agent 67. `reset-db` vì vậy làm cả hai, và lúc khởi động hai bên so một mã dữ liệu chung; lệch thì Agent 67 bị coi là không dùng được.
+
+Chi tiết khi hiện thực:
+
+- Hai phía của HTTP dùng chung `helpdesk.wire` (đường dẫn, thân yêu cầu, lỗi, khóa dịch vụ); nó chỉ biết `contract` và `core`. Bản client gọi Agent 67 là `helpdesk/chat/agent_http.py`, bản gọi Core là `agent67/core_http.py`. Hợp đồng OpenAPI: `docs/api/`.
+- Dòng giữ nhịp mỗi 5 giây; Core bỏ sau 30 giây im lặng; một lời gọi ngược của Agent 67 chờ tối đa 90 giây.
+- Agent 67 dựng đồ thị ở lượt đầu tiên, vì lúc đó mới hỏi Core danh sách tool; nhờ vậy nó khởi động được khi Core chưa chạy. `/internal/v1/health` không cần khóa.
+- Câu hỏi "đang chờ mã không" cũng nhận `conversation_busy` khi lượt trước còn chạy, để Core không dùng mất mã OTP.
+- Mã dữ liệu nằm ở `integration_state.data_code` (Core) và bảng `data_mark` (Agent 67). Core so ở lời gọi đầu tiên và nhớ kết quả đạt.
+- Khi `AGENT_BASE_URL` có giá trị: `helpdesk-admin chat` từ chối chạy (lời gọi ngược sẽ tới tiến trình khác với tiến trình mở lượt); Core không kiểm model LLM.
+- Database mẫu cho đánh giá và các lượt đánh giá luôn dùng một CSDL.
 
 ## 6. Thứ tự làm
 

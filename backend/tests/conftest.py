@@ -26,6 +26,9 @@ os.environ["RETRIEVAL_MODE"] = "bm25"
 # Nor may it point the tests at an external system.
 os.environ["TICKET_DESK"] = "core"
 os.environ["IDENTITY_PROVIDER"] = "simulated"
+# Nor split the application into services or databases; the tests that do so say it themselves.
+os.environ["AGENT_DB_NAME"] = ""
+os.environ["AGENT_BASE_URL"] = ""
 
 # The database is dropped at the start of a run, so parallel runs need different names.
 TEST_DB = os.environ.get("HELPDESK_TEST_DB", db_admin.TEST_DATABASE)

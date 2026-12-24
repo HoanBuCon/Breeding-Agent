@@ -16,7 +16,7 @@ from helpdesk.core.db import make_engine
 from helpdesk.models import schema
 
 # The tables of both sets of models and their two Alembic version tables
-TABLE_COUNT = 33
+TABLE_COUNT = 34
 
 
 def test_only_the_project_database_names_are_managed() -> None:

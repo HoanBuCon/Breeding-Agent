@@ -3,14 +3,14 @@
 import logging
 
 from agent67.llm.openai_compat import OpenAICompatProvider
-from helpdesk.core.config import Settings
+from helpdesk.core.config import AgentSettings
 
 MODEL_CHECK_TIMEOUT_S = 5.0
 
 logger = logging.getLogger(__name__)
 
 
-def check_configured_model(settings: Settings) -> None:
+def check_configured_model(settings: AgentSettings) -> None:
     """Ask the endpoint which models it offers and warn when ``LLM_MODEL`` is not among them or
     the question fails. Does nothing without a key. Never raises."""
     if not settings.llm_api_key.get_secret_value().strip():

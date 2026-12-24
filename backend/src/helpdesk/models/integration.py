@@ -61,6 +61,8 @@ class IntegrationState(Base):
         server_default=text(f"'{IdentityProvider.SIMULATED}'")
     )
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Written by reset-db; Agent 67 holds the same value when its data belongs to this database
+    data_code: Mapped[str | None]
 
 
 @event.listens_for(IntegrationState.__table__, "after_create")

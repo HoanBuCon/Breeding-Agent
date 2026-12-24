@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from sqlalchemy import Connection, inspect
 
 from helpdesk.core import db_admin
-from helpdesk.core.config import Settings
+from helpdesk.core.config import AgentSettings, DatabaseSide
 from helpdesk.core.db import make_engine
 from helpdesk.core.errors import DomainError
 from helpdesk.core.table_group import TableGroup
@@ -56,13 +56,13 @@ def _refuse_newer(revision: str) -> None:
 
 
 def upgrade_database(
-    settings: Settings, database: str, core: TableGroup, others: Sequence[TableGroup] = ()
+    settings: AgentSettings, database: str, core: TableGroup, others: Sequence[TableGroup] = ()
 ) -> UpgradeResult:
     """Upgrade ``database`` to the head revisions as the owner role, in one transaction. Refuses,
     changing nothing, a database that is neither at a known revision nor exactly v0.3.0.
 
-    ``others`` are groups whose tables the database already holds: one without a revision is at
-    its baseline once ``core`` is up to date. The result tells the revisions of ``core``."""
+    ``others`` are groups whose tables the database also holds: one without a revision is at its
+    baseline once ``core`` is up to date. The result tells the revisions of ``core``."""
     db_admin.assert_managed_database(database)
     head = core.head_revision()
     engine = make_engine(settings, role="owner", database=database)
@@ -81,11 +81,30 @@ def upgrade_database(
     return UpgradeResult(previous, head)
 
 
-def _upgrade_other(connection: Connection, group: TableGroup) -> None:
+def upgrade_group(
+    settings: AgentSettings, database: str, group: TableGroup, side: DatabaseSide
+) -> None:
+    """Upgrade a database that holds ``group`` alone. Refuses one that records no revision."""
+    db_admin.assert_managed_database(database)
+    engine = make_engine(settings, role="owner", database=database, side=side)
+    try:
+        with engine.begin() as connection:
+            if group.current_revision(connection) is None:
+                raise DomainError(
+                    "schema_not_recognised",
+                    f"CSDL '{database}' không có số phiên bản. Tạo bằng reset-db. Không đổi gì.",
+                )
+            _upgrade_other(connection, group, settings.database_roles(side).app)
+    finally:
+        engine.dispose()
+
+
+def _upgrade_other(
+    connection: Connection, group: TableGroup, app_role: str = db_admin.APP_ROLE
+) -> None:
     revision = group.current_revision(connection)
     if revision is None:
-        group.stamp(connection, group.head_revision())
+        group.stamp(connection, group.base_revision(), app_role)
     elif not group.is_known_revision(revision):
         _refuse_newer(revision)
-    else:
-        group.upgrade(connection)
+    group.upgrade(connection, app_role)

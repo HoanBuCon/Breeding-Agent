@@ -8,30 +8,17 @@ from sqlalchemy import Connection, Engine, select
 
 from helpdesk.core.config import IdentityProvider, Settings
 from helpdesk.core.errors import DomainError
-from helpdesk.core.table_group import TableGroup
+from helpdesk.core.table_group import revision_problem as revision_problem
 from helpdesk.models.integration import IntegrationState
 from helpdesk.models.schema import CORE_TABLES
 
 # Returns what is wrong, or None. The message never holds a secret.
 Check = Callable[[Connection, Settings], str | None]
 
-_UPGRADE_HINT = "Chạy: helpdesk-admin upgrade-db"
-
 
 class NotReadyError(DomainError):
     def __init__(self, message: str) -> None:
         super().__init__("not_ready", message)
-
-
-def revision_problem(connection: Connection, group: TableGroup) -> str | None:
-    revision = group.current_revision(connection)
-    if revision == group.head_revision():
-        return None
-    if revision is None:
-        return f"CSDL chưa ghi số phiên bản schema. {_UPGRADE_HINT}"
-    if group.is_known_revision(revision):
-        return f"Schema của CSDL đã cũ (revision {revision}). {_UPGRADE_HINT}"
-    return f"CSDL ở revision {revision} mà bản mã này không biết. Cập nhật mã nguồn."
 
 
 def check_schema_revision(connection: Connection, _settings: Settings) -> str | None:

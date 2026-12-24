@@ -127,7 +127,8 @@ helpdesk-agent/
 │  │  ├─ api/                     # ứng dụng FastAPI, cookie và CSRF, SSE, phục vụ giao diện đã build;
 │  │  │                           # routers/ và schemas/ chia theo nhóm endpoint
 │  │  ├─ jobs.py                  # việc nền kênh system: đóng ticket, cờ quá hạn, quét phê duyệt
-│  │  ├─ assembly.py              # ghép Core với Agent 67 trong một tiến trình
+│  │  ├─ wire/                    # phần chung của hai bản HTTP giữa Core và Agent 67
+│  │  ├─ assembly.py              # ghép Core với Agent 67: trong tiến trình hoặc qua HTTP
 │  │  ├─ server.py                # điểm chạy của API: lắp trợ lý và adapter vào ứng dụng
 │  │  ├─ worker.py                # tiến trình nền cho tích hợp, mỗi CSDL chỉ một worker hoạt động
 │  │  ├─ preflight.py             # điều kiện của CSDL trước khi khởi động: schema, cặp hệ thống đang dùng
@@ -144,7 +145,8 @@ helpdesk-agent/
 │  └─ src/                        # app/ → features/<trang> → components/, lib/, api/; ESLint chặn import ngược
 ├─ knowledge/                     # tài liệu nội bộ giả lập: kb/, policies/, procedures/
 ├─ docs/                          # tài liệu này
-├─ docker-compose.yml             # PostgreSQL 17 + pgvector (dev, demo); CI dùng cùng image
+├─ docker-compose.yml             # PostgreSQL (mặc định); profile cho bốn service, Keycloak, GLPI
+├─ Dockerfile                     # image của Core và của Agent 67
 └─ scripts/                       # đếm dòng code, xuất OpenAPI và requirements, đồng bộ .env, trợ giúp Make
 ```
 
@@ -247,7 +249,7 @@ sequenceDiagram
 | CSDL | `docker compose up -d db` (PostgreSQL 17 + pgvector); `uv run helpdesk-admin reset-db` tạo schema, role, RLS, seed, nạp tài liệu; database mẫu cho eval tạo riêng bằng `helpdesk-admin create-template` |
 | Phát triển | `uv run uvicorn helpdesk.server:app --reload` + `npm run dev` (Vite proxy tới API) |
 | Demo/nộp bài | `make demo` (`npm run build` rồi uvicorn): khi có `frontend/dist`, FastAPI phục vụ nó tại `/` (`api/web.py`), đường dẫn của router phía client trả `index.html`, `/api` và `/assets` thiếu vẫn là 404 JSON; `index.html` không cache, `assets/` cache một năm; kèm CSP chỉ cho nguồn cùng gốc (NFR-SEC-07; `style-src` cần `'unsafe-inline'` cho thư viện dialog). Kiểm có `dist` lúc khởi động. Cần Docker Desktop (cho PostgreSQL), Python, Node để build, và `.env`; `LLM_API_KEY` rỗng thì vẫn khởi động, mỗi lượt chat đi theo đường lỗi LLM (chuyển kỹ thuật viên) |
-| Tùy chọn | Thêm service ứng dụng vào `docker-compose.yml` để chạy cả hệ thống bằng một lệnh (P2) |
+| Bốn service (tùy chọn) | `core`, `worker`, `agent67`, `db` bằng Docker Compose, hai CSDL; cổng của `agent67` không mở ra ngoài ([SERVICE_SPLIT](SERVICE_SPLIT.md), [INSTALL mục 9](../guides/INSTALL.md)) |
 | Nạp tài liệu | `uv run helpdesk-admin ingest-docs` (cũng chạy trong bước seed; chỉ tính lại embedding cho tài liệu đổi `content_hash`) |
 | Đánh giá | `uv run helpdesk-eval run --split dev --agent-config A1 --trials 3`; truy xuất: `uv run helpdesk-eval docqa-retrieval --split dev --mode hybrid_rerank` |
 

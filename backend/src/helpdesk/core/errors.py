@@ -37,3 +37,10 @@ class RateLimitedError(DomainError):
 
 class UnauthenticatedError(DomainError):
     """The session behind the request no longer stands for anybody."""
+
+
+class MissingSettingsError(DomainError):
+    """A process was asked for something it has no configuration for. Names variables only."""
+
+    def __init__(self, variables: list[str]) -> None:
+        super().__init__("missing_setting", "Thiếu biến cấu hình: " + ", ".join(variables))

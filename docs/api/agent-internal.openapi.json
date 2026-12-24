@@ -1,0 +1,1055 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Agent 67 internal API",
+    "version": "1"
+  },
+  "paths": {
+    "/internal/v1/turns/message": {
+      "post": {
+        "summary": "Send Message",
+        "operationId": "send_message_internal_v1_turns_message_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/EventFrame"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HeartbeatFrame"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReplyFrame"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorFrame"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/turns/code": {
+      "post": {
+        "summary": "Code Checked",
+        "operationId": "code_checked_internal_v1_turns_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodeTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/EventFrame"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HeartbeatFrame"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ReplyFrame"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorFrame"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/turns/handoff": {
+      "post": {
+        "summary": "Note Handoff",
+        "operationId": "note_handoff_internal_v1_turns_handoff_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/threads/awaits-code": {
+      "post": {
+        "summary": "Awaits Code",
+        "operationId": "awaits_code_internal_v1_threads_awaits_code_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThreadRef"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwaitsCode"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/health": {
+      "get": {
+        "summary": "Health",
+        "operationId": "health_internal_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Internal V1 Health Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/handshake": {
+      "get": {
+        "summary": "Handshake",
+        "operationId": "handshake_internal_v1_handshake_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Handshake"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/history": {
+      "post": {
+        "summary": "History",
+        "operationId": "history_internal_v1_history_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/conversations/{conversation_id}/record": {
+      "get": {
+        "summary": "Record Of",
+        "operationId": "record_of_internal_v1_conversations__conversation_id__record_get",
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Conversation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationRecord"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/spend": {
+      "post": {
+        "summary": "Spend Of",
+        "operationId": "spend_of_internal_v1_spend_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Spend"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/documents/readable": {
+      "post": {
+        "summary": "Readable Documents",
+        "operationId": "readable_documents_internal_v1_documents_readable_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScopeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadableDocuments"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AwaitsCode": {
+        "properties": {
+          "awaiting": {
+            "type": "boolean",
+            "title": "Awaiting"
+          }
+        },
+        "type": "object",
+        "required": [
+          "awaiting"
+        ],
+        "title": "AwaitsCode"
+      },
+      "CitedPassage": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "document_code": {
+            "type": "string",
+            "title": "Document Code"
+          },
+          "ord": {
+            "type": "integer",
+            "title": "Ord"
+          },
+          "document_title": {
+            "type": "string",
+            "title": "Document Title"
+          },
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ref",
+          "document_code",
+          "ord",
+          "document_title",
+          "heading"
+        ],
+        "title": "CitedPassage"
+      },
+      "CodeTurn": {
+        "properties": {
+          "turn": {
+            "$ref": "#/components/schemas/Turn"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turn",
+          "status"
+        ],
+        "title": "CodeTurn"
+      },
+      "ConversationRecord": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/TracedMessage"
+            },
+            "type": "array",
+            "title": "Messages"
+          },
+          "llm_calls": {
+            "items": {
+              "$ref": "#/components/schemas/TracedLlmCall"
+            },
+            "type": "array",
+            "title": "Llm Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages",
+          "llm_calls"
+        ],
+        "title": "ConversationRecord"
+      },
+      "DocumentScope": {
+        "properties": {
+          "logged_in": {
+            "type": "boolean",
+            "title": "Logged In",
+            "default": false
+          },
+          "department_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Code"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "title": "DocumentScope",
+        "description": "Whose documents may be read (BR-19), decided by Core. Missing parts mean fewer documents,\nnever more; the default is an anonymous reader."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HandoffNote": {
+        "properties": {
+          "turn": {
+            "$ref": "#/components/schemas/Turn"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turn",
+          "text"
+        ],
+        "title": "HandoffNote"
+      },
+      "Handshake": {
+        "properties": {
+          "data_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data_code"
+        ],
+        "title": "Handshake"
+      },
+      "HistoryPage": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ShownMessage"
+            },
+            "type": "array",
+            "title": "Messages"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages",
+          "has_more"
+        ],
+        "title": "HistoryPage"
+      },
+      "HistoryRequest": {
+        "properties": {
+          "conversation_id": {
+            "type": "integer",
+            "title": "Conversation Id"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/DocumentScope"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "before_seq": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Seq"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "scope",
+          "limit",
+          "before_seq"
+        ],
+        "title": "HistoryRequest"
+      },
+      "LlmSpend": {
+        "properties": {
+          "cost_usd": {
+            "type": "number",
+            "title": "Cost Usd"
+          },
+          "unpriced_calls": {
+            "type": "integer",
+            "title": "Unpriced Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cost_usd",
+          "unpriced_calls"
+        ],
+        "title": "LlmSpend"
+      },
+      "MessageTurn": {
+        "properties": {
+          "turn": {
+            "$ref": "#/components/schemas/Turn"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "code_is_live": {
+            "type": "boolean",
+            "title": "Code Is Live"
+          }
+        },
+        "type": "object",
+        "required": [
+          "turn",
+          "text",
+          "code_is_live"
+        ],
+        "title": "MessageTurn"
+      },
+      "ReadableDocuments": {
+        "properties": {
+          "codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "codes"
+        ],
+        "title": "ReadableDocuments"
+      },
+      "ScopeRequest": {
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/DocumentScope"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope"
+        ],
+        "title": "ScopeRequest"
+      },
+      "ShownMessage": {
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitedPassage"
+            },
+            "type": "array",
+            "title": "Citations",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq",
+          "role",
+          "content",
+          "created_at"
+        ],
+        "title": "ShownMessage"
+      },
+      "Spend": {
+        "properties": {
+          "by_conversation": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LlmSpend"
+            },
+            "type": "object",
+            "title": "By Conversation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "by_conversation"
+        ],
+        "title": "Spend"
+      },
+      "SpendRequest": {
+        "properties": {
+          "conversation_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Conversation Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_ids"
+        ],
+        "title": "SpendRequest"
+      },
+      "ThreadRef": {
+        "properties": {
+          "thread_id": {
+            "type": "string",
+            "title": "Thread Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "thread_id"
+        ],
+        "title": "ThreadRef"
+      },
+      "TracedLlmCall": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "purpose": {
+            "type": "string",
+            "title": "Purpose"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "prompt_tokens": {
+            "type": "integer",
+            "title": "Prompt Tokens"
+          },
+          "cache_hit_tokens": {
+            "type": "integer",
+            "title": "Cache Hit Tokens"
+          },
+          "completion_tokens": {
+            "type": "integer",
+            "title": "Completion Tokens"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms"
+          },
+          "finish_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Reason"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "purpose",
+          "model",
+          "prompt_tokens",
+          "cache_hit_tokens",
+          "completion_tokens",
+          "cost_usd",
+          "latency_ms",
+          "finish_reason",
+          "error",
+          "created_at"
+        ],
+        "title": "TracedLlmCall"
+      },
+      "TracedMessage": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "seq": {
+            "type": "integer",
+            "title": "Seq"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          },
+          "tool_calls": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Calls"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "seq",
+          "role",
+          "content",
+          "tool_calls",
+          "created_at"
+        ],
+        "title": "TracedMessage"
+      },
+      "Turn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "conversation_id": {
+            "type": "integer",
+            "title": "Conversation Id"
+          },
+          "thread_id": {
+            "type": "string",
+            "title": "Thread Id"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/DocumentScope"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "conversation_id",
+          "thread_id",
+          "scope"
+        ],
+        "title": "Turn",
+        "description": "One turn that Core has opened. ``token`` proves it to Core and is opaque to Agent 67; the\nother fields say the same in the clear. None of this is kept in the graph state."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "ErrorFrame": {
+        "properties": {
+          "code": {
+            "enum": [
+              "turn_rejected",
+              "unavailable"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "type": {
+            "const": "error",
+            "default": "error",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "ErrorFrame",
+        "type": "object"
+      },
+      "EventFrame": {
+        "properties": {
+          "event": {
+            "additionalProperties": true,
+            "title": "Event",
+            "type": "object"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event"
+        ],
+        "title": "EventFrame",
+        "type": "object"
+      },
+      "HeartbeatFrame": {
+        "properties": {
+          "type": {
+            "const": "heartbeat",
+            "default": "heartbeat",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "title": "HeartbeatFrame",
+        "type": "object"
+      },
+      "ReplyFrame": {
+        "properties": {
+          "reply": {
+            "$ref": "#/components/schemas/TurnReply"
+          },
+          "type": {
+            "const": "reply",
+            "default": "reply",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "title": "ReplyFrame",
+        "type": "object"
+      },
+      "TurnReply": {
+        "description": "``text`` is None while the thread waits for the OTP.",
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "awaiting_code": {
+            "default": false,
+            "title": "Awaiting Code",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TurnReply",
+        "type": "object"
+      }
+    }
+  }
+}

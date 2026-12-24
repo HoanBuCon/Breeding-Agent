@@ -9,7 +9,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from helpdesk.core.config import Settings
+from helpdesk.core.config import AgentSettings, DatabaseSide
 from helpdesk.core.db_admin import CHECKPOINT_SCHEMA
 
 # Verified by scripts/spikes/langgraph_pg_spike.py. The search_path must be exactly the schema:
@@ -24,10 +24,10 @@ _CHECKPOINT_KWARGS: dict[str, Any] = {
 
 
 def _connection_kwargs(
-    settings: Settings, role: Literal["owner", "app"], database: str
+    settings: AgentSettings, role: Literal["owner", "app"], database: str
 ) -> dict[str, Any]:
     # Passed as keywords rather than a conninfo string so the password is never rendered.
-    url = settings.db_url(role, database)
+    url = settings.db_url(role, database, side=DatabaseSide.AGENT)
     return {
         "host": url.host,
         "port": url.port,
@@ -38,7 +38,7 @@ def _connection_kwargs(
     }
 
 
-def setup_checkpoint_tables(settings: Settings, database: str) -> None:
+def setup_checkpoint_tables(settings: AgentSettings, database: str) -> None:
     """Create the checkpoint tables in ``lg``. Owner role only: the app role has no CREATE."""
     with psycopg.connect(**_connection_kwargs(settings, "owner", database)) as conn:  # pyright: ignore[reportCallIssue, reportArgumentType]
         PostgresSaver(conn).setup()  # pyright: ignore[reportArgumentType]
@@ -46,10 +46,11 @@ def setup_checkpoint_tables(settings: Settings, database: str) -> None:
 
 @contextmanager
 def open_checkpointer(
-    settings: Settings, database: str | None = None, *, max_size: int = 4
+    settings: AgentSettings, database: str | None = None, *, max_size: int = 4
 ) -> Iterator[PostgresSaver]:
     """``PostgresSaver`` over a connection pool of the app role; closes the pool on exit."""
-    kwargs = _connection_kwargs(settings, "app", database or settings.db_name)
+    database = database or settings.database_name(DatabaseSide.AGENT)
+    kwargs = _connection_kwargs(settings, "app", database)
     pool = ConnectionPool(conninfo="", kwargs=kwargs, min_size=1, max_size=max_size, open=False)
     pool.open(wait=True, timeout=20)
     try:

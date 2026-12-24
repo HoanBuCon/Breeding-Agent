@@ -3,10 +3,10 @@
 from dataclasses import dataclass
 
 from helpdesk.contract.agent_client import Turn
-from helpdesk.core.run_context import RunContext
+from helpdesk.core.run_context import AgentRunContext
 
 
 @dataclass(frozen=True)
 class GraphContext:
-    rc: RunContext
+    rc: AgentRunContext
     turn: Turn

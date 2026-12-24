@@ -84,6 +84,9 @@ def run_settings(
         # 10.2).
         ticket_desk=TicketDesk.CORE,
         identity_provider=IdentityProvider.SIMULATED,
+        # A run is one process on one database.
+        agent_db_name="",
+        agent_base_url="",
     )
     return Settings.model_validate(values)
 

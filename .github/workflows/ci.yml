@@ -54,6 +54,10 @@ jobs:
       - run: uv run ruff check . ../scripts
       - run: uv run pyright
       - run: uv run lint-imports
+      # The committed contracts of the internal API must match the code (FR-SVC-09); fix with
+      # `make openapi`
+      - run: uv run python ../scripts/export_openapi.py --internal ../docs/api
+      - run: git diff --exit-code -- ../docs/api
       # CI is set by GitHub Actions: unreachable database = failure, not skip
       - run: uv run pytest
 

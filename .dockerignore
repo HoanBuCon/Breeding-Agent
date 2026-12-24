@@ -1,0 +1,16 @@
+# Only what the images are built from; .env, data and the git folder are never sent.
+*
+!backend
+!frontend
+!config
+!knowledge
+backend/*
+!backend/src
+!backend/pyproject.toml
+!backend/uv.lock
+frontend/node_modules
+frontend/dist
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*

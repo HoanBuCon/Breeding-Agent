@@ -98,7 +98,7 @@ include_external_packages = true
 root_packages = ["helpdesk", "helpdesk_eval", "agent67"]
 
 [[tool.importlinter.contracts]]
-name = "Layers of Core: server > cli > assembly, api > chat > gateway > preflight > seed > services > policy > models > contract > core"
+name = "Layers of Core: server > cli > assembly, api > chat > gateway > preflight > seed > services > policy > models > wire > contract > core"
 type = "layers"
 layers = [
   "helpdesk.server",
@@ -111,6 +111,7 @@ layers = [
   "helpdesk.services",
   "helpdesk.policy",
   "helpdesk.models",
+  "helpdesk.wire",
   "helpdesk.contract",
   "helpdesk.core",
 ]
@@ -144,6 +145,7 @@ source_modules = [
   "helpdesk.api",
   "helpdesk.chat",
   "helpdesk.contract",
+  "helpdesk.wire",
   "helpdesk.core",
   "helpdesk.gateway",
   "helpdesk.integrations",
@@ -164,6 +166,7 @@ source_modules = [
   "helpdesk.api",
   "helpdesk.chat",
   "helpdesk.contract",
+  "helpdesk.wire",
   "helpdesk.core",
   "helpdesk.gateway",
   "helpdesk.jobs",
@@ -215,6 +218,7 @@ source_modules = [
   "helpdesk.seed",
   "helpdesk.preflight",
   "helpdesk.contract",
+  "helpdesk.wire",
   "helpdesk.gateway",
   "helpdesk.chat",
   "helpdesk.assembly",

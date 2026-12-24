@@ -374,6 +374,9 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | ticket_desk | TEXT | `core` \| `glpi` (FR-PLT-03) |
 | identity_provider | TEXT | `simulated` \| `keycloak` |
 | updated_at | DATETIME | |
+| data_code | TEXT NULL | Mã ngẫu nhiên của lần dựng dữ liệu, ghi giống ở `data_mark` |
+
+**data_mark** (Agent 67; đúng một dòng; `agent67_app` chỉ `SELECT`): `id` = 1, `code` TEXT. Khác `integration_state.data_code` thì Core không dùng Agent 67 ([SERVICE_SPLIT](SERVICE_SPLIT.md) mục 5).
 
 **ticket_sync** (đồng bộ ticket với hệ thống ticket bên ngoài; một dòng cho mỗi ticket đã được worker xét; `helpdesk_app` `SELECT, INSERT, UPDATE`)
 | Cột | Kiểu | Ghi chú |
@@ -468,6 +471,7 @@ Các bảng checkpoint do `langgraph-checkpoint-postgres` tạo bằng hàm setu
 |---|---|---|
 | `helpdesk_owner` | Lệnh tạo schema, seed, nạp tài liệu | Sở hữu bảng (bỏ qua RLS) |
 | `helpdesk_app` | Ứng dụng (API, graph, eval) | `SELECT/INSERT/UPDATE` theo bảng; **không** `UPDATE/DELETE` trên `audit_log`; chịu RLS |
+| `agent67_owner`, `agent67_app` | Agent 67 khi có CSDL riêng (`AGENT_DB_NAME`) | Như hai role trên, chỉ trong CSDL của Agent 67; RLS tài liệu áp cho `agent67_app`. Không role nào của một bên `CONNECT` được vào CSDL bên kia |
 
 **Ràng buộc và chỉ mục chính** (ngoài khóa chính và cột `UNIQUE` ở §2):
 

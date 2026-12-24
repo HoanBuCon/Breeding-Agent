@@ -8,7 +8,7 @@ import openai
 
 from agent67.llm.provider import ChatMessage, ChatOptions, ChatResult, LLMError, Usage
 from helpdesk.contract.tools import ToolCall, ToolSchema
-from helpdesk.core.config import Settings
+from helpdesk.core.config import AgentSettings
 
 DEFAULT_TIMEOUT_S = 60.0
 
@@ -65,7 +65,7 @@ class OpenAICompatProvider:
     @classmethod
     def from_settings(
         cls,
-        settings: Settings,
+        settings: AgentSettings,
         *,
         timeout: float = DEFAULT_TIMEOUT_S,
         client: openai.OpenAI | None = None,

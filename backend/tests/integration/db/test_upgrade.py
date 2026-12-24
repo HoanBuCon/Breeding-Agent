@@ -152,6 +152,7 @@ def test_an_upgraded_release_keeps_its_data_and_matches_a_new_database(
         assert after.keys() - before.keys() == {
             "public.agent67_alembic_version",
             "public.alembic_version",
+            "public.data_mark",
             "public.external_operations",
             "public.integration_state",
             "public.requester_messages",
@@ -166,6 +167,9 @@ def test_an_upgraded_release_keeps_its_data_and_matches_a_new_database(
         copied = "SELECT content FROM requester_messages"
         assert _rows(engine, copied) == ["('máy in hỏng',)"]
         assert _rows(engine, "SELECT owner_code FROM documents") == ["('NV0001',)"]
+        # Both sides of the service split carry the same mark of the data.
+        marks = _rows(engine, "SELECT code FROM data_mark")
+        assert marks == _rows(engine, "SELECT data_code FROM integration_state") != ["(None,)"]
 
         upgraded = _snapshot(settings, database)
         stamped = _rows(engine, "SELECT xmin::text, version_num FROM alembic_version")

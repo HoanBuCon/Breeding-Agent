@@ -20,7 +20,7 @@ from agent67.nodes.common import DB_MESSAGE_ID, AgentDeps
 from agent67.state import AgentState
 from helpdesk.contract.enums import MessageRole
 from helpdesk.core.db import database_text
-from helpdesk.core.run_context import RunContext
+from helpdesk.core.run_context import AgentRunContext
 
 AGENT_TEMPERATURE = 0.0  # section 7: 0.0 to 0.3 for the agent
 RETRY_ATTEMPTS = 3  # NFR-REL-02; counts the first try
@@ -40,7 +40,7 @@ def llm_retry_policy(initial_interval: float = RETRY_FIRST_INTERVAL_S) -> RetryP
     )
 
 
-def _store_assistant_message(rc: RunContext, conversation_id: int, reply: AIMessage) -> int:
+def _store_assistant_message(rc: AgentRunContext, conversation_id: int, reply: AIMessage) -> int:
     chat = to_chat_message(reply)
     calls = [{"id": c.id, "name": c.name, "arguments": c.arguments} for c in chat.tool_calls]
     with rc.session_factory() as session:

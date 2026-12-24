@@ -36,11 +36,14 @@ class TableGroup:
             for name in self.metadata.tables
         }
 
-    def alembic_config(self, connection: Connection | None = None) -> Config:
+    def alembic_config(
+        self, connection: Connection | None = None, app_role: str = db_admin.APP_ROLE
+    ) -> Config:
         config = Config()
         config.set_main_option("script_location", self.migrations.as_posix())
         config.attributes["connection"] = connection
         config.attributes["version_table"] = self.version_table
+        config.attributes["app_role"] = app_role
         return config
 
     def head_revision(self) -> str:
@@ -53,14 +56,37 @@ class TableGroup:
         options = {"version_table": self.version_table}
         return MigrationContext.configure(connection, opts=options).get_current_revision()
 
+    def base_revision(self) -> str:
+        base = ScriptDirectory.from_config(self.alembic_config()).get_base()
+        if base is None:
+            raise RuntimeError("the migrations folder has no revision")
+        return base
+
     def is_known_revision(self, revision: str) -> bool:
         scripts = ScriptDirectory.from_config(self.alembic_config())
         return any(script.revision == revision for script in scripts.walk_revisions())
 
-    def stamp(self, connection: Connection, revision: str) -> None:
-        command.stamp(self.alembic_config(connection), revision)
+    def stamp(
+        self, connection: Connection, revision: str, app_role: str = db_admin.APP_ROLE
+    ) -> None:
+        command.stamp(self.alembic_config(connection, app_role), revision)
         # The application checks the revision before it starts.
-        connection.execute(text(f"GRANT SELECT ON {self.version_table} TO {db_admin.APP_ROLE}"))
+        connection.execute(text(f"GRANT SELECT ON {self.version_table} TO {app_role}"))
 
-    def upgrade(self, connection: Connection) -> None:
-        command.upgrade(self.alembic_config(connection), "head")
+    def upgrade(self, connection: Connection, app_role: str = db_admin.APP_ROLE) -> None:
+        command.upgrade(self.alembic_config(connection, app_role), "head")
+
+
+UPGRADE_HINT = "Chạy: helpdesk-admin upgrade-db"
+
+
+def revision_problem(connection: Connection, group: TableGroup) -> str | None:
+    """Why this code cannot work on the tables of ``group``, or None."""
+    revision = group.current_revision(connection)
+    if revision == group.head_revision():
+        return None
+    if revision is None:
+        return f"CSDL chưa ghi số phiên bản schema. {UPGRADE_HINT}"
+    if group.is_known_revision(revision):
+        return f"Schema của CSDL đã cũ (revision {revision}). {UPGRADE_HINT}"
+    return f"CSDL ở revision {revision} mà bản mã này không biết. Cập nhật mã nguồn."

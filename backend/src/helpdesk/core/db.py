@@ -10,13 +10,13 @@ import logging
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Literal
+from typing import Any
 
 from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from helpdesk.core.config import Settings
+from helpdesk.core.config import AgentSettings, DatabaseRole, DatabaseSide
 from helpdesk.core.errors import DomainError
 
 # Fixed advisory-lock namespaces (first key of the two-int form). Never reuse a value.
@@ -33,23 +33,22 @@ logger = logging.getLogger(__name__)
 
 
 class LockTimeoutError(DomainError):
-    def __init__(self, conversation_id: int) -> None:
-        super().__init__(
-            "conversation_busy", f"conversation {conversation_id} is being processed already"
-        )
+    def __init__(self, message: str) -> None:
+        super().__init__("conversation_busy", message)
 
 
 def make_engine(
-    settings: Settings,
+    settings: AgentSettings,
     *,
-    role: Literal["admin", "owner", "app"] = "app",
+    role: DatabaseRole = "app",
     database: str | None = None,
+    side: DatabaseSide = DatabaseSide.CORE,
     **kwargs: Any,
 ) -> Engine:
     """Engine for one role. Parameters are hidden from error messages and logs."""
     kwargs.setdefault("pool_pre_ping", True)
     kwargs.setdefault("hide_parameters", True)
-    return create_engine(settings.db_url(role, database), **kwargs)
+    return create_engine(settings.db_url(role, database, side=side), **kwargs)
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
@@ -119,7 +118,9 @@ def conversation_lock(
                 )
                 if not held:
                     if time.monotonic() >= deadline:
-                        raise LockTimeoutError(conversation_id)
+                        raise LockTimeoutError(
+                            f"conversation {conversation_id} is being processed already"
+                        )
                     time.sleep(poll_interval)
         yield
     finally:

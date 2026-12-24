@@ -14,10 +14,11 @@ from datetime import datetime
 from typing import Any
 
 from helpdesk.contract.agent_client import AgentClient, EventCallback, Turn, TurnReply
+from helpdesk.contract.core_client import CoreClient
 from helpdesk.contract.errors import ServiceUnavailableError
 from helpdesk.contract.handoff import REASON_USER_REQUESTED
 from helpdesk.contract.tools import OTP_INPUT
-from helpdesk.core.db import conversation_lock, database_text
+from helpdesk.core.db import LockTimeoutError, conversation_lock, database_text
 from helpdesk.core.errors import DomainError
 from helpdesk.core.logging import conversation_id_var
 from helpdesk.core.run_context import RunContext
@@ -85,8 +86,11 @@ class ChatService:
         policy: PolicyEngine,
         turns: OpenTurns,
         on_event: EventCallback | None = None,
+        core_client: CoreClient | None = None,
     ) -> None:
         self.agent = agent
+        # What an assistant in another process calls back; the API serves it over HTTP.
+        self.core_client = core_client
         self._rc = run_context
         self._policy = policy
         self._turns = turns
@@ -147,11 +151,11 @@ class ChatService:
 
     def pending_ui_action(self, conversation_id: int) -> str | None:
         """``otp_input`` while a code can be entered, so a reloaded page can show the box. An
-        assistant that does not answer counts as not waiting."""
+        assistant that does not answer, or is busy with a turn, counts as not waiting."""
         try:
             if self.agent.awaits_code(self._thread_id(conversation_id)):
                 return OTP_INPUT
-        except ServiceUnavailableError:
+        except (ServiceUnavailableError, LockTimeoutError):
             logger.warning("assistant not reachable: only Core's code state is shown")
         return self._code_box(conversation_id)
 
@@ -176,7 +180,7 @@ class ChatService:
             try:
                 with self._turn(conversation_id, thread_id, None) as turn:
                     self.agent.note_handoff(turn, text)
-            except ServiceUnavailableError:
+            except (ServiceUnavailableError, LockTimeoutError):
                 # The ticket exists; the person must get its number whatever the assistant does.
                 logger.warning("handoff not recorded in the history: assistant not reachable")
             return HumanHandoff(text, number)

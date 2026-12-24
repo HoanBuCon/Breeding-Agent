@@ -4,16 +4,17 @@ by the migrations instead (``helpdesk.models.upgrade``)."""
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from sqlalchemy import DDL, Engine, event
+from sqlalchemy import DDL, Engine, event, select, update
 from sqlalchemy import Sequence as DbSequence
 
 import helpdesk.models  # noqa: F401  # registers every table on Base.metadata
 from helpdesk.core import db_admin
-from helpdesk.core.config import Settings
+from helpdesk.core.config import AgentSettings, DatabaseSide
 from helpdesk.core.db import make_engine
 from helpdesk.core.db_admin import Privilege
 from helpdesk.core.table_group import TableGroup
 from helpdesk.models.base import Base
+from helpdesk.models.integration import IntegrationState
 
 # Append-only tables never see UPDATE; memberships are the one place rows are removed.
 _OVERRIDES: dict[str, tuple[Privilege, ...]] = {
@@ -48,28 +49,30 @@ PopulateHook = Callable[[Engine], None]
 
 
 def reset_database(
-    settings: Settings,
+    settings: AgentSettings,
     database: str,
     groups: Sequence[TableGroup],
     *,
     populate: PopulateHook | None = None,
+    side: DatabaseSide = DatabaseSide.CORE,
 ) -> None:
     """Drop and recreate ``database`` completely: roles, extension, schemas, the tables of
-    ``groups``, grants, row-level security."""
+    ``groups``, grants, row-level security. ``side`` says whose roles own and use it."""
     db_admin.assert_managed_database(database)
-    db_admin.ensure_roles(settings)
-    db_admin.recreate_database(settings, database)
-    db_admin.prepare_database(settings, database)
-    owner_engine = make_engine(settings, role="owner", database=database)
+    db_admin.ensure_roles(settings, side)
+    db_admin.recreate_database(settings, database, side)
+    db_admin.prepare_database(settings, database, side)
+    app_role = settings.database_roles(side).app
+    owner_engine = make_engine(settings, role="owner", database=database, side=side)
     try:
         for group in groups:
             group.metadata.create_all(owner_engine)
             db_admin.apply_privileges(
-                settings, database, group.app_privileges(), group.row_security
+                settings, database, group.app_privileges(), group.row_security, side
             )
         with owner_engine.begin() as connection:
             for group in groups:
-                group.stamp(connection, group.head_revision())
+                group.stamp(connection, group.head_revision(), app_role)
         if populate is not None:
             populate(owner_engine)
     finally:
@@ -77,7 +80,7 @@ def reset_database(
 
 
 def create_template(
-    settings: Settings,
+    settings: AgentSettings,
     database: str,
     groups: Sequence[TableGroup],
     *,
@@ -86,3 +89,14 @@ def create_template(
     """Build the database that evaluation runs clone (``CREATE DATABASE run_x TEMPLATE ...``)."""
     reset_database(settings, database, groups, populate=populate)
     db_admin.seal_template(settings, database)
+
+
+def write_data_code(owner_engine: Engine, code: str) -> None:
+    """Mark Core's data; Agent 67 must hold the same mark (SERVICE_SPLIT section 5)."""
+    with owner_engine.begin() as connection:
+        connection.execute(update(IntegrationState).values(data_code=code))
+
+
+def read_data_code(engine: Engine) -> str | None:
+    with engine.connect() as connection:
+        return connection.scalar(select(IntegrationState.data_code))

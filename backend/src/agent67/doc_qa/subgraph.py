@@ -57,7 +57,7 @@ from agent67.prompts import load_prompt_file
 from agent67.spotlight import strip_markers, wrap_untrusted
 from helpdesk.contract.agent_client import DocumentScope
 from helpdesk.core.config import DocQaModeName
-from helpdesk.core.run_context import RunContext
+from helpdesk.core.run_context import AgentRunContext
 
 # The explicit durability in ``DocQa.answer`` is deliberate, see the comment there.
 warnings.filterwarnings("ignore", message="`durability` has no effect when no checkpointer")
@@ -123,7 +123,7 @@ class DocQa:
     def __init__(
         self,
         provider: ChatProvider | DocQaProviders,
-        run_context: RunContext,
+        run_context: AgentRunContext,
         options: DocQaOptions | None = None,
     ) -> None:
         """A single ``provider`` serves every step."""
@@ -183,7 +183,7 @@ class DocQa:
         }
 
     def _build_graph(self):
-        builder = StateGraph(_State, context_schema=RunContext)
+        builder = StateGraph(_State, context_schema=AgentRunContext)
         builder.add_node("decompose", self._decompose)
         builder.add_node("retrieve", self._retrieve, input_schema=_RetrieveInput)
         builder.add_node("grade", self._grade)
@@ -218,7 +218,9 @@ class DocQa:
     def _first_searches(state: _State) -> list[Send]:
         return _searches(state, {i: idea.query for i, idea in enumerate(state["ideas"])})
 
-    def _retrieve(self, state: _RetrieveInput, runtime: Runtime[RunContext]) -> dict[str, object]:
+    def _retrieve(
+        self, state: _RetrieveInput, runtime: Runtime[AgentRunContext]
+    ) -> dict[str, object]:
         settings = runtime.context.settings
         mode = self._options.retrieval_mode or settings.retrieval_mode
         models = runtime.context.retrieval_models
@@ -273,7 +275,9 @@ class DocQa:
             return _searches(state, state["new_queries"])
         return _after_evidence(state)
 
-    def _expand(self, state: _State, runtime: Runtime[RunContext]) -> dict[str, list[SearchHit]]:
+    def _expand(
+        self, state: _State, runtime: Runtime[AgentRunContext]
+    ) -> dict[str, list[SearchHit]]:
         with runtime.context.session_factory() as session, session.begin():
             allowed = allowed_document_ids(session, state["scope"])
             passages = expand(

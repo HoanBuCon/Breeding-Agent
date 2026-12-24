@@ -20,6 +20,7 @@ from helpdesk.api.deps import AppCore, Core
 from helpdesk.api.errors import install_error_handlers
 from helpdesk.api.external_sessions import ExternalSessions
 from helpdesk.api.hub import EventHub
+from helpdesk.api.internal import create_core_internal_app
 from helpdesk.api.openapi import install_stream_schema
 from helpdesk.api.routers import (
     access,
@@ -48,6 +49,7 @@ from helpdesk.core.sign_in import SignInProvider
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.preflight import NotReadyError, require_directory, require_portal, require_ready
+from helpdesk.wire import protocol
 
 logger = logging.getLogger(__name__)
 
@@ -103,6 +105,17 @@ def _external_sessions(
     )
 
 
+def _serve_agent_callbacks(app: FastAPI, core: AppCore) -> None:
+    """``/internal/v1`` exists only when Agent 67 is a service of its own."""
+    settings = core.rc.settings
+    if not settings.agent_base_url:
+        return
+    if core.chat.core_client is None:
+        raise NotReadyError("AGENT_BASE_URL: tiến trình này không có phần để Agent 67 gọi lại.")
+    key = settings.internal_api_key.get_secret_value()
+    app.mount(protocol.MOUNT_PATH, create_core_internal_app(core.chat.core_client, key))
+
+
 def _production_core_lifespan(
     api: ApiSettings,
     open_chat: ChatOpener | None = None,
@@ -134,6 +147,7 @@ def _production_core_lifespan(
             )
             _run_ticket_lifecycle_at_startup(core)
             app.state.core = core
+            _serve_agent_callbacks(app, core)
             yield
 
     return lifespan
@@ -159,6 +173,7 @@ def create_app(
     )
     if core is not None:
         app.state.core = core
+        _serve_agent_callbacks(app, core)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(
         CORSMiddleware,
