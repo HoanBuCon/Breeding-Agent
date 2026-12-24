@@ -16,7 +16,7 @@ from agent67.models.enums import LlmPurpose
 from agent67.models.history import LlmCall
 from helpdesk.contract.enums import MessageRole
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.conversations import Conversation
+from helpdesk.models.conversations import Conversation, ToolInvocation
 from helpdesk.models.enums import ConversationEventKind
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.decision import Outcome
@@ -335,6 +335,19 @@ def test_the_timeline_is_grouped_by_turn_in_the_order_things_happened(
         "unpriced_calls": 0,
     }
     assert [t["number"] for t in body["tickets"]] == [number]
+
+
+def test_a_call_that_waits_for_an_external_system_is_shown_as_waiting(recorder, admin):
+    chat = recorder()
+    chat.say("mở khóa giúp mình")
+    message = chat.assistant("", [{"id": "a", "name": "unlock_account"}])
+    row_id = chat.run(message, "a", "unlock_account")
+    chat._write(lambda s: trace.hold_invocation(s, s.get_one(ToolInvocation, row_id)))
+
+    response = admin.get(f"{LIST}/c-1")
+
+    assert response.status_code == 200
+    assert [item["state"] for item in items_of(response.json(), "tool")] == ["waiting"]
 
 
 def test_long_conversations_are_paged_by_turn_and_the_summary_covers_all(recorder, admin):

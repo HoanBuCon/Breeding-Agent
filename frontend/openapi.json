@@ -9337,6 +9337,7 @@
             "type": "string",
             "enum": [
               "started",
+              "waiting",
               "done",
               "not_run"
             ],

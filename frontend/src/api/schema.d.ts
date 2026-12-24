@@ -2440,7 +2440,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "started" | "done" | "not_run";
+            state: "started" | "waiting" | "done" | "not_run";
             /** Decision */
             decision: string | null;
             /** Guard Outcome */
