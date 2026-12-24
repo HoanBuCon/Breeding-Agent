@@ -2,9 +2,9 @@
 
 import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field
 
 from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS, Body, OperationStatus
 from helpdesk.models.enums import (
@@ -21,24 +21,24 @@ PersonActionName = Literal["onboard", "transfer", "offboard"]
 _MOBILE = re.compile(r"(?:\+84|0)([35789]\d{8}|000\d{7})")
 
 
+def _stored_form(value: str) -> str:
+    """``+84 xxx xxx xxx``, the form registered devices are stored in."""
+    match = _MOBILE.fullmatch(value.replace(" ", ""))
+    if match is None:
+        raise ValueError("not a Vietnamese mobile number")
+    digits = match[1]
+    return f"+84 {digits[:3]} {digits[3:6]} {digits[6:]}"
+
+
+MobileNumber = Annotated[str, AfterValidator(_stored_form)]
+
+
 class OnboardRequest(Body):
-    phone_number: str | None = Field(
+    phone_number: MobileNumber | None = Field(
         default=None,
         max_length=20,
         description="Required for a profile without a registered device, refused otherwise",
     )
-
-    @field_validator("phone_number")
-    @classmethod
-    def _stored_form(cls, value: str | None) -> str | None:
-        """``+84 xxx xxx xxx``, the form registered devices are stored in."""
-        if value is None:
-            return None
-        match = _MOBILE.fullmatch(value.replace(" ", ""))
-        if match is None:
-            raise ValueError("not a Vietnamese mobile number")
-        digits = match[1]
-        return f"+84 {digits[:3]} {digits[3:6]} {digits[6:]}"
 
 
 class PersonOut(BaseModel):
@@ -102,6 +102,7 @@ class MyAccessOut(BaseModel):
     sensitivity: Sensitivity | None
     granted_via: GrantedVia
     granted_at: datetime
+    expires_at: datetime | None = Field(description="None for access that does not run out")
     removable: bool = Field(description="False for department and company default groups")
     removal_pending: bool = Field(description="The account system has yet to take it away")
 

@@ -102,7 +102,7 @@ def open_conversation(request: Request, response: Response, core: Core, user: Ma
     if user is not None and user.must_change_password:
         return error_response(403, "password_change_required", "Cần đổi mật khẩu trước.")
     client_id, new_client_cookie = _client_id(core, request)
-    source = conversations.source_key(core.secret, client_id, client_ip(request))
+    source = conversations.source_key(core.secret, client_id, client_ip(core, request))
     with transaction(core) as session:
         if user is None:
             opened = conversations.open_anonymous_conversation(
@@ -110,7 +110,7 @@ def open_conversation(request: Request, response: Response, core: Core, user: Ma
                 clock=core.rc.clock,
                 rng=core.rc.rng,
                 source_key=source,
-                network=conversations.network_key(core.secret, client_ip(request)),
+                network=conversations.network_key(core.secret, client_ip(core, request)),
             )
         else:
             opened = conversations.open_conversation(

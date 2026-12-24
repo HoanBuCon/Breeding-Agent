@@ -58,6 +58,7 @@ from helpdesk.integrations.keycloak_permissions import PermissionTargets, verify
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.models.schema import CORE_TABLES
 from helpdesk.models.upgrade import upgrade_database, upgrade_group
+from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.preflight import (
     DATABASE_CHECKS,
@@ -70,6 +71,7 @@ from helpdesk.preflight import (
 )
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
+from helpdesk.services.integration import portal_login
 from helpdesk.services.integration.identity_switch import IdentitySwitch, IdentitySwitchReport
 from helpdesk.services.integration.switch import DeskSwitch, SwitchReport
 from helpdesk.services.people.directory import reference_codes
@@ -640,6 +642,43 @@ def _show_identity_switch(to: IdentityProvider, report: IdentitySwitchReport) ->
     typer.echo(f"đã chuyển. Đặt IDENTITY_PROVIDER={to} trong .env rồi khởi động API và worker")
 
 
+@app.command("unlink-identity")
+def unlink_identity(
+    employee_code: Annotated[str, typer.Argument(help="Employee code, for example NV0001")],
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask for confirmation")] = False,
+) -> None:
+    """Forget which account of the external system is this employee's, after it was deleted and
+    made anew there (FR-IDP-08). The next sign-in ties one again."""
+    settings = _load_settings()
+    _use_utf8_console()
+    configure_logging()
+    if not yes:
+        typer.confirm(f"Gỡ liên kết tài khoản bên ngoài của {employee_code}?", abort=True)
+    engine = make_engine(settings)
+    try:
+        with make_session_factory(engine)() as session:
+            result = portal_login.unlink(
+                session,
+                ActionContext(channel="system", policy_mode=settings.policy_mode),
+                employee_code,
+                policy=PolicyEngine(SystemClock()),
+                clock=SystemClock(),
+            )
+            session.commit()
+    except DomainError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=1) from error
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    finally:
+        engine.dispose()
+    if result.decision.outcome != "allow":
+        typer.echo(result.decision.user_hint, err=True)
+        raise typer.Exit(code=1)
+    typer.echo("đã gỡ liên kết; phiên cổng đang mở, nếu có, không bị ngắt bởi lệnh này")
+
+
 @app.command("ingest-docs")
 def ingest_docs(
     database: Annotated[
@@ -725,7 +764,8 @@ def run_housekeeping_command(
 ) -> None:
     """Close resolved tickets whose reopen window has ended and resolve the ones that waited too
     long for the requester (FR-TKT-08, SRS A7). Also flags tickets past their deadline
-    (FR-TKT-07), expires overdue approvals and replaces approvers who left (FR-APR-04). Exits
+    (FR-TKT-07), expires overdue approvals and replaces approvers who left (FR-APR-04), and
+    removes access that ran out (FR-ACCESS-05). Exits
     with 1 when something had to be skipped or an approval has no eligible approver."""
     settings = _load_settings()
     name = database or settings.db_name
@@ -742,6 +782,10 @@ def run_housekeeping_command(
         )
     for kind in ("expired", "reassigned"):
         typer.echo(f"{kind} {len(report[kind])} approval(s): {', '.join(report[kind]) or '-'}")
+    typer.echo(f"removed expired access: {', '.join(report['access_revoked']) or '-'}")
+    if report["access_overdue"]:
+        overdue_access = ", ".join(report["access_overdue"])
+        typer.echo(f"expired access to remove by hand: {overdue_access}", err=True)
     if report["unrouted"]:
         typer.echo("no eligible approver: " + ", ".join(report["unrouted"]), err=True)
     if report["skipped"]:

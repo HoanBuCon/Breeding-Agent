@@ -1,7 +1,8 @@
 # UI_DESIGN — Thiết kế giao diện web
 
-> Phiên bản 1.4, 2026-12-23. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
+> Phiên bản 1.5, 2026-12-24. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
 > **PHẢI** là điều kiện để PR giao diện được merge; **NÊN** là mặc định, lệch thì ghi lý do trong PR.
+> Bản 1.5: ô tìm trên điện thoại là nút mở, hỏi trước khi rời trang còn chữ chưa gửi, cột cuối của bảng thẳng lề cả khi có thanh cuộn.
 > Bản 1.4: ô gõ chữ không có viền focus, thông báo nổi có khối icon màu.
 > Bản 1.3 theo góp ý vòng sau: bỏ vạch màu ở cạnh, ô nhập và nút phụ là mảng màu không viền, hạt tròn, ba cỡ màn hình.
 > Bản 1.2 theo góp ý của chủ dự án sau khi xem bản 1.1: bỏ tông xám ám xanh, làm lại nút trong hàng, thanh cuộn, khung ứng dụng và trang chủ.
@@ -112,7 +113,7 @@ Nguồn: [Carbon button](https://carbondesignsystem.com/components/button/style/
 - Điều hướng: **Trang chủ**, rồi các nhóm *Việc của tôi* (Chat, Ticket, Phê duyệt), *Hỗ trợ IT* (Hàng đợi), *Quản trị* (Nhân sự, Nhật ký kiểm toán, Tài khoản bị khóa, Trace hội thoại). Tên nhóm chỉ hiện khi có từ hai nhóm. Mục đang mở có nền `selected` và chữ đậm vừa, không có vạch màu ở cạnh.
 - **Ba cỡ màn hình** (mốc `md`, `lg`, `xl` của Tailwind, `lib/useMediaQuery.ts`): điện thoại dưới 768, tablet 768 đến 1023, desktop từ 1024.
 - Tablet: thanh bên chỉ còn icon; mở ra thì tự thu lại khi sang trang khác, không ghi vào lựa chọn đã lưu của desktop. Màn cảm ứng: thanh icon rộng 64, vùng chạm của nút, ô nhập và mục menu ít nhất 44 (trừ kính lúp trong ô tìm rộng 28 và liên kết breadcrumb cao 24, vẫn đạt mức 24 của WCAG 2.5.8).
-- Dưới 768 px: thanh đáy bốn mục và **Thêm**; dấu "67" nằm ở thanh trên, riêng nhân viên IT thì ô tìm chiếm chỗ đó.
+- Dưới 768 px: thanh đáy bốn mục và **Thêm**; dấu "67" nằm ở thanh trên. Ô tìm của nhân viên IT là nút chỉ có icon; bấm thì ô tìm chiếm cả thanh trên, đóng bằng Esc hoặc nút đóng, focus về nút mở.
 - Không có thanh breadcrumb riêng. Breadcrumb là dòng đầu của tiêu đề bản ghi và cũng là đường quay lại (giữ bộ lọc của danh sách).
 
 ## 5. Mẫu trang
@@ -149,11 +150,11 @@ Thứ tự cố định ở mọi trang: tiêu đề và hành động của tra
 
 ### 5.3 Chat
 
-Ba vùng liền nhau: điều hướng, danh sách hội thoại (nền `chrome`), bản ghi hội thoại có dòng tiêu đề (câu mở đầu và giờ bắt đầu) với cột đọc tối đa 736 px ở giữa. Tin của người dùng là khối xám bên phải; tin của trợ lý là văn bản không khung, có tên "Trợ lý AI"; sự kiện hệ thống là một dòng có icon. Ô soạn là một khung gồm vùng nhập và hàng nút bên dưới ("Gặp kỹ thuật viên" trái, "Gửi" phải), câu nhắc không gửi mật khẩu luôn hiện. Giữ: `role="log"`, chỉ tự cuộn khi đang ở cuối, nhãn bước cụ thể khi chờ, ô OTP tách khỏi ô chat.
+Ba vùng liền nhau: điều hướng, danh sách hội thoại (nền `chrome`), bản ghi hội thoại có dòng tiêu đề (câu mở đầu và giờ bắt đầu) với cột đọc tối đa 736 px ở giữa. Tin của người dùng là khối xám bên phải; tin của trợ lý là văn bản không khung, có tên "Trợ lý AI"; sự kiện hệ thống là một dòng có icon. Ô soạn là một khung gồm vùng nhập và hàng nút bên dưới ("Gặp kỹ thuật viên" trái, "Gửi" phải), câu nhắc không gửi mật khẩu luôn hiện. Khách có thêm một dòng cố định mời đăng nhập rồi mở hội thoại mới để tra thêm tài liệu nội bộ; dòng này không đổi theo nội dung hội thoại. Giữ: `role="log"`, chỉ tự cuộn khi đang ở cuối, nhãn bước cụ thể khi chờ, ô OTP tách khỏi ô chat.
 
 ### 5.4 Form ngắn
 
-Một cột, nhãn hiển thị phía trên, lỗi ngay dưới trường và focus vào trường lỗi, đánh dấu "(tùy chọn)". Nút gửi chỉ vô hiệu khi đang gửi. Hành động không hoàn tác phải xác nhận bằng dialog nêu đúng hành động và hậu quả.
+Một cột, nhãn hiển thị phía trên, lỗi ngay dưới trường và focus vào trường lỗi, đánh dấu "(tùy chọn)". Nút gửi chỉ vô hiệu khi đang gửi. Hành động không hoàn tác phải xác nhận bằng dialog nêu đúng hành động và hậu quả. Còn chữ chưa gửi mà chuyển trang thì hỏi trước, nút mặc định là **Ở lại** (`useUnsavedWarning`, `UnsavedChangesGuard`); phiên đã hết hoặc đã đăng xuất thì không hỏi.
 
 ### 5.5 Trang chủ (`/`)
 
@@ -222,4 +223,4 @@ Phần không ghi nguồn là quyết định của dự án.
 
 ## 11. Chưa kiểm chứng và hạn chế
 
-Chưa chạy axe trên trang thật (test axe trong jsdom bỏ luật tương phản); chưa thử trình đọc màn hình; chưa thử thiết bị cảm ứng thật; nền ô nhập không đạt 3:1 so với nền trang (WCAG 1.4.11 còn được hiểu khác nhau về ô không viền; cách bù ở §2.2). Danh sách xổ xuống của ô chọn chỉ có dáng riêng ở trình duyệt hỗ trợ `appearance: base-select` và dùng chuột; nơi khác là danh sách của hệ thống. Khi một bảng có thanh cuộn dọc, cột cuối lùi vào đúng bề rộng rãnh cuộn (12 px) so với cụm tài khoản. Thanh cuộn mới chỉ xem trên Edge; nhánh dành cho trình duyệt không có `::-webkit-scrollbar` chưa thử.
+Chưa chạy axe trên trang thật (test axe trong jsdom bỏ luật tương phản); chưa thử trình đọc màn hình; chưa thử thiết bị cảm ứng thật; nền ô nhập không đạt 3:1 so với nền trang (WCAG 1.4.11 còn được hiểu khác nhau về ô không viền; cách bù ở §2.2). Danh sách xổ xuống của ô chọn chỉ có dáng riêng ở trình duyệt hỗ trợ `appearance: base-select` và dùng chuột; nơi khác là danh sách của hệ thống. Thanh cuộn mới chỉ xem trên Edge; nhánh dành cho trình duyệt không có `::-webkit-scrollbar` chưa thử.

@@ -2,6 +2,7 @@
 (FR-IDP-06, 07), and changes of privileged accounts (FR-IDP-14)."""
 
 import pytest
+from company_rows import START
 from external_people_rows import NEWCOMER_PHONE, ExternalPeople
 from external_rows import GRANT_GROUP, External
 from people_rows import ALICE_GROUPS
@@ -13,6 +14,7 @@ from helpdesk.models.access import GroupMembership
 from helpdesk.models.integration import ExternalOperation
 from helpdesk.models.itsm import ApprovalRequest, Ticket, TicketEvent
 from helpdesk.models.org import Account, Employee, RegisteredDevice
+from helpdesk.services.identity import phone
 from helpdesk.services.integration.identity_operations import (
     MANUAL_CHECK_INTERVAL,
     Observation,
@@ -558,3 +560,42 @@ def test_an_account_missing_over_there_is_not_taken_for_privileged(external: Ext
 
     assert result.content["data"]["code"] != "manual_required"
     assert external.rows(ExternalOperation) == []
+
+
+def test_a_phone_somebody_else_uses_is_refused_before_anything_is_sent(
+    company: ExternalPeople,
+) -> None:
+    company.owner.execute(
+        delete(RegisteredDevice).where(RegisteredDevice.employee_id == company.newcomer.id)
+    )
+    company.owner.add(
+        RegisteredDevice(
+            employee_id=company.people.hr.id,
+            kind="phone",
+            address="+84 900 000 302",
+            is_active=True,
+            registered_at=START,
+        )
+    )
+    company.owner.commit()
+
+    with pytest.raises(DomainError) as refused:
+        company.onboard(phone=NEWCOMER_PHONE)
+
+    assert refused.value.code == "phone_number_unavailable"
+    assert company.operations_of("onboard") == []
+    assert company.directory.writes == []
+
+
+def test_the_phone_of_a_new_hire_still_being_made_is_taken(company: ExternalPeople) -> None:
+    company.owner.execute(
+        delete(RegisteredDevice).where(RegisteredDevice.employee_id == company.newcomer.id)
+    )
+    company.owner.commit()
+    company.directory.failures["enable_account"] = DOWN
+    company.onboard(phone=NEWCOMER_PHONE)
+
+    with pytest.raises(DomainError) as refused:
+        phone.require_free_number(company.owner, NEWCOMER_PHONE, employee_id=company.alice.id)
+
+    assert refused.value.code == "phone_number_unavailable"

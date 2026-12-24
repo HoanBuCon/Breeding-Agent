@@ -71,16 +71,36 @@ def test_it_is_refused_while_it_holds_a_ticket_for_the_conversation(
     assert queued(session, frozen_clock, world) == [held.number]
 
 
-def test_an_anonymous_record_counts_against_the_same_quota(owner_session, setup, record):
+def test_anonymous_records_and_tickets_have_separate_allowances(
+    owner_session, setup, session, frozen_clock, record
+):
+    def anonymous(name: str) -> ActionContext:
+        return agent_ctx(add_conversation(owner_session, name, source_key="source-1").id)
+
+    def file(name: str):
+        return filing.create_ticket(
+            session,
+            anonymous(name),
+            incident_draft(),
+            policy=PolicyEngine(frozen_clock),
+            clock=frozen_clock,
+        )
+
+    def assert_over_quota(action) -> None:
+        with pytest.raises(DomainError) as refused:
+            action()
+        assert refused.value.code == "ticket_rate_limited"
+        session.rollback()
+
     for index in range(filing.ANONYMOUS_TICKETS_PER_SOURCE):
-        conversation = add_conversation(owner_session, f"quota-{index}", source_key="source-1")
-        assert record(agent_ctx(conversation.id)).ok
-
-    last = add_conversation(owner_session, "quota-last", source_key="source-1")
-    with pytest.raises(DomainError) as refused:
-        record(agent_ctx(last.id))
-
-    assert refused.value.code == "ticket_rate_limited"
+        assert record(anonymous(f"record-{index}")).ok
+        session.commit()
+    assert_over_quota(lambda: record(anonymous("record-last")))
+    # The records did not use up what a real problem needs.
+    for index in range(filing.ANONYMOUS_TICKETS_PER_SOURCE):
+        assert file(f"ticket-{index}").ok
+        session.commit()
+    assert_over_quota(lambda: file("ticket-last"))
 
 
 def test_the_requester_sees_the_record_and_can_reopen_it(setup, session, frozen_clock, record):

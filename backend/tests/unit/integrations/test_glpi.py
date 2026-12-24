@@ -461,3 +461,20 @@ def test_the_checks_name_what_is_wrong() -> None:
         outcomes = _outcomes(Server(answer))
         failed = [item for item, o in outcomes.items() if o is CheckOutcome.FAILED]
         assert failed == [failing]
+
+
+def test_links_use_the_public_address_and_calls_do_not() -> None:
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        return httpx.Response(401)
+
+    settings = _settings().model_copy(update={"glpi_public_url": "https://desk.example/"})
+    sink = GlpiTicketSink(settings, transport=httpx.MockTransport(answer))
+
+    with pytest.raises(UnreachableSinkError):
+        sink.read("5")
+
+    assert sink.web_url("5") == "https://desk.example/front/ticket.form.php?id=5"
+    assert asked == ["glpi.test"]

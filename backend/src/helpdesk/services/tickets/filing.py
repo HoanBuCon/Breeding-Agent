@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any, Final
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, and_, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -34,7 +34,7 @@ from helpdesk.models.enums import (
     TicketType,
     Urgency,
 )
-from helpdesk.models.itsm import Ticket
+from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.models.org import Account
 from helpdesk.models.schema import TICKET_NUMBER_SEQUENCES
 from helpdesk.policy.context import Action, ActionContext, ActionType
@@ -281,8 +281,27 @@ def _record_created(session: Session, ctx: ActionContext, ticket: Ticket, now: d
     )
 
 
-def _enforce_anonymous_quota(session: Session, ctx: ActionContext, clock: Clock) -> None:
-    """FR-ID-05: at most 3 tickets per source and hour for people who proved nothing.
+def _is_self_resolved_record() -> ColumnElement[bool]:
+    """An SV-12 ticket that was born ``resolved``; one handed to IT under SV-12 starts ``new``."""
+    born_resolved = (
+        select(TicketEvent.id)
+        .where(
+            TicketEvent.ticket_id == Ticket.id,
+            TicketEvent.event_type == TicketEventType.CREATED.value,
+            TicketEvent.payload["status"].astext == TicketStatus.RESOLVED.value,
+        )
+        .exists()
+    )
+    # IS TRUE: a ticket without a service code is not such a record.
+    return and_(Ticket.service_code == _SELF_RESOLVED_SERVICE, born_resolved).is_(True)
+
+
+def _enforce_anonymous_quota(
+    session: Session, ctx: ActionContext, clock: Clock, *, self_resolved: bool = False
+) -> None:
+    """FR-ID-05: at most 3 tickets per source and hour for people who proved nothing. Records of
+    incidents they fixed themselves (FR-TKT-06) have their own allowance of the same size, so they
+    do not use up the one for tickets IT has to handle.
     The count is serialised per source, otherwise parallel requests would all see 2."""
     if (
         ctx.channel == "system"
@@ -299,6 +318,7 @@ def _enforce_anonymous_quota(session: Session, ctx: ActionContext, clock: Clock)
             Conversation.source_key == ctx.source_key,
             Ticket.requester_verification.in_([v.value for v in _UNVERIFIED]),
             Ticket.created_at > clock.now() - ANONYMOUS_QUOTA_WINDOW,
+            _is_self_resolved_record() if self_resolved else ~_is_self_resolved_record(),
         )
     ).scalar_one()
     if created >= ANONYMOUS_TICKETS_PER_SOURCE:
@@ -373,7 +393,7 @@ def _file_ticket(
         and _find_open_ticket(session, ctx, draft.service_code) is not None
     )
     if not already_open:
-        _enforce_anonymous_quota(session, ctx, clock)
+        _enforce_anonymous_quota(session, ctx, clock, self_resolved=status == TicketStatus.RESOLVED)
     ticket, created = open_ticket(session, ctx, draft, clock=clock, status=status)
     audit.succeed(
         session,

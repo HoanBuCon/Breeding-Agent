@@ -88,6 +88,7 @@ function MessageEntry({ item }: { item: TraceMessageItem }) {
 
 function DecisionBadges({ item }: { item: TraceToolItem }) {
   if (item.state === "not_run") return <Badge>Không thực thi</Badge>;
+  if (item.state === "waiting") return <Badge>Đang chờ hệ thống ngoài</Badge>;
   if (!item.decision) return <Badge tone="danger">Chưa hoàn tất</Badge>;
   return (
     <>

@@ -1,9 +1,10 @@
 """Reading one conversation back for the IT portal (FR-AUD-03 P2, UR-E2): what the agent did.
 
-Only ``it_admin`` may read it (SRS 2.2). Nothing here writes, so like the audit log a read
-leaves no audit row. The checkpoint, where the model's reasoning lives, and the device messages,
-where OTP codes and temporary passwords live, are never read: the trace is built from Core's
-tables and the record Agent 67 gives, whose message texts were secret-filtered before storage.
+Only ``it_admin`` may read it (SRS 2.2). Opening the trace of a conversation is audited, listing
+the conversations is not (FR-AUD-01). The checkpoint, where the model's reasoning lives, and
+the device messages, where OTP codes and temporary passwords live, are never read: the trace is
+built from Core's tables and the record Agent 67 gives, whose message texts were secret-filtered
+before storage.
 
 Document text is different: a lookup made for someone allowed to read a restricted document
 keeps quotes of it, and the admin reading the trace may not be allowed to. Every document
@@ -27,6 +28,7 @@ from helpdesk.contract.agent_client import (
     TracedMessage,
 )
 from helpdesk.contract.enums import MessageRole
+from helpdesk.core.clock import Clock
 from helpdesk.core.errors import NotFoundError
 from helpdesk.core.passage_refs import split_ref
 from helpdesk.models.conversations import (
@@ -35,10 +37,11 @@ from helpdesk.models.conversations import (
     RequesterMessage,
     ToolInvocation,
 )
-from helpdesk.models.enums import InvocationDecision
+from helpdesk.models.enums import AuditOutcome, InvocationDecision
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Employee
 from helpdesk.policy.context import ActionContext
+from helpdesk.services import audit
 from helpdesk.services.audit import public_json
 from helpdesk.services.context import document_scope, require_admin
 from helpdesk.services.conversation import events
@@ -50,6 +53,7 @@ BLOCKED_DECISIONS = (
     InvocationDecision.NEEDS_VERIFICATION.value,
 )
 DEFAULT_TURNS_PER_PAGE = 20
+VIEW_ACTION = "conversation.view_trace"
 _HIDDEN_KEY_PARTS = ("reasoning",)
 # Order of rows written in the same instant: the request, then the model call that answers it.
 _RANK_USER, _RANK_LLM, _RANK_ASSISTANT, _RANK_TOOL, _RANK_EVENT = range(5)
@@ -159,7 +163,10 @@ def _counts(session: Session, agent: AgentClient, ids: Sequence[int]) -> dict[in
             func.count(),
             func.count().filter(ToolInvocation.decision.in_(BLOCKED_DECISIONS)),
         )
-        .where(ToolInvocation.conversation_id.in_(ids))
+        .where(
+            ToolInvocation.conversation_id.in_(ids),
+            ToolInvocation.parent_invocation_id.is_(None),
+        )
         .group_by(ToolInvocation.conversation_id)
     ):
         totals[conversation_id].update(tool_calls=calls, blocked_calls=blocked)
@@ -415,10 +422,12 @@ def _summary(
     invocations: Sequence[ToolInvocation],
     calls: Sequence[TracedLlmCall],
 ) -> dict[str, Any]:
+    # Rows with a parent record what happened inside a call; they are not calls.
+    asked = [row for row in invocations if row.parent_invocation_id is None]
     return {
         "turns": sum(1 for m in messages if m.role == MessageRole.USER.value),
-        "tool_calls": len(invocations),
-        "blocked_calls": sum(1 for row in invocations if row.decision in BLOCKED_DECISIONS),
+        "tool_calls": len(asked),
+        "blocked_calls": sum(1 for row in asked if row.decision in BLOCKED_DECISIONS),
         "llm_calls": len(calls),
         "prompt_tokens": sum(c.prompt_tokens for c in calls),
         "completion_tokens": sum(c.completion_tokens for c in calls),
@@ -456,6 +465,7 @@ def _rows_of(session: Session, model: Any, conversation_id: int, *order: Any) ->
 
 def get_trace(
     session: Session,
+    clock: Clock,
     ctx: ActionContext,
     agent: AgentClient,
     public_id: str,
@@ -465,7 +475,8 @@ def get_trace(
 ) -> dict[str, Any]:
     """The conversation as turns, ``limit`` of them from the ``offset``-th, oldest first. The
     summary counts the whole conversation, whatever page is asked for. Turn 0 holds what
-    happened before the first message of the user, and is only listed when something did."""
+    happened before the first message of the user, and is only listed when something did.
+    The first page leaves an audit row in the caller's transaction; turning pages does not."""
     require_admin(ctx, _ADMIN_ONLY)
     conversation = session.scalar(select(Conversation).where(Conversation.public_id == public_id))
     if conversation is None:
@@ -500,6 +511,16 @@ def get_trace(
 
     numbers = sorted(turns)
     page = numbers[offset : offset + min(limit, MAX_PAGE_SIZE)]
+    if offset == 0:
+        audit.record(
+            session,
+            clock,
+            ctx,
+            action=VIEW_ACTION,
+            target_type="conversation",
+            target_id=conversation.id,
+            outcome=AuditOutcome.SUCCESS,
+        )
     return {
         **_header(conversation, _people(session, [conversation])),
         "summary": _summary(messages, invocations, calls),

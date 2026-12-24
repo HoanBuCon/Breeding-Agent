@@ -56,6 +56,6 @@ def get_trace(
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         found = conversation_trace.get_trace(
-            session, ctx, core.chat.agent, public_id, limit=limit, offset=offset
+            session, core.rc.clock, ctx, core.chat.agent, public_id, limit=limit, offset=offset
         )
         return TraceDetail.model_validate(found)

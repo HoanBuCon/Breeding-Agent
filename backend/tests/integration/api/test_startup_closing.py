@@ -106,6 +106,7 @@ def test_the_admin_command_fails_when_an_approval_needs_attention(
     test_database: str, monkeypatch: pytest.MonkeyPatch
 ):
     keys = ("closed", "resolved", "overdue", "expired", "reassigned", "unrouted", "skipped")
+    keys += ("access_revoked", "access_overdue")
     report = {key: ["APR-1"] if key == "unrouted" else [] for key in keys}
     monkeypatch.setattr("helpdesk.cli.run_ticket_lifecycle", lambda *_: report)
     monkeypatch.setenv("DB_NAME", test_database)

@@ -36,6 +36,7 @@ import { deskTicketPath, ROUTES } from "@/lib/routes";
 import { webAddress } from "@/lib/safeLinks";
 import { useNow } from "@/lib/useNow";
 import { DeskActions } from "./DeskActions";
+import { DeviceSection } from "./DeviceSection";
 import { NoteForm } from "./NoteForm";
 import { nextDeskAction, type NextAction } from "./nextAction";
 import { EXTERNAL_DESK_NOTICE, useExternalDesk } from "./externalDesk";
@@ -211,6 +212,7 @@ export function DeskTicketPage() {
         <p className="max-w-3xl whitespace-pre-wrap">{ticket.description}</p>
       </div>
       <AiSummary text={ticket.agent_summary} label={ticket.agent_summary_label} unlessSameAs={ticket.description} />
+      <DeviceSection key={ticket.number} ticket={ticket} onChanged={refresh} />
     </RecordLayout>
   );
 }

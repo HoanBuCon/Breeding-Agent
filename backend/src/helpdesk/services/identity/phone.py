@@ -1,17 +1,88 @@
-"""The simulated phone page (demo mode): messages of one device, opened with its own token.
+"""Registered phones, and the simulated phone page (demo mode): messages of one device, opened
+with its own token.
 
 The token is the only key: there is no list of devices. The caller checks DEMO_MODE.
 """
 
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import SQLColumnExpression, func, select
 from sqlalchemy.orm import Session
 
-from helpdesk.core.security import hash_token
+from helpdesk.core.clock import Clock
+from helpdesk.core.db import lock_text_key
+from helpdesk.core.errors import DomainError
+from helpdesk.core.security import Secret, demo_phone_token, hash_token
+from helpdesk.models.enums import DeviceKind, ExternalOperationKind, ExternalOperationState
+from helpdesk.models.integration import ExternalOperation
 from helpdesk.models.org import DeviceMessage, Employee, RegisteredDevice
 
 MAX_PHONE_MESSAGES = 50
+
+
+def _normalized(number: str) -> str:
+    digits = number.replace(" ", "")
+    return f"+84{digits[1:]}" if digits.startswith("0") else digits
+
+
+def _normalized_column(column: SQLColumnExpression[str]) -> SQLColumnExpression[str]:
+    return func.regexp_replace(func.replace(column, " ", ""), "^0", "+84")
+
+
+def same_number(first: str, second: str) -> bool:
+    return _normalized(first) == _normalized(second)
+
+
+def require_free_number(session: Session, phone_number: str, *, employee_id: int) -> None:
+    """Raise DomainError when the number is the active phone of somebody else, or is about to be
+    (a new hire still being made on the external account system). Call it in the transaction that
+    registers the number. The message never says whose it is."""
+    number = _normalized(phone_number)
+    lock_text_key(session, f"device-number:{number}")
+    registered = select(RegisteredDevice.id).where(
+        RegisteredDevice.employee_id != employee_id,
+        RegisteredDevice.kind == DeviceKind.PHONE.value,
+        RegisteredDevice.is_active.is_(True),
+        _normalized_column(RegisteredDevice.address) == number,
+    )
+    reserved = select(ExternalOperation.id).where(
+        ExternalOperation.employee_id != employee_id,
+        ExternalOperation.kind == ExternalOperationKind.ONBOARD.value,
+        ExternalOperation.state == ExternalOperationState.PENDING.value,
+        _normalized_column(ExternalOperation.params["phone_number"].astext) == number,
+    )
+    if session.scalars(registered).first() or session.scalars(reserved).first():
+        raise DomainError(
+            "phone_number_unavailable",
+            "Không đăng ký được số điện thoại này. Hãy kiểm tra lại số của nhân viên.",
+        )
+
+
+def demo_phone_hash(employee: Employee, demo_phone_secret: Secret | None) -> str | None:
+    """``demo_phone_secret`` (demo mode only) also gives the phone its simulated page."""
+    if demo_phone_secret is None:
+        return None
+    return hash_token(demo_phone_token(demo_phone_secret, employee.code))
+
+
+def register_phone(
+    session: Session,
+    employee_id: int,
+    phone_number: str,
+    clock: Clock,
+    token_hash: str | None,
+) -> RegisteredDevice:
+    device = RegisteredDevice(
+        employee_id=employee_id,
+        kind=DeviceKind.PHONE.value,
+        address=phone_number,
+        phone_token_hash=token_hash,
+        is_active=True,
+        registered_at=clock.now(),
+    )
+    session.add(device)
+    session.flush()
+    return device
 
 
 @dataclass(frozen=True, slots=True)

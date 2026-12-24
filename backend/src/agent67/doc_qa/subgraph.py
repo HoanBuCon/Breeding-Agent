@@ -56,6 +56,7 @@ from agent67.llm.provider import ChatMessage, ChatOptions, ChatProvider
 from agent67.prompts import load_prompt_file
 from agent67.spotlight import strip_markers, wrap_untrusted
 from helpdesk.contract.agent_client import DocumentScope
+from helpdesk.contract.tools import LookupSearch
 from helpdesk.core.config import DocQaModeName
 from helpdesk.core.run_context import AgentRunContext
 
@@ -363,6 +364,15 @@ def _run_record(state: _State) -> RunRecord:
         searches=len(state["records"]),
         rewrite_rounds=state["round"],
         prompt_tokens=state["prompt_tokens"],
+        search_log=_search_log(state["records"]),
+    )
+
+
+def _search_log(records: list[SearchRecord]) -> tuple[LookupSearch, ...]:
+    """In the order of rounds then ideas, whichever parallel branch finished first."""
+    return tuple(
+        LookupSearch(r.idea, r.round, r.query, r.mode, tuple(hit.ref for hit in r.hits))
+        for r in sorted(records, key=lambda r: (r.round, r.idea))
     )
 
 

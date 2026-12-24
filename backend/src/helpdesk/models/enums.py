@@ -32,6 +32,14 @@ class DeviceKind(StrEnum):
     PERSONAL_EMAIL = "personal_email"
 
 
+class DeviceVerification(StrEnum):
+    """How an IT admin made sure who asked for another device (URD 3.6). Not a column."""
+
+    CALL_BACK_EXTENSION = "call_back_extension"
+    MANAGER_CONFIRMATION = "manager_confirmation"
+    IN_PERSON = "in_person"
+
+
 class DeviceMessageKind(StrEnum):
     OTP = "otp"
     TEMP_PASSWORD = "temp_password"  # noqa: S105 - a message kind, not a secret

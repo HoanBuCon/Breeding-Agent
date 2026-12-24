@@ -1,5 +1,7 @@
-"""The web server as deployed: ``uv run uvicorn helpdesk.server:app``. The only place that joins
-the API to the assistant and to the adapters of external systems (INTEGRATION TH-02)."""
+"""The web server as deployed: ``uv run uvicorn helpdesk.server:app --no-proxy-headers``.
+
+The only place that joins the API to the assistant and to the adapters of external systems
+(INTEGRATION TH-02)."""
 
 from helpdesk.api.app import create_app
 from helpdesk.assembly import open_chat

@@ -150,6 +150,16 @@ def record_llm_call(
     return row
 
 
+def conversation_input_tokens(session: Session, conversation_id: int) -> int:
+    """Input tokens of every model call made for the conversation, lookups included."""
+    total = session.execute(
+        select(func.coalesce(func.sum(LlmCall.prompt_tokens), 0)).where(
+            LlmCall.conversation_id == conversation_id
+        )
+    ).scalar_one()
+    return int(total)
+
+
 def llm_cost_today_usd(session: Session, clock: Clock) -> float:
     """Spend of the current day in Vietnam time (UTC+7), where DeepSeek's price periods and the
     operator's day are. Calls without a cost count as 0 here: the metering layer refuses to call

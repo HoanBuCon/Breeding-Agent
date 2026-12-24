@@ -12,7 +12,7 @@ import { useStreamLostBanner } from "@/components/SystemBanner";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDateTime } from "@/lib/format";
-import { conversationPath, ticketPath } from "@/lib/routes";
+import { conversationPath, ROUTES, ticketPath } from "@/lib/routes";
 import { Bubble } from "./Bubble";
 import type { FirstMessageState } from "./composer";
 import { newestSeq } from "./chatErrors";
@@ -301,6 +301,16 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
             handoffPending={requestHuman.isPending}
             onHandoff={() => requestHuman.mutate()}
           />
+        )}
+        {/* The same words whatever was said, so they tell nothing about which documents exist (BR-19). A new
+            conversation, because this one keeps the access it was opened with. */}
+        {!loggedIn && (
+          <p className="text-xs text-muted-foreground">
+            <Link to={ROUTES.login} state={{ from: ROUTES.chat }} className="link text-foreground">
+              Đăng nhập
+            </Link>{" "}
+            rồi mở hội thoại mới để trợ lý tra được thêm tài liệu nội bộ.
+          </p>
         )}
       </div>
     </div>

@@ -526,6 +526,14 @@
             "type": "integer",
             "title": "Latency Ms",
             "default": 0
+          },
+          "searches": {
+            "items": {
+              "$ref": "#/components/schemas/LookupSearch"
+            },
+            "type": "array",
+            "title": "Searches",
+            "default": []
           }
         },
         "type": "object",
@@ -534,6 +542,43 @@
         ],
         "title": "LookupOutcome",
         "description": "What a lookup found. ``status`` is None when it failed unexpectedly: the gateway records\nthe error and the model gets the generic answer."
+      },
+      "LookupSearch": {
+        "properties": {
+          "idea": {
+            "type": "integer",
+            "title": "Idea"
+          },
+          "round": {
+            "type": "integer",
+            "title": "Round"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          },
+          "retrieval_mode": {
+            "type": "string",
+            "title": "Retrieval Mode"
+          },
+          "refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Refs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "idea",
+          "round",
+          "query",
+          "retrieval_mode",
+          "refs"
+        ],
+        "title": "LookupSearch",
+        "description": "One query a lookup sent to retrieval, for the trace: passage refs, never their text."
       },
       "OutboxEvent": {
         "properties": {

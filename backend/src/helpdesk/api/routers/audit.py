@@ -108,7 +108,7 @@ def export_csv(
     the response carries ``X-Export-Truncated: 1``."""
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
-        rows, truncated = audit_log.export_entries(session, ctx, flt, order=order)
+        rows, truncated = audit_log.export_entries(session, core.rc.clock, ctx, flt, order=order)
         stamp = core.rc.clock.now().astimezone(VIETNAM_TIME).strftime("%Y%m%d-%H%M%S")
         headers = {"Content-Disposition": f'attachment; filename="audit-log-{stamp}.csv"'}
         if truncated:

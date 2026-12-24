@@ -72,6 +72,17 @@ class LookupNeeded:
 
 
 @dataclass(frozen=True, slots=True)
+class LookupSearch:
+    """One query a lookup sent to retrieval, for the trace: passage refs, never their text."""
+
+    idea: int
+    round: int  # 0 is the first search of an idea
+    query: str
+    retrieval_mode: str  # the one that really ran
+    refs: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class LookupOutcome:
     """What a lookup found. ``status`` is None when it failed unexpectedly: the gateway records
     the error and the model gets the generic answer."""
@@ -81,6 +92,7 @@ class LookupOutcome:
     trace: dict[str, Any] = field(default_factory=dict)  # recorded, never shown to the model
     prompt_tokens: int = 0
     latency_ms: int = 0
+    searches: tuple[LookupSearch, ...] = ()  # recorded under the call, never shown to the model
 
 
 Lookups = Mapping[str, LookupOutcome]  # by ``ToolCall.id``
