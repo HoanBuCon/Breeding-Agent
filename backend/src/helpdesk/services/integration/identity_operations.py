@@ -84,6 +84,7 @@ from helpdesk.services.integration.identity_steps import (
     Step,
     Subject,
     step_of,
+    unfinished_operations,
 )
 from helpdesk.services.requests import approvals
 from helpdesk.services.result import PendingChange, RefreshCopy, result_content
@@ -260,12 +261,9 @@ class IdentityOperations:
         def refresh(session: Session) -> None:
             if observation is None or observation.state is None:
                 return
-            pending = session.scalars(
-                select(ExternalOperation).where(
-                    ExternalOperation.account_id == observation.account_id,
-                    ExternalOperation.state == ExternalOperationState.PENDING.value,
-                )
-            ).all()
+            unfinished = unfinished_operations(
+                session, ExternalOperation.account_id == observation.account_id
+            )
             refresh_copy(
                 session,
                 self._clock,
@@ -273,10 +271,10 @@ class IdentityOperations:
                 observation.state,
                 read_at=observation.read_at,
                 unrecorded_groups=[
-                    code for row in pending for code in step_of(row).adding(session, row)
+                    code for row in unfinished for code in step_of(row).adding(session, row)
                 ],
                 leaving_groups=[
-                    code for row in pending for code in step_of(row).removing(session, row)
+                    code for row in unfinished for code in step_of(row).removing(session, row)
                 ],
             )
 

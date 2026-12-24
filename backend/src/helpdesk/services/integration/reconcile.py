@@ -15,24 +15,16 @@ from helpdesk.core.clock import Clock
 from helpdesk.core.directory import DirectoryAdapter
 from helpdesk.models.access import Group, GroupMembership
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.enums import (
-    AuditOutcome,
-    ExternalOperationState,
-    GrantedVia,
-    TicketStatus,
-)
-from helpdesk.models.integration import ExternalOperation
-from helpdesk.models.itsm import Ticket
+from helpdesk.models.enums import AuditOutcome, GrantedVia
 from helpdesk.models.org import Account
 from helpdesk.policy.context import ActionContext
 from helpdesk.services import audit
-from helpdesk.services.integration.identity_steps import step_of
+from helpdesk.services.integration.identity_steps import step_of, unfinished_operations
 
 FOUND_ACTION = "integration.access_unexplained"
 GONE_ACTION = "integration.access_explained"
 ADMIN_FINDING = "administrator_not_privileged"
 _CONTEXT = ActionContext(channel="system")
-_GIVEN_UP = (TicketStatus.CANCELLED.value, TicketStatus.REJECTED.value)
 
 logger = logging.getLogger(__name__)
 
@@ -86,25 +78,10 @@ def _explained(session: Session) -> set[Finding]:
         .where(GroupMembership.granted_via != GrantedVia.DIRECTORY.value)
     )
     explained = {(username.casefold(), code) for username, code in rows}
-    unfinished = session.scalars(
-        select(ExternalOperation).where(
-            ExternalOperation.state.in_(
-                [ExternalOperationState.PENDING.value, ExternalOperationState.MANUAL.value]
-            )
-        )
-    ).all()
-    for operation in unfinished:
-        if operation.state == ExternalOperationState.MANUAL.value and _given_up(session, operation):
-            continue
+    for operation in unfinished_operations(session):
         username = session.get_one(Account, operation.account_id).username.casefold()
         explained |= {(username, code) for code in step_of(operation).adding(session, operation)}
     return explained
-
-
-def _given_up(session: Session, operation: ExternalOperation) -> bool:
-    number = operation.params.get("ticket_number")
-    status = session.scalars(select(Ticket.status).where(Ticket.number == number)).first()
-    return status in _GIVEN_UP
 
 
 def _open_findings(session: Session) -> set[Finding]:

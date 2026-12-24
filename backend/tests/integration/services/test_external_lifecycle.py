@@ -13,7 +13,10 @@ from helpdesk.models.access import GroupMembership
 from helpdesk.models.integration import ExternalOperation
 from helpdesk.models.itsm import ApprovalRequest, Ticket, TicketEvent
 from helpdesk.models.org import Account, Employee, RegisteredDevice
-from helpdesk.services.integration.identity_operations import MANUAL_CHECK_INTERVAL
+from helpdesk.services.integration.identity_operations import (
+    MANUAL_CHECK_INTERVAL,
+    Observation,
+)
 
 DOWN = TemporaryDirectoryError("máy chủ bận")
 
@@ -487,6 +490,40 @@ def test_the_worker_confirms_a_ticket_resolved_elsewhere(external: External) -> 
 
     assert external.operation.state == "done"
     assert GRANT_GROUP in external.groups()
+
+
+def test_signing_in_before_the_ticket_is_resolved_leaves_the_grant_to_its_ticket(
+    external: External,
+) -> None:
+    number = manual_grant(external)
+    external.remote.groups.add(GRANT_GROUP)
+    account = external.account()
+    found = external.directory.inspect_account(account.username)
+    seen = Observation(external.alice.id, account.id, found, external.clock.now())
+    with external.rc.session_factory() as session:
+        external.operations.refresher(seen)(session)
+        session.commit()
+    external.owner.execute(update(Ticket).where(Ticket.number == number).values(status="resolved"))
+    external.owner.commit()
+
+    external.operations.work(lambda: None)
+
+    assert external.operation.state == "done"
+    assert external.groups()[GRANT_GROUP] == "self_service"
+
+
+def test_a_reset_made_by_hand_is_written_down_without_a_delivery(external: External) -> None:
+    external.directory.accounts[external.account().username].privileged = True
+    number = external.reset().content["data"]["ticket_number"]
+    external.remote.must_change_password = True
+    external.owner.execute(update(Ticket).where(Ticket.number == number).values(status="resolved"))
+    external.owner.commit()
+
+    external.operations.work(lambda: None)
+
+    assert external.operation.state == "done"
+    assert external.account().must_change_password
+    assert external.delivered_passwords() == []
 
 
 def test_a_change_the_rules_no_longer_allow_is_not_written_down(external: External) -> None:

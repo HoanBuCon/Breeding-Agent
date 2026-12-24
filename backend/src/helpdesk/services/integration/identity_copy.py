@@ -29,8 +29,9 @@ def refresh_copy(
 ) -> None:
     """Make the account row and its memberships say what was just read. The account row is locked
     here. A membership recorded after ``read_at`` is kept: the reading is older.
-    ``unrecorded_groups`` are those a pending operation is adding: its completion records the
-    membership with its origin. ``leaving_groups`` are those a pending operation is removing:
+    ``unrecorded_groups`` are those an unfinished operation is adding: its completion records the
+    membership with its origin. ``leaving_groups`` are those an unfinished operation is
+    removing:
     they stay until its completion has written the removal down."""
     account = session.scalars(
         select(Account)

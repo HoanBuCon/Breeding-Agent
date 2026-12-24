@@ -268,13 +268,19 @@ def record_reset(
     session: Session,
     ctx: ActionContext,
     account: Account,
-    device: RegisteredDevice,
+    device: RegisteredDevice | None,
     decision: Decision,
     *,
     previous_reason: str | None,
     clock: Clock,
 ) -> ServiceResult:
-    """Write down an allowed reset whose temporary password is on its way to ``device``."""
+    """Write down an allowed reset whose temporary password is on its way to ``device``; None
+    when an IT admin made it by hand and hands the password over."""
+    handed_over = (
+        "mật khẩu tạm đã gửi tới thiết bị đã đăng ký"
+        if device is not None
+        else "quản trị IT đặt lại bằng tay và bàn giao mật khẩu tạm"
+    )
     unlocked = previous_reason == LockReason.FAILED_LOGINS.value
     # A security hold placed while an external system was slow stays.
     if unlocked and account.lock_reason != LockReason.SECURITY_HOLD.value:
@@ -287,7 +293,7 @@ def record_reset(
         service_code="SV-01",
         subcategory="password",
         subject="Đặt lại mật khẩu (tự phục vụ qua agent)",
-        description="Người dùng đã xác minh OTP; mật khẩu tạm đã gửi tới thiết bị đã đăng ký.",
+        description=f"Người dùng đã xác minh OTP; {handed_over}.",
     )
     audit.succeed(
         session,
@@ -307,7 +313,7 @@ def record_reset(
         {
             "account_status": account.status,
             "change_required_at_login": True,
-            "delivered_to": device.kind,
+            "delivered_to": device.kind if device is not None else None,
             "ticket_number": ticket.number,
         },
     )

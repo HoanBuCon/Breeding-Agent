@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
@@ -17,13 +17,15 @@ from helpdesk.models.access import Group, Resource
 from helpdesk.models.enums import (
     AccountStatus,
     ExternalOperationKind,
+    ExternalOperationState,
     LockReason,
     TicketCategory,
+    TicketStatus,
     TicketType,
 )
 from helpdesk.models.integration import ExternalOperation
-from helpdesk.models.itsm import ApprovalRequest
-from helpdesk.models.org import Account, Employee
+from helpdesk.models.itsm import ApprovalRequest, Ticket
+from helpdesk.models.org import Account, Employee, RegisteredDevice
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.services.identity import accounts
@@ -165,15 +167,20 @@ def _refuse_new_hold(account: Account) -> None:
         raise DomainError("security_hold", "Tài khoản vừa bị khóa bảo mật.")
 
 
-def _deliver(session: Session, account: Account, secret: str, clock: Clock):
-    """Send the password that was set over there to the registered device, and return it."""
+def _record_new_password(
+    session: Session, account: Account, secret: str | None, clock: Clock
+) -> RegisteredDevice | None:
+    """Send the password that was set over there to the registered device, and return the device.
+    ``secret`` is None for a change made by hand: the admin hands the password over."""
+    account.must_change_password = True
+    account.password_changed_at = clock.now()  # ends the portal sessions opened before
+    if secret is None:
+        return None
     device = active_device(session, account.employee_id)
     if device is None:
         raise DomainError(
             "no_registered_device", "Không còn thiết bị đã đăng ký để nhận mật khẩu tạm."
         )
-    account.must_change_password = True
-    account.password_changed_at = clock.now()  # ends the portal sessions opened before
     accounts.send_temporary_password(session, device, secret, clock=clock)
     return device
 
@@ -200,9 +207,8 @@ class _ResetPassword(_AccountStep):
         return False
 
     def complete(self, session, operation, ctx, decision, secret, clock) -> ServiceResult:
-        assert secret is not None  # noqa: S101 - send always returns one
         account = session.get_one(Account, operation.account_id)
-        device = _deliver(session, account, secret, clock)
+        device = _record_new_password(session, account, secret, clock)
         return accounts.record_reset(
             session,
             ctx,
@@ -274,11 +280,7 @@ class _AdminUnlock(_AccountStep):
         if params["login_lock"]:
             _refuse_new_hold(account)
         if params["reset_password"]:
-            if secret is None:  # made by hand: the admin hands the password over
-                account.must_change_password = True
-                account.password_changed_at = clock.now()
-            else:
-                _deliver(session, account, secret, clock)
+            _record_new_password(session, account, secret, clock)
         return accounts.record_admin_unlock(
             session,
             ctx,
@@ -546,3 +548,27 @@ LIFECYCLE_KINDS = (
 
 def step_of(operation: ExternalOperation) -> Step:
     return STEPS[ExternalOperationKind(operation.kind)]
+
+
+def unfinished_operations(
+    session: Session, *conditions: ColumnElement[bool]
+) -> list[ExternalOperation]:
+    """Those still to be carried out, by the system or by an IT admin. One left to an admin is
+    over once its ticket was cancelled or rejected."""
+    given_up = select(Ticket.number).where(
+        Ticket.status.in_([TicketStatus.CANCELLED.value, TicketStatus.REJECTED.value])
+    )
+    return list(
+        session.scalars(
+            select(ExternalOperation).where(
+                or_(
+                    ExternalOperation.state == ExternalOperationState.PENDING.value,
+                    and_(
+                        ExternalOperation.state == ExternalOperationState.MANUAL.value,
+                        ExternalOperation.params["ticket_number"].astext.not_in(given_up),
+                    ),
+                ),
+                *conditions,
+            )
+        )
+    )
