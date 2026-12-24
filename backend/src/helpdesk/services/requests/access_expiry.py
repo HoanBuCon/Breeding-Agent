@@ -1,15 +1,15 @@
 """Taking away access whose time ran out (FR-ACCESS-05). Runs on the ``system`` channel, one
 savepoint per membership; it locks that membership row only.
 
-With an external account system nothing is removed: the two-step change there has no requester to
-work for yet, so the overdue ones are only reported.
+With an external account system ``expire_access`` only reports: the worker removes them over there
+(``services/integration/external_expiry.py``) and ``record_expiry`` writes each one down.
 """
 
 import logging
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session
 
@@ -28,10 +28,15 @@ from helpdesk.services.state_view import SqlStateView, stored_identity_provider
 logger = logging.getLogger(__name__)
 
 
-def _expired(session: Session, now: datetime) -> Sequence[Row[int, str, str]]:
-    """Membership id, employee code and resource code, oldest first, unlocked."""
+def expired_access(session: Session, now: datetime) -> Sequence[Row[int, int, str, str]]:
+    """Membership id, employee id and code, and resource code, oldest first, unlocked."""
     return session.execute(
-        select(GroupMembership.id, Employee.code, Resource.code.label("resource_code"))
+        select(
+            GroupMembership.id,
+            Employee.id.label("employee_id"),
+            Employee.code,
+            Resource.code.label("resource_code"),
+        )
         .join(Account, Account.id == GroupMembership.account_id)
         .join(Employee, Employee.id == Account.employee_id)
         .join(Resource, Resource.access_group_id == GroupMembership.group_id)
@@ -57,20 +62,36 @@ def _remove(
     if membership is None:
         return False
     account = session.get_one(Account, membership.account_id)
-    employee = session.get_one(Employee, account.employee_id)
     resource = session.scalars(
         select(Resource)
         .join(Group, Group.id == Resource.access_group_id)
         .where(Group.id == membership.group_id)
     ).one()
     assert membership.expires_at is not None  # noqa: S101 - selected by it
-    details = {
-        "resource_code": resource.code,
-        "employee_code": employee.code,
-        "expired_at": local_iso(membership.expires_at),
-    }
-    session.delete(membership)
-    session.flush()
+    record_expiry(
+        session, ctx, clock, decision, resource, account, local_iso(membership.expires_at)
+    )
+    return True
+
+
+def record_expiry(
+    session: Session,
+    ctx: ActionContext,
+    clock: Clock,
+    decision: Decision,
+    resource: Resource,
+    account: Account,
+    expired_at: str,
+) -> ServiceResult:
+    """Write down an allowed removal: the membership and the audit row. The membership may already
+    be gone from the copy of an external system."""
+    session.execute(
+        delete(GroupMembership).where(
+            GroupMembership.group_id == resource.access_group_id,
+            GroupMembership.account_id == account.id,
+        )
+    )
+    employee = session.get_one(Employee, account.employee_id)
     audit.succeed(
         session,
         clock,
@@ -78,9 +99,13 @@ def _remove(
         ActionType.EXPIRE_ACCESS,
         decision,
         audit.AuditTarget("resource", resource.id),
-        details=details,
+        details={
+            "resource_code": resource.code,
+            "employee_code": employee.code,
+            "expired_at": expired_at,
+        },
     )
-    return True
+    return ServiceResult(decision, {"resource_code": resource.code})
 
 
 def expire_access(
@@ -98,10 +123,10 @@ def expire_access(
         )
     external = stored_identity_provider(session) != IdentityProvider.SIMULATED.value
     report: dict[str, list[str]] = {"revoked": [], "overdue": [], "skipped": []}
-    for row in _expired(session, clock.now()):
+    for row in expired_access(session, clock.now()):
         name = f"{row.code}:{row.resource_code}"
         if external:
-            logger.warning("access past its expiry must be removed by hand: %s", name)
+            logger.warning("access past its expiry waits for the worker: %s", name)
             report["overdue"].append(name)
             continue
         try:

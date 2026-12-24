@@ -785,7 +785,7 @@ def run_housekeeping_command(
     typer.echo(f"removed expired access: {', '.join(report['access_revoked']) or '-'}")
     if report["access_overdue"]:
         overdue_access = ", ".join(report["access_overdue"])
-        typer.echo(f"expired access to remove by hand: {overdue_access}", err=True)
+        typer.echo(f"expired access the worker still has to remove: {overdue_access}", err=True)
     if report["unrouted"]:
         typer.echo("no eligible approver: " + ", ".join(report["unrouted"]), err=True)
     if report["skipped"]:
