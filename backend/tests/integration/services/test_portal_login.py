@@ -95,3 +95,48 @@ def test_who_may_not_work_does_not_get_in(external: External, state: str) -> Non
 
     assert sign_in(external, identity=identity).status == "disabled"
     assert external.account().external_subject is None
+
+
+def test_another_user_name_over_there_is_refused_but_its_case_does_not_matter(
+    external: External,
+) -> None:
+    code = external.alice.code
+
+    renamed = sign_in(external, identity=identity_of(code, username="someone.else"))
+
+    assert renamed.status == "not_linked"
+    assert last_reason(external) == "username_mismatch"
+    assert external.account().external_subject is None
+    assert sign_in(external, identity=identity_of(code, username=code.upper())).status == "ok"
+
+
+def unlink(external: External, ctx: ActionContext) -> str:
+    with external.rc.session_factory() as session:
+        result = portal_login.unlink(
+            session, ctx, external.alice.code, policy=external.policy, clock=external.clock
+        )
+        session.commit()
+    return result.decision.outcome
+
+
+def test_only_the_system_unlinks_and_the_next_sign_in_ties_the_new_account(
+    external: External,
+) -> None:
+    sign_in(external)
+    admin = ActionContext(
+        channel="portal", actor_employee_id=external.world.bob.id, role="it_admin"
+    )
+
+    assert unlink(external, admin) == "denied"
+    assert external.account().external_subject == "sub-1"
+    assert unlink(external, ActionContext(channel="system")) == "allow"
+    assert external.account().external_subject is None
+    assert sign_in(external, "sub-2").status == "ok"
+
+    external.owner.expire_all()
+    rows = external.owner.scalars(
+        select(AuditLog)
+        .where(AuditLog.action == "integration.unlink_identity")
+        .order_by(AuditLog.id)
+    ).all()
+    assert [row.outcome for row in rows] == ["denied", "success"]

@@ -35,3 +35,12 @@ describe("describeEvent", () => {
     expect(JSON.stringify(entry)).not.toContain("kv-123");
   });
 });
+
+describe("changes made at the external ticket desk", () => {
+  it("names the IT department to the requester and the outside system to IT", () => {
+    const payload = { from: "new", to: "in_progress", source: "external_desk" };
+
+    expect(event("status_changed", payload, "staff").actor).toBe("Bộ phận IT");
+    expect(event("status_changed", payload, "system").actor).toBe("Từ hệ thống ticket bên ngoài");
+  });
+});

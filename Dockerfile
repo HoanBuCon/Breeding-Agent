@@ -44,7 +44,7 @@ COPY --from=web /web/dist /app/frontend/dist
 USER app
 EXPOSE 8000
 # One process: the turns that are open live in its memory (SERVICE_SPLIT section 5).
-CMD ["uvicorn", "helpdesk.server:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+CMD ["uvicorn", "helpdesk.server:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-proxy-headers"]
 
 FROM base AS agent67
 COPY --from=build-agent67 /app/backend /app/backend
@@ -52,4 +52,4 @@ COPY config /app/config
 COPY knowledge /app/knowledge
 USER app
 EXPOSE 8001
-CMD ["uvicorn", "agent67.server:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
+CMD ["uvicorn", "agent67.server:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log", "--no-proxy-headers"]

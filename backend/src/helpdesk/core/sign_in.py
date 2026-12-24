@@ -28,6 +28,7 @@ class SignInTokens:
 @dataclass(frozen=True)
 class ExternalIdentity:
     account: DirectoryAccount
+    username: str
     employee_codes: tuple[str, ...]
     # When the password was set; None when the account has none of its own
     password_set_at: int | None

@@ -179,6 +179,7 @@ class KeycloakReader:
         credentials = _rows(call, f"/users/{account_id}/credentials", "đọc thông tin mật khẩu")
         return ExternalIdentity(
             account=_state_of(call, account_id, user),
+            username=str(user.get("username", "")),
             employee_codes=tuple(_employee_codes(user)),
             password_set_at=next(
                 (row.get("createdDate") for row in credentials if row.get("type") == "password"),

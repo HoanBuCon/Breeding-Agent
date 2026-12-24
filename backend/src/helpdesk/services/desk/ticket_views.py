@@ -9,10 +9,11 @@ from typing import Any
 from sqlalchemy import SQLColumnExpression, case, func, select
 from sqlalchemy.orm import Session
 
-from helpdesk.models.enums import TicketEventType, TicketStatus
+from helpdesk.models.enums import TicketActorType, TicketEventType, TicketStatus
 from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.services.paging import SortOrder
 from helpdesk.services.tickets import transitions
+from helpdesk.services.tickets.history import EXTERNAL_SOURCE, SOURCE_KEY
 
 # What a client may sort by, spelled out column by column: the client names a key, never a column.
 # Every column here is NOT NULL, so no ordering has to decide where NULLs go. Status follows the
@@ -51,24 +52,29 @@ def ticket_by_number(session: Session, number: str, *, lock: bool = False) -> Ti
 # the payload of ``status_changed`` also carries the note IT wrote for the change.
 _REQUESTER_PAYLOAD_FIELDS: dict[str, tuple[str, ...]] = {
     TicketEventType.CREATED.value: ("status", "priority"),
-    TicketEventType.STATUS_CHANGED.value: ("from", "to", "public_note"),
+    TicketEventType.STATUS_CHANGED.value: ("from", "to", "public_note", SOURCE_KEY),
     TicketEventType.APPROVAL_REQUESTED.value: ("approval_number", "public_note"),
     TicketEventType.APPROVAL_DECIDED.value: ("approval_number", "outcome", "rejection_reason"),
-    TicketEventType.REOPENED.value: ("reason",),
+    TicketEventType.REOPENED.value: ("reason", SOURCE_KEY),
     TicketEventType.LINKED.value: ("public_note",),
-    TicketEventType.EXTERNAL_COMMENT.value: ("text", "author", "written_at"),
+    # Not "author": the sign-in name of a technician over there is not the requester's to know.
+    TicketEventType.EXTERNAL_COMMENT.value: ("text", "written_at"),
     TicketEventType.REQUESTER_REPLY.value: ("text",),
 }
 
 
 def _event_view(event: TicketEvent, *, for_requester: bool = False) -> dict[str, Any]:
     payload = event.payload
+    actor_type = event.actor_type
     if for_requester:
         allowed = _REQUESTER_PAYLOAD_FIELDS.get(event.event_type, ())
         payload = {key: value for key, value in payload.items() if key in allowed}
+        # The worker recorded the change, but a person in IT made it.
+        if payload.get(SOURCE_KEY) == EXTERNAL_SOURCE:
+            actor_type = TicketActorType.STAFF.value
     return {
         "event_type": event.event_type,
-        "actor_type": event.actor_type,
+        "actor_type": actor_type,
         "actor_id": event.actor_id,
         "payload": payload,
         "created_at": event.created_at,

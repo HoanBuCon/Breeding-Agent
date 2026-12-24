@@ -123,7 +123,8 @@ def change_status(
     the requester's own words; it goes to the ``reopened`` event, which the requester can read
     (``note`` is for IT and does not). ``public_note`` is likewise for the requester: a reason the
     system gives for a change nobody asked for; the conversation gets it too. ``details`` are
-    extra facts for the status event that the requester does not read.
+    extra facts for the events of this change; the requester reads only those that
+    ``ticket_views`` lists.
 
     Ending a ticket that has duplicates tells each of their requesters, once per outcome.
     """
@@ -143,7 +144,7 @@ def change_status(
         _resume_clock(session, ctx, ticket, ticket.sla_paused_since, now)
     elif paused_after and not paused_before:
         _pause_clock(session, ctx, ticket, now)
-    _apply_timestamps(session, ctx, ticket, current, to, now, reopen_reason)
+    _apply_timestamps(session, ctx, ticket, current, to, now, reopen_reason, details)
     if to not in FINAL_TICKET_STATUSES and _overdue_while_running(ticket, now):
         _flag_breach(session, ctx, ticket, now)
     payload: dict[str, Any] = {"from": current.value, "to": to.value, **(details or {})}
@@ -238,6 +239,7 @@ def _apply_timestamps(
     to: TicketStatus,
     now: datetime,
     reopen_reason: str | None,
+    details: dict[str, Any] | None,
 ) -> None:
     if to == TicketStatus.RESOLVED:
         ticket.resolved_at = now
@@ -246,7 +248,9 @@ def _apply_timestamps(
     elif current == TicketStatus.RESOLVED and to == TicketStatus.TRIAGED:
         ticket.resolved_at = None
         ticket.reopen_count += 1
-        payload = {"reason": reopen_reason} if reopen_reason else None
+        payload = dict(details or {})
+        if reopen_reason:
+            payload["reason"] = reopen_reason
         history.add_event(session, ctx, ticket, TicketEventType.REOPENED, now, payload)
 
 
