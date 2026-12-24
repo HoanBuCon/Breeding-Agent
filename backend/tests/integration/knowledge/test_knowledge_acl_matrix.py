@@ -24,7 +24,6 @@ ADMIN_ONLY = "HD-001"
 HR_ROLE = "HD-002"
 NS_OR_EXECUTIVE = "CS-003"
 NO_ACL = "CS-004"
-EVERYTHING = {PUBLIC, INTERNAL, NS_ONLY, KT_ONLY, ADMIN_ONLY, HR_ROLE, NS_OR_EXECUTIVE, NO_ACL}
 
 
 def persona(
@@ -102,36 +101,19 @@ def corpus(owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock) ->
     return {row.id: row.code for row in owner_session.scalars(select(Document))}
 
 
-@pytest.mark.parametrize(("ctx", "expected"), PERSONAS.values(), ids=PERSONAS.keys())
-def test_application_layer_and_rls_give_the_same_documents(
-    owner_session: Session, session: Session, corpus: dict[int, str], ctx, expected: set[str]
+def test_every_persona_reads_the_same_documents_in_the_application_layer_and_in_rls(
+    owner_session: Session, session: Session, corpus: dict[int, str]
 ) -> None:
-    by_application = {corpus[i] for i in allowed_document_ids(owner_session, ctx)}
-    set_rls_context(
-        session,
-        authenticated=ctx.identity_level == "authenticated",
-        department=ctx.department_code,
-        role=ctx.role,
-    )
-    by_rls = set(session.scalars(select(Document.code)))
+    """NO_ACL is in nobody's set: a restricted document without ACL rows stays closed."""
+    for name, (ctx, expected) in PERSONAS.items():
+        by_application = {corpus[i] for i in allowed_document_ids(owner_session, ctx)}
+        by_app_role = {corpus[i] for i in allowed_document_ids(session, ctx)}
+        set_rls_context(
+            session,
+            authenticated=ctx.identity_level == "authenticated",
+            department=ctx.department_code,
+            role=ctx.role,
+        )
+        by_rls = set(session.scalars(select(Document.code)))
 
-    assert by_application == expected
-    assert by_rls == expected
-
-
-@pytest.mark.parametrize(("ctx", "expected"), PERSONAS.values(), ids=PERSONAS.keys())
-def test_the_application_role_gets_the_same_result_through_its_own_rls_context(
-    session: Session, corpus: dict[int, str], ctx, expected: set[str]
-) -> None:
-    assert {corpus[i] for i in allowed_document_ids(session, ctx)} == expected
-
-
-def test_a_restricted_document_without_acl_is_visible_to_nobody(
-    owner_session: Session, corpus: dict[int, str]
-) -> None:
-    for ctx, _ in PERSONAS.values():
-        assert NO_ACL not in {corpus[i] for i in allowed_document_ids(owner_session, ctx)}
-
-
-def test_every_document_exists_for_the_owner_role(corpus: dict[int, str]) -> None:
-    assert set(corpus.values()) == EVERYTHING
+        assert (by_application, by_app_role, by_rls) == (expected, expected, expected), name

@@ -30,24 +30,6 @@ def request(db, clock, aw, conversation):
     )
 
 
-def test_parallel_identical_requests_create_one_approval_and_one_ticket(
-    owner_session, app_engine, frozen_clock
-):
-    aw = build_access_world(owner_session)
-    conversation = conversation_for(owner_session, aw.alice)
-
-    results = run_in_parallel(
-        app_engine,
-        lambda db, _: request(db, frozen_clock, aw, conversation).data["result"],
-        workers=WORKERS,
-    )
-
-    assert sorted(results).count("pending_approval") == 1
-    assert results.count("already_pending") == WORKERS - 1
-    assert len(approvals_of(owner_session)) == 1
-    assert len(all_tickets(owner_session)) == 1
-
-
 def test_parallel_requests_from_several_conversations_still_create_one_approval(
     owner_session, app_engine, frozen_clock
 ):

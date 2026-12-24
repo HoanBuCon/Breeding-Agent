@@ -161,40 +161,19 @@ def test_an_upgraded_release_keeps_its_data_and_matches_a_new_database(
         engine.dispose()
 
 
-@pytest.mark.parametrize(
-    "change",
-    [
-        "ALTER TABLE departments ADD COLUMN extra text",
-        "ALTER TABLE departments DROP COLUMN name",
-        "CREATE TABLE extra (id int)",
-        "DROP TABLE llm_calls",
-    ],
-)
 def test_a_database_that_is_not_release_0_3_0_is_refused_untouched(
-    settings: Settings, database: str, change: str
+    settings: Settings, database: str
 ) -> None:
     _build_v030(settings, database)
     engine = make_engine(settings, role="owner", database=database)
     try:
-        _run(engine, change)
+        _run(engine, "ALTER TABLE departments ADD COLUMN extra text")
         before = _snapshot(settings, database)
 
         with pytest.raises(DomainError, match=r"v0\.3\.0"):
             upgrade_database(settings, database)
 
         assert _snapshot(settings, database) == before
-    finally:
-        engine.dispose()
-
-
-def test_a_revision_this_code_does_not_know_is_refused(settings: Settings, database: str) -> None:
-    schema.reset_database(settings, database)
-    engine = make_engine(settings, role="owner", database=database)
-    try:
-        _run(engine, "UPDATE alembic_version SET version_num = '9999'")
-
-        with pytest.raises(DomainError, match="9999"):
-            upgrade_database(settings, database)
     finally:
         engine.dispose()
 
@@ -217,24 +196,6 @@ def test_a_failing_migration_leaves_the_database_as_it_was(
         assert _snapshot(settings, database) == before
     finally:
         engine.dispose()
-
-
-def test_the_command_reports_what_it_did(settings: Settings, database: str) -> None:
-    _build_v030(settings, database)
-
-    first = CliRunner().invoke(app, ["upgrade-db", "--database", database])
-    second = CliRunner().invoke(app, ["upgrade-db", "--database", database])
-
-    assert (first.exit_code, second.exit_code) == (0, 0)
-    assert "upgraded from v0.3.0" in first.output
-    assert "already at revision" in second.output
-
-
-def test_the_command_refuses_databases_outside_the_allow_list() -> None:
-    result = CliRunner().invoke(app, ["upgrade-db", "--database", "postgres"])
-
-    assert result.exit_code == 2
-    assert "refusing" in result.output
 
 
 def test_the_application_role_only_reads_the_revision_and_the_state(

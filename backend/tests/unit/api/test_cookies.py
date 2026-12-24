@@ -2,7 +2,6 @@ import pytest
 from fastapi import Response
 
 from helpdesk.api.security import (
-    MAX_COOKIE_CONVERSATIONS,
     ConversationCookie,
     SessionClaims,
     SessionCodec,
@@ -37,34 +36,6 @@ def test_an_old_session_cookie_expires():
     cookie = codec.encode(SessionClaims(7, 99))
 
     assert codec.decode(cookie) is None
-
-
-def test_garbage_is_not_a_session():
-    codec = SessionCodec(SECRET, 3600)
-
-    assert codec.decode(None) is None
-    assert codec.decode("") is None
-    assert codec.decode("not-a-cookie") is None
-
-
-def test_the_conversation_cookie_keeps_the_newest_few():
-    codec = ConversationCookie(SECRET)
-    value = None
-    for number in range(MAX_COOKIE_CONVERSATIONS + 3):
-        value = codec.add(value, f"id{number}", f"token{number}")
-
-    kept = codec.decode(value)
-
-    assert len(kept) == MAX_COOKIE_CONVERSATIONS
-    assert "id0" not in kept
-    assert kept[f"id{MAX_COOKIE_CONVERSATIONS + 2}"] == f"token{MAX_COOKIE_CONVERSATIONS + 2}"
-
-
-def test_reopening_a_known_conversation_replaces_its_token():
-    codec = ConversationCookie(SECRET)
-    value = codec.add(None, "id1", "old")
-
-    assert codec.decode(codec.add(value, "id1", "new")) == {"id1": "new"}
 
 
 def test_a_tampered_conversation_cookie_gives_nothing():

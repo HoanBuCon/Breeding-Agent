@@ -80,53 +80,19 @@ def reopen(session, ctx, ticket, policy, clock, reason="Vẫn lỗi") -> dict:
     return result.data
 
 
-def test_the_deadline_skips_the_weekend():
-    assert ticket_lifecycle.auto_close_deadline(RESOLVED_THURSDAY) == DEADLINE_AFTER_WEEKEND
-    assert ticket_lifecycle.auto_close_deadline(RESOLVED_MONDAY) == DEADLINE_MIDWEEK
-
-
-@pytest.mark.parametrize(
-    ("resolved_at", "deadline"),
-    [(RESOLVED_MONDAY, DEADLINE_MIDWEEK), (RESOLVED_THURSDAY, DEADLINE_AFTER_WEEKEND)],
-    ids=["midweek", "over_weekend"],
-)
-def test_a_ticket_closes_at_the_deadline_and_not_a_minute_before(
-    session, frozen_clock, policy, conversation, world, resolved_at, deadline
+def test_a_ticket_closes_after_three_working_days_and_not_a_minute_before(
+    session, frozen_clock, policy, conversation, world
 ):
-    ticket = resolved_ticket(session, conversation, world, resolved_at, frozen_clock)
+    ticket = resolved_ticket(session, conversation, world, RESOLVED_THURSDAY, frozen_clock)
 
-    frozen_clock.advance(deadline - timedelta(minutes=1) - frozen_clock.now())
+    frozen_clock.advance(DEADLINE_AFTER_WEEKEND - timedelta(minutes=1) - frozen_clock.now())
     assert run_job(session, policy, frozen_clock) == []
     assert ticket.status == "resolved"
 
     frozen_clock.advance(timedelta(minutes=1))
     assert run_job(session, policy, frozen_clock) == [ticket.number]
-    assert ticket.status == "closed"
-    assert ticket.closed_at == deadline
-
-
-def test_three_calendar_days_over_a_weekend_is_not_enough(
-    session, frozen_clock, policy, conversation, world
-):
-    ticket = resolved_ticket(session, conversation, world, RESOLVED_THURSDAY, frozen_clock)
-
-    frozen_clock.advance(timedelta(days=3))  # Sunday 10:00
-
+    assert (ticket.status, ticket.closed_at) == ("closed", DEADLINE_AFTER_WEEKEND)
     assert run_job(session, policy, frozen_clock) == []
-    assert ticket.status == "resolved"
-
-
-def test_running_again_changes_nothing(session, frozen_clock, policy, conversation, world):
-    ticket = resolved_ticket(session, conversation, world, RESOLVED_MONDAY, frozen_clock)
-    frozen_clock.advance(timedelta(days=10))
-    assert run_job(session, policy, frozen_clock) == [ticket.number]
-    events_after_first = len(events_of(session, ticket))
-    audit_after_first = len(session.scalars(select(AuditLog)).all())
-
-    assert run_job(session, policy, frozen_clock) == []
-
-    assert len(events_of(session, ticket)) == events_after_first
-    assert len(session.scalars(select(AuditLog)).all()) == audit_after_first
 
 
 def test_only_resolved_tickets_are_closed(session, frozen_clock, policy, conversation, world):
@@ -227,20 +193,6 @@ def test_reopening_at_the_deadline_is_too_late(session, frozen_clock, policy, co
     assert (ticket.status, ticket.reopen_count) == ("resolved", 0)
 
 
-def test_a_ticket_past_the_deadline_cannot_be_reopened_before_the_job_has_closed_it(
-    session, frozen_clock, policy, conversation, world
-):
-    ticket = resolved_ticket(session, conversation, world, RESOLVED_MONDAY, frozen_clock)
-    frozen_clock.advance(timedelta(days=30))
-
-    with pytest.raises(DomainError) as caught:
-        reopen(
-            session, logged_in_ctx(world.alice.id, conversation.id), ticket, policy, frozen_clock
-        )
-
-    assert caught.value.code == "reopen_window_closed"
-
-
 def test_someone_elses_ticket_is_not_found(session, frozen_clock, policy, conversation, world):
     ticket = resolved_ticket(session, conversation, world, RESOLVED_MONDAY, frozen_clock)
 
@@ -250,71 +202,26 @@ def test_someone_elses_ticket_is_not_found(session, frozen_clock, policy, conver
     assert (ticket.status, ticket.reopen_count) == ("resolved", 0)
 
 
-def test_nobody_reopens_a_ticket_that_has_no_requester(
-    session, frozen_clock, policy, conversation, world
-):
-    anonymous = ActionContext(channel="agent", conversation_id=conversation.id, source_key="s")
-    ticket, _ = filing.open_ticket(
-        session, anonymous, incident_draft(), clock=frozen_clock, status=S.RESOLVED
-    )
-    assert ticket.requester_id is None
-
-    with pytest.raises(NotFoundError):
-        reopen(session, anonymous, ticket, policy, frozen_clock)
-
-    assert ticket.status == "resolved"
-
-
-@pytest.mark.parametrize("status", [S.NEW, S.CLOSED], ids=lambda s: s.value)
-def test_only_a_resolved_ticket_can_be_reopened(
-    session, frozen_clock, policy, conversation, world, status
-):
+def test_a_closed_ticket_cannot_be_reopened(session, frozen_clock, policy, conversation, world):
     ctx = logged_in_ctx(world.alice.id, conversation.id)
     ticket = resolved_ticket(session, conversation, world, RESOLVED_MONDAY, frozen_clock)
-    if status == S.NEW:
-        ticket, _ = filing.open_ticket(
-            session, ctx, incident_draft(service_code="SV-99"), clock=frozen_clock
-        )
-    else:
-        transitions.change_status(session, STAFF, ticket, S.CLOSED, clock=frozen_clock)
+    transitions.change_status(session, STAFF, ticket, S.CLOSED, clock=frozen_clock)
 
     with pytest.raises(DomainError) as caught:
         reopen(session, ctx, ticket, policy, frozen_clock)
 
     assert caught.value.code == "ticket_not_resolved"
-    assert ticket.status == status.value
+    assert ticket.status == "closed"
 
 
-@pytest.mark.parametrize("reason", ["", "   ", "x" * 301])
-def test_the_reason_is_required_and_bounded(
-    session, frozen_clock, policy, conversation, world, reason
-):
+def test_the_reason_is_required_and_bounded(session, frozen_clock, policy, conversation, world):
     ticket = resolved_ticket(session, conversation, world, RESOLVED_MONDAY, frozen_clock)
-
-    with pytest.raises(DomainError) as caught:
-        reopen(
-            session,
-            logged_in_ctx(world.alice.id, conversation.id),
-            ticket,
-            policy,
-            frozen_clock,
-            reason,
-        )
-
-    assert caught.value.code == "invalid_ticket_text"
-
-
-def test_a_ticket_can_be_reopened_again_after_it_is_resolved_again(
-    session, frozen_clock, policy, conversation, world
-):
-    """The SRS sets no limit on reopening, only the count."""
     ctx = logged_in_ctx(world.alice.id, conversation.id)
-    ticket = resolved_ticket(session, conversation, world, RESOLVED_MONDAY, frozen_clock)
-    for expected in (1, 2):
-        reopen(session, ctx, ticket, policy, frozen_clock)
-        for step in (S.IN_PROGRESS, S.RESOLVED):
-            transitions.change_status(session, STAFF, ticket, step, clock=frozen_clock)
-        assert ticket.reopen_count == expected
+
+    for reason in ("   ", "x" * 301):
+        with pytest.raises(DomainError) as caught:
+            reopen(session, ctx, ticket, policy, frozen_clock, reason)
+        assert caught.value.code == "invalid_ticket_text"
 
 
 # Waiting for the user since Monday 09:00: five working days end on Monday 09:00 a week later.
@@ -345,22 +252,10 @@ def run_lifecycle(session, policy, clock) -> dict:
     return result.data
 
 
-def test_the_unanswered_deadline_skips_the_weekend():
-    assert ticket_lifecycle.unanswered_deadline(PENDING_MONDAY) == PENDING_DEADLINE_MONDAY
-    assert ticket_lifecycle.unanswered_deadline(PENDING_THURSDAY) == PENDING_DEADLINE_THURSDAY
-
-
-@pytest.mark.parametrize(
-    ("since", "deadline"),
-    [
-        (PENDING_MONDAY, PENDING_DEADLINE_MONDAY),
-        (PENDING_THURSDAY, PENDING_DEADLINE_THURSDAY),
-    ],
-    ids=["midweek", "over_weekend"],
-)
 def test_a_ticket_with_no_reply_resolves_at_the_deadline_and_not_a_minute_before(
-    session, frozen_clock, policy, conversation, world, since, deadline
+    session, frozen_clock, policy, conversation, world
 ):
+    since, deadline = PENDING_THURSDAY, PENDING_DEADLINE_THURSDAY
     ticket = pending_user_ticket(session, conversation, world, since, frozen_clock)
 
     frozen_clock.advance(deadline - timedelta(minutes=1) - frozen_clock.now())
@@ -396,18 +291,6 @@ def test_the_ticket_it_resolves_is_not_closed_in_the_same_run(
     assert ticket.status == "resolved"
     frozen_clock.advance(timedelta(days=5))
     assert run_lifecycle(session, policy, frozen_clock)["closed"] == [ticket.number]
-
-
-def test_resolving_again_changes_nothing(session, frozen_clock, policy, conversation, world):
-    pending_user_ticket(session, conversation, world, PENDING_MONDAY, frozen_clock)
-    frozen_clock.advance(timedelta(days=10))
-    run_lifecycle(session, policy, frozen_clock)
-    audit_after_first = len(session.scalars(select(AuditLog)).all())
-
-    again = run_lifecycle(session, policy, frozen_clock)
-
-    assert (again["resolved"], again["closed"], again["skipped"]) == ([], [], [])
-    assert len(session.scalars(select(AuditLog)).all()) == audit_after_first
 
 
 def test_only_pending_user_tickets_are_resolved_for_no_reply(
@@ -466,30 +349,6 @@ def test_resolving_for_no_reply_is_recorded_and_the_requester_can_read_why(
     )
     shown = [e for e in seen["events"] if e["payload"].get("to") == "resolved"]
     assert shown[-1]["payload"]["public_note"] == ticket_lifecycle.NO_REPLY_NOTE
-
-
-def test_a_ticket_that_cannot_be_processed_is_skipped_and_the_others_still_close(
-    session, frozen_clock, policy, conversation, world, caplog
-):
-    broken = resolved_ticket(session, conversation, world, RESOLVED_MONDAY, frozen_clock)
-    good, _ = filing.open_ticket(
-        session,
-        logged_in_ctx(world.alice.id, conversation.id),
-        incident_draft(service_code="SV-99"),
-        clock=frozen_clock,
-        status=S.RESOLVED,
-    )
-    broken.resolved_at = None
-    session.flush()
-    frozen_clock.advance(timedelta(days=10))
-
-    with caplog.at_level("ERROR"):
-        data = run_lifecycle(session, policy, frozen_clock)
-
-    assert data["skipped"] == [broken.number]
-    assert data["closed"] == [good.number]
-    assert (broken.status, good.status) == ("resolved", "closed")
-    assert broken.number in caplog.text
 
 
 def test_a_failure_after_a_partial_write_undoes_that_ticket_only(

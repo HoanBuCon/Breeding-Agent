@@ -157,7 +157,6 @@ class FixedJudge:
 
 
 DRAFT_SOURCE = re.compile(r"Mã đoạn: (KB-001#\d+)")
-JUDGE_COST_USD = 0.001
 AGENT_ANSWER = "Bạn vào cổng tự phục vụ để đặt lại."
 
 

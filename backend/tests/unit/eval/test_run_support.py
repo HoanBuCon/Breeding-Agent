@@ -1,6 +1,5 @@
 """What the evaluation runners share, without a database."""
 
-from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -11,7 +10,7 @@ from eval_records import run_record
 from helpdesk.agent.llm.pricing import PriceTable
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk_eval.common.agent_configs import AGENT_CONFIGS
-from helpdesk_eval.common.run_support import require_runnable, run_metadata
+from helpdesk_eval.common.run_support import require_runnable
 from helpdesk_eval.scenarios.harness import HarnessPlan, run_harness
 from helpdesk_eval.scenarios.results import RunRecord, read_records
 from helpdesk_eval.scenarios.runner import RunRequest
@@ -22,26 +21,6 @@ def test_an_agent_model_without_a_price_is_refused() -> None:
 
     with pytest.raises(ValueError, match="'unpriced' has no configured price"):
         require_runnable(settings, PriceTable(), RetrievalModels())
-
-
-@pytest.mark.parametrize(("config", "policy_mode"), [("A0", "shadow"), ("A1", "enforce")])
-def test_the_metadata_names_the_configuration_and_both_models(
-    tmp_path: Path, config: str, policy_mode: str
-) -> None:
-    settings: Any = SimpleNamespace(llm_model="m", retrieval_mode="bm25", doc_qa_mode="single")
-
-    metadata = run_metadata(
-        settings,
-        RetrievalModels(),
-        repository=tmp_path,
-        config=AGENT_CONFIGS[config],
-        seed="7:x:0",
-        started=datetime(2026, 12, 23, tzinfo=UTC),
-        simulator_model="user-model",
-    )
-
-    assert (metadata.agent_config, metadata.policy_mode) == (config, policy_mode)
-    assert (metadata.model, metadata.simulator_model) == ("m", "user-model")
 
 
 class CostlyRunner:

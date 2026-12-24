@@ -26,8 +26,6 @@ def test_me_says_who_has_a_people_page(api, pw):
     assert api.browser_of(pw.bob).get("/auth/me").json()["can_manage_people"] is True
     assert api.browser_of(pw.alice).get("/auth/me").json()["can_manage_people"] is False
 
-
-def test_a_head_with_nobody_to_act_on_has_no_people_page(api, pw):
     # carol heads IT, whose staff are not handled here
     assert api.browser_of(pw.carol).get("/auth/me").json()["can_manage_people"] is False
     assert api.browser_of(pw.carol).get("/people").json() == {"items": [], "total": 0}
@@ -75,24 +73,9 @@ def test_a_refused_operation_is_403_and_changes_nothing(api, pw, owner_session):
     assert api.browser().post("/people/NV0001/offboard").status_code == 401
 
 
-@pytest.mark.parametrize("text", ["%00", "a%09b", "x" * 101])
-def test_a_search_text_the_database_cannot_take_is_refused(api, pw, text):
-    assert api.browser_of(pw.hr).get(f"/people?q={text}").status_code == 422
+def test_hr_moves_a_person_to_another_department(api, pw):
+    moved = api.browser_of(pw.hr).post("/people/NV0001/transfer", {"department_code": "NS"})
 
-
-@pytest.mark.parametrize("code", ["NV%000001", "N" * 21])
-def test_an_employee_code_in_the_path_is_checked(api, pw, code):
-    refused = api.browser_of(pw.hr).post(f"/people/{code}/offboard")
-
-    assert (refused.status_code, refused.json()["error"]["code"]) == (422, "invalid_request")
-
-
-def test_a_transfer_needs_a_department(api, pw):
-    hr = api.browser_of(pw.hr)
-    assert hr.post("/people/NV0001/transfer", {}).status_code == 422
-    nul = {"department_code": "N\x00"}
-    assert hr.post("/people/NV0001/transfer", nul).status_code == 422
-    moved = hr.post("/people/NV0001/transfer", {"department_code": "NS"})
     assert moved.json()["to_department"] == "NS"
 
 

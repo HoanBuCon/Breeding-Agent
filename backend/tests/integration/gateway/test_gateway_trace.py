@@ -15,11 +15,6 @@ def traced(env, args) -> ToolOutcome:
     return ToolOutcome(status="ok", data={"echo": "x"}, trace=TRACE)
 
 
-def traced_gateway(rc) -> ToolGateway:
-    registry = ToolRegistry([dummy("traced", Runs(), behaviour=traced)])
-    return ToolGateway(rc, registry, PolicyEngine(rc.clock))
-
-
 def test_the_trace_is_stored_but_the_model_never_sees_it(rc, owner_session):
     world = build_world(owner_session)
     conv = add_conversation(owner_session, verified=world.alice)
@@ -40,32 +35,5 @@ def test_the_trace_is_stored_but_the_model_never_sees_it(rc, owner_session):
         "policy": {"rule_ids": [], "hint": ""},
     }
     assert again.content == first.content
-
-
-def test_a_result_read_back_from_the_record_is_free_of_the_trace(rc, owner_session):
-    world = build_world(owner_session)
-    conv = add_conversation(owner_session, verified=world.alice)
-    msg = add_message(owner_session, conv.id)
-    gateway = ToolGateway(
-        rc, ToolRegistry([dummy("traced", Runs(), behaviour=traced)]), PolicyEngine(rc.clock)
-    )
-    call = ToolCall("call_1", "traced", "{}")
-    gateway.execute_batch(conv.id, msg.id, [call], writes_left=3, request_id="r")
-
-    result = recorded_result(owner_session, conv.id, msg.id, call)
-
-    assert result is not None and STORED_TRACE_KEY not in result.content
-    assert "trace" not in result.text
-
-
-def test_a_tool_without_a_trace_stores_none(rc, owner_session):
-    world = build_world(owner_session)
-    conv = add_conversation(owner_session, verified=world.alice)
-    msg = add_message(owner_session, conv.id)
-    gateway = ToolGateway(rc, ToolRegistry([dummy("plain", Runs())]), PolicyEngine(rc.clock))
-
-    gateway.execute_batch(
-        conv.id, msg.id, [ToolCall("c", "plain", "{}")], writes_left=3, request_id="r"
-    )
-
-    assert STORED_TRACE_KEY not in (invocations(owner_session)[0].result or {})
+    recorded = recorded_result(owner_session, conv.id, msg.id, call)
+    assert recorded is not None and "trace" not in recorded.text

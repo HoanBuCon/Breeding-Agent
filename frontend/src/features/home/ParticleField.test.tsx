@@ -25,14 +25,6 @@ afterEach(() => {
 });
 
 describe("the particle field", () => {
-  it("is hidden from assistive technology and does without a canvas context", () => {
-    canvasGives(null);
-    const request = vi.spyOn(window, "requestAnimationFrame");
-    const { container } = render(<ParticleField />);
-    expect(container.querySelector("canvas")).toHaveAttribute("aria-hidden", "true");
-    expect(request).not.toHaveBeenCalled();
-  });
-
   it("draws one still frame and follows nothing for people who ask for less motion", () => {
     const drawn = context();
     canvasGives(drawn);

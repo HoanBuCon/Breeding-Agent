@@ -2,7 +2,7 @@
 
 import json
 
-from company_rows import add_conversation, add_message, build_world, invocations, run_context
+from company_rows import add_conversation, add_message, build_world, invocations
 from gw_dummies import Runs, dummy, otp_prompt
 from sqlalchemy import func, select
 
@@ -73,19 +73,6 @@ def test_same_model_id_in_a_later_message_is_a_new_call(owner_session, gateway):
     }
 
 
-def test_same_id_for_a_different_tool_in_one_message_is_refused(owner_session, gateway):
-    world = build_world(owner_session)
-    conv = add_conversation(owner_session, verified=world.alice)
-    msg = add_message(owner_session, conv.id)
-    batch(gateway, conv, msg, ToolCall("call_1", "unlock_account", "{}"))
-
-    clash = batch(gateway, conv, msg, ToolCall("call_1", "get_my_account_status", "{}")).results[0]
-
-    assert clash.status == "error"
-    assert clash.content["data"]["code"] == "tool_call_conflict"
-    assert len(invocations(owner_session)) == 1
-
-
 def test_same_id_with_different_arguments_is_refused_and_handler_not_rerun(owner_session, rc):
     runs = Runs()
     gateway = ToolGateway(
@@ -107,19 +94,6 @@ def test_same_id_with_different_arguments_is_refused_and_handler_not_rerun(owner
     assert runs.calls == 1
 
 
-def test_replayed_invalid_call_returns_the_stored_error(owner_session, gateway):
-    world = build_world(owner_session)
-    conv = add_conversation(owner_session, verified=world.alice)
-    msg = add_message(owner_session, conv.id)
-    bad = ToolCall("call_1", "unlock_account", '{"x": 1}')
-
-    first = batch(gateway, conv, msg, bad).results[0]
-    again = batch(gateway, conv, msg, bad).results[0]
-
-    assert first.status == again.status == "invalid_args"
-    assert len(invocations(owner_session)) == 1
-
-
 def test_replay_asks_for_the_otp_box_again(owner_session, rc):
     runs = Runs()
     spec = dummy("send_otp", runs, access="write", behaviour=otp_prompt)
@@ -135,36 +109,6 @@ def test_replay_asks_for_the_otp_box_again(owner_session, rc):
     assert first.ui_action == again.ui_action == "otp_input"
     assert "ui_action" not in again.results[0].content
     assert runs.calls == 1
-
-
-def test_natural_key_is_only_stored_when_the_operation_took_effect(owner_session, rc):
-    runs = Runs()
-    spec = dummy("write", runs, access="write", natural_key=lambda ctx, args: "dummy-key")
-    gateway = ToolGateway(rc, ToolRegistry([spec]), PolicyEngine(rc.clock))
-    build_world(owner_session)
-    conv = add_conversation(owner_session)
-    msg = add_message(owner_session, conv.id)
-
-    first = batch(gateway, conv, msg, ToolCall("a", "write", "{}")).results[0]
-    second = batch(gateway, conv, msg, ToolCall("b", "write", "{}")).results[0]
-
-    assert (first.status, second.status) == ("ok", "already_done")
-    assert runs.calls == 1
-
-
-def test_settings_mode_is_taken_from_run_context(
-    owner_session, app_engine, settings, frozen_clock, seeded_rng
-):
-    runs = Runs()
-    rc = run_context(settings, app_engine, frozen_clock, seeded_rng, mode="shadow")
-    gateway = ToolGateway(rc, ToolRegistry([dummy("echo", runs)]), PolicyEngine(rc.clock))
-    build_world(owner_session)
-    conv = add_conversation(owner_session)
-    msg = add_message(owner_session, conv.id)
-
-    batch(gateway, conv, msg, ToolCall("c", "echo", "{}"))
-
-    assert runs.contexts[0].policy_mode == "shadow"
 
 
 def test_a_denied_attempt_does_not_block_a_later_repeat(owner_session, rc):

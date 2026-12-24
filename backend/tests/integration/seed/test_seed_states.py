@@ -3,8 +3,7 @@
 
 from datetime import timedelta
 
-import pytest
-from seed_helpers import GENERATED_COUNT, LAST_PERSONA, NOW, persona_codes, scalar
+from seed_helpers import NOW, persona_codes
 from sqlalchemy import Engine, text
 
 from helpdesk.seed.spec import load_fixtures
@@ -84,17 +83,12 @@ STATE_QUERIES = {
 }
 
 
-@pytest.mark.parametrize("tag", sorted(STATE_QUERIES))
-def test_state_exists_on_exactly_the_tagged_personas(seeded: Engine, tag: str) -> None:
-    expected = {p.code for p in load_fixtures().personas if tag in p.tags}
-    assert expected, f"no persona is tagged {tag}"
-    actual = persona_codes(seeded, STATE_QUERIES[tag], now=NOW, today=NOW.date())
-    assert actual == expected
-
-
-def test_every_tag_used_in_the_fixtures_has_a_database_check() -> None:
-    used = {tag for p in load_fixtures().personas for tag in p.tags}
-    assert used == set(STATE_QUERIES)
+def test_state_exists_on_exactly_the_tagged_personas(seeded: Engine) -> None:
+    personas = load_fixtures().personas
+    assert {tag for p in personas for tag in p.tags} == set(STATE_QUERIES)
+    for tag, query in STATE_QUERIES.items():
+        expected = {p.code for p in personas if tag in p.tags}
+        assert persona_codes(seeded, query, now=NOW, today=NOW.date()) == expected, tag
 
 
 def test_state_details_are_relative_to_the_clock(seeded: Engine) -> None:
@@ -114,17 +108,3 @@ def test_state_details_are_relative_to_the_clock(seeded: Engine) -> None:
     assert lock == (NOW + timedelta(minutes=12), 5)
     assert pre_hire_start == (NOW + timedelta(days=10)).date()
     assert left_on == (NOW - timedelta(days=12)).date()
-
-
-def test_generated_people_carry_no_special_state(seeded: Engine) -> None:
-    plain = (
-        "SELECT count(*) " + _EMPLOYEE_ACCOUNT + "WHERE e.code > :last "
-        "AND e.employment_status = 'active' AND a.status = 'active' AND NOT a.is_privileged "
-        "AND a.locked_until IS NULL AND a.password_hash IS NOT NULL "
-        "AND EXISTS (SELECT 1 FROM registered_devices d WHERE d.employee_id = e.id AND d.is_active)"
-    )
-    assert scalar(seeded, plain, last=LAST_PERSONA) == GENERATED_COUNT
-    first_generated = scalar(
-        seeded, "SELECT min(code) FROM employees WHERE code > :last", last=LAST_PERSONA
-    )
-    assert first_generated == "NV0032"

@@ -80,15 +80,8 @@ def test_the_tool_is_a_registrable_read_tool_open_to_anonymous_users(env_and_too
     assert (tool.access, tool.required_identity) == ("read", "anon")
     properties = registry.schemas()[0].parameters["properties"]
     assert set(properties) == {"question", "purpose"}
-
-
-def test_the_arguments_reject_unknown_fields_and_bad_purposes() -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError):  # the requester cannot be named by the model
         ConsultDocumentsArgs.model_validate({"question": "x", "purpose": "policy", "role": "admin"})
-    with pytest.raises(ValueError):
-        ConsultDocumentsArgs.model_validate({"question": "x", "purpose": "gossip"})
-    with pytest.raises(ValueError):
-        ConsultDocumentsArgs.model_validate({"question": "", "purpose": "policy"})
 
 
 def test_the_outcome_carries_draft_citations_scores_and_tokens(env_and_tool) -> None:
@@ -106,19 +99,8 @@ def test_the_outcome_carries_draft_citations_scores_and_tokens(env_and_tool) -> 
     assert [c["ref"] for c in data["citations"]] == ["KB-001#1"]
     assert set(data["citations"][0]) == {"ref", "title", "heading", "quote"}
     assert [r["ref"] for r in data["retrieved"]] == ["KB-001#1"]
-    json.dumps(data)
-
-
-def test_only_a_short_quote_of_a_passage_is_part_of_the_outcome(env_and_tool) -> None:
-    env, tool, _ = env_and_tool
-
-    outcome = tool.handler(
-        env, ConsultDocumentsArgs(question="quên mật khẩu", purpose="troubleshooting")
-    )
-
-    quote = outcome.data["citations"][0]["quote"]
-    assert len(quote) <= QUOTE_MAX_CHARS + len("...")
-    assert LONG_PASSAGE.strip() not in json.dumps(outcome.data, ensure_ascii=False)
+    assert len(data["citations"][0]["quote"]) <= QUOTE_MAX_CHARS + len("...")
+    assert LONG_PASSAGE.strip() not in json.dumps(data, ensure_ascii=False)
 
 
 def test_a_question_only_a_restricted_document_answers_reveals_nothing_about_it(

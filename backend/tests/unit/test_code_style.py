@@ -4,8 +4,6 @@ import re
 import tokenize
 from pathlib import Path
 
-import pytest
-
 BACKEND = Path(__file__).resolve().parents[2]
 SOURCES = sorted(
     path
@@ -33,16 +31,18 @@ def _comments(path: Path) -> list[tuple[int, str]]:
     return [(t.start[0], t.string) for t in tokens if t.type == tokenize.COMMENT]
 
 
-@pytest.mark.parametrize("path", SOURCES, ids=lambda p: p.relative_to(BACKEND.parent).as_posix())
-def test_comments_are_clean(path: Path) -> None:
-    problems = [
-        f"line {line}: {comment}"
-        for line, comment in _comments(path)
-        if DIVIDER.search(comment) or OPEN_WORK.search(comment) or WORK_HISTORY.search(comment)
-    ]
-    problems += [
-        f"line {number}: decorative character"
-        for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-        if _is_decorative(text)
-    ]
+def test_comments_are_clean() -> None:
+    problems = []
+    for path in SOURCES:
+        name = path.relative_to(BACKEND.parent).as_posix()
+        problems += [
+            f"{name}:{line}: {comment}"
+            for line, comment in _comments(path)
+            if DIVIDER.search(comment) or OPEN_WORK.search(comment) or WORK_HISTORY.search(comment)
+        ]
+        problems += [
+            f"{name}:{number}: decorative character"
+            for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+            if _is_decorative(text)
+        ]
     assert not problems, "\n".join(problems)

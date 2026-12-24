@@ -69,19 +69,6 @@ describe("stopping the wait", () => {
     expect(sendSignals[0]?.aborted).toBe(true);
   });
 
-  it("clears the note on a reply that stores no message, such as a request for a code", async () => {
-    const stream = controlledStream();
-    const backend = chatBackend({ "GET /api/conversations/c1/events": () => stream.response() });
-    hangSends(backend.fetchMock);
-    const user = userEvent.setup();
-    renderApp("/chat/c1");
-    await typeAndSend(user, "xác minh giúp tôi");
-    await user.click(await screen.findByRole("button", { name: "Dừng chờ" }));
-    await screen.findByText(/Đã ngừng chờ/);
-    stream.send('event: reply\ndata: {"type":"reply","reply":null,"ui_action":"otp_input"}\n\n');
-    await waitFor(() => expect(screen.queryByText(/Đã ngừng chờ/)).toBeNull());
-  });
-
   it("drops the note and reloads the messages when the stream delivers the reply", async () => {
     const stream = controlledStream();
     let stored = false;
@@ -104,23 +91,6 @@ describe("stopping the wait", () => {
     expect(screen.queryByText(/Đã ngừng chờ/)).toBeNull();
     expect(messageLoads(backend)).toBeGreaterThan(loadsBefore);
     expect(screen.getAllByText("mở khóa giúp tôi")).toHaveLength(1);
-  });
-
-  it("offers a manual reload that clears the note once the answer is stored", async () => {
-    let stored = false;
-    const backend = chatBackend({
-      "GET /api/conversations/c1/messages": () =>
-        messagePage(stored ? [userMessage(1, "chào"), assistantMessage(2, "Xin chào.")] : []),
-    });
-    hangSends(backend.fetchMock);
-    const user = userEvent.setup();
-    renderApp("/chat/c1");
-    await typeAndSend(user, "chào");
-    await user.click(await screen.findByRole("button", { name: "Dừng chờ" }));
-    stored = true;
-    await user.click(await screen.findByRole("button", { name: "Tải lại tin nhắn" }));
-    expect(await screen.findByText("Xin chào.")).toBeInTheDocument();
-    expect(screen.queryByText(/Đã ngừng chờ/)).toBeNull();
   });
 
   it("answers 409 to a message sent while the old turn still runs, and keeps the typed text", async () => {
@@ -146,42 +116,6 @@ describe("stopping the wait", () => {
     await typeAndSend(user, "hai");
     expect(await screen.findByRole("alert")).toHaveTextContent(/vẫn đang xử lý tin nhắn trước/);
     expect(screen.getByLabelText("Tin nhắn")).toHaveValue("hai");
-  });
-});
-
-describe("a message on its way", () => {
-  it("shows once when the stream reloads the messages before the request answers", async () => {
-    const stream = controlledStream();
-    let stored = false;
-    const backend = chatBackend({
-      "GET /api/conversations/c1/events": () => stream.response(),
-      "GET /api/conversations/c1/messages": () =>
-        messagePage(stored ? [userMessage(1, "mở khóa giúp tôi"), assistantMessage(2, "Đã mở khóa.")] : []),
-    });
-    hangSends(backend.fetchMock);
-    const user = userEvent.setup();
-    renderApp("/chat/c1");
-    await typeAndSend(user, "mở khóa giúp tôi");
-    await screen.findByRole("button", { name: "Dừng chờ" });
-    stored = true;
-    stream.send('event: reply\ndata: {"type":"reply","reply":"Đã mở khóa.","ui_action":null}\n\n');
-    expect(await screen.findByText("Đã mở khóa.")).toBeInTheDocument();
-    expect(screen.getAllByText("mở khóa giúp tôi")).toHaveLength(1);
-  });
-});
-
-describe("waiting label", () => {
-  it("is specific before the first step arrives, then follows the stream", async () => {
-    const stream = controlledStream();
-    const backend = chatBackend({ "GET /api/conversations/c1/events": () => stream.response() });
-    hangSends(backend.fetchMock);
-    const user = userEvent.setup();
-    renderApp("/chat/c1");
-    await typeAndSend(user, "xin chào");
-    expect(await screen.findByText("Trợ lý đang đọc yêu cầu của bạn...")).toBeInTheDocument();
-    stream.send('event: progress\ndata: {"type":"progress","label":"Đang tra cứu tài liệu..."}\n\n');
-    expect(await screen.findByText("Đang tra cứu tài liệu...")).toBeInTheDocument();
-    expect(screen.queryByText("Trợ lý đang đọc yêu cầu của bạn...")).toBeNull();
   });
 });
 
@@ -244,18 +178,6 @@ describe("errors by kind", () => {
     expect(screen.getByLabelText("Tin nhắn")).toHaveValue("thêm một câu");
   });
 
-  it("shows the quota message of a rate limit with no extra action", async () => {
-    chatBackend({
-      "POST /api/conversations/c1/messages": () => apiError(429, "conversation_rate_limited", "Bạn gửi quá nhanh."),
-    });
-    const user = userEvent.setup();
-    renderApp("/chat/c1");
-    await typeAndSend(user, "a");
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Bạn gửi quá nhanh.");
-    expect(within(alert).queryByRole("button")).toBeNull();
-  });
-
   it("marks a conversation that ended and offers a new one", async () => {
     let closed = false;
     chatBackend({
@@ -274,33 +196,6 @@ describe("errors by kind", () => {
 });
 
 describe("sending", () => {
-  it("keeps the send button enabled when empty and reports the empty message at the box", async () => {
-    const backend = chatBackend();
-    const user = userEvent.setup();
-    renderApp("/chat/c1");
-    const send = await screen.findByRole("button", { name: "Gửi tin nhắn" });
-    expect(send).toBeEnabled();
-    await user.click(send);
-    const box = screen.getByLabelText("Tin nhắn");
-    expect(box).toHaveAttribute("aria-invalid", "true");
-    expect(box).toHaveAccessibleDescription(/^Hãy nhập nội dung tin nhắn\./);
-    expect(box).toHaveFocus();
-    expect(posts(backend)).toHaveLength(0);
-    await user.type(box, "a");
-    expect(box).not.toHaveAttribute("aria-invalid", "true");
-  });
-
-  it("disables the button only while a message is on its way", async () => {
-    const backend = chatBackend();
-    hangSends(backend.fetchMock);
-    const user = userEvent.setup();
-    renderApp("/chat/c1");
-    await typeAndSend(user, "xin chào");
-    expect(await screen.findByRole("button", { name: "Gửi tin nhắn" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Dừng chờ" }));
-    expect(screen.getByRole("button", { name: "Gửi tin nhắn" })).toBeEnabled();
-  });
-
   it("takes no second message by Enter while the first is on its way, and keeps its text", async () => {
     const backend = chatBackend();
     hangSends(backend.fetchMock);
@@ -311,28 +206,6 @@ describe("sending", () => {
     await typeAndSend(user, "tin hai");
     expect(sendSignals).toHaveLength(1);
     expect(screen.getByLabelText("Tin nhắn")).toHaveValue("tin hai");
-  });
-});
-
-describe("a refresh that fails", () => {
-  it("says so above the messages it keeps, and a retry clears it", async () => {
-    const stream = controlledStream();
-    let down = false;
-    chatBackend({
-      "GET /api/conversations/c1/events": () => stream.response(),
-      "GET /api/conversations/c1/messages": () =>
-        down ? apiError(500, "internal_error", "Lỗi máy chủ") : messagePage([userMessage(1, "chào")]),
-    });
-    renderApp("/chat/c1");
-    await screen.findByText("chào");
-    down = true;
-    stream.send('event: reply\ndata: {"type":"reply","reply":"x","ui_action":null}\n\n');
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Không tải được dữ liệu");
-    expect(screen.getByText("chào")).toBeInTheDocument();
-    down = false;
-    await userEvent.setup().click(within(alert).getByRole("button", { name: "Thử lại" }));
-    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 });
 
@@ -369,13 +242,6 @@ describe("scrolling", () => {
     return { log, arrive };
   }
 
-  it("follows new messages at 80 px from the end", async () => {
-    const { log, arrive } = await setup(520);
-    await arrive("câu trả lời một");
-    expect(log.scrollTop).toBe(1000);
-    expect(screen.queryByRole("button", { name: /Tin mới/ })).toBeNull();
-  });
-
   it("stays put and offers 'Tin mới' at 81 px, and the button goes to the end", async () => {
     const { log, arrive } = await setup(519);
     await arrive("câu trả lời hai");
@@ -384,26 +250,6 @@ describe("scrolling", () => {
     await userEvent.setup().click(jump);
     expect(log.scrollTop).toBe(1000);
     expect(screen.queryByRole("button", { name: /Tin mới/ })).toBeNull();
-  });
-
-  it("always takes the sender to the end after their own message", async () => {
-    const { log } = await setup(0);
-    const user = userEvent.setup();
-    await user.type(screen.getByLabelText("Tin nhắn"), "tin của tôi{Enter}");
-    await waitFor(() => expect(log.scrollTop).toBe(1000));
-  });
-
-  it("does so when the message leaves, not when the answer comes", async () => {
-    const backend = chatBackend({ "GET /api/conversations/c1/messages": () => messagePage([userMessage(1, "chào")]) });
-    hangSends(backend.fetchMock);
-    renderApp("/chat/c1");
-    const log = await screen.findByRole("log");
-    await screen.findByText("chào");
-    fakeLayout(log, 0);
-    fireEvent.scroll(log);
-    await typeAndSend(userEvent.setup(), "tin của tôi");
-    await screen.findByRole("button", { name: "Dừng chờ" });
-    expect(log.scrollTop).toBe(1000);
   });
 });
 

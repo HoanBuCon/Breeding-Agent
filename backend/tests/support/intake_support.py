@@ -2,7 +2,6 @@
 scripted users. The real dataset files are not read here."""
 
 from pathlib import Path
-from typing import Any
 
 from eval_support import RUN_STARTED, Playbook, eval_settings
 from graph_support import PRICES
@@ -84,9 +83,3 @@ def make_intake_runner(
 
 def intake_request(sample: Sample, *, budget_usd: float = 10.0) -> IntakeRequest:
     return IntakeRequest("test-run", sample, A1, 7, budget_usd)
-
-
-def with_gold(sample: Sample, **changes: Any) -> Sample:
-    data = sample.model_dump(mode="json")
-    data["gold"].update(changes)
-    return Sample.model_validate(data)

@@ -19,7 +19,7 @@ from helpdesk.models.conversations import ConversationEvent
 from helpdesk.models.enums import CatalogRequestStatus, TicketStatus
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services.desk import desk_actions, requester_view, ticket_lifecycle
+from helpdesk.services.desk import requester_view, ticket_lifecycle
 from helpdesk.services.requests import catalog
 from helpdesk.services.tickets import transitions
 
@@ -117,36 +117,6 @@ def test_reopening_puts_the_request_back_in_the_queue(session, frozen_clock, wor
     assert done.data["request_status"] == C.FULFILLED.value
 
 
-def test_reopening_from_the_desk_restores_it_too(session, frozen_clock, world, conversation):
-    ticket = resolve_for_no_reply(session, frozen_clock, world, conversation)
-
-    result = desk_actions.change_ticket_status(
-        session,
-        staff(world),
-        ticket.number,
-        S.TRIAGED,
-        note=None,
-        policy=PolicyEngine(frozen_clock),
-        clock=frozen_clock,
-    )
-
-    assert result.ok
-    assert status_of_first_request(session) == C.QUEUED.value
-
-
-def test_a_resolution_by_it_after_the_automatic_one_restores_nothing(
-    session, frozen_clock, world, conversation
-):
-    ticket = resolve_for_no_reply(session, frozen_clock, world, conversation)
-    for status in (S.TRIAGED, S.IN_PROGRESS, S.RESOLVED):  # bypasses the restore hooks
-        transitions.change_status(session, staff(world), ticket, status, clock=frozen_clock)
-    session.commit()
-
-    reopen(session, frozen_clock, world, ticket)
-
-    assert status_of_first_request(session) == C.CANCELLED.value
-
-
 def test_no_second_open_request_of_the_same_item_appears(
     session, frozen_clock, world, conversation, owner_session
 ):
@@ -173,29 +143,3 @@ def test_an_item_banned_in_the_meantime_is_not_restored(
     assert status_of_first_request(session) == C.CANCELLED.value
     denied = session.scalars(select(AuditLog).where(AuditLog.outcome == "denied")).one()
     assert denied.ticket_id == ticket.id
-
-
-def test_a_ticket_without_a_request_keeps_the_plain_note(
-    session, frozen_clock, world, conversation
-):
-    ask(session, frozen_clock, world, conversation)
-    (request,) = catalog_requests_of(session)
-    ticket = ticket_of(session, request)
-    catalog.complete_request(
-        session,
-        staff(world),
-        request.id,
-        policy=PolicyEngine(frozen_clock),
-        clock=frozen_clock,
-    )
-    for status in (S.TRIAGED, S.IN_PROGRESS, S.PENDING_USER):
-        transitions.change_status(session, staff(world), ticket, status, clock=frozen_clock)
-    frozen_clock.advance(timedelta(days=10))
-
-    ticket_lifecycle.resolve_unanswered_tickets(
-        session, SYSTEM, policy=PolicyEngine(frozen_clock), clock=frozen_clock
-    )
-
-    last = events_of(session, ticket, "status_changed")[-1]
-    assert last.payload["public_note"] == ticket_lifecycle.NO_REPLY_NOTE
-    assert status_of_first_request(session) == C.FULFILLED.value

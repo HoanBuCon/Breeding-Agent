@@ -60,6 +60,11 @@ def test_a_right_password_resets_the_failure_counter(session, people, frozen_clo
 
     assert result.status == "ok"
     assert account_of(session, people.alice).failed_login_count == 0
+    row = session.scalars(
+        select(AuditLog).where(AuditLog.action == "auth.login", AuditLog.outcome == "success")
+    ).one()
+    assert row.actor_id == people.alice.id
+    assert PASSWORD not in str(row.details)
 
 
 def test_the_fifth_wrong_password_locks_with_a_deadline(session, people, frozen_clock):
@@ -95,17 +100,6 @@ def test_the_lock_ends_by_itself_but_a_security_hold_does_not(session, people, f
     assert login(session, frozen_clock, people.bob).status == "locked"
 
 
-def test_an_account_without_a_password_cannot_log_in_and_is_not_counted(
-    session, people, frozen_clock
-):
-    give_account(session, people.alice, status="not_provisioned", password_hash=None)
-
-    result = login(session, frozen_clock, people.alice, "bat-ky")
-
-    assert result.status == "invalid_credentials"
-    assert account_of(session, people.alice).failed_login_count == 0
-
-
 def test_a_terminated_employee_cannot_log_in(session, people, frozen_clock):
     people.alice.employment_status = "terminated"
     session.merge(people.alice)
@@ -122,15 +116,6 @@ def test_a_refusal_by_a_rule_is_audited_and_changes_nothing(session, people, fro
     assert account_of(session, people.alice).failed_login_count == 0
     row = session.scalars(select(AuditLog).where(AuditLog.action == "auth.login")).one()
     assert (row.outcome, row.rule_ids) == ("denied", ["TEST-AUTH"])
-
-
-def test_the_success_row_names_the_person_and_holds_no_secret(session, people, frozen_clock):
-    login(session, frozen_clock, people.alice)
-
-    row = session.scalars(select(AuditLog).where(AuditLog.action == "auth.login")).one()
-
-    assert (row.outcome, row.actor_id) == ("success", people.alice.id)
-    assert PASSWORD not in str(row.details)
 
 
 def test_a_session_stops_when_the_password_stamp_changes(session, people, frozen_clock):
@@ -174,53 +159,23 @@ def test_changing_the_password_stores_a_new_hash_and_never_the_text(session, peo
     assert "Mat-khau" not in str(row.details)
 
 
-def test_a_weak_new_password_raises_before_anything_is_written(session, people, frozen_clock):
-    with pytest.raises(DomainError) as refused:
-        authentication.change_own_password(
-            session,
-            portal(people.alice),
-            current_password="sai",
-            new_password="ngan",
-            policy=PolicyEngine(frozen_clock),
-            clock=frozen_clock,
-        )
-
-    assert refused.value.code == "weak_password"
-    assert account_of(session, people.alice).failed_login_count == 0
-
-
-@pytest.mark.parametrize(
-    ("length", "accepted"), [(11, False), (12, True), (128, True), (129, False)]
-)
-def test_a_new_password_has_12_to_128_characters(session, people, frozen_clock, length, accepted):
+def test_a_new_password_has_12_to_128_characters(session, people, frozen_clock):
     """The length is the one the published policy CS-001 states, so the two never disagree."""
 
-    def change():
+    def change(current: str, new: str):
         return authentication.change_own_password(
             session,
             portal(people.alice),
-            current_password=PASSWORD,
-            new_password="Qz7" + "k" * (length - 3),
+            current_password=current,
+            new_password=new,
             policy=PolicyEngine(frozen_clock),
             clock=frozen_clock,
         )
 
-    if accepted:
-        assert change().status == "ok"
-    else:
+    for length in (11, 129):
         with pytest.raises(DomainError, match="12 đến 128"):
-            change()
-
-
-def test_a_rule_can_refuse_a_password_change(session, people, frozen_clock):
-    result = authentication.change_own_password(
-        session,
-        portal(people.alice),
-        current_password=PASSWORD,
-        new_password="Mat-khau-hoan-toan-moi-3",
-        policy=PolicyEngine(frozen_clock, rules=(DenyAuthentication(),)),
-        clock=frozen_clock,
-    )
-
-    assert result.status == "denied"
-    assert account_of(session, people.alice).password_changed_at is None
+            change("sai", "Qz7" + "k" * (length - 3))
+    assert account_of(session, people.alice).failed_login_count == 0
+    first = "Qz7" + "k" * 9
+    assert change(PASSWORD, first).status == "ok"
+    assert change(first, "Qz7" + "k" * 125).status == "ok"

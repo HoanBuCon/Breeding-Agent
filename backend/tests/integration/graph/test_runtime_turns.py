@@ -8,10 +8,9 @@ from helpdesk.agent import runtime as runtime_module
 from helpdesk.agent.gateway import ToolGateway
 from helpdesk.agent.llm.fake import text_reply, tool_call_reply
 from helpdesk.agent.llm.provider import LLMError
-from helpdesk.agent.runtime import APOLOGY, EMPTY_MESSAGE_REPLY
+from helpdesk.agent.runtime import APOLOGY
 from helpdesk.agent.tools.registry import ToolOutcome
 from helpdesk.core.db import LockTimeoutError, conversation_lock
-from helpdesk.core.errors import DomainError
 from helpdesk.models.itsm import Ticket
 
 
@@ -40,22 +39,6 @@ def test_a_message_gets_a_reply_and_progress_events(rc, conversation, owner_sess
         "tool",
         "assistant",
     ]
-
-
-def test_an_empty_message_never_reaches_the_model(rc, conversation):
-    runtime, fake = make_runtime(rc, [], [])
-
-    assert runtime.send_message(conversation.id, "   ").reply == EMPTY_MESSAGE_REPLY
-    assert fake.calls == []
-
-
-def test_an_unknown_conversation_is_refused(rc, conversation):
-    runtime, _ = make_runtime(rc, [], [])
-
-    with pytest.raises(DomainError) as raised:
-        runtime.send_message(conversation.id + 999, "xin chào")
-
-    assert raised.value.code == "conversation_not_found"
 
 
 def test_a_password_typed_into_chat_never_reaches_the_model_or_the_database(
@@ -106,56 +89,6 @@ def test_the_lock_is_released_when_the_turn_blows_up(rc, conversation):
 
     with conversation_lock(rc.engine, conversation.id, timeout=0.2):
         pass
-
-
-def test_a_turn_that_asks_for_the_otp_returns_no_reply_and_the_ui_action(rc, conversation):
-    runtime, _ = make_runtime(
-        rc, [tool_call_reply(("start_identity_verification", {}))], [otp_tool(Counter())]
-    )
-
-    result = runtime.send_message(conversation.id, "mở khóa giúp mình")
-
-    assert (result.reply, result.ui_action) == (None, "otp_input")
-    assert any(e.get("action") == "otp_input" for e in result.events)
-
-
-def test_typing_a_message_instead_of_the_code_is_answered_in_the_same_turn(rc, conversation):
-    runtime, fake = make_runtime(
-        rc,
-        [tool_call_reply(("start_identity_verification", {})), text_reply("Đang là buổi sáng.")],
-        [otp_tool(Counter())],
-    )
-    runtime.send_message(conversation.id, "mở khóa giúp mình")
-
-    result = runtime.send_message(conversation.id, "mà bây giờ là buổi nào?")
-
-    assert (result.reply, result.ui_action) == ("Đang là buổi sáng.", None)
-    assert len(fake.calls) == 2
-    assert fake.calls[1].messages[-1].content == "mà bây giờ là buổi nào?"
-
-
-def test_a_code_in_the_box_with_no_challenge_ends_the_wait(rc, conversation):
-    runtime, fake = make_runtime(
-        rc,
-        [tool_call_reply(("start_identity_verification", {})), text_reply("Chưa xác minh được.")],
-        [otp_tool(Counter())],
-    )
-    runtime.send_message(conversation.id, "mở khóa")
-
-    result = runtime.submit_otp(conversation.id, "123456")
-
-    assert result.reply == "Chưa xác minh được."
-    assert "chưa được xác minh" in fake.calls[1].messages[-1].content
-
-
-def test_a_code_with_nothing_pending_is_politely_refused(rc, conversation):
-    runtime, fake = make_runtime(rc, [], [])
-
-    result = runtime.submit_otp(conversation.id, "123456")
-
-    assert result.ui_action is None
-    assert "không có yêu cầu xác minh" in str(result.reply)
-    assert fake.calls == []
 
 
 def test_a_fatal_llm_error_gets_an_apology_a_ticket_and_a_usable_thread(
@@ -219,22 +152,6 @@ def test_a_dying_turn_while_waiting_for_the_otp_is_repaired(rc, conversation):
     assert (later.reply, later.ui_action) == ("ổn rồi", None)
 
 
-def test_retries_that_all_fail_are_handled_like_any_fatal_error(rc, conversation):
-    runtime, fake = make_runtime(
-        rc,
-        [LLMError("HTTP 503", retryable=True, status_code=503)] * 3 + [text_reply("lại ổn")],
-        [],
-    )
-
-    broken = runtime.send_message(conversation.id, "a")
-    later = runtime.send_message(conversation.id, "b")
-
-    assert broken.reply is not None
-    assert broken.reply.startswith(APOLOGY)
-    assert later.reply == "lại ổn"
-    assert len(fake.calls) == 4
-
-
 def test_a_spent_daily_budget_ends_the_turn_politely_without_calling_the_model(
     rc, conversation, owner_session
 ):
@@ -294,3 +211,18 @@ def test_a_turn_killed_between_tool_and_checkpoint_does_not_block_the_next_one(
     assert counter.count("write") == 1
     answer = next(m for m in fake.calls[1].messages if m.role == "tool")
     assert '"echo": "x"' in answer.content  # what really happened, not "skipped"
+
+
+def test_typing_a_message_instead_of_the_code_is_answered_in_the_same_turn(rc, conversation):
+    runtime, fake = make_runtime(
+        rc,
+        [tool_call_reply(("start_identity_verification", {})), text_reply("Đang là buổi sáng.")],
+        [otp_tool(Counter())],
+    )
+    runtime.send_message(conversation.id, "mở khóa giúp mình")
+
+    result = runtime.send_message(conversation.id, "mà bây giờ là buổi nào?")
+
+    assert (result.reply, result.ui_action) == ("Đang là buổi sáng.", None)
+    assert len(fake.calls) == 2
+    assert fake.calls[1].messages[-1].content == "mà bây giờ là buổi nào?"

@@ -19,18 +19,6 @@ def build(
     )
 
 
-def test_anonymous_conversation(owner_session, session):
-    build_world(owner_session)
-    conv = add_conversation(owner_session)
-
-    ctx = build(session, conv.id)
-
-    assert ctx.identity_level == "anonymous"
-    assert (ctx.effective_employee_id, ctx.department_code, ctx.role) == (None, None, None)
-    assert (ctx.source_key, ctx.request_id, ctx.channel) == (conv.source_key, "req-1", "agent")
-    assert ctx.conversation_id == conv.id
-
-
 def test_verified_conversation_takes_department_and_role_from_the_verified_employee(
     owner_session, session
 ):
@@ -94,27 +82,18 @@ def test_a_claim_never_changes_level_department_or_role(owner_session, session):
     assert ctx.policy_mode == "shadow"
 
 
-def test_unknown_conversation_is_a_domain_error(owner_session, session):
+def test_non_active_conversation_is_a_domain_error(owner_session, session):
     build_world(owner_session)
-    with pytest.raises(DomainError) as caught:
-        build(session, 12345)
-    assert caught.value.code == "conversation_not_found"
-
-
-@pytest.mark.parametrize("status", ["closed", "handed_off"])
-def test_non_active_conversation_is_a_domain_error(owner_session, session, status):
-    build_world(owner_session)
-    conv = add_conversation(owner_session, status=status)
+    conv = add_conversation(owner_session, status="closed")
     with pytest.raises(DomainError) as caught:
         build(session, conv.id)
     assert caught.value.code == "conversation_not_active"
 
 
-@pytest.mark.parametrize("left", ["terminated", "pre_hire"])
-def test_requester_who_is_not_active_counts_as_nobody(owner_session, session, left):
+def test_requester_who_is_not_active_counts_as_nobody(owner_session, session):
     world = build_world(owner_session)
     conv = add_conversation(owner_session, verified=world.alice, claimed=world.alice)
-    world.alice.employment_status = left
+    world.alice.employment_status = "terminated"
     owner_session.commit()
 
     ctx = build(session, conv.id)

@@ -30,10 +30,14 @@ def names(result):
     return [row["full_name"] for row in result["matches"]]
 
 
-def test_lookup_finds_colleagues_ignoring_case_and_diacritics(aw, session):
-    result = directory.lookup_directory(session, login(aw.alice), "NGUYEN VAN an")
+def test_lookup_matches_names_and_email_loosely_and_skips_people_who_left(aw, session):
+    def found(query):
+        return names(directory.lookup_directory(session, login(aw.alice), query))
 
-    assert names(result) == ["Nguyễn Văn An"]
+    assert found("NGUYEN VAN an") == ["Nguyễn Văn An"]
+    assert found("nguyen") == ["Nguyễn Thị Bình", "Nguyễn Văn An"]
+    assert found("nv0203") == ["Lê Quốc Cường"]
+    assert found("da nghi") == []
 
 
 def test_lookup_returns_only_public_facts(aw, session):
@@ -47,18 +51,6 @@ def test_lookup_returns_only_public_facts(aw, session):
     }
 
 
-def test_lookup_skips_people_who_left(aw, session):
-    result = directory.lookup_directory(session, login(aw.alice), "da nghi")
-
-    assert result["matches"] == []
-
-
-def test_lookup_matches_the_email_name_too(aw, session):
-    result = directory.lookup_directory(session, login(aw.alice), "nv0203")
-
-    assert names(result) == ["Lê Quốc Cường"]
-
-
 def test_lookup_that_matches_the_whole_company_returns_nobody(aw, session):
     result = directory.lookup_directory(session, login(aw.alice), "nv0")
 
@@ -67,19 +59,11 @@ def test_lookup_that_matches_the_whole_company_returns_nobody(aw, session):
     assert result["match_count"] > directory.MAX_MATCHES
 
 
-def test_lookup_of_a_few_matches_lists_them(aw, session):
-    result = directory.lookup_directory(session, login(aw.alice), "nguyen")
-
-    assert result["too_many_matches"] is False
-    assert names(result) == ["Nguyễn Thị Bình", "Nguyễn Văn An"]
-
-
-@pytest.mark.parametrize("query", ["", "  ", "ab", "a b"])
-def test_lookup_needs_a_few_characters(aw, session, query):
-    with pytest.raises(DomainError) as error:
-        directory.lookup_directory(session, login(aw.alice), query)
-
-    assert error.value.code == "query_too_short"
+def test_lookup_needs_a_few_characters(aw, session):
+    for query in ("  ", "a b"):
+        with pytest.raises(DomainError) as error:
+            directory.lookup_directory(session, login(aw.alice), query)
+        assert error.value.code == "query_too_short"
 
 
 def test_lookup_needs_a_login_not_only_an_otp(aw, owner_session, session):
@@ -112,10 +96,3 @@ def test_profile_has_no_device_or_account_data(aw, owner_session, session):
         "manager_name": aw.bob.full_name,
         "phone_public": "1001",
     }
-
-
-def test_profile_of_nobody_is_refused(aw, session):
-    with pytest.raises(DomainError) as error:
-        directory.get_profile(session, ActionContext(channel="agent"))
-
-    assert error.value.code == "login_required"

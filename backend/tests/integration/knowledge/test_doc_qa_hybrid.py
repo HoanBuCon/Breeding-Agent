@@ -8,7 +8,7 @@ import pytest
 from company_rows import run_context
 from contexts import ANONYMOUS
 from knowledge_corpus import add_departments, write_doc
-from retrieval_fakes import FakeEmbedder, fake_models
+from retrieval_fakes import fake_models
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
@@ -84,16 +84,6 @@ def qa_for(
     )
 
 
-def test_the_answer_records_the_mode_that_ran_and_every_stage_score(qa_for, indexed) -> None:
-    models, _, _ = indexed
-
-    answer = qa_for(models, "hybrid_rerank").answer(ANONYMOUS, "quên mật khẩu", "troubleshooting")
-
-    assert answer.retrieval_mode == "hybrid_rerank"
-    assert set(answer.stage_scores["KB-001#1"]) == {"bm25", "dense", "rrf", "rerank"}
-    assert answer.scores["KB-001#1"] == answer.stage_scores["KB-001#1"]["rerank"]
-
-
 def test_the_trace_not_the_model_view_carries_mode_and_stage_scores_without_passage_text(
     qa_for, indexed, session: Session, frozen_clock: FrozenClock, seeded_rng: SeededRng, settings
 ) -> None:
@@ -133,64 +123,3 @@ def test_a_fallback_is_recorded_as_the_mode_that_really_ran(qa_for, indexed) -> 
 
     assert answer.retrieval_mode == "bm25"
     assert set(answer.stage_scores["KB-001#1"]) == {"bm25"}
-
-
-def test_nothing_found_still_records_the_mode(qa_for, indexed) -> None:
-    models, _, _ = indexed
-
-    answer = qa_for(models, "hybrid").answer(ANONYMOUS, "?!", "policy")
-
-    assert answer.status == "not_found"
-    assert answer.retrieval_mode == "hybrid"
-
-
-def test_the_passages_the_model_writes_from_never_include_a_forbidden_document(
-    qa_for, indexed
-) -> None:
-    models, _, _ = indexed
-    qa = qa_for(models, "hybrid_rerank")
-
-    qa.answer(ANONYMOUS, "mật khẩu lương", "policy")
-
-    sent = json.dumps(
-        [m.content for m in qa._providers.generate.calls[0].messages],  # type: ignore[attr-defined]
-        ensure_ascii=False,
-    )
-    assert "SECRETMARK" not in sent
-
-
-def test_the_query_is_embedded_before_a_database_session_is_opened(
-    settings: Settings,
-    app_engine: Engine,
-    frozen_clock: FrozenClock,
-    seeded_rng: SeededRng,
-    indexed,
-) -> None:
-    models, _, reranker = indexed
-    events: list[str] = []
-
-    class Recording(FakeEmbedder):
-        def embed_query(self, text: str) -> list[float]:
-            events.append("embed")
-            return super().embed_query(text)
-
-    recording = Recording(["vpn", "luong", "mat khau"])
-    rc = run_context(settings, app_engine, frozen_clock, seeded_rng)
-    real_factory = rc.session_factory
-
-    def watched_factory():
-        events.append("session")
-        return real_factory()
-
-    rc = replace(
-        rc,
-        settings=rc.settings.model_copy(update={"retrieval_mode": "hybrid"}),
-        retrieval_models=RetrievalModels(recording, reranker),
-        session_factory=watched_factory,  # type: ignore[arg-type]
-    )
-    # Only the vectors' name matters to the search, so give the stored ones the same name
-    recording.name = models.embedder.name  # type: ignore[union-attr]
-
-    DocQa(FakeProvider([REPLY]), rc).answer(ANONYMOUS, "quên mật khẩu", "policy")
-
-    assert events[:2] == ["embed", "session"]

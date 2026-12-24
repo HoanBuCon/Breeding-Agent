@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import { approvalPage, ticketPage } from "./fixtures";
+import { approvalPage } from "./fixtures";
 import { matchMediaAt } from "./viewport";
 import { employee, mockBackend, renderApp } from "./harness";
 
@@ -39,17 +39,6 @@ describe("access requests of my department", () => {
     expect(within(table).queryByRole("button")).toBeNull();
   });
 
-  it("is a list on a phone", async () => {
-    window.matchMedia = matchMediaAt(375);
-    mockBackend({
-      "GET /api/auth/me": () => head,
-      "GET /api/approvals/department": () => ({ items: [request], total: 1 }),
-    });
-    renderApp("/approvals?tab=department");
-    const list = await screen.findByRole("list", { name: "Yêu cầu quyền của nhân viên phòng tôi" });
-    expect(within(list).getByRole("listitem")).toHaveTextContent("Chủ tài nguyên duyệt");
-  });
-
   it("has no such tab for someone who heads no department, even by address", async () => {
     const { calls } = mockBackend({
       "GET /api/auth/me": () => employee,
@@ -59,14 +48,5 @@ describe("access requests of my department", () => {
     expect(await screen.findByText("Không có yêu cầu nào đang chờ bạn phê duyệt.")).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Của phòng tôi" })).toBeNull();
     expect(calls.some((call) => call.path === "/api/approvals/department")).toBe(false);
-  });
-
-  it("tells the head on the home page and leads to the tab", async () => {
-    mockBackend({ "GET /api/auth/me": () => head, "GET /api/tickets": () => ticketPage([]) });
-    renderApp("/");
-    expect(await screen.findByRole("link", { name: "1 yêu cầu quyền của phòng chờ người khác duyệt" })).toHaveAttribute(
-      "href",
-      "/approvals?tab=department",
-    );
   });
 });

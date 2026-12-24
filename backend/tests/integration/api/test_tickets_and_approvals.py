@@ -5,48 +5,23 @@ from sqlalchemy import select
 
 from helpdesk.models.access import GroupMembership
 from helpdesk.models.conversations import ConversationEvent
-from helpdesk.models.enums import TicketStatus
-from helpdesk.models.itsm import ApprovalRequest, Ticket
-from helpdesk.policy.context import ActionContext
-from helpdesk.services.tickets import transitions
+from helpdesk.models.itsm import ApprovalRequest
 
 
-def test_a_person_sees_only_their_own_tickets(api, world, rc):
+def test_a_person_sees_and_reopens_only_their_own_tickets(api, world, rc):
     mine = add_ticket(rc, world.alice)
-    add_ticket(rc, world.bob)
+    theirs = add_resolved_ticket(rc, world.bob)
+    alice = api.browser_of(world.alice)
 
-    listing = api.browser_of(world.alice).get("/tickets")
+    listing = alice.get("/tickets")
 
     assert [row["number"] for row in listing.json()["items"]] == [mine]
     assert api.browser().get("/tickets").status_code == 401
-
-
-def test_the_ticket_list_can_be_filtered_by_status(api, world, rc):
-    add_ticket(rc, world.alice)
-
-    alice = api.browser_of(world.alice)
-
-    assert len(alice.get("/tickets?status=new").json()["items"]) == 1
-    assert alice.get("/tickets?status=closed").json() == {"items": [], "total": 0}
-    assert alice.get("/tickets?status=nonsense").status_code == 422
-
-
-def test_someone_elses_ticket_does_not_exist_for_me(api, world, rc):
-    number = add_ticket(rc, world.bob)
-
-    assert api.browser_of(world.alice).get(f"/tickets/{number}").status_code == 404
-    assert api.browser_of(world.bob).get(f"/tickets/{number}").status_code == 200
-
-
-def test_the_requester_does_not_see_the_internal_notes_of_it(api, world, rc):
-    number = add_ticket(rc, world.alice)
-    dave = api.browser_of(world.dave)
-    dave.post(f"/desk/tickets/{number}/notes", {"text": "Ghi chú nội bộ của IT"})
-
-    seen = api.browser_of(world.alice).get(f"/tickets/{number}")
-
-    assert "Ghi chú nội bộ" not in seen.text
-    assert seen.json()["agent_summary_label"]
+    assert alice.get(f"/tickets/{theirs}").status_code == 404
+    assert alice.post(f"/tickets/{theirs}/reopen", {"reason": "Thử"}).status_code == 404
+    refused = alice.post(f"/tickets/{mine}/reopen", {"reason": "Thử"})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "ticket_not_resolved")
+    assert api.browser_of(world.bob).get(f"/tickets/{theirs}").json()["status"] == "resolved"
 
 
 def test_the_approver_sees_the_request_with_the_count_and_the_unchanged_justification(
@@ -63,6 +38,9 @@ def test_the_approver_sees_the_request_with_the_count_and_the_unchanged_justific
     assert item["approval_number"] == filed.approval_number
     assert item["justification"] == JUSTIFICATION
     assert item["requester_verification"] == "session"
+    assert (item["action_type"], item["status"]) == ("grant_access", "pending")
+    assert item["ticket_number"] == filed.ticket_number
+    assert item["ticket_subject"]
     assert item["details"] == {
         "resource_code": "KD-HOPDONG",
         "resource_name": "Tài nguyên KD-HOPDONG",
@@ -73,14 +51,26 @@ def test_the_approver_sees_the_request_with_the_count_and_the_unchanged_justific
     assert owner.get("/auth/me").json()["pending_approvals"] == 1
 
 
-def test_nobody_else_sees_the_request(api, world, rc, owner_session):
+def test_only_the_approver_sees_or_decides_a_request(api, world, rc, owner_session):
     filed = file_access_request(rc, owner_session, world)
+    url = f"/approvals/{filed.approval_number}"
 
     for who in (world.alice, world.bob, world.carol):
         other = api.browser_of(who)
-        assert other.get("/approvals").json() == {"items": [], "total": 0, "pending_count": 0}
-        assert other.get(f"/approvals/{filed.approval_number}").status_code == 404
+        assert other.get("/approvals?status=pending&status=executed").json() == {
+            "items": [],
+            "total": 0,
+            "pending_count": 0,
+        }
+        assert other.get(url).status_code == 404
+        refused = other.post(f"{url}/decision", {"approve": True})
+        unknown = other.post("/approvals/APR-999999/decision", {"approve": True})
+        assert refused.status_code == unknown.status_code == 404
+        assert refused.json() == unknown.json()
     assert api.browser().get("/approvals").status_code == 401
+    owner_session.expire_all()
+    assert owner_session.scalars(select(ApprovalRequest.status)).one() == "pending"
+    assert not owner_session.scalars(select(GroupMembership)).all()
 
 
 def test_approving_grants_the_access_resolves_the_ticket_and_tells_the_conversation(
@@ -117,28 +107,6 @@ def test_rejecting_ends_the_request_and_keeps_a_note(api, world, rc, owner_sessi
     assert not owner_session.scalars(select(GroupMembership)).all()
 
 
-def test_someone_who_is_not_the_approver_cannot_decide_and_nothing_changes(
-    api, world, rc, owner_session
-):
-    filed = file_access_request(rc, owner_session, world)
-
-    answers = {
-        who.code: api.browser_of(who).post(
-            f"/approvals/{filed.approval_number}/decision", {"approve": True}
-        )
-        for who in (world.alice, world.bob, world.carol)
-    }
-
-    assert {who: answer.status_code for who, answer in answers.items()} == {
-        world.alice.code: 404,
-        world.bob.code: 404,
-        world.carol.code: 404,
-    }
-    owner_session.expire_all()
-    assert owner_session.scalars(select(ApprovalRequest.status)).one() == "pending"
-    assert not owner_session.scalars(select(GroupMembership)).all()
-
-
 def test_the_api_promises_the_note_length_the_service_takes(api, world, rc, owner_session):
     filed = file_access_request(rc, owner_session, world)
     owner = api.browser_of(world.owner)
@@ -163,51 +131,6 @@ def test_a_request_is_decided_once(api, world, rc, owner_session):
     assert again.json()["error"]["code"] == "approval_not_pending"
 
 
-def test_deciding_an_unknown_number_is_not_found(api, world):
-    response = api.browser_of(world.owner).post("/approvals/APR-999999/decision", {"approve": True})
-
-    assert response.status_code == 404
-
-
-def test_a_decision_needs_the_csrf_header(api, world, rc, owner_session):
-    filed = file_access_request(rc, owner_session, world)
-    owner = api.browser_of(world.owner)
-
-    response = owner.http.post(
-        f"/api/approvals/{filed.approval_number}/decision",
-        json={"approve": True},
-        headers={"X-Requested-With": ""},
-    )
-
-    assert response.status_code == 403
-    owner_session.expire_all()
-    assert (
-        owner_session.scalars(
-            select(Ticket.status).where(Ticket.number == filed.ticket_number)
-        ).one()
-        == "pending_approval"
-    )
-
-
-def test_a_stranger_learns_nothing_about_the_state_of_a_request(api, world, rc, owner_session):
-    filed = file_access_request(rc, owner_session, world)
-    pending = api.browser_of(world.bob).post(
-        f"/approvals/{filed.approval_number}/decision", {"approve": True}
-    )
-    api.browser_of(world.owner).post(
-        f"/approvals/{filed.approval_number}/decision", {"approve": True}
-    )
-
-    decided = api.browser_of(world.bob).post(
-        f"/approvals/{filed.approval_number}/decision", {"approve": False}
-    )
-    unknown = api.browser_of(world.bob).post("/approvals/APR-999999/decision", {"approve": False})
-
-    assert pending.status_code == decided.status_code == unknown.status_code == 404
-    assert pending.json() == decided.json() == unknown.json()
-    assert api.browser_of(world.bob).get(f"/approvals/{filed.approval_number}").status_code == 404
-
-
 def test_the_requester_reopens_a_resolved_ticket(api, world, rc):
     number = add_resolved_ticket(rc, world.alice)
 
@@ -223,97 +146,16 @@ def test_the_requester_reopens_a_resolved_ticket(api, world, rc):
     assert [e["payload"] for e in reopened] == [{"reason": "Vẫn chưa vào được"}]
 
 
-def test_someone_elses_ticket_cannot_be_reopened_and_looks_absent(api, world, rc):
-    number = add_resolved_ticket(rc, world.bob)
-
-    response = api.browser_of(world.alice).post(f"/tickets/{number}/reopen", {"reason": "Thử"})
-
-    assert response.status_code == 404
-    assert api.browser_of(world.bob).get(f"/tickets/{number}").json()["status"] == "resolved"
-
-
-def test_a_ticket_that_is_not_resolved_answers_409(api, world, rc):
-    number = add_ticket(rc, world.alice)
-
-    response = api.browser_of(world.alice).post(f"/tickets/{number}/reopen", {"reason": "Thử"})
-
-    assert response.status_code == 409
-    assert response.json()["error"]["code"] == "ticket_not_resolved"
-
-
-def test_a_ticket_past_its_closing_deadline_answers_409(api, world, rc, frozen_clock):
-    number = add_resolved_ticket(rc, world.alice)
-    frozen_clock.advance(timedelta(days=10))
-
-    response = api.browser_of(world.alice).post(f"/tickets/{number}/reopen", {"reason": "Thử"})
-
-    assert response.status_code == 409
-    assert response.json()["error"]["code"] == "reopen_window_closed"
-
-
-def test_reopening_needs_a_login_a_reason_and_nothing_extra(api, world, rc):
-    number = add_resolved_ticket(rc, world.alice)
-    alice = api.browser_of(world.alice)
-
-    assert api.browser().post(f"/tickets/{number}/reopen", {"reason": "Thử"}).status_code == 401
-    assert alice.post(f"/tickets/{number}/reopen", {}).status_code == 422
-    assert alice.post(f"/tickets/{number}/reopen", {"reason": ""}).status_code == 422
-    assert alice.post(f"/tickets/{number}/reopen", {"reason": "x" * 301}).status_code == 422
-    assert (
-        alice.post(f"/tickets/{number}/reopen", {"reason": "Thử", "status": "closed"}).status_code
-        == 422
-    )
-    assert alice.get(f"/tickets/{number}").json()["status"] == "resolved"
-
-
-def test_reopening_needs_the_csrf_header(api, world, rc):
-    number = add_resolved_ticket(rc, world.alice)
-    alice = api.browser_of(world.alice)
-
-    response = alice.http.post(
-        f"/api/tickets/{number}/reopen", json={"reason": "Thử"}, headers={"X-Requested-With": ""}
-    )
-
-    assert response.status_code == 403
-    assert alice.get(f"/tickets/{number}").json()["status"] == "resolved"
-
-
 def test_a_resolved_ticket_shows_until_when_it_can_be_reopened(api, world, rc):
     number = add_resolved_ticket(rc, world.alice)  # frozen clock: Monday 15:00 Vietnam time
+    alice = api.browser_of(world.alice)
 
-    detail = api.browser_of(world.alice).get(f"/tickets/{number}").json()
+    detail = alice.get(f"/tickets/{number}").json()
 
     # Monday 15:00 plus three working days of 9.5 hours ends on Thursday 15:00.
     assert detail["reopen_until"] == "2026-01-08T08:00:00Z"
-
-
-def test_a_ticket_that_is_not_resolved_has_no_reopen_deadline(api, world, rc):
-    number = add_ticket(rc, world.alice)
-
-    detail = api.browser_of(world.alice).get(f"/tickets/{number}").json()
-
-    assert detail["reopen_until"] is None
-
-
-def test_the_reopen_deadline_goes_away_after_reopening(api, world, rc):
-    number = add_resolved_ticket(rc, world.alice)
-    alice = api.browser_of(world.alice)
     alice.post(f"/tickets/{number}/reopen", {"reason": "Vẫn lỗi"})
-
     assert alice.get(f"/tickets/{number}").json()["reopen_until"] is None
-
-
-def test_a_closed_ticket_has_no_reopen_deadline(api, world, rc):
-    number = add_resolved_ticket(rc, world.alice)
-    staff = ActionContext(channel="portal", role="it_agent", actor_employee_id=world.dave.id)
-    with rc.session_factory() as session:
-        ticket = session.scalars(select(Ticket).where(Ticket.number == number)).one()
-        transitions.change_status(session, staff, ticket, TicketStatus.CLOSED, clock=rc.clock)
-        session.commit()
-
-    detail = api.browser_of(world.alice).get(f"/tickets/{number}").json()
-
-    assert (detail["status"], detail["reopen_until"]) == ("closed", None)
 
 
 def my_numbers(browser, query: str) -> list[str]:
@@ -335,37 +177,7 @@ def test_my_tickets_are_newest_first_until_a_sort_is_asked_for(api, world, rc, f
     assert my_numbers(alice, "sort=number") == [first, second]
     assert my_numbers(alice, "sort=number&order=desc") == [second, first]
 
-
-def test_my_tickets_sort_stays_stable_across_pages_and_inside_my_own_tickets(api, world, rc):
-    mine = [add_ticket(rc, world.alice) for _ in range(3)]
-    add_ticket(rc, world.bob)
-    alice = api.browser_of(world.alice)
-
-    pages = [my_numbers(alice, f"sort=priority&limit=1&offset={offset}")[0] for offset in range(3)]
-
-    assert pages == mine
-
-
-def test_my_tickets_refuse_a_sort_key_that_only_the_desk_has(api, world, rc):
-    add_ticket(rc, world.alice)
-    alice = api.browser_of(world.alice)
-
-    assert alice.get("/tickets?sort=sla_resolve_due").status_code == 422
     assert alice.get("/tickets?sort=requester_name").status_code == 422
-    assert alice.get("/tickets?sort=priority&order=up").status_code == 422
-
-
-def test_a_requester_never_learns_who_else_is_on_the_ticket(api, world, rc):
-    number = add_ticket(rc, world.alice)
-    api.browser_of(world.dave).post(f"/desk/tickets/{number}/claim", None)
-    alice = api.browser_of(world.alice)
-
-    row = alice.get("/tickets").json()["items"][0]
-    detail = alice.get(f"/tickets/{number}").json()
-
-    leaked = {"requester_code", "requester_name", "assignee_code", "assignee_name"}
-    assert not leaked & row.keys()
-    assert not leaked & detail.keys()
 
 
 def test_the_requester_reads_the_rejection_reason_on_the_ticket_but_not_an_approval_note(

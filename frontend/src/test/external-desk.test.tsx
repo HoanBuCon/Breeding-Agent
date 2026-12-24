@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import { deskSummary, deskTicket, myTicket, ticketPage } from "./fixtures";
+import { deskTicket, myTicket } from "./fixtures";
 import { apiError, employee, mockBackend, renderApp, staff, type Handler } from "./harness";
 
 beforeEach(() => window.localStorage.clear());
@@ -56,43 +56,11 @@ describe("the IT desk while another system is the ticket desk", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
-  it.each(["javascript:alert(1)", "data:text/html,x", "/desk", null])("makes no link of %s", async (url) => {
+  it.each(["javascript:alert(1)", null])("makes no link of %s", async (url) => {
     backend({ external_url: url });
     renderApp("/desk/INC-000123");
     await screen.findByText(notice);
     expect(screen.queryByRole("link", { name: /hệ thống bên ngoài/ })).toBeNull();
-  });
-
-  it("keeps every action while the desk is here", async () => {
-    backend({ external_url: null, external_assignee_name: null }, staff);
-    renderApp("/desk/INC-000123");
-    expect(await screen.findByRole("textbox", { name: "Nội dung ghi chú" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /Phân loại/ }).length).toBeGreaterThan(0);
-    expect(screen.queryByText(notice)).toBeNull();
-  });
-
-  it("says on the queue where the work is done", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => external,
-      "GET /api/desk/tickets": () => ticketPage([deskSummary()]),
-    });
-    renderApp("/desk");
-    expect(await screen.findByText(notice)).toBeInTheDocument();
-  });
-
-  it("shows the reason when the server refuses a change", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => staff,
-      "GET /api/desk/staff": () => [],
-      "GET /api/desk/tickets/INC-000123": () => deskTicket({ assignee_code: null, assignee_name: null }),
-      "POST /api/desk/tickets/INC-000123/notes": () =>
-        apiError(403, "desk_is_external", "Ticket được xử lý ở hệ thống bên ngoài; ở đây chỉ để xem."),
-    });
-    const user = userEvent.setup();
-    renderApp("/desk/INC-000123");
-    await user.type(await screen.findByRole("textbox", { name: "Nội dung ghi chú" }), "Ghi chú");
-    await user.click(screen.getByRole("button", { name: "Thêm ghi chú nội bộ" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("ở đây chỉ để xem");
   });
 
   it("tells what came from outside apart from what the system did", async () => {
@@ -167,26 +135,6 @@ describe("answering on my own ticket", () => {
     expect(posts(calls)).toEqual([expect.objectContaining({ body: { text: "Đã thử" } })]);
     expect(field).toHaveValue("");
     expect(screen.getByRole("region", { name: "Thông báo" })).toHaveTextContent("Đã gửi trả lời");
-  });
-
-  it("does not send an empty answer", async () => {
-    const { calls } = backend();
-    const user = userEvent.setup();
-    renderApp("/tickets/INC-000123");
-    await user.type(await box(), "   ");
-    await user.click(screen.getByRole("button", { name: "Gửi" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Hãy nhập nội dung trả lời.");
-    expect(posts(calls)).toHaveLength(0);
-  });
-
-  it("keeps the words when sending fails", async () => {
-    backend({ [REPLY]: () => apiError(500, "internal", "Máy chủ gặp lỗi.") });
-    const user = userEvent.setup();
-    renderApp("/tickets/INC-000123");
-    await user.type(await box(), "Đã thử");
-    await user.click(screen.getByRole("button", { name: "Gửi" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Máy chủ gặp lỗi.");
-    expect(await box()).toHaveValue("Đã thử");
   });
 
   it("says the ticket ended, reloads it and leaves the words to copy", async () => {

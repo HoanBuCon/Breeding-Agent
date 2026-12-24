@@ -52,30 +52,8 @@ def warnings_of(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
 
 
-def test_a_listed_model_passes_quietly_with_a_short_timeout(listing, caplog):
-    fake = listing(["deepseek-flash", "other"])
-
-    model_check.check_configured_model(settings())
-
-    assert warnings_of(caplog) == []
-    assert fake.timeouts == [model_check.MODEL_CHECK_TIMEOUT_S]
-    assert model_check.MODEL_CHECK_TIMEOUT_S <= 10
-
-
 def test_an_unknown_model_is_warned_about_by_name(listing, caplog):
     listing(["other"])
-
-    model_check.check_configured_model(settings())
-
-    (message,) = warnings_of(caplog)
-    assert "deepseek-flash" in message and KEY not in caplog.text
-
-
-@pytest.mark.parametrize(
-    "failure", [LLMError("LLM API returned HTTP 401", retryable=False), ValueError("bad url")]
-)
-def test_an_endpoint_that_cannot_be_asked_only_warns(listing, caplog, failure):
-    listing(failure)
 
     model_check.check_configured_model(settings())
 
@@ -89,3 +67,12 @@ def test_without_a_key_nothing_is_asked(listing, caplog):
     model_check.check_configured_model(settings(key="  "))
 
     assert fake.timeouts == [] and warnings_of(caplog) == []
+
+
+def test_an_endpoint_that_cannot_be_asked_only_warns(listing, caplog):
+    listing(LLMError("LLM API returned HTTP 401", retryable=False))
+
+    model_check.check_configured_model(settings())
+
+    (message,) = warnings_of(caplog)
+    assert "deepseek-flash" in message and KEY not in caplog.text

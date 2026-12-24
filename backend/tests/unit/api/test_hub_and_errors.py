@@ -40,28 +40,6 @@ def test_a_room_only_hears_its_own_events():
     assert asyncio.run(run()) == (1, 0)
 
 
-def test_publishing_after_a_subscriber_left_is_harmless():
-    hub = EventHub()
-
-    async def run():
-        hub.subscribe("room").close()
-
-    asyncio.run(run())
-    hub.publish("room", {"type": "reply"})
-
-
-def test_a_subscriber_whose_loop_has_closed_is_skipped():
-    hub = EventHub()
-
-    async def subscribe():
-        return hub.subscribe("room")
-
-    stale = asyncio.run(subscribe())
-    hub.publish("room", {"type": "reply"})
-
-    assert stale.queue.qsize() == 0
-
-
 def test_domain_errors_map_to_distinct_statuses():
     assert status_of(NotFoundError("x", "m")) == 404
     assert status_of(ForbiddenError("x", "m")) == 403

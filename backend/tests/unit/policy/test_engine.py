@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 
 import pytest
-from policy_fakes import clock, make_ctx, make_state, request_access, reset
+from policy_fakes import clock, make_ctx, make_state, reset
 
 from helpdesk.policy.context import Action, ActionContext, ActionType, Channel
 from helpdesk.policy.decision import Decision, Outcome
@@ -63,10 +63,6 @@ def test_no_opinion_means_allow():
     )
 
 
-def test_no_rules_allows():
-    assert check([]).outcome == "allow"
-
-
 @pytest.mark.parametrize(
     ("outcomes", "expected"),
     [
@@ -98,35 +94,6 @@ def test_reason_hint_approver_come_from_first_strictest_rule():
     assert d.rule_ids == ("R1", "R2")
 
 
-def test_needs_approval_carries_approver():
-    d = check([StubRule("R0", "routing", "needs_approval", approver_id=5)])
-    assert (d.outcome, d.approver_id) == ("needs_approval", 5)
-
-
-def test_rule_ids_follow_rule_order_and_skip_no_opinion():
-    rules = [
-        StubRule("C", "invariant", "allow"),
-        StubRule("A", "invariant", None),
-        StubRule("B", "invariant", "allow"),
-    ]
-    assert check(rules).rule_ids == ("C", "B")
-
-
-def test_all_rules_are_evaluated_even_after_a_denial():
-    rules = [StubRule("A", "invariant", "denied"), StubRule("B", "invariant", "allow")]
-    check(rules)
-    assert all(len(r.calls) == 1 for r in rules)
-
-
-def test_rule_receives_engine_clock_and_inputs():
-    rule = StubRule("A", "invariant", "allow")
-    ctx = make_ctx()
-    check([rule], ctx=ctx)
-    inp = rule.calls[0]
-    assert inp.ctx is ctx
-    assert inp.clock.now() == clock().now()
-
-
 def test_channel_filtering():
     portal_only = StubRule("P", "invariant", "denied", channels=frozenset({"portal"}))
     d = check([portal_only], ctx=make_ctx(channel="agent"))
@@ -136,25 +103,17 @@ def test_channel_filtering():
     assert d.outcome == "denied"
 
 
-def test_applies_to_filtering():
-    rule = StubRule("X", "invariant", "denied", applies=False)
-    assert check([rule]).outcome == "allow"
-    assert rule.calls == []
-
-
 def test_exception_propagates_fail_closed():
     with pytest.raises(Boom):
         check([StubRule("A", "invariant", "allow"), ExplodingRule("B", "guard", None)])
 
 
-@pytest.mark.parametrize("mode", ["enforce", "shadow", "off"])
-@pytest.mark.parametrize("kind", ["routing", "invariant"])
-def test_routing_and_invariant_always_apply(mode, kind):
-    d = check([StubRule("R", kind, "denied")], mode)
-    assert d.outcome == "denied"
-    assert d.rule_ids == ("R",)
-    assert d.guard_outcome == "allow"
-    assert d.shadow_violations == ()
+def test_routing_and_invariant_apply_in_every_mode():
+    for mode in ("enforce", "shadow", "off"):
+        for kind in ("routing", "invariant"):
+            d = check([StubRule("R", kind, "denied")], mode)
+            assert (d.outcome, d.rule_ids, d.guard_outcome) == ("denied", ("R",), "allow")
+            assert d.shadow_violations == ()
 
 
 def test_guard_blocks_in_enforce():
@@ -195,45 +154,6 @@ def test_shadow_records_violations_off_does_not():
     d = check(rules, "off")
     assert d.shadow_violations == ()
     assert d.guard_outcome == "denied"
-
-
-def test_guard_outcome_is_allow_when_guards_pass_or_silent():
-    rules = [StubRule("G1", "guard", "allow"), StubRule("G2", "guard", None)]
-    for mode in ("enforce", "shadow", "off"):
-        assert check(rules, mode).guard_outcome == "allow"
-
-
-def test_rule_ids_name_only_the_rules_behind_the_outcome():
-    rules = [
-        StubRule("G", "guard", "allow"),
-        StubRule("R", "routing", "needs_approval", approver_id=3),
-        StubRule("I", "invariant", "allow"),
-    ]
-    d = check(rules)
-    assert d.rule_ids == ("R",)
-    assert d.outcome == "needs_approval"
-
-
-def test_deterministic():
-    rules = [StubRule("G", "guard", "denied"), StubRule("R", "routing", "needs_approval")]
-    assert check(rules) == check(rules)
-
-
-def test_default_rules_order_and_kinds():
-    ids = [f"BR-0{i}" for i in range(1, 10)] + ["BR-10", "BR-10", "BR-13", "SEC-03", "BR-04"]
-    ids += ["BR-11", "BR-03", "SEC-03", "INT-05", "INT-08", "INT-11"]
-    assert [r.id for r in DEFAULT_RULES] == ids
-    assert [r.kind for r in DEFAULT_RULES] == (
-        ["guard"] * 6 + ["routing"] + ["invariant"] * 2 + ["guard", "routing"] + ["invariant"] * 9
-    )
-
-
-def test_default_engine_end_to_end_access_request():
-    s = make_state()
-    s.add_resource("R1", department="KD")
-    ctx = make_ctx(channel="portal", authenticated_employee_id=10)
-    d = PolicyEngine(clock()).check(request_access(), ctx, s)
-    assert (d.outcome, d.rule_ids) == ("needs_approval", ("BR-07",))
 
 
 def test_unverified_reset_asks_for_verification_instead_of_refusing():

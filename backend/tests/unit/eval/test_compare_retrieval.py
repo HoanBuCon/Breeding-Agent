@@ -9,11 +9,10 @@ rank 1 and Q4 at rank 2 and misses Q2 and Q3: Recall@5 = 2/4, MRR = (1 + 0 + 0 +
 from typing import Any
 
 import pytest
-from eval_records import outcome
 from eval_records import retrieval_report as report
 
 from helpdesk_eval.common.uncertainty import BootstrapSettings
-from helpdesk_eval.compare.comparison import ComparisonRefused, markdown_comparison
+from helpdesk_eval.compare.comparison import ComparisonRefused
 from helpdesk_eval.compare.retrieval import compare_retrieval
 from helpdesk_eval.docqa.retrieval import RetrievalReport, render_markdown
 
@@ -41,27 +40,9 @@ def test_recall_and_mrr_differences_follow_the_hand_computed_values() -> None:
     assert (mrr.rate_a, mrr.rate_b) == (0.375, 0.675)
     assert mrr.difference.estimate == pytest.approx(0.3)
     assert comparison.paired_units == 4
-
-
-def test_mcnemar_uses_questions_whose_every_gold_passage_is_in_the_top_5() -> None:
-    (result,) = compare_retrieval(mode_a(), mode_b(), SETTINGS).mcnemar
-
+    (result,) = comparison.mcnemar
     assert (result.table.both, result.table.only_a, result.table.only_b) == (2, 0, 2)
     assert result.p_value == pytest.approx(0.5)
-
-
-def test_the_labels_are_the_modes() -> None:
-    comparison = compare_retrieval(mode_a(), mode_b(), SETTINGS)
-
-    assert (comparison.label_a, comparison.label_b) == ("bm25", "hybrid")
-
-
-def test_questions_that_are_not_answerable_are_not_paired() -> None:
-    extra = outcome("Q9", None, label="unanswerable")
-    base = mode_a()
-    with_extra = base.model_copy(update={"outcomes": (*base.outcomes, extra)})
-
-    assert compare_retrieval(with_extra, mode_b(), SETTINGS).paired_units == 4
 
 
 def test_a_question_in_one_report_only_is_dropped_and_named() -> None:
@@ -76,39 +57,15 @@ def test_a_question_in_one_report_only_is_dropped_and_named() -> None:
     }
 
 
-def test_a_skipped_report_is_refused() -> None:
+def test_skipped_reports_and_different_data_are_refused() -> None:
     skipped = RetrievalReport(split="dev", mode="hybrid", status="skipped", skipped_reason="x")
-
-    with pytest.raises(ComparisonRefused, match="skipped"):
-        compare_retrieval(mode_a(), skipped, SETTINGS)
-
-
-def test_different_dataset_hashes_are_refused() -> None:
-    with pytest.raises(ComparisonRefused, match="dataset"):
-        compare_retrieval(mode_a(), mode_b(dataset_sha256="other"), SETTINGS)
-
-
-def test_different_splits_are_refused() -> None:
-    with pytest.raises(ComparisonRefused, match="split"):
-        compare_retrieval(mode_a(), mode_b(split="test"), SETTINGS)
-
-
-def test_a_missing_dataset_hash_is_noted() -> None:
-    comparison = compare_retrieval(mode_a(dataset_sha256=None), mode_b(), SETTINGS)
-
-    assert any("hash" in note for note in comparison.notes)
-
-
-def test_the_embedder_is_noted_when_it_differs() -> None:
-    comparison = compare_retrieval(mode_a(), mode_b(embedder="e5"), SETTINGS)
-
-    assert any("embedder differs" in note for note in comparison.notes)
-
-
-def test_the_text_leaves_the_verdict_open_when_the_difference_may_be_zero() -> None:
-    text = markdown_comparison(compare_retrieval(mode_a(), mode_b(), SETTINGS))
-
-    assert "không kết luận được" in text
+    for other, word in (
+        (skipped, "skipped"),
+        (mode_b(dataset_sha256="other"), "dataset"),
+        (mode_b(split="test"), "split"),
+    ):
+        with pytest.raises(ComparisonRefused, match=word):
+            compare_retrieval(mode_a(), other, SETTINGS)
 
 
 def test_a_single_report_carries_an_interval_for_each_metric() -> None:

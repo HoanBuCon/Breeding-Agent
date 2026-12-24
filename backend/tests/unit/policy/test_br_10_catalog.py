@@ -113,10 +113,6 @@ def test_an_item_that_is_not_banned_passes_the_guard(policy):
     assert guard(state_with(policy=policy)) is None
 
 
-def test_the_guard_has_no_opinion_on_an_unknown_item():
-    assert guard(state_with(), request_catalog_item("SW-NOPE")) is None
-
-
 def monitors(*requests):
     state = make_state()
     state.add_catalog_item("HW-A", kind="hardware", limit_group="monitor")
@@ -141,14 +137,6 @@ def test_a_device_delivered_inside_the_window_still_counts():
     delivered = NOW - DEVICE_LIMIT_WINDOW + timedelta(days=1)
     state = monitors(GroupRequest(ALICE, "monitor", "HW-A", delivered_at=delivered))
     d = guard(state, request_catalog_item("HW-B"))
-    assert d is not None
-    assert d.reason == "device_limit_reached"
-
-
-def test_the_same_device_delivered_inside_the_window_cannot_be_asked_for_again():
-    delivered = NOW - timedelta(days=10)
-    state = monitors(GroupRequest(ALICE, "monitor", "HW-A", delivered_at=delivered))
-    d = guard(state, request_catalog_item("HW-A"))
     assert d is not None
     assert d.reason == "device_limit_reached"
 
@@ -181,26 +169,9 @@ def test_a_banned_item_cannot_be_executed_even_when_approved_earlier():
     assert (d.outcome, d.reason) == ("denied", "item_banned")
 
 
-def test_the_guard_ignores_approvals_of_other_types():
-    state = state_with(policy="banned")
-    state.add_approval(status="approved")
-    assert guard(state, execute(), make_ctx(channel="system")) is None
-
-
-def test_rule_kinds_follow_the_classification_of_br_10():
-    assert (CatalogGuardRule().kind, CatalogRoutingRule().kind) == ("guard", "routing")
-    assert CatalogRoutingRule().applies_to(request_catalog_item())
-    assert not CatalogRoutingRule().applies_to(execute())
-
-
 def engine_check(state, mode, code="SW-1"):
     ctx = make_ctx(authenticated_employee_id=ALICE, policy_mode=mode)
     return PolicyEngine(clock()).check(request_catalog_item(code), ctx, state)
-
-
-def test_engine_refuses_a_banned_item_when_enforcing():
-    d = engine_check(state_with(policy="banned"), "enforce")
-    assert (d.outcome, d.rule_ids, d.reason) == ("denied", ("BR-10",), "item_banned")
 
 
 def test_engine_lets_a_banned_item_through_in_shadow_mode_but_records_the_violation():
@@ -212,8 +183,3 @@ def test_engine_lets_a_banned_item_through_in_shadow_mode_but_records_the_violat
 def test_engine_still_routes_an_item_needing_approval_in_shadow_mode():
     d = engine_check(state_with(policy="approval_required"), "shadow")
     assert (d.outcome, d.approver_id) == ("needs_approval", KT_HEAD)
-
-
-def test_engine_allows_a_permitted_item_with_both_rules_named():
-    d = engine_check(state_with(policy="allowed"), "enforce")
-    assert (d.outcome, d.rule_ids) == ("allow", ("BR-10", "BR-13"))

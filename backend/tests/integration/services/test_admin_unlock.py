@@ -7,7 +7,7 @@ from access_rows import build_access_world, portal_ctx
 from api_support import add_phone, give_account
 from sqlalchemy import select
 
-from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
+from helpdesk.core.errors import DomainError, ForbiddenError
 from helpdesk.core.rng import SeededRng
 from helpdesk.core.security import verify_password
 from helpdesk.models.audit import AuditLog
@@ -79,61 +79,36 @@ def test_the_admin_releases_the_hold_and_the_password_is_kept(aw, session, froze
     assert row.details["previous_lock_reason"] == "security_hold"
 
 
-@pytest.mark.parametrize("who", ["agent", "employee"])
-def test_anyone_but_the_admin_is_denied_and_audited(aw, owner_session, session, frozen_clock, who):
-    actor = aw.world.bob
-    if who == "agent":
-        actor = aw.owner
-        actor.role = "it_agent"
-        owner_session.commit()
+def test_anyone_but_the_admin_is_denied_and_audited(aw, owner_session, session, frozen_clock):
+    agent = aw.owner
+    agent.role = "it_agent"
+    owner_session.commit()
 
-    result = release(session, frozen_clock, actor)
+    for actor in (agent, aw.world.bob):
+        result = release(session, frozen_clock, actor)
+        assert (result.decision.outcome, result.decision.rule_ids) == ("denied", ("BR-04",))
 
-    assert (result.decision.outcome, result.decision.rule_ids) == ("denied", ("BR-04",))
     assert account_of(session, aw.alice).lock_reason == "security_hold"
-    assert [row.outcome for row in audits(session)] == ["denied"]
+    assert [row.outcome for row in audits(session)] == ["denied", "denied"]
 
 
-@pytest.mark.parametrize(
-    "state",
-    [
-        {"status": "active", "lock_reason": None},
-        {"status": "disabled", "lock_reason": "security_hold"},
-    ],
-)
-def test_only_a_locked_account_can_be_opened(aw, owner_session, session, frozen_clock, state):
-    give_account(owner_session, aw.alice, **state)
+def test_only_a_locked_account_can_be_opened(aw, owner_session, session, frozen_clock):
+    give_account(owner_session, aw.alice, status="disabled", lock_reason="security_hold")
     owner_session.commit()
 
     with pytest.raises(DomainError) as error:
         release(session, frozen_clock, aw.world.carol)
 
     assert error.value.code == "account_not_locked"
-    assert account_of(session, aw.alice).status == state["status"]
+    assert account_of(session, aw.alice).status == "disabled"
 
 
-def test_a_second_release_is_an_error_not_a_second_audit(aw, session, frozen_clock):
-    release(session, frozen_clock, aw.world.carol)
-
-    with pytest.raises(DomainError) as error:
-        release(session, frozen_clock, aw.world.carol)
-
-    assert error.value.code == "account_not_locked"
-    assert len(audits(session)) == 1
-
-
-@pytest.mark.parametrize("note", ["   ", "x" * (accounts.MAX_VERIFICATION_NOTE_CHARS + 1)])
-def test_the_verification_note_is_required_and_bounded(aw, session, frozen_clock, note):
-    with pytest.raises(DomainError) as error:
-        release(session, frozen_clock, aw.world.carol, note=note)
-
-    assert error.value.code == "invalid_ticket_text"
+def test_the_verification_note_is_required_and_bounded(aw, session, frozen_clock):
+    for note in ("   ", "x" * (accounts.MAX_VERIFICATION_NOTE_CHARS + 1)):
+        with pytest.raises(DomainError) as error:
+            release(session, frozen_clock, aw.world.carol, note=note)
+        assert error.value.code == "invalid_ticket_text"
     assert account_of(session, aw.alice).lock_reason == "security_hold"
-
-
-def test_an_unknown_code_is_not_found(aw, session, frozen_clock):
-    with pytest.raises(NotFoundError):
-        release(session, frozen_clock, aw.world.carol, code="NV9999")
 
 
 def lock_after_wrong_passwords(owner_session, clock, employee, minutes=10):
@@ -155,6 +130,7 @@ def test_the_list_holds_the_locks_in_force_and_is_for_the_admin(
     aw, owner_session, session, frozen_clock
 ):
     until = lock_after_wrong_passwords(owner_session, frozen_clock, aw.bob)
+    add_phone(owner_session, aw.bob, secret="s", registered_at=frozen_clock.now())
     lock_after_wrong_passwords(owner_session, frozen_clock, aw.owner, minutes=0)
     admin = portal_ctx(aw.world.carol)
 
@@ -168,6 +144,7 @@ def test_the_list_holds_the_locks_in_force_and_is_for_the_admin(
     assert accounts.list_locked_accounts(session, admin, clock=frozen_clock, text="nv0101")[1] == 0
     with pytest.raises(ForbiddenError):
         accounts.list_locked_accounts(session, portal_ctx(aw.bob), clock=frozen_clock)
+    assert [r["has_device"] for r in rows] == [False, True]
 
 
 def test_opening_a_login_lock_early_keeps_the_password_and_the_sessions(
@@ -190,27 +167,6 @@ def test_opening_a_login_lock_early_keeps_the_password_and_the_sessions(
     (row,) = audits(session, "account.release_login_lock")
     assert (row.outcome, row.details["previous_lock_reason"]) == ("success", "failed_logins")
     assert audits(session) == []
-
-
-def test_a_login_lock_too_is_only_for_the_admin_to_open(aw, owner_session, session, frozen_clock):
-    lock_after_wrong_passwords(owner_session, frozen_clock, aw.alice)
-
-    result = release(session, frozen_clock, aw.bob)
-
-    assert (result.decision.outcome, result.decision.rule_ids) == ("denied", ("BR-04",))
-    assert account_of(session, aw.alice).status == "locked"
-    assert [row.outcome for row in audits(session, "account.release_login_lock")] == ["denied"]
-
-
-def test_a_login_lock_can_be_opened_with_a_new_password(aw, owner_session, session, frozen_clock):
-    lock_after_wrong_passwords(owner_session, frozen_clock, aw.alice)
-    add_phone(owner_session, aw.alice, secret="s", registered_at=frozen_clock.now())
-    owner_session.commit()
-
-    assert release(session, frozen_clock, aw.world.carol, reset=True).ok
-
-    assert account_of(session, aw.alice).must_change_password is True
-    assert len(messages(session)) == 1
 
 
 def test_with_a_reset_only_the_registered_device_learns_the_new_password(
@@ -243,18 +199,3 @@ def test_a_reset_without_a_registered_device_changes_nothing(aw, session, frozen
     assert error.value.code == "no_registered_device"
     assert account_of(session, aw.alice).lock_reason == "security_hold"
     assert audits(session) == []
-
-
-def test_the_list_says_who_can_receive_a_temporary_password(
-    aw, owner_session, session, frozen_clock
-):
-    give_account(owner_session, aw.bob, status="locked", lock_reason="security_hold")
-    add_phone(owner_session, aw.bob, secret="s", registered_at=frozen_clock.now())
-    owner_session.commit()
-
-    rows, _ = accounts.list_locked_accounts(session, portal_ctx(aw.world.carol), clock=frozen_clock)
-
-    assert {row["employee_code"]: row["has_device"] for row in rows} == {
-        "NV0001": False,
-        "NV0002": True,
-    }

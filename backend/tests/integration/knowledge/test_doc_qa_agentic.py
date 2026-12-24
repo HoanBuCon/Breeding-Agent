@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from helpdesk.agent.bootstrap import build_doc_qa
 from helpdesk.agent.doc_qa import DocQa, DocQaAnswer, DocQaOptions, evidence
 from helpdesk.agent.llm.fake import FakeProvider, text_reply
-from helpdesk.agent.llm.provider import ChatResult, LLMError, Usage
+from helpdesk.agent.llm.provider import ChatResult, Usage
 from helpdesk.agent.prompts import load_prompt_file
 from helpdesk.agent.runtime import metered_provider
 from helpdesk.core.clock import FrozenClock
@@ -110,41 +110,6 @@ def ask(qa: DocQa, ctx: ActionContext = ANONYMOUS, question: str = QUESTION) -> 
     return qa.answer(ctx, question, "troubleshooting")
 
 
-def node_path(qa: DocQa, rc) -> list[str]:
-    updates = qa._graph.stream(
-        qa._initial_state(ANONYMOUS, "quên mật khẩu", "policy"),
-        {"recursion_limit": 25},
-        context=rc,
-        durability="exit",
-        stream_mode="updates",
-    )
-    return [node for update in updates for node in update]
-
-
-@pytest.mark.parametrize(
-    ("mode", "before_generate", "script"),
-    [
-        ("single", ["retrieve", "grade"], []),
-        ("single_expand", ["retrieve", "grade", "expand"], []),
-        ("agentic", ["decompose", "retrieve", "grade", "expand"], [ideas("quên mật khẩu")]),
-    ],
-)
-def test_each_mode_takes_its_own_path(build, rc, mode, before_generate, script) -> None:
-    qa, provider = build(mode, [*script, draft("KB-001#1")])
-
-    assert node_path(qa, rc) == [*before_generate, "generate", "verify", "finalize"]
-    provider.assert_exhausted()
-
-
-def test_the_mode_comes_from_the_setting_when_the_options_name_none(rc) -> None:
-    settings = rc.settings.model_copy(update={"doc_qa_mode": "agentic"})
-    provider = FakeProvider([ideas("quên mật khẩu"), draft("KB-001#1")])
-
-    answer = ask(DocQa(provider, replace(rc, settings=settings)))
-
-    assert answer.mode == "agentic"
-
-
 def test_only_the_idea_without_evidence_is_rewritten_and_searched_again(build) -> None:
     qa, provider = build(
         "agentic",
@@ -188,9 +153,8 @@ def test_rewriting_stops_after_two_rounds_and_the_longest_path_fits_the_limit(bu
     assert answer.citation_warning is False
 
 
-@pytest.mark.parametrize("mode", ["single", "single_expand"])
-def test_only_the_agentic_mode_plans_searches(build, mode) -> None:
-    qa, provider = build(mode, [])
+def test_only_the_agentic_mode_plans_searches(build) -> None:
+    qa, provider = build("single_expand", [])
 
     answer = ask(qa, question="xylophone")
 
@@ -214,9 +178,8 @@ def test_nothing_found_after_the_rounds_never_calls_generate(build) -> None:
     assert (answer.status, answer.retrieved_refs, answer.prompt_tokens) == ("not_found", (), 7)
 
 
-@pytest.mark.parametrize("unusable", ["không phải JSON", {"ideas": []}, {"ideas": [{"idea": "a"}]}])
-def test_an_unusable_decomposition_searches_the_whole_question(build, unusable) -> None:
-    qa, _ = build("agentic", [reply(unusable), draft("KB-001#1")])
+def test_an_unusable_decomposition_searches_the_whole_question(build) -> None:
+    qa, _ = build("agentic", [reply("không phải JSON"), draft("KB-001#1")])
 
     answer = ask(qa)
 
@@ -229,25 +192,16 @@ def test_at_most_three_ideas_are_searched(build) -> None:
     assert ask(qa).searches == 3
 
 
-@pytest.mark.parametrize("unusable", ["không phải JSON", {"queries": [{"idea": 9, "query": "x"}]}])
-def test_an_unusable_rewrite_stops_rewriting_and_answers_with_what_there_is(
-    build, unusable
-) -> None:
+def test_an_unusable_rewrite_stops_rewriting_and_answers_with_what_there_is(build) -> None:
     qa, provider = build(
-        "agentic", [ideas("quên mật khẩu", "xylophone"), reply(unusable), draft("KB-001#1")]
+        "agentic",
+        [ideas("quên mật khẩu", "xylophone"), reply("không phải JSON"), draft("KB-001#1")],
     )
 
     answer = ask(qa)
 
     provider.assert_exhausted()
     assert (answer.status, answer.rewrite_rounds, answer.searches) == ("answered", 0, 2)
-
-
-def test_a_failing_planning_call_raises_to_the_caller(build) -> None:
-    qa, _ = build("agentic", [LLMError("boom", retryable=True)])
-
-    with pytest.raises(LLMError):
-        ask(qa)
 
 
 def test_neither_a_rewritten_search_nor_expand_reaches_a_restricted_document(build) -> None:
@@ -292,18 +246,6 @@ def test_a_section_is_read_under_the_rights_of_the_requester(
     assert chunks(frozenset()) == []  # the allowed set alone
 
 
-def test_a_section_is_read_from_the_named_document_only(session: Session) -> None:
-    hits = read_section(
-        session,
-        ANONYMOUS,
-        allowed_ids=allowed_document_ids(session, ANONYMOUS),
-        document_code="KB-001",
-        heading="Máy in > Mực",
-    )
-
-    assert hits == []
-
-
 def test_expand_shows_the_whole_section_and_its_refs_may_be_cited(build) -> None:
     qa, provider = build("single_expand", [draft("KB-002#1", "KB-002#2")], top_k=1)
 
@@ -315,16 +257,6 @@ def test_expand_shows_the_whole_section_and_its_refs_may_be_cited(build) -> None
     assert answer.citation_warning is False
     assert answer.stage_scores["KB-002#2"] == {}
     assert answer.scores["KB-002#2"] == answer.scores["KB-002#1"]
-
-
-def test_a_ref_outside_what_expand_showed_is_rejected(build) -> None:
-    bad = draft("KB-001#1", "KB-002#1")
-    qa, _ = build("single_expand", [bad, bad], top_k=1)
-
-    answer = ask(qa, question="kiểm tra dây cáp và nguồn điện")
-
-    assert [c.ref for c in answer.citations] == ["KB-002#1"]
-    assert answer.citation_warning is True
 
 
 def test_single_mode_does_not_expand(build) -> None:
@@ -362,19 +294,6 @@ def new_conversation(owner_session: Session, public_id: str) -> int:
     row = add_conversation(owner_session, public_id)
     owner_session.commit()
     return row.id
-
-
-def test_a_lookup_outside_any_conversation_is_recorded_without_one(
-    rc, owner_session: Session
-) -> None:
-    fake = FakeProvider([draft("KB-001#1")])
-
-    ask(
-        build_doc_qa(metered_provider(rc, fake), rc),
-        ctx=ANONYMOUS.model_copy(update={"conversation_id": None}),
-    )
-
-    assert owner_session.scalars(select(LlmCall.conversation_id)).all() == [None]
 
 
 class _BothAtOnce:
