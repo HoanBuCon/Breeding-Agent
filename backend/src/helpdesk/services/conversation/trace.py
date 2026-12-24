@@ -15,6 +15,7 @@ from helpdesk.policy.decision import Outcome
 from helpdesk.services.audit import assert_safe_json
 
 MAX_REQUESTER_MESSAGES = 20
+SEARCH_RECORD_NAME = "doc_search"  # not a tool: nothing the model can call
 _GUARD_OUTCOMES = ("allow", "denied", "needs_verification", "needs_approval")
 
 
@@ -129,6 +130,33 @@ def finish_invocation(
     invocation.state = InvocationState.DONE.value
     session.flush()
     return invocation
+
+
+def add_search_record(
+    session: Session,
+    clock: Clock,
+    parent: ToolInvocation,
+    position: int,
+    *,
+    arguments: dict[str, Any],
+    result: dict[str, Any],
+) -> ToolInvocation:
+    """One retrieval made inside the call ``parent``, in the parent's transaction. It is a record
+    only: whoever counts calls leaves out the rows that have a parent."""
+    row = start_invocation(
+        session,
+        clock,
+        conversation_id=parent.conversation_id,
+        message_id=None,
+        # Ids of the model's calls start with the message number, so this cannot meet one.
+        tool_call_id=f"search:{parent.id}:{position}",
+        tool_name=SEARCH_RECORD_NAME,
+        arguments=arguments,
+    )
+    row.parent_invocation_id = parent.id
+    return finish_invocation(
+        session, row, decision=InvocationDecision.ALLOW, guard_outcome="allow", result=result
+    )
 
 
 def hold_invocation(session: Session, invocation: ToolInvocation) -> None:

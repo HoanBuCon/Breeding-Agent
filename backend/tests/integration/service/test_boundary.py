@@ -71,8 +71,14 @@ def test_a_turn_writes_once_reads_the_documents_and_keeps_its_history(
     assert result.reply == ANSWER
     assert events == list(result.events) != []
     assert core_session.scalar(select(func.count()).select_from(Ticket)) == 1
-    written = select(ToolInvocation.tool_name).order_by(ToolInvocation.id)
-    assert list(core_session.scalars(written)) == ["create_ticket", "consult_documents"]
+    written = select(ToolInvocation).order_by(ToolInvocation.id)
+    ticket, lookup, searched = core_session.scalars(written)
+    assert [ticket.tool_name, lookup.tool_name] == ["create_ticket", "consult_documents"]
+    assert (searched.parent_invocation_id, searched.arguments["query"]) == (
+        lookup.id,
+        "Quên mật khẩu?",
+    )
+    assert searched.result["data"]["retrieved"] == [{"ref": "KB-001#1"}]
     agent = boundary.agent
     assert cited(agent.history(conversation.id, LOGGED_IN, limit=20)) == ["KB-001#1"]
     # The document is internal: the database of Agent 67 hides it from an anonymous reader.

@@ -1,5 +1,6 @@
 """JSON log lines carrying the conversation and request ids of the current context."""
 
+import codecs
 import json
 import logging
 import sys
@@ -7,6 +8,7 @@ import traceback
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TextIO
 
 conversation_id_var: ContextVar[str | None] = ContextVar("conversation_id", default=None)
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
@@ -25,7 +27,17 @@ def error_facts(exc: Exception) -> dict[str, str]:
     return {"error_type": type(exc).__name__, "error_location": location}
 
 
+def _writes_utf8(stream: TextIO) -> bool:
+    # A redirected stderr on Windows is in the ANSI code page, which cannot hold Vietnamese.
+    encoding = getattr(stream, "encoding", None)
+    return encoding is not None and codecs.lookup(encoding).name == "utf-8"
+
+
 class JsonFormatter(logging.Formatter):
+    def __init__(self, *, ascii_only: bool = True) -> None:
+        super().__init__()
+        self._ascii_only = ascii_only
+
     def format(self, record: logging.LogRecord) -> str:
         entry: dict[str, object] = {
             # The record carries its own creation time; this is not a use of the app clock.
@@ -41,8 +53,7 @@ class JsonFormatter(logging.Formatter):
         )
         if record.exc_info:
             entry["exception"] = self.formatException(record.exc_info)
-        # ASCII only: a redirected stderr on Windows is not UTF-8.
-        return json.dumps(entry, default=str)
+        return json.dumps(entry, default=str, ensure_ascii=self._ascii_only)
 
 
 def configure_logging(level: int | str = logging.INFO) -> None:
@@ -53,7 +64,7 @@ def configure_logging(level: int | str = logging.INFO) -> None:
     request by its route instead.
     """
     handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(JsonFormatter())
+    handler.setFormatter(JsonFormatter(ascii_only=not _writes_utf8(sys.stderr)))
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(level)

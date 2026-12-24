@@ -34,6 +34,7 @@ def run_lookup(doc_qa: DocQa, turn: Turn, arguments: dict[str, str]) -> LookupOu
         _trace(answer),
         answer.prompt_tokens,
         _elapsed_ms(started),
+        answer.search_log,
     )
 
 

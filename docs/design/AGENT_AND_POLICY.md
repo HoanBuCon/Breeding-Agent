@@ -213,6 +213,7 @@ query ──► chuẩn hóa VN ──► [1] tập tài liệu được phép: 
 - Lọc ở [1] xảy ra **trước** mọi xếp hạng. Reranker ngoài chỉ nhận đoạn đã qua [1]. Bộ nhớ đệm BM25 chỉ giữ tần suất từ của từng đoạn (không mang quyết định truy cập) → RLS bao cả BM25, pgvector và `expand` (ADR-017).
 - Vector đoạn tính lúc nạp (`passage: ` + tên tài liệu + heading + nội dung, ADR-019), vector truy vấn lúc tìm (`query: `). Model nạp một lần khi khởi động.
 - Kết quả truy xuất của mỗi lần chạy `doc_qa` ghi vào `tool_invocations.result` của lời gọi `consult_documents` dưới dạng **mã đoạn + điểm + bản nháp** (không lưu nguyên văn đoạn) → nguồn sự thật cho BR-20; cổng IT hiển thị lại nội dung đoạn qua quyền của người xem (ADR-017).
+- Mỗi truy vấn gửi đi truy xuất thành một dòng con `doc_search` (`parent_invocation_id`): vòng, ý, truy vấn đã che bí mật, chế độ thật, mã đoạn trúng. Agent 67 gửi danh sách này kèm kết quả tra cứu (`LookupOutcome.searches`, model không thấy), Core ghi trong cùng transaction với dòng `consult_documents`. Dòng con không phải lời gọi: không tính vào hạn mức, số lời gọi trên trang trace hay bộ đánh giá.
 
 **Ngân sách:** tối đa 2 lời gọi `consult_documents` mỗi lượt; trong subgraph tối đa 3 ý, 2 vòng viết lại; mọi lời gọi LLM trong subgraph **cộng vào ngân sách token của lượt** (§6); `recursion_limit` của subgraph truyền tường minh = 25, nếu không sẽ thừa hưởng giới hạn của graph chính (ADR-017).
 
@@ -265,7 +266,7 @@ Khác:
 - Tham số tool sai schema → trả lỗi validation có cấu trúc cho LLM, không ném exception. Không có giới hạn riêng cho số lần sửa; chặn bằng ngân sách bước của lượt.
 - Lỗi LLM: retry policy của node (tối đa 3, backoff) cho 429/5xx/timeout; 400/401/402 không retry. Lượt không đi tiếp được → xin lỗi người dùng và tạo ticket chuyển người (`runtime._recover`).
 - Streaming (ADR-017): chỉ stream **sự kiện tiến trình** (đang tra tài liệu, đang gọi tool, yêu cầu OTP, kết quả phê duyệt) qua `get_stream_writer()` → SSE của hội thoại; **câu trả lời cuối gửi nguyên khối sau `finalize`** (đã qua BR-20 + lọc đầu ra). Gọi `stream(..., subgraphs=True)` để nhận cả sự kiện từ `doc_qa` (ADR-017).
-- Ngân sách chi phí: mỗi lượt tối đa 60k token vào (mọi lời gọi LLM, kể cả `doc_qa`); trần ngày `LLM_DAILY_BUDGET_USD`; ẩn danh tối đa 20 lượt mỗi hội thoại và 5 hội thoại mỗi nguồn mỗi giờ. `recursion_limit` graph chính = 40.
+- Ngân sách chi phí: mỗi lượt tối đa 60k token vào (mọi lời gọi LLM, kể cả `doc_qa`); mỗi hội thoại, kể cả của người đã đăng nhập, tối đa `LLM_CONVERSATION_TOKEN_BUDGET` token vào (mặc định 600.000, 0 là không cho gọi): kiểm trước khi bắt đầu lượt trên tổng `llm_calls` của hội thoại, không cắt giữa lượt (kể cả phần tiếp sau khi nhập OTP); lượt bị chặn không gọi LLM, người dùng được chuyển kỹ thuật viên (`conversation_budget`) và được mời mở hội thoại mới; trần ngày `LLM_DAILY_BUDGET_USD`; ẩn danh tối đa 20 lượt mỗi hội thoại và 5 hội thoại mỗi nguồn mỗi giờ. `recursion_limit` graph chính = 40.
 
 ## 7. Lớp LLM provider (DeepSeek)
 
