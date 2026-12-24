@@ -53,7 +53,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up -d --wait db
 uv run --directory backend helpdesk-admin reset-db
 npm run build --prefix frontend
-uv run --directory backend uvicorn helpdesk.server:app --host 127.0.0.1 --port 8000
+uv run --directory backend uvicorn helpdesk.server:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 ```
 
 Trong shell Linux, thay dòng tạo `.env` bằng `cp -n .env.example .env`.
@@ -67,12 +67,17 @@ Trong shell Linux, thay dòng tạo `.env` bằng `cp -n .env.example .env`.
 | `LLM_API_KEY` | Khóa thật của nhà cung cấp theo `LLM_BASE_URL`, cần để trợ lý trả lời. Để rỗng thì ứng dụng vẫn chạy (xem dưới bảng) |
 | `LLM_BASE_URL`, `LLM_MODEL` | Mặc định DeepSeek; đổi được sang API tương thích OpenAI |
 | `LLM_DAILY_BUDGET_USD` | Trần chi phí mỗi ngày |
+| `LLM_CONVERSATION_TOKEN_BUDGET` | Số token vào tối đa của một hội thoại (mặc định 600000). Hết thì lượt mới được chuyển cho kỹ thuật viên; 0 là không cho gọi model |
 | `DB_ADMIN_PASSWORD`, `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD` | Đổi khỏi giá trị mẫu **trước khi** tạo container lần đầu |
 | `APP_SECRET_KEY` | Đổi thành chuỗi ngẫu nhiên: `uv run --no-project python -c "import secrets; print(secrets.token_hex(32))"` |
 | `DB_PORT`, `DB_NAME` | Đổi khi cổng 15432 bận hoặc muốn database riêng |
 | `COMPOSE_PROJECT_NAME` | Mặc định `helpdesk-agent`. Máy đã có một bản clone khác đang dùng container này thì đặt tên khác (kèm `DB_PORT` khác) để có container và dữ liệu riêng |
 | `TICKET_DESK`, `IDENTITY_PROVIDER` | Để mặc định `core`, `simulated`: không cần hệ thống nào khác. Đổi giá trị ở đây không chuyển dữ liệu; CSDL ghi lại cặp đang dùng và ứng dụng không khởi động khi hai bên khác nhau |
 | `DEMO_MODE` | `true` để có nút đăng nhập nhanh và trang điện thoại mô phỏng. Không bật khi có người dùng thật |
+
+Đặt API sau reverse proxy thì khai báo địa chỉ của proxy trong `API_TRUSTED_PROXIES` (danh sách JSON gồm IP hoặc mạng, ví dụ `["127.0.0.1"]`), giữ `--no-proxy-headers` ở lệnh uvicorn, và để proxy nối địa chỉ client (không kèm cổng) vào `X-Forwarded-For`. Hạn mức theo nguồn khi đó tính theo địa chỉ client. Không khai báo thì mọi yêu cầu có header này bị tính chung một nguồn, và log có một dòng cảnh báo.
+
+Bản Docker Compose (mục 9): mọi kết nối từ máy chủ vào `core` mang địa chỉ gateway của mạng Docker, nên người dùng qua một proxy chạy trên máy chủ sẽ chung một hạn mức cho tới khi khai báo gateway đó. Xem địa chỉ bằng `docker network inspect helpdesk-agent_default`, rồi đặt vào `API_TRUSTED_PROXIES`.
 
 Muốn xem thử mà chưa có khóa: để `LLM_API_KEY` rỗng. Lúc khởi động log có một dòng cảnh báo `LLM_API_KEY is empty`. Các trang của nhân viên và của IT, nhật ký và điện thoại mô phỏng vẫn dùng được; trò chuyện không được trợ lý trả lời: hệ thống xin lỗi và tạo ticket chuyển kỹ thuật viên, giống khi không gọi được LLM, và không gọi mạng. Các lệnh đánh giá (`helpdesk-eval`) cần gọi LLM thì vẫn dừng ngay với lỗi `LLM API key is empty`.
 
@@ -98,7 +103,7 @@ Mặc định không cần phần này. Đã thử với GLPI 12.0.3; bản khá
 
 1. Trong GLPI: bật API v2, tạo OAuth client kiểu mật khẩu và một tài khoản dịch vụ riêng, không phải quản trị. Quyền cần có: xem mọi ticket, tạo, sửa, đổi ưu tiên, thêm bình luận trên mọi ticket, đọc bình luận nội bộ, đọc người dùng và danh mục. Không cấp quyền xóa, duyệt hay quản lý người dùng. Tắt tự đóng ticket của GLPI.
 2. Tên đăng nhập ở GLPI phải trùng với tên đăng nhập ở đây thì người yêu cầu và người xử lý mới được gắn đúng.
-3. Điền các biến `GLPI_*` trong `.env`, giữ `TICKET_DESK=core`, rồi dừng API và worker.
+3. Điền các biến `GLPI_*` trong `.env`, giữ `TICKET_DESK=core`, rồi dừng API và worker. `GLPI_BASE_URL` là địa chỉ máy chủ gọi API; nếu trình duyệt phải dùng địa chỉ khác để mở ticket thì đặt thêm `GLPI_PUBLIC_URL`.
 4. Trong `backend/`: `uv run helpdesk-admin switch-desk --to glpi`. Lệnh kiểm kết nối, đẩy các ticket đang mở, đối chiếu rồi mới chuyển. Có ticket lệch thì giữ nguyên chế độ cũ và liệt kê ticket đó. `--include-closed` đẩy cả ticket đã đóng.
 5. Đặt `TICKET_DESK=glpi`, kiểm bằng `uv run helpdesk-admin integration-check`, chạy lại API và mở thêm cửa sổ cho `make worker`. Worker dừng thì hai bên ngừng đồng bộ, phần còn lại vẫn chạy.
 
@@ -144,14 +149,15 @@ Cấu hình realm:
 - User Profile: `employeeCode` chỉ `admin` được xem và sửa. Nếu người dùng sửa được mã của mình thì lần đăng nhập đầu có thể bị gắn nhầm.
 - Phiên SSO nghỉ nên từ 30 phút trở lên; không bật xoay vòng refresh token (chưa thử).
 
-Điền `KEYCLOAK_PORTAL_CLIENT_ID`, `KEYCLOAK_PORTAL_CLIENT_SECRET`, `PORTAL_PUBLIC_URL` trong `.env`. `PORTAL_PUBLIC_URL` là đúng địa chỉ gõ trên trình duyệt (`127.0.0.1` và `localhost` là hai địa chỉ khác nhau). `KEYCLOAK_BASE_URL` phải là địa chỉ mà cả trình duyệt và máy chủ cùng dùng, vì ID token ghi địa chỉ đó. Cổng chạy bằng `uvicorn helpdesk.server:app`, **một tiến trình**.
+Điền `KEYCLOAK_PORTAL_CLIENT_ID`, `KEYCLOAK_PORTAL_CLIENT_SECRET`, `PORTAL_PUBLIC_URL` trong `.env`. `PORTAL_PUBLIC_URL` là đúng địa chỉ gõ trên trình duyệt (`127.0.0.1` và `localhost` là hai địa chỉ khác nhau). `KEYCLOAK_BASE_URL` phải là địa chỉ mà cả trình duyệt và máy chủ cùng dùng, vì ID token ghi địa chỉ đó. Cổng chạy bằng `uvicorn helpdesk.server:app --no-proxy-headers`, **một tiến trình**.
 
 Khi chạy ở chế độ này:
 
 - Cổng không còn form mật khẩu, đăng nhập nhanh hay trang đổi mật khẩu; Keycloak hỏi mật khẩu ở mỗi lần đăng nhập và tự bắt đổi mật khẩu tạm.
-- Lần đăng nhập đầu gắn tài khoản Keycloak với nhân viên theo `employeeCode`; sau đó phải khớp cả mã lẫn `sub`. Chưa có lệnh gỡ liên kết: nếu quản trị xóa rồi tạo lại tài khoản ở Keycloak thì người đó không đăng nhập được cho tới khi cột `accounts.external_subject` được xóa bằng tay.
+- Lần đăng nhập đầu gắn tài khoản Keycloak với nhân viên theo `employeeCode`; sau đó phải khớp cả mã lẫn `sub`. Tên đăng nhập ở Keycloak phải trùng tên đăng nhập ở đây (không phân biệt hoa thường), vì thao tác tài khoản đi theo tên đăng nhập. Quản trị xóa rồi tạo lại tài khoản ở Keycloak thì chạy `uv run helpdesk-admin unlink-identity <mã nhân viên>` để lần đăng nhập sau gắn lại.
 - Vô hiệu hóa, ngắt phiên hoặc đổi mật khẩu ở Keycloak làm phiên cổng hết trong tối đa 5 phút. Keycloak không trả lời quá 5 phút thì phiên cũng hết.
 - Khởi động lại API thì mọi người đăng nhập lại.
+- Worker gỡ quyền nhạy cảm đã hết hạn trên Keycloak, 10 phút một lần. Không gỡ được thì có một ticket cho nhóm IT_ADMIN.
 - Worker đối soát mỗi 10 phút. Ai có nhóm quyền ở Keycloak mà ở đây không có căn cứ được ghi một dòng nhật ký kiểm toán `integration.access_unexplained` (trang Nhật ký, chỉ `it_admin`); hết thì ghi `integration.access_explained`. Hệ thống không tự gỡ gì. Người có vai trò quản trị Keycloak, kể cả qua nhóm, mà không thuộc `privileged` cũng được báo theo cách này. Thiếu quyền `view-clients` thì `integration-check` và việc đối soát báo lỗi.
 
 Cả hai chiều đều từ chối khi còn thao tác tài khoản đang chờ worker, hoặc việc làm tay mà ticket chưa bị hủy hay từ chối.
@@ -193,7 +199,7 @@ make stack-stop    # giữ PostgreSQL
 - Lệnh quản trị khác: `docker compose run --rm admin <lệnh>`, ví dụ `upgrade-db`, `ingest-docs`, `integration-check`. Chỉ container `admin` có mật khẩu quản trị và chủ sở hữu CSDL.
 - Agent 67 tắt thì cổng web vẫn chạy, riêng chat và trang trace báo tạm ngừng.
 - Worker chỉ cần khi dùng GLPI hoặc Keycloak: `docker compose up -d worker`.
-- Keycloak và GLPI trong Compose (`docker compose up -d keycloak glpi`) cần `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`, `GLPI_DB_PASSWORD`, rồi cấu hình như mục 7 và 8. Container gọi nhau bằng `http://glpi` và `http://keycloak.localhost:8081` (đổi bằng `STACK_GLPI_URL`, `STACK_KEYCLOAK_URL`). Đường dẫn ticket GLPI hiện trên cổng cũng dùng địa chỉ này, nên trình duyệt không mở được `http://glpi`.
+- Keycloak và GLPI trong Compose (`docker compose up -d keycloak glpi`) cần `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`, `GLPI_DB_PASSWORD`, rồi cấu hình như mục 7 và 8. Container gọi nhau bằng `http://glpi` và `http://keycloak.localhost:8081` (đổi bằng `STACK_GLPI_URL`, `STACK_KEYCLOAK_URL`). Đường dẫn ticket GLPI hiện trên cổng dùng `STACK_GLPI_PUBLIC_URL`, mặc định `http://127.0.0.1:<STACK_GLPI_PORT hoặc 8080>`; dùng GLPI ngoài Compose thì đặt biến này bằng địa chỉ trình duyệt mở được. Đường dẫn đã lưu từ trước chỉ đổi khi worker đọc được thay đổi của ticket đó ở GLPI.
 - Bộ nhớ đo được với `hybrid_rerank`: Agent 67 khoảng 1,9 GB, Core 160 MB, PostgreSQL 400 MB, Keycloak 780 MB, GLPI và MySQL 760 MB. Chạy đủ cần Docker có ít nhất 5 GB.
 - `switch-desk` và `switch-identity` chạy bằng `docker compose run --rm admin <lệnh>` sau khi dừng `core` và `worker`, rồi mới đổi `TICKET_DESK`, `IDENTITY_PROVIDER` trong `.env`.
 - Đã chạy thật ngày 2026-12-24 trên Windows, cả khi Core và worker trong container nối với Keycloak và GLPI (HO-044).

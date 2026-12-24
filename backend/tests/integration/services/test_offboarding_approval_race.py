@@ -1,5 +1,6 @@
 """An approval executing while its beneficiary is offboarded, as two real transactions, in both
-orders (BR-12, BR-13): whoever commits last, the account ends disabled and without groups."""
+orders (BR-12, BR-13): whoever commits last, the account ends disabled and without groups, and no
+request of theirs stays open."""
 
 import threading
 
@@ -10,6 +11,7 @@ from people_rows import build_people_world, groups_of
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from helpdesk.models.catalog import CatalogRequest
 from helpdesk.models.org import Account, Employee
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.people import employee_lifecycle
@@ -80,7 +82,7 @@ def file_request(kind, app_engine, owner_session, pw, clock) -> tuple[int, Emplo
     return approval.id, owner_session.get_one(Employee, approval.approver_id)
 
 
-def approve(approval_id, approver, clock):
+def approve(approval_id, approver, clock, *, expected=True):
     def operation(session):
         # A caller that has read the beneficiary already: the rules must not trust these copies.
         seen = session.scalars(select(Account)).all(), session.scalars(select(Employee)).all()
@@ -94,7 +96,7 @@ def approve(approval_id, approver, clock):
             policy=PolicyEngine(clock),
             clock=clock,
         )
-        assert result.ok
+        assert result.ok is expected
 
     return operation
 
@@ -109,31 +111,42 @@ def offboard(pw, clock):
     return operation
 
 
+def open_catalog_requests(session) -> list[str]:
+    session.expire_all()
+    query = select(CatalogRequest.status).where(
+        CatalogRequest.status.in_(["pending_approval", "queued"])
+    )
+    return list(session.scalars(query))
+
+
 def account_status(session, employee) -> str:
     session.expire_all()
     return session.scalars(select(Account.status).where(Account.employee_id == employee.id)).one()
 
 
 @pytest.mark.parametrize("kind", KINDS)
-def test_an_approval_arriving_during_offboarding_fails(
+def test_an_approval_arriving_during_offboarding_finds_the_request_closed(
     kind, pw, app_engine, owner_session, frozen_clock
 ):
     approval_id, approver = file_request(kind, app_engine, owner_session, pw, frozen_clock)
 
     with Session(app_engine) as leaving:
         offboard(pw, frozen_clock)(leaving)
-        approving = Background(app_engine, approve(approval_id, approver, frozen_clock))
+        approving = Background(
+            app_engine, approve(approval_id, approver, frozen_clock, expected=False)
+        )
         finished_too_early = approving.done.wait(timeout=BLOCKED_SECONDS)
         leaving.commit()
     approving.join()
 
     assert not finished_too_early
-    assert approvals_of(owner_session)[0].status == "execution_failed"
+    assert approvals_of(owner_session)[0].status == "expired"
+    assert open_catalog_requests(owner_session) == []
     assert account_status(owner_session, pw.alice) == "disabled"
     assert groups_of(owner_session, pw.alice) == []
 
 
-@pytest.mark.parametrize("kind", KINDS[:1])
+@pytest.mark.parametrize("kind", KINDS)
 def test_offboarding_waits_for_an_approval_already_executing(
     kind, pw, app_engine, owner_session, frozen_clock, monkeypatch
 ):
@@ -157,5 +170,33 @@ def test_offboarding_waits_for_an_approval_already_executing(
 
     assert not finished_too_early
     assert approvals_of(owner_session)[0].status == "executed"
+    assert open_catalog_requests(owner_session) == []
     assert account_status(owner_session, pw.alice) == "disabled"
+    assert groups_of(owner_session, pw.alice) == []
+
+
+def test_offboarding_and_an_approval_take_their_locks_in_the_same_order(
+    pw, app_engine, owner_session, frozen_clock, monkeypatch
+):
+    """The approval holds its request and has yet to lock the account: offboarding must wait for
+    the request before it takes the account, or the two deadlock."""
+    approval_id, approver = file_request("access", app_engine, owner_session, pw, frozen_clock)
+    holding, release = threading.Event(), threading.Event()
+    lock_account = approvals._lock_beneficiary_account
+
+    def pause_before_the_account(*args):
+        holding.set()
+        release.wait(timeout=DONE_SECONDS)
+        lock_account(*args)
+
+    monkeypatch.setattr(approvals, "_lock_beneficiary_account", pause_before_the_account)
+    approving = Background(app_engine, approve(approval_id, approver, frozen_clock))
+    assert holding.wait(timeout=DONE_SECONDS)
+    leaving = Background(app_engine, offboard(pw, frozen_clock))
+    leaving.done.wait(timeout=BLOCKED_SECONDS)
+    release.set()
+    approving.join()
+    leaving.join()
+
+    assert approvals_of(owner_session)[0].status == "executed"
     assert groups_of(owner_session, pw.alice) == []

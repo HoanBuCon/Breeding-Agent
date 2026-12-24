@@ -1,9 +1,9 @@
 """Reading the append-only ``audit_log`` for the IT portal (FR-AUD-03, UR-E1).
 
-Only ``it_admin`` may read it (SRS 2.2). Nothing here writes: reading the log is not a change of
-data, so it leaves no audit row of its own. Rows come back with public codes (ticket number,
-conversation public id, employee code), never with the internal ids the table keeps; the page of
-rows is resolved with a fixed number of statements whatever its size.
+Only ``it_admin`` may read it (SRS 2.2). Listing the log leaves no row; taking a copy of it out
+as a file does (FR-AUD-01). Rows come back with public codes (ticket number, conversation public
+id, employee code), never with the internal ids the table keeps; the page of rows is resolved
+with a fixed number of statements whatever its size.
 """
 
 from collections.abc import Iterable
@@ -14,7 +14,7 @@ from typing import Any, Literal
 from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.orm import Session
 
-from helpdesk.core.clock import VIETNAM_TIME
+from helpdesk.core.clock import VIETNAM_TIME, Clock
 from helpdesk.models.access import Resource
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.catalog import CatalogItem, CatalogRequest
@@ -23,11 +23,14 @@ from helpdesk.models.enums import AuditOutcome, Channel
 from helpdesk.models.itsm import ApprovalRequest, Ticket
 from helpdesk.models.org import Employee
 from helpdesk.policy.context import ActionContext
+from helpdesk.services import audit
 from helpdesk.services.audit import public_json
 from helpdesk.services.context import require_admin
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 
 MAX_EXPORT_ROWS = 10_000
+EXPORT_ACTION = "audit.export"
+_UNKNOWN_CODE = "(không tồn tại)"
 ActorType = Literal["agent", "employee", "system"]
 
 _ADMIN_ONLY = "Chỉ quản trị IT mới xem được nhật ký kiểm toán."
@@ -223,17 +226,62 @@ def list_entries(
     return _entries(session, list(rows)), total.scalar_one()
 
 
+def _recorded_filter(session: Session, flt: AuditFilter) -> dict[str, str]:
+    """``flt`` as an audit row may keep it, under the names of the query parameters. Every value
+    is a time, a choice or a code of a restricted alphabet, except the conversation id, which is
+    kept only when it names a conversation."""
+    conversation = flt.conversation_public_id
+    if conversation and not _id_by_code(
+        session, Conversation, Conversation.public_id, conversation
+    ):
+        conversation = _UNKNOWN_CODE
+    values = {
+        "from": _aware(flt.date_from).isoformat() if flt.date_from else None,
+        "to": _aware(flt.date_to).isoformat() if flt.date_to else None,
+        "actor_type": flt.actor_type,
+        "actor": flt.actor_code,
+        "channel": flt.channel.value if flt.channel else None,
+        "action": flt.action_prefix,
+        "outcome": flt.outcome.value if flt.outcome else None,
+        "rule": flt.rule_id,
+        "ticket": flt.ticket_number,
+        "conversation": conversation,
+    }
+    return {name: value for name, value in values.items() if value}
+
+
 def export_entries(
     session: Session,
+    clock: Clock,
     ctx: ActionContext,
     flt: AuditFilter,
     *,
     order: SortOrder = SortOrder.DESC,
 ) -> tuple[list[dict[str, Any]], bool]:
-    """Up to ``MAX_EXPORT_ROWS`` entries that match ``flt`` and whether more were left out."""
+    """Up to ``MAX_EXPORT_ROWS`` entries that match ``flt`` and whether more were left out. The
+    export is audited in the caller's transaction, after the rows are read, so that its own row
+    is not among them."""
     require_admin(ctx, _ADMIN_ONLY)
     conditions = _conditions(session, flt)
-    if conditions is None:
-        return [], False
-    rows = list(session.scalars(_query(conditions, order).limit(MAX_EXPORT_ROWS + 1)))
-    return _entries(session, rows[:MAX_EXPORT_ROWS]), len(rows) > MAX_EXPORT_ROWS
+    rows = (
+        []
+        if conditions is None
+        else list(session.scalars(_query(conditions, order).limit(MAX_EXPORT_ROWS + 1)))
+    )
+    entries = _entries(session, rows[:MAX_EXPORT_ROWS])
+    truncated = len(rows) > MAX_EXPORT_ROWS
+    audit.record(
+        session,
+        clock,
+        ctx,
+        action=EXPORT_ACTION,
+        target_type="audit_log",
+        target_id=None,
+        outcome=AuditOutcome.SUCCESS,
+        details={
+            "filter": _recorded_filter(session, flt),
+            "rows": len(entries),
+            "truncated": truncated,
+        },
+    )
+    return entries, truncated

@@ -13,6 +13,10 @@ from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.policy.context import ActionContext
 from helpdesk.services import audit
 
+# Marks an event that repeats what was done at the external ticket desk
+SOURCE_KEY = "source"
+EXTERNAL_SOURCE = "external_desk"
+
 
 def _actor(ctx: ActionContext) -> tuple[TicketActorType, int | None]:
     if ctx.channel == "agent":

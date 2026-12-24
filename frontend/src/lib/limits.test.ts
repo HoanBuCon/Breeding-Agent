@@ -33,6 +33,8 @@ describe("limits shared with the server", () => {
       ["VERIFICATION_NOTE_MAX_CHARS", "UnlockRequest", "verification_note"],
       ["TICKET_NUMBER_MAX_CHARS", "LinkDuplicateRequest", "parent_number"],
       ["PHONE_MAX_CHARS", "OnboardRequest", "phone_number"],
+      ["PHONE_MAX_CHARS", "ChangeDeviceRequest", "phone_number"],
+      ["VERIFICATION_NOTE_MAX_CHARS", "ChangeDeviceRequest", "verification_note"],
       ["USERNAME_MAX_CHARS", "LoginRequest", "username"],
       ["PASSWORD_FIELD_MAX_CHARS", "LoginRequest", "password"],
       ["PASSWORD_FIELD_MAX_CHARS", "ChangePasswordRequest", "new_password"],

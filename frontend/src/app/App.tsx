@@ -5,18 +5,29 @@ import { Layout } from "@/app/Layout";
 import { PageLoading } from "@/components/States";
 import { BannerLayout } from "@/components/SystemBanner";
 import { ToastProvider } from "@/components/ui/toast";
-import { ApprovalPage } from "@/features/approvals/ApprovalPage";
-import { ApprovalsPage } from "@/features/approvals/ApprovalsPage";
-import { ChangePasswordPage } from "@/features/auth/ChangePasswordPage";
+import { UnsavedChangesGuard } from "@/components/UnsavedChangesGuard";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { RequireIt, RequireItAdmin, RequireUser } from "@/features/auth/session";
-import { ChatPage } from "@/features/chat/ChatPage";
 import { HomePage } from "@/features/home/HomePage";
-import { MyTicketPage } from "@/features/tickets/MyTicketPage";
-import { MyTicketsPage } from "@/features/tickets/MyTicketsPage";
 import { ROUTES } from "@/lib/routes";
 
-// The IT portal and the phone simulator are loaded on first visit: most users never open them.
+// Only the home and sign-in pages are in the first download; every other page is loaded on first visit.
+const ApprovalPage = lazy(() =>
+  import("@/features/approvals/ApprovalPage").then((page) => ({ default: page.ApprovalPage })),
+);
+const ApprovalsPage = lazy(() =>
+  import("@/features/approvals/ApprovalsPage").then((page) => ({ default: page.ApprovalsPage })),
+);
+const ChangePasswordPage = lazy(() =>
+  import("@/features/auth/ChangePasswordPage").then((page) => ({ default: page.ChangePasswordPage })),
+);
+const ChatPage = lazy(() => import("@/features/chat/ChatPage").then((page) => ({ default: page.ChatPage })));
+const MyTicketPage = lazy(() =>
+  import("@/features/tickets/MyTicketPage").then((page) => ({ default: page.MyTicketPage })),
+);
+const MyTicketsPage = lazy(() =>
+  import("@/features/tickets/MyTicketsPage").then((page) => ({ default: page.MyTicketsPage })),
+);
 const DeskQueuePage = lazy(() =>
   import("@/features/desk/DeskQueuePage").then((page) => ({ default: page.DeskQueuePage })),
 );
@@ -194,6 +205,7 @@ export function App() {
           </Route>
         </Routes>
       </ErrorBoundary>
+      <UnsavedChangesGuard />
     </ToastProvider>
   );
 }

@@ -52,9 +52,11 @@ from helpdesk.contract.tools import (
     LookupNeeded,
     LookupOutcome,
     Lookups,
+    LookupSearch,
     ToolCall,
     ToolResult,
 )
+from helpdesk.core.db import database_text
 from helpdesk.core.directory import DirectoryError
 from helpdesk.core.errors import DomainError
 from helpdesk.core.logging import error_facts
@@ -70,6 +72,7 @@ from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.audit import assert_safe_json
 from helpdesk.services.context import build_action_context
 from helpdesk.services.conversation import trace
+from helpdesk.services.identity.secret_filter import redact_secrets
 from helpdesk.services.integration.identity_operations import (
     PENDING_RESULT,
     IdentityOperations,
@@ -577,7 +580,9 @@ class ToolGateway:
         self, attempt: _Attempt, spec: ToolSpec, args: Any, natural_key: str | None
     ) -> ToolResult:
         if spec.handler is None:
-            return _finish_lookup(attempt, args)
+            result = _finish_lookup(attempt, args)
+            self._record_searches(attempt)
+            return result
         observed = attempt.external.observed
         if isinstance(observed, DirectoryError):
             # FR-IDP-01: never decide on the copy.
@@ -623,6 +628,35 @@ class ToolGateway:
         if is_new:
             attempt.external.recorded = operation.id, operation.attempts
         return result
+
+    def _record_searches(self, attempt: _Attempt) -> None:
+        """One row under the lookup for each query it sent to retrieval (FR-AUD-02). The model
+        wrote the query, so it is filtered like its other free text."""
+        lookup = attempt.request.lookup
+        searches: Sequence[LookupSearch] = lookup.searches if lookup else ()
+        for position, search in enumerate(searches, start=1):
+            query = redact_secrets(
+                attempt.session,
+                attempt.request.conversation_id,
+                database_text(search.query),
+                clock=self._rc.clock,
+                secret=self._rc.settings.app_secret_key.get_secret_value(),
+                only_password_like=True,
+            ).text
+            trace.add_search_record(
+                attempt.session,
+                self._rc.clock,
+                attempt.invocation,
+                position,
+                arguments={"query": query, "idea": search.idea, "round": search.round},
+                result=result_content(
+                    "ok",
+                    {
+                        "retrieval_mode": search.retrieval_mode,
+                        "retrieved": [{"ref": ref} for ref in search.refs],
+                    },
+                ),
+            )
 
     def _record_unexpected_error(self, request: _CallRequest) -> ToolResult:
         """Trace row for an unexpected failure, in a new transaction because the first one was

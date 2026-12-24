@@ -125,6 +125,11 @@
   --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--bottom-nav-height));
 }
 
+/* `--scrollbar-taken` is measured by `Table`: the width its vertical scrollbar really occupies. */
+@utility table-end {
+  --table-end-gutter: calc(var(--page-gutter) - var(--scrollbar-taken, 0px));
+}
+
 /* The chevron of a select sits 8 px from its edge; the text keeps the same 8 px on the left as an input. */
 @utility select-field {
   appearance: none;

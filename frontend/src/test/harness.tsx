@@ -3,7 +3,8 @@ import { render } from "@testing-library/react";
 import { vi } from "vitest";
 import { StrictMode, useEffect } from "react";
 import {
-  MemoryRouter,
+  createMemoryRouter,
+  RouterProvider,
   useLocation,
   useNavigate,
   type Location,
@@ -116,15 +117,26 @@ function RouterProbe() {
 
 export function renderApp(entry: string | (Exclude<To, string> & { state?: unknown }), { strict = false } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const memory = createMemoryRouter(
+    [
+      {
+        path: "*",
+        element: (
+          <>
+            <SessionWatcher>
+              <App />
+            </SessionWatcher>
+            <RouterProbe />
+          </>
+        ),
+      },
+    ],
+    { initialEntries: [entry] },
+  );
   const app = (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={[entry]}>
-          <SessionWatcher>
-            <App />
-          </SessionWatcher>
-          <RouterProbe />
-        </MemoryRouter>
+        <RouterProvider router={memory} />
       </QueryClientProvider>
     </ThemeProvider>
   );

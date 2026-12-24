@@ -15,6 +15,7 @@ import type {
   DemoAccount,
   Department,
   DeskFilter,
+  DeviceVerification,
   DeskTicket,
   DeskTicketPage,
   Handoff,
@@ -116,6 +117,11 @@ export const api = {
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/duplicate`, { body: { parent_number: parentNumber } }),
   deskAddNote: (number: string, text: string) =>
     request<TicketAction>("POST", `/desk/tickets/${enc(number)}/notes`, { body: { text } }),
+
+  changeDevice: (number: string, phoneNumber: string, method: DeviceVerification, note: string) =>
+    request<TicketAction>("POST", `/desk/tickets/${enc(number)}/device`, {
+      body: { phone_number: phoneNumber, verification_method: method, verification_note: note },
+    }),
 
   lockedAccounts: (filter: LockedAccountsFilter) =>
     request<LockedAccountPage>("GET", "/desk/locked-accounts", { query: filter }),

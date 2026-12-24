@@ -38,6 +38,7 @@ def test_only_the_system_applies_external_changes_and_switches():
         ActionType.APPLY_EXTERNAL_CHANGE,
         ActionType.SWITCH_DESK,
         ActionType.SWITCH_IDENTITY,
+        ActionType.UNLINK_IDENTITY,
     )
     for action_type in system_only:
         assert check(action_type, channel="system").outcome == "allow"

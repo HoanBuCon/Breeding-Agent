@@ -53,7 +53,7 @@ class TraceToolItem(BaseModel):
     kind: Literal["tool"]
     at: datetime
     tool_name: str
-    state: Literal["started", "done", "not_run"]
+    state: Literal["started", "waiting", "done", "not_run"]
     decision: str | None
     guard_outcome: str | None
     rule_ids: list[str]

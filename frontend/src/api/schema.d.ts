@@ -650,6 +650,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desk/tickets/{number}/device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Device
+         * @description Register another phone for the requester of an ``account/mfa_device`` ticket (BR-17).
+         *     Open to any IT role at this door so that the attempt of an ``it_agent`` reaches the rule and
+         *     is audited as denied.
+         */
+        post: operations["desk_change_device"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/desk/locked-accounts": {
         parameters: {
             query?: never;
@@ -1268,6 +1290,14 @@ export interface components {
              */
             total: number;
         };
+        /** ChangeDeviceRequest */
+        ChangeDeviceRequest: {
+            /** Phone Number */
+            phone_number: string;
+            verification_method: components["schemas"]["DeviceVerification"];
+            /** Verification Note */
+            verification_note: string;
+        };
         /** ChangeGroupRequest */
         ChangeGroupRequest: {
             group: components["schemas"]["AssignedGroup"];
@@ -1605,6 +1635,12 @@ export interface components {
          */
         DeviceMessageKind: "otp" | "temp_password" | "notice";
         /**
+         * DeviceVerification
+         * @description How an IT admin made sure who asked for another device (URD 3.6). Not a column.
+         * @enum {string}
+         */
+        DeviceVerification: "call_back_extension" | "manager_confirmation" | "in_person";
+        /**
          * EmployeeRole
          * @enum {string}
          */
@@ -1760,6 +1796,11 @@ export interface components {
              * Format: date-time
              */
             granted_at: string;
+            /**
+             * Expires At
+             * @description None for access that does not run out
+             */
+            expires_at: string | null;
             /**
              * Removable
              * @description False for department and company default groups
@@ -2440,7 +2481,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "started" | "done" | "not_run";
+            state: "started" | "waiting" | "done" | "not_run";
             /** Decision */
             decision: string | null;
             /** Guard Outcome */
@@ -5257,6 +5298,86 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AddNoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketActionOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    desk_change_device: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeDeviceRequest"];
             };
         };
         responses: {

@@ -3,7 +3,7 @@
 ## Status
 Accepted (chủ dự án xác nhận 2026-12-23) — bổ sung cho ADR-005, ADR-006, ADR-015, ADR-016; không thay thế quyết định nào, sửa **cách thực hiện**.
 
-Phạm vi đã cài đặt: ở mục 10, ngân sách token theo **hội thoại** chưa làm; hiện có trần theo lượt, trần USD theo ngày và giới hạn số lượt của hội thoại ẩn danh.
+Phạm vi đã cài đặt: mục 10 có đủ trần theo lượt, trần theo **hội thoại** (`LLM_CONVERSATION_TOKEN_BUDGET`, mặc định 600.000 token vào, kiểm trước khi bắt đầu lượt, làm ngày 2026-12-24), trần USD theo ngày và giới hạn số lượt của hội thoại ẩn danh.
 
 ## Date
 2026-12-07

@@ -127,6 +127,9 @@ class AgentSettings(BaseSettings):
     llm_model: str = "deepseek-flash"
     llm_thinking: bool = False
     llm_daily_budget_usd: float = Field(default=1.0, ge=0)
+    # Input tokens one conversation may use, checked before a turn starts (ADR-017 item 10);
+    # like the daily budget, 0 allows no model call at all.
+    llm_conversation_token_budget: int = Field(default=600_000, ge=0)
     llm_prices_path: Path = _REPO_ROOT / "config" / "llm_prices.json"
 
     knowledge_dir: Path = _REPO_ROOT / "knowledge"
@@ -222,6 +225,8 @@ class Settings(AgentSettings):
     identity_provider: IdentityProvider = IdentityProvider.SIMULATED
 
     glpi_base_url: str = ""
+    # What a browser opens for a ticket link; empty when it can use GLPI_BASE_URL
+    glpi_public_url: str = ""
     glpi_client_id: str = ""
     glpi_client_secret: SecretStr = SecretStr("")
     glpi_username: str = ""
@@ -300,6 +305,9 @@ class Settings(AgentSettings):
             and self._text_of(name)
             and not is_web_address(self._text_of(name))
         ]
+        public = self.glpi_public_url.strip()
+        if self.ticket_desk is TicketDesk.GLPI and public and not is_web_address(public):
+            invalid.append("GLPI_PUBLIC_URL")
         problems = []
         if missing:
             problems.append("missing " + ", ".join(missing))

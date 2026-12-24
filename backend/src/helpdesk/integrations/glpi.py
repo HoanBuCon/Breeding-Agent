@@ -317,8 +317,9 @@ class GlpiTicketSink:
     """One per process: it keeps the access token. Not safe for use by several threads."""
 
     def __init__(self, settings: Settings, *, transport: httpx.BaseTransport | None = None):
-        self._web = settings.glpi_base_url.rstrip("/")
-        self._root = self._web + "/api.php"
+        base = settings.glpi_base_url.rstrip("/")
+        self._web = settings.glpi_public_url.strip().rstrip("/") or base
+        self._root = base + "/api.php"
         self._credentials = {
             "grant_type": "password",
             "client_id": settings.glpi_client_id,

@@ -21,13 +21,13 @@ Danh sách: mới nhất trước; lọc `ticket`, `employee` (khớp người �
 Chi tiết: phân trang theo lượt (`limit` mặc định 20, giao diện dùng 25, tối đa 100). Lượt mở bằng tin của người dùng; "lượt 0" là phần xảy ra trước tin đầu tiên. Phần tổng hợp tính trên cả hội thoại.
 
 ## 3. Quyết định trong lúc làm
-- **Quyền:** chỉ `it_admin` (SRS §2.2, như trang audit). Đọc trace không ghi audit, theo tiền lệ HO-022 (đọc nhật ký và xuất CSV cũng không ghi).
+- **Quyền:** chỉ `it_admin` (SRS §2.2, như trang audit). Đọc trace không ghi audit, theo tiền lệ HO-022 (đọc nhật ký và xuất CSV cũng không ghi). Từ HO-045, mở trace và xuất CSV đều ghi audit.
 - **Bị chặn** = `decision` là `denied` hoặc `needs_verification`. `needs_approval` không tính vì yêu cầu đi tiếp tới người duyệt. Ở chế độ shadow lời gọi không bị tính là chặn nhưng giao diện hiện phán quyết của quy tắc.
 - **Tài liệu hạn chế (NFR-SEC-05):** đoạn trích, tiêu đề, mục chỉ trả về nếu người xem được đọc tài liệu đó (`allowed_document_ids`); tài liệu không còn tồn tại coi như không được đọc. Khi một lời gọi chạm tài liệu người xem không đọc được: bỏ bản nháp, phần còn thiếu, điểm xếp hạng và mã của các đoạn ẩn (chỉ còn số lượng). Từ sau lời gọi đó, **mọi văn bản do model viết** (câu trả lời, tham số và kết quả tool) bị ẩn vì có thể lặp lại nội dung; tên tool, quyết định, quy tắc, độ trễ vẫn hiện. Đây là lựa chọn thiên về an toàn, chặt hơn ADR-017 mục 11.
 - **Lập luận thô và OTP:** service không đọc checkpoint (nơi có `reasoning_content`) và `device_messages` (nơi có OTP, mật khẩu tạm). Tin nhắn đã được lọc bí mật trước khi lưu. Khóa đuôi `_id` và khóa chứa `reasoning` bị bỏ khỏi JSON trả ra.
 - **Sự kiện hệ thống** trả đúng `payload_for_agent` (thứ agent được báo), không trả lý do từ chối của người duyệt.
 - **Lời gọi không chạy** (hết ngân sách, chờ OTP, lượt bị ngắt) không có dòng `tool_invocations`; hiện từ `messages.tool_calls` với trạng thái "Không thực thi".
-- **Lời gọi con của `doc_qa`:** trang lồng theo `parent_invocation_id`, nhưng code agent hiện **chưa ghi** dòng con nào (chỉ có cột trong lược đồ), nên trên dữ liệu thật không có lời gọi lồng; phần lồng mới kiểm bằng dữ liệu test.
+- **Lời gọi con của `doc_qa`:** trang lồng theo `parent_invocation_id`, nhưng code agent hiện **chưa ghi** dòng con nào (chỉ có cột trong lược đồ), nên trên dữ liệu thật không có lời gọi lồng; phần lồng mới kiểm bằng dữ liệu test. Đã có dữ liệu từ HO-045.
 - Lời gọi LLM và sự kiện được xếp vào lượt theo thời gian (không có khóa ngoại tới tin nhắn). Lượt tiếp tục sau khi nhập OTP không có tin mới của người dùng nên nằm trong lượt trước.
 
 - **Chi phí LLM của `doc_qa`:** `llm_calls` của các bước tách câu hỏi, viết lại, soạn trả lời mang `conversation_id` của lượt tra cứu (`BoundProvider.for_conversation`, mỗi lời gọi một đối tượng mới nên hai hội thoại chạy cùng lúc không lẫn). Dòng ghi **trước** thay đổi này vẫn là NULL nên trace của hội thoại cũ thiếu phần đó; lời gọi không có hội thoại vẫn ghi NULL.

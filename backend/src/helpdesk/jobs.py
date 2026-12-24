@@ -8,12 +8,14 @@ from helpdesk.core.run_context import RunContext
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.desk import ticket_lifecycle
+from helpdesk.services.requests import access_expiry
 
 logger = logging.getLogger(__name__)
 
 
 class LifecycleReport(TypedDict):
-    """Numbers of the tickets and approvals one run touched, by what happened to them."""
+    """Numbers of the tickets and approvals one run touched, by what happened to them, and the
+    ``employee:resource`` pairs of the access that ran out."""
 
     closed: list[str]
     resolved: list[str]
@@ -22,11 +24,14 @@ class LifecycleReport(TypedDict):
     reassigned: list[str]
     unrouted: list[str]
     skipped: list[str]
+    access_revoked: list[str]
+    access_overdue: list[str]
 
 
 def run_ticket_lifecycle(rc: RunContext, policy: PolicyEngine) -> LifecycleReport:
     """Close the tickets whose reopen window ended and resolve those unanswered for too long.
-    Flags the overdue ones and sweeps the approvals (see ``apply_ticket_lifecycle``)."""
+    Flags the overdue ones and sweeps the approvals (see ``apply_ticket_lifecycle``), then takes
+    away the access that ran out, in a transaction of its own."""
     ctx = ActionContext(
         channel="system", policy_mode=rc.settings.policy_mode, request_id="ticket-lifecycle"
     )
@@ -35,9 +40,20 @@ def run_ticket_lifecycle(rc: RunContext, policy: PolicyEngine) -> LifecycleRepor
             session, ctx, policy=policy, clock=rc.clock
         )
         session.commit()
-    report = cast(LifecycleReport, result.data)
+    with rc.session_factory() as session:
+        expiry = access_expiry.expire_access(session, ctx, policy=policy, clock=rc.clock)
+        session.commit()
+    report = cast(
+        LifecycleReport,
+        {
+            **result.data,
+            "skipped": [*result.data["skipped"], *expiry.data["skipped"]],
+            "access_revoked": expiry.data["revoked"],
+            "access_overdue": expiry.data["overdue"],
+        },
+    )
     logger.info(
         "ticket lifecycle run",
-        extra={key: len(numbers) for key, numbers in result.data.items()},
+        extra={key: len(numbers) for key, numbers in cast(dict[str, list[str]], report).items()},
     )
     return report

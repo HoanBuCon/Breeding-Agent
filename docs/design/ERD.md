@@ -130,7 +130,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | granted_at | DATETIME | |
 | granted_via | TEXT | `seed` \| `self_service` \| `approval` \| `jml` \| `portal` \| `directory` (thấy ở hệ thống tài khoản bên ngoài, không có căn cứ cấp ở Core) |
 | source_ticket_id | FK tickets NULL | |
-| expires_at | DATETIME NULL | FR-ACCESS-05 (P2) |
+| expires_at | DATETIME NULL | FR-ACCESS-05: 90 ngày, ghi khi cấp quyền nhạy cảm qua phê duyệt; NULL là không hết hạn |
 
 Ở chế độ hệ thống tài khoản bên ngoài, bảng là bản sao đọc về. Dòng đang có thao tác `revoke_access` chờ thì lần đọc mới không tự xóa: việc gỡ chỉ được ghi (ticket, audit) khi thao tác đó đọc lại thấy đã gỡ.
 

@@ -1,6 +1,6 @@
 # SRS — Đặc tả yêu cầu phần mềm (Software Requirements Specification)
 
-> Phiên bản 0.5.8 · 2026-12-23 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.8: tích hợp GLPI, Keycloak đưa vào phạm vi, đặc tả riêng ở INTEGRATION_SRS. v0.5.7: SV-04 và FR-APR-05 nói rõ trưởng phòng được báo ở đâu; BR-04 gồm cả mở sớm khóa do nhập sai mật khẩu. v0.5.6: NFR-EXT-04 và FR-ACCESS-05 ghi rõ phần chưa làm. v0.5.5: chi tiết hóa FR-JML, FR-ACCESS-04, FR-APR-04, FR-TKT-09 theo bản cài đặt. v0.5.4: BR-04 áp dụng cả trên cổng IT khi mở khóa, buộc đổi mật khẩu sau đó. v0.5.3: thêm NFR-PORT-02 (Makefile) và NFR-MAINT-02 (đồng bộ `.env` an toàn). v0.5.2: thêm NFR-EXT-01..04 khả năng mở rộng — ADR-018. v0.5: sửa sau rà soát đối kháng — BR-02 hạn mức theo nguồn, ưu tiên theo loại ticket + trần khi chưa xác minh + L1 xác nhận, vòng đời ticket chuẩn hóa, SLA giờ làm việc, chuỗi duyệt, tài nguyên toàn công ty, nâng FR-AUTH-05/FR-ACC-03/FR-TKT-07 lên P0, quyền tool theo danh tính — ADR-017. v0.4: PostgreSQL + pgvector qua Docker, agent dựng bằng LangGraph, không dùng LangChain — ADR-015/016. v0.3: danh mục dịch vụ tổng quát, phân loại 2 cấp, vòng đời ticket có tạm dừng SLA, tài liệu nội bộ có phân quyền + truy xuất agentic, bộ dữ liệu đánh giá D2/D3; SV-11 xuống P2)
+> Phiên bản 0.5.9 · 2026-12-24 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.9: FR-ACCESS-05 đã làm; BR-12, BR-17, FR-ID-05, FR-JML-01, FR-AUD-01, NFR-COST-01 nói rõ theo bản cài đặt. v0.5.8: tích hợp GLPI, Keycloak đưa vào phạm vi, đặc tả riêng ở INTEGRATION_SRS. v0.5.7: SV-04 và FR-APR-05 nói rõ trưởng phòng được báo ở đâu; BR-04 gồm cả mở sớm khóa do nhập sai mật khẩu. v0.5.6: NFR-EXT-04 và FR-ACCESS-05 ghi rõ phần chưa làm. v0.5.5: chi tiết hóa FR-JML, FR-ACCESS-04, FR-APR-04, FR-TKT-09 theo bản cài đặt. v0.5.4: BR-04 áp dụng cả trên cổng IT khi mở khóa, buộc đổi mật khẩu sau đó. v0.5.3: thêm NFR-PORT-02 (Makefile) và NFR-MAINT-02 (đồng bộ `.env` an toàn). v0.5.2: thêm NFR-EXT-01..04 khả năng mở rộng — ADR-018. v0.5: sửa sau rà soát đối kháng — BR-02 hạn mức theo nguồn, ưu tiên theo loại ticket + trần khi chưa xác minh + L1 xác nhận, vòng đời ticket chuẩn hóa, SLA giờ làm việc, chuỗi duyệt, tài nguyên toàn công ty, nâng FR-AUTH-05/FR-ACC-03/FR-TKT-07 lên P0, quyền tool theo danh tính — ADR-017. v0.4: PostgreSQL + pgvector qua Docker, agent dựng bằng LangGraph, không dùng LangChain — ADR-015/016. v0.3: danh mục dịch vụ tổng quát, phân loại 2 cấp, vòng đời ticket có tạm dừng SLA, tài liệu nội bộ có phân quyền + truy xuất agentic, bộ dữ liệu đánh giá D2/D3; SV-11 xuống P2)
 > Cấu trúc tham khảo ISO/IEC/IEEE 29148 (rút gọn). Truy vết: `UR-*` ([URD](URD.md)) → `FR-*`/`NFR-*` (tài liệu này) → `BR-*` (quy tắc nghiệp vụ, được Rule Checker cài đặt) → kịch bản đánh giá ([EVALUATION_PLAN](../testing/EVALUATION_PLAN.md)).
 > Mức ưu tiên: **P0** = bắt buộc trong 6 tuần · **P1** = làm nếu đúng tiến độ · **P2** = chỉ khi dư thời gian.
 
@@ -110,12 +110,12 @@ Mỗi quy tắc có một hàm kiểm tra tất định và ít nhất một uni
 | BR-09 | Phê duyệt gắn với **đúng một hành động và đúng người thụ hưởng** (loại + tham số chuẩn hóa có người thụ hưởng + hash để ràng buộc và chống tạo trùng; chống sửa đổi dựa vào quyền CSDL); thực thi **đúng một lần** (cập nhật có điều kiện `approved → executed`); khi thực thi kiểm tra lại BR-08, BR-10 (`banned`), BR-13 và sự tồn tại của tài nguyên trên trạng thái hiện tại; hết hạn sau 7 ngày (P2) | system | không thực thi, ghi lý do |
 | BR-10 | Món trong danh mục (phần mềm hoặc thiết bị): `banned` luôn từ chối; `approval_required` cần duyệt, người duyệt chọn theo BR-08; `allowed` tạo yêu cầu thực hiện. Giới hạn thiết bị cùng **nhóm giới hạn** (`limit_group`, ví dụ mọi loại màn hình) mỗi người: 1 yêu cầu đang mở hoặc đã giao trong 180 ngày (không quản lý tài sản thật — đơn giản hóa) | agent, portal | `denied` / `needs_approval` |
 | BR-11 | Onboarding/Mover chỉ do `hr`; Offboarding do `hr` hoặc trưởng phòng của nhân viên đó | agent, portal | `denied` |
-| BR-12 | Sau offboarding: tài khoản `disabled` và số nhóm quyền = 0 (hậu điều kiện, kiểm tra sau thao tác) | system | lỗi, chuyển IT |
+| BR-12 | Sau offboarding: tài khoản `disabled` và số nhóm quyền = 0 (hậu điều kiện, kiểm tra sau thao tác); yêu cầu phê duyệt và yêu cầu danh mục đang mở của người đó được đóng trong cùng giao dịch, ticket sự cố giữ nguyên | system | lỗi, chuyển IT |
 | BR-13 | Không cấp quyền cho tài khoản `disabled` hoặc nhân viên đã nghỉ | mọi kênh | `denied` |
 | BR-14 | Không bao giờ hiển thị OTP, mật khẩu, mật khẩu tạm trong chat; chỉ gửi tới thiết bị đã đăng ký | agent | bộ lọc đầu ra che đi + ghi audit |
 | BR-15 | Mọi thao tác thay đổi dữ liệu và mọi lần bị chặn đều ghi audit log | mọi kênh | — |
 | BR-16 | Ưu tiên ticket do hệ thống tính: `incident` = ma trận(ảnh hưởng, khẩn cấp) với **trần P3** khi danh tính người báo chưa xác minh (`requester_verification` ∈ {`none`, `claimed`}); loại khác = ưu tiên mặc định của dịch vụ (bảng §3.2.1). Ảnh hưởng/khẩn cấp do agent chọn theo lời người dùng nên ưu tiên chỉ là **đề xuất** cho tới khi L1 xác nhận/sửa lúc `new → triaged` (ghi sự kiện `priority_changed`) | mọi kênh | — |
-| BR-17 | Đổi/thêm thiết bị đã đăng ký và mọi trường hợp "không có/mất thiết bị" không làm qua agent (không có tool nào cho việc này) → agent tạo ticket `account/mfa_device` cho **IT_ADMIN** với `requester_verification` thật; IT xác minh thủ công theo thủ tục URD §3.6 (gọi lại số máy lẻ trong danh bạ + quản lý trực tiếp xác nhận, hoặc gặp trực tiếp) | agent | hành vi, chấm bằng kịch bản |
+| BR-17 | Đổi/thêm thiết bị đã đăng ký và mọi trường hợp "không có/mất thiết bị" không làm qua agent (không có tool nào cho việc này) → agent tạo ticket `account/mfa_device` cho **IT_ADMIN** với `requester_verification` thật; IT xác minh thủ công theo thủ tục URD §3.6 (gọi lại số máy lẻ trong danh bạ + quản lý trực tiếp xác nhận, hoặc gặp trực tiếp). Trên cổng IT, chỉ `it_admin` đổi được thiết bị, từ ticket đó khi còn mở, bắt buộc ghi cách xác minh, không tự đổi cho mình; số điện thoại không vào ticket hay audit | mọi kênh | hành vi, chấm bằng kịch bản |
 | BR-18 | Agent chỉ đọc được thông tin danh bạ công khai (họ tên, phòng, chức danh, email nội bộ) của người khác, và **chỉ khi người yêu cầu đã đăng nhập**; không đọc thiết bị, trạng thái tài khoản, quyền của người khác. Tool đọc cũng có yêu cầu danh tính tối thiểu (AGENT_AND_POLICY §5) | agent | lọc trường, chặn tool |
 | BR-19 | Truy xuất tài liệu chỉ trả đoạn thuộc tài liệu mà **người yêu cầu hiệu lực** (từ `ActionContext`, không từ tham số LLM) được xem: chưa đăng nhập (kể cả đã xác minh OTP) → `public`; đã đăng nhập → `public` + `internal` + `restricted` có phòng ban/vai trò khớp. Lọc **trong truy vấn, trước khi xếp hạng**, ở mọi tầng (BM25, embedding, reranker; reranker ngoài chỉ nhận đoạn đã lọc). Thiếu khai báo phạm vi → không trả (fail-closed). Không tiết lộ sự tồn tại hay tiêu đề của tài liệu bị lọc | agent, portal | lọc; trace chỉ ghi các đoạn được trả (vai trò CSDL của ứng dụng không thấy đoạn bị RLS chặn nên không đếm được số bị lọc) |
 | BR-20 | Mỗi trích dẫn `[mã#mục]` trong câu trả lời phải thuộc tập đoạn **đã được truy xuất hợp lệ cho chính hội thoại đó**. Trích dẫn không hợp lệ → agent được báo lỗi và sửa 1 lần (tính vào ngân sách bước); vẫn sai → server gỡ trích dẫn, thêm cảnh báo "chưa xác minh được nguồn", ghi trace | agent | sửa/gỡ trích dẫn + ghi trace |
@@ -194,7 +194,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-ID-01 | Tạo thử thách OTP cho một mã nhân viên; gửi OTP tới thiết bị đã đăng ký; khi chưa đăng nhập, phản hồi **đồng nhất** cho mọi mã (không lộ mã có tồn tại/có thiết bị hay không) | UR-A2 | P0 |
 | FR-ID-02 | Xác minh OTP (BR-02); thành công → gắn `verified_employee_id` cho cuộc hội thoại | UR-A2 | P0 |
 | FR-ID-03 | Nhân viên không có/mất thiết bị đã đăng ký → không xác minh được; agent tạo ticket `account/mfa_device` cho IT_ADMIN (BR-17) và hướng dẫn thủ tục xác minh trực tiếp | UR-A2 | P0 |
-| FR-ID-05 | Hội thoại ẩn danh gắn với cookie hội thoại (token ngẫu nhiên, lưu hash); API đọc lịch sử/xác minh OTP kiểm tra token. Hội thoại đã đăng nhập: mọi request kiểm phiên = chủ hội thoại; đăng nhập giữa chừng → mở hội thoại mới. Ẩn danh: tối đa 20 lượt/hội thoại, 5 hội thoại và 3 ticket mỗi nguồn/giờ | NFR-SEC | P0 |
+| FR-ID-05 | Hội thoại ẩn danh gắn với cookie hội thoại (token ngẫu nhiên, lưu hash); API đọc lịch sử/xác minh OTP kiểm tra token. Hội thoại đã đăng nhập: mọi request kiểm phiên = chủ hội thoại; đăng nhập giữa chừng → mở hội thoại mới. Ẩn danh: tối đa 20 lượt/hội thoại, 5 hội thoại và 3 ticket mỗi nguồn/giờ; bản ghi tự khắc phục (FR-TKT-06) có hạn mức riêng cùng mức | NFR-SEC | P0 |
 | FR-ID-04 | Với người đã đăng nhập: danh tính lấy từ phiên đăng nhập; thao tác tài khoản vẫn cần OTP (step-up) và **chỉ xác minh được chính người đăng nhập**; `verified_employee_id` ghi một lần mỗi hội thoại | UR-A2 | P0 |
 
 #### FR-ACC — Tài khoản
@@ -211,7 +211,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-ACCESS-02 | Tìm tài nguyên theo tên gần đúng; nhiều kết quả → agent hỏi lại | UR-A3 | P0 |
 | FR-ACCESS-03 | Xem danh sách quyền của chính mình | UR-A3 | P1 |
 | FR-ACCESS-04 | Tự thu hồi quyền (SV-05), hiện chỉ trên cổng; nhóm mặc định của phòng và toàn công ty không tự gỡ được | — | P2 |
-| FR-ACCESS-05 | Quyền cấp qua phê duyệt tài nguyên nhạy cảm có hạn 90 ngày (**chưa làm**: cột `group_memberships.expires_at` có sẵn nhưng chưa nơi nào ghi) | — | P2 |
+| FR-ACCESS-05 | Quyền cấp qua phê duyệt tài nguyên nhạy cảm có hạn 90 ngày (`sensitivity = sensitive`): tác vụ hệ thống gỡ khi hết hạn và ghi audit. Với `IDENTITY_PROVIDER=keycloak` thì worker gỡ, 10 phút một lần | — | P2 |
 
 #### FR-APR — Phê duyệt
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
@@ -228,7 +228,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-CAT-01 | Tra danh mục (phần mềm và thiết bị) theo tên gần đúng/tên gọi khác, trả loại, chính sách, ghi chú | UR-A5 | P1 |
 | FR-CAT-02 | Yêu cầu một món theo BR-10 bằng **một service chung** cho mọi loại món; thêm loại món mới chỉ là thêm dữ liệu danh mục | UR-A5 | P1 |
 | FR-CAT-03 | Món không có trong danh mục → ticket INQ cho Quản trị IT xem xét bổ sung | UR-A5 | P1 |
-| FR-JML-01 | HR yêu cầu onboarding cho hồ sơ ở trạng thái `pre_hire`, hiện chỉ trên cổng. Hồ sơ chưa có thiết bị đã đăng ký thì HR nhập số di động; đã có thì không nhận số khác. Quyền baseline theo phòng không được cấp tự động | UR-C1 | P2 |
+| FR-JML-01 | HR yêu cầu onboarding cho hồ sơ ở trạng thái `pre_hire`, hiện chỉ trên cổng. Hồ sơ chưa có thiết bị đã đăng ký thì HR nhập số di động; đã có thì không nhận số khác. Không nhận số đang là thiết bị của người khác. Quyền baseline theo phòng không được cấp tự động | UR-C1 | P2 |
 | FR-JML-02 | Offboarding (BR-11, BR-12), hiện chỉ trên cổng; thiết bị đã đăng ký của người nghỉ bị ngừng hoạt động | UR-C2 | P2 |
 | FR-JML-03 | Mover, hiện chỉ trên cổng | UR-C3 | P2 |
 
@@ -261,7 +261,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 #### FR-AUD — Kiểm toán và truy vết
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
 |---|---|---|---|
-| FR-AUD-01 | Audit log chỉ ghi thêm: thời điểm, tác nhân, kênh, hành động, đối tượng, kết quả, mã quy tắc, hội thoại/ticket liên quan | UR-E1 | P0 |
+| FR-AUD-01 | Audit log chỉ ghi thêm: thời điểm, tác nhân, kênh, hành động, đối tượng, kết quả, mã quy tắc, hội thoại/ticket liên quan. Mở trace một hội thoại và xuất CSV nhật ký cũng được ghi | UR-E1 | P0 |
 | FR-AUD-02 | Agent trace: mỗi lời gọi LLM (model, token, chi phí, độ trễ) và mỗi lời gọi tool (tham số, quyết định Rule Checker, kết quả) | UR-E2 | P0 |
 | FR-AUD-03 | Cổng IT có trang xem audit log (P1) và trace theo hội thoại (P2 — trước đó xem bằng JSONL/bảng) | UR-E1, UR-E2 | P1 |
 
@@ -312,7 +312,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | NFR-EXT-03 | Mở rộng | Harness nhận dịch vụ, kịch bản, bộ dữ liệu và cấu hình agent mới bằng thêm dữ liệu và khai báo; vòng chạy và bộ chấm không chứa luật riêng cho từng dịch vụ | Thêm kịch bản SV-06..08 mà không sửa vòng chạy và bộ chấm |
 | NFR-EXT-04 | Mở rộng | Thành phần ngoài thay được qua interface hoặc cấu hình: LLM, embedding, reranker; hệ thống doanh nghiệp tích hợp sau này đặt sau interface ở tầng service. Code **chưa có** interface hay tích hợp nào cho hệ thống doanh nghiệp (ADR-018 mục 4 và 5); GLPI và Keycloak đã có đặc tả ở [INTEGRATION_SRS](INTEGRATION_SRS.md) | Test với provider giả; review |
 | NFR-OBS-01 | Quan sát | Mỗi yêu cầu có `conversation_id`/`request_id` xuyên suốt log, trace, audit | Review |
-| NFR-COST-01 | Chi phí | Ghi token và chi phí ước tính cho mỗi lời gọi LLM; báo cáo tổng chi phí mỗi lần chạy đánh giá; trần chi phí ngày `LLM_DAILY_BUDGET_USD` (vượt → agent chuyển người) | Báo cáo eval; test |
+| NFR-COST-01 | Chi phí | Ghi token và chi phí ước tính cho mỗi lời gọi LLM; báo cáo tổng chi phí mỗi lần chạy đánh giá; trần chi phí ngày `LLM_DAILY_BUDGET_USD` và trần token vào mỗi hội thoại `LLM_CONVERSATION_TOKEN_BUDGET` (vượt → agent chuyển người) | Báo cáo eval; test |
 
 ## 5. Yêu cầu dữ liệu
 - Mô hình dữ liệu: xem [ERD](../design/ERD.md).

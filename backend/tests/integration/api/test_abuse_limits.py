@@ -144,3 +144,15 @@ def test_the_network_count_waits_for_another_request_of_the_same_network(rc, wor
             )
         waiter.rollback()
         holder.rollback()
+
+
+def test_a_forged_forwarded_header_does_not_open_new_sources(api, world):
+    limit = conversation_service.ANONYMOUS_CONVERSATIONS_PER_NETWORK
+
+    def open_as(number: int) -> int:
+        browser = api.browser(ATTACKER_IP)
+        browser.http.headers["X-Forwarded-For"] = f"198.51.{number}.1"
+        return browser.post("/conversations").status_code
+
+    assert [open_as(number) for number in range(limit)] == [201] * limit
+    assert open_as(limit) == 429

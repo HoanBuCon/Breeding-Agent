@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from agent67.knowledge.search import SearchHit
+from helpdesk.contract.tools import LookupSearch
 from helpdesk.core.config import DocQaModeName
 
 DocQaStatus = Literal["answered", "partial", "not_found"]
@@ -50,6 +51,7 @@ class DocQaAnswer:
     ideas: int = 1
     searches: int = 1  # every query sent to retrieval, rewritten ones included
     rewrite_rounds: int = 0
+    search_log: tuple[LookupSearch, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +64,7 @@ class RunRecord:
     searches: int
     rewrite_rounds: int
     prompt_tokens: int
+    search_log: tuple[LookupSearch, ...] = ()
 
 
 class Draft(BaseModel):
@@ -154,6 +157,7 @@ def _answer(
         ideas=record.ideas,
         searches=record.searches,
         rewrite_rounds=record.rewrite_rounds,
+        search_log=record.search_log,
     )
 
 

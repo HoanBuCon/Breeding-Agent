@@ -15,6 +15,7 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from helpdesk.api.client_address import client_address
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.external_sessions import ExternalSessions
 from helpdesk.api.hub import EventHub
@@ -93,9 +94,8 @@ def transaction(core: AppCore) -> Iterator[Session]:
         session.commit()
 
 
-def client_ip(request: Request) -> str:
-    """The peer address; ``X-Forwarded-For`` is not trusted because any client can set it."""
-    return request.client.host if request.client else "unknown"
+def client_ip(core: AppCore, request: Request) -> str:
+    return client_address(request, core.api.trusted_proxies)
 
 
 def request_id(request: Request) -> str:
@@ -209,7 +209,7 @@ def anonymous_context(core: AppCore, request: Request) -> ActionContext:
         policy_mode=core.rc.settings.policy_mode,
         request_id=request_id(request),
         # A keyed hash, not the address: this lands in audit rows and the login throttle.
-        source_key=conversations.network_key(core.secret, client_ip(request)),
+        source_key=conversations.network_key(core.secret, client_ip(core, request)),
     )
 
 

@@ -1,6 +1,7 @@
 import csv
 import io
 from datetime import UTC, datetime, timedelta
+from functools import partial
 
 import pytest
 from access_rows import approvals_of, conversation_for
@@ -8,6 +9,7 @@ from api_support import add_ticket, file_access_request
 from catalog_rows import add_item
 from sqlalchemy import select
 
+from helpdesk.core.clock import FrozenClock
 from helpdesk.core.errors import ForbiddenError
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.catalog import CatalogRequest
@@ -64,10 +66,35 @@ def test_only_the_it_admin_may_read_the_log(api, world, owner_session):
 def test_the_service_refuses_staff_who_is_not_admin_even_when_the_router_is_skipped(session, world):
     # A full portal context: without the actor the refusal would come from that check, not the role
     ctx = build_portal_context(session, world.dave.id, policy_mode="enforce", request_id="r")
-    for read in (audit_log.list_entries, audit_log.export_entries):
+    export = partial(audit_log.export_entries, session, FrozenClock(T0))
+    for read in (partial(audit_log.list_entries, session), export):
         with pytest.raises(ForbiddenError) as caught:
-            read(session, ctx, audit_log.AuditFilter())
+            read(ctx, audit_log.AuditFilter())
         assert caught.value.code == "admin_only"
+
+
+def test_an_export_is_audited_after_its_rows_are_read_and_listing_is_not(
+    api, world, owner_session, admin
+):
+    entry(owner_session, action="probe.a")
+    admin.get(LIST)
+
+    rows = read_csv(admin.get(EXPORT, params={"conversation": "gõ bừa", "order": "asc"}))
+    everything = read_csv(admin.get(EXPORT))
+
+    assert len(rows) == 1  # the header only
+    exported = [r[5] for r in everything[1:]]
+    assert exported.count(audit_log.EXPORT_ACTION) == 1  # the first export, not its own row
+    first, second = owner_session.scalars(
+        select(AuditLog).where(AuditLog.action == audit_log.EXPORT_ACTION).order_by(AuditLog.id)
+    )
+    assert first.actor_id == world.carol.id
+    assert first.details == {
+        "filter": {"conversation": "(không tồn tại)"},
+        "rows": 0,
+        "truncated": False,
+    }
+    assert second.details == {"filter": {}, "rows": len(exported), "truncated": False}
 
 
 def test_entries_come_newest_first_in_a_stable_order_across_pages(api, world, owner_session, admin):

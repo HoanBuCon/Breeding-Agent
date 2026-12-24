@@ -45,6 +45,7 @@ from helpdesk.contract.agent_client import (
 from helpdesk.contract.core_client import CoreClient
 from helpdesk.contract.enums import MessageRole
 from helpdesk.contract.handoff import (
+    REASON_CONVERSATION_BUDGET,
     REASON_INTERRUPTED,
     REASON_LLM_BUDGET,
     REASON_LLM_ERROR,
@@ -57,6 +58,14 @@ logger = logging.getLogger(__name__)
 
 APOLOGY = "Xin lỗi, hệ thống gặp sự cố khi xử lý yêu cầu của bạn. "
 APOLOGY_WITHOUT_TICKET = APOLOGY + "Bạn vui lòng liên hệ trực tiếp bộ phận IT để được hỗ trợ."
+CONVERSATION_FULL = "Cuộc trò chuyện này đã đạt giới hạn độ dài nên mình không xử lý tiếp được. "
+CONVERSATION_FULL_WITH_TICKET = CONVERSATION_FULL + (
+    "Mình đã chuyển cho kỹ thuật viên IT, số ticket của bạn là {ticket_number}. "
+    "Nếu có việc khác, bạn vui lòng mở cuộc trò chuyện mới."
+)
+CONVERSATION_FULL_WITHOUT_TICKET = CONVERSATION_FULL + (
+    "Bạn vui lòng mở cuộc trò chuyện mới hoặc liên hệ trực tiếp bộ phận IT."
+)
 
 _STREAM_MODES: list[StreamMode] = ["custom", "updates"]
 
@@ -71,6 +80,8 @@ class AgentRuntime:
         self, turn: Turn, text: str, *, code_is_live: bool, on_event: EventCallback
     ) -> TurnReply:
         self._store(turn.conversation_id, MessageRole.USER, database_text(text))
+        if self._is_over_budget(turn.conversation_id):
+            return self._refuse_turn(turn, [HumanMessage(text)])
         if self.awaits_code(turn.thread_id):
             status = MESSAGE_INSTEAD if code_is_live else EXPIRED
             graph_input: Any = Command(resume={"status": status, "message": text})
@@ -84,7 +95,10 @@ class AgentRuntime:
 
     def code_checked(self, turn: Turn, status: str, *, on_event: EventCallback) -> TurnReply:
         if self.awaits_code(turn.thread_id):
+            # The rest of the turn that asked for the code: a turn is never cut in the middle.
             graph_input: Any = Command(resume={"status": status})
+        elif self._is_over_budget(turn.conversation_id):
+            return self._refuse_turn(turn, [verification_event(status)])
         else:
             self._close_interrupted_turn(turn)
             graph_input = {
@@ -183,6 +197,39 @@ class AgentRuntime:
             session.commit()
         return closing
 
+    def _is_over_budget(self, conversation_id: int) -> bool:
+        """Asked before a turn starts (ADR-017 item 10): a running turn keeps its own limit."""
+        with self._rc.session_factory() as session:
+            used = history.conversation_input_tokens(session, conversation_id)
+        return used >= self._rc.settings.llm_conversation_token_budget
+
+    def _refuse_turn(self, turn: Turn, incoming: list[Any]) -> TurnReply:
+        """A turn that may not call the model: a technician takes over (NFR-COST-01)."""
+        logger.info("turn refused", extra={"reason": REASON_CONVERSATION_BUDGET})
+        closing = self._close_calls(turn, REASON_CONVERSATION_BUDGET)
+        number = self._core.escalate(turn.token, REASON_CONVERSATION_BUDGET)
+        text = (
+            CONVERSATION_FULL_WITHOUT_TICKET
+            if number is None
+            else CONVERSATION_FULL_WITH_TICKET.format(ticket_number=number)
+        )
+        return self._end_turn(turn, [*closing, *incoming], text)
+
+    def _end_turn(self, turn: Turn, messages: list[Any], text: str) -> TurnReply:
+        """Answer without the graph, writing the thread as if ``finalize`` had run."""
+        self._store(turn.conversation_id, MessageRole.ASSISTANT, text)
+        self._graph.update_state(
+            self._config(turn.thread_id),
+            {
+                "messages": [*messages, AIMessage(text)],
+                "conversation_id": turn.conversation_id,
+                "reply": text,
+                "pending_ui": None,
+            },
+            as_node="finalize",
+        )
+        return TurnReply(text)
+
     def _close_interrupted_turn(self, turn: Turn) -> None:
         """A process that died mid-turn may leave tool calls without a result in the history,
         which the LLM API rejects from then on. Answer them before adding the new message."""
@@ -235,13 +282,7 @@ class AgentRuntime:
             if number is None
             else APOLOGY + HANDOFF_WITH_TICKET.format(ticket_number=number)
         )
-        self._store(turn.conversation_id, MessageRole.ASSISTANT, text)
-        self._graph.update_state(
-            self._config(turn.thread_id),
-            {"messages": [*closing, AIMessage(text)], "reply": text, "pending_ui": None},
-            as_node="finalize",
-        )
-        return TurnReply(text)
+        return self._end_turn(turn, closing, text)
 
 
 def metered_provider(

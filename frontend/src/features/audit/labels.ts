@@ -11,6 +11,8 @@ const ACTION_LABEL: LabelTable = {
   "account.release_login_lock": "Mở sớm khóa do nhập sai mật khẩu",
   "access.request": "Yêu cầu quyền truy cập",
   "access.revoke": "Tự gỡ quyền truy cập",
+  "access.expire": "Gỡ quyền hết hạn",
+  "identity.change_device": "Đổi thiết bị nhận mã xác minh",
   "jml.onboard": "Tiếp nhận nhân viên mới",
   "jml.transfer": "Chuyển phòng",
   "jml.offboard": "Cho nghỉ việc",
@@ -37,6 +39,8 @@ const ACTION_LABEL: LabelTable = {
   "agent.citation_rejected": "Bỏ trích dẫn không hợp lệ",
   "conversation.open_anonymous": "Mở hội thoại ẩn danh",
   "secret_filter.redact": "Che thông tin bí mật",
+  "conversation.view_trace": "Xem trace hội thoại",
+  "audit.export": "Xuất CSV nhật ký kiểm toán",
 };
 
 /** The groups the action filter offers: the part of the code before the dot. */
@@ -52,6 +56,7 @@ export const ACTION_GROUPS: LabelTable = {
   "agent.": "Trợ lý AI",
   "conversation.": "Hội thoại",
   "secret_filter.": "Lọc bí mật",
+  "audit.": "Nhật ký kiểm toán",
 };
 
 const TARGET_LABEL: LabelTable = {
@@ -63,6 +68,7 @@ const TARGET_LABEL: LabelTable = {
   resource: "Tài nguyên",
   catalog_item: "Hạng mục",
   catalog_request: "Yêu cầu danh mục",
+  audit_log: "Nhật ký kiểm toán",
 };
 
 const ACTOR_TYPE_LABEL: LabelTable = { agent: "Trợ lý AI", employee: "Nhân viên", system: "Hệ thống" };

@@ -7,6 +7,16 @@ import { cn } from "@/lib/utils";
 import { ScrollArea } from "./scroll-area";
 import { Tooltip } from "./tooltip";
 
+// The last column ends on the page margin, so a vertical scrollbar takes its width out of that margin.
+function followScrollbarWidth(area: HTMLDivElement | null) {
+  if (!area || typeof ResizeObserver === "undefined") return;
+  const observer = new ResizeObserver(() =>
+    area.style.setProperty("--scrollbar-taken", `${area.offsetWidth - area.clientWidth}px`),
+  );
+  observer.observe(area);
+  return () => observer.disconnect();
+}
+
 /**
  * The scroll area is a focusable region so a keyboard user can scroll a wide or long table. It takes
  * the height its list page leaves (`PageShell fill`) and no more. `relative` keeps the absolutely
@@ -20,16 +30,17 @@ export function Table({
 }: HTMLAttributes<HTMLTableElement> & { label: string; busy?: boolean }) {
   return (
     <ScrollArea
+      ref={followScrollbarWidth}
       orientation="both"
       role="region"
       aria-label={label}
       aria-busy={busy || undefined}
       tabIndex={0}
-      className="relative min-h-40 border-t border-border bg-card"
+      className="table-end relative min-h-40 border-t border-border bg-card"
     >
       <table
         className={cn(
-          "w-full border-collapse text-left [&_td:first-child]:pl-(--page-gutter) [&_td:last-child]:pr-(--page-gutter) [&_th:first-child]:pl-(--page-gutter) [&_th:last-child]:pr-(--page-gutter)",
+          "w-full border-collapse text-left [&_td:first-child]:pl-(--page-gutter) [&_td:last-child]:pr-(--table-end-gutter) [&_th:first-child]:pl-(--page-gutter) [&_th:last-child]:pr-(--table-end-gutter)",
           className,
         )}
         {...props}

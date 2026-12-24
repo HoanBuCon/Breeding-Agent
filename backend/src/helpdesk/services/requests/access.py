@@ -145,6 +145,7 @@ def list_my_memberships(session: Session, ctx: ActionContext) -> list[dict[str, 
             "sensitivity": resource.sensitivity if resource else None,
             "granted_via": membership.granted_via,
             "granted_at": membership.granted_at,
+            "expires_at": membership.expires_at,
             "removable": resource is not None and not _is_default_group(group),
             "removal_pending": resource is not None and resource.code in leaving,
         }

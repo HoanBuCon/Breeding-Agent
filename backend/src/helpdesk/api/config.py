@@ -1,5 +1,6 @@
 """Settings of the web layer, read from the environment and ``.env`` with the prefix ``API_``."""
 
+from ipaddress import IPv4Network, IPv6Network
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -14,6 +15,9 @@ class ApiSettings(BaseSettings):
 
     # The Vite dev server; also the only origins that may send state-changing requests.
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    # Reverse proxies in front of the API, as addresses or networks; a JSON list. Only from
+    # these is X-Forwarded-For believed.
+    trusted_proxies: list[IPv4Network | IPv6Network] = []
     # Off for plain-http localhost; on behind HTTPS.
     cookie_secure: bool = False
     session_max_age_seconds: int = 8 * 3600

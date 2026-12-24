@@ -31,8 +31,9 @@ _DESK_WRITES = {
     "/desk/tickets/{number}/status": {"status": "cancelled"},
     "/desk/tickets/{number}/notes": {"text": "ghi chú"},
 }
-# Not work on a ticket: the sync page and locked accounts.
-_NOT_TICKET_WORK = ("/desk/sync", "/desk/locked-accounts")
+# Not work on a ticket: the sync page, locked accounts, and the registered device, which stays in
+# Core whatever desk is used (BR-17).
+_NOT_TICKET_WORK = ("/desk/sync", "/desk/locked-accounts", "/desk/tickets/{number}/device")
 
 
 def _use_external_desk(owner_session, desk: str = "glpi") -> None:
@@ -222,3 +223,30 @@ def test_a_catalogue_request_is_not_delivered_from_here_either(rc, world, owner_
         )
 
     assert (result.ok, result.decision.reason) == (False, "desk_is_external")
+
+
+def test_the_requester_reads_that_it_acted_but_not_which_account_over_there(
+    api, rc, world, owner_session
+):
+    number = add_ticket(rc, world.alice)
+    sink = FakeSink(rc.clock)
+    _sync(rc, sink)
+    sink.tech_comment(sink.id_of(number), "Đã kiểm tra")
+    sink.tech_set(sink.id_of(number), status="waiting")
+    _use_external_desk(owner_session)
+    rc.clock.advance(timedelta(minutes=1))
+    _sync(rc, sink)
+
+    def read(browser, path):
+        events = browser.get(f"{path}/{number}").json()["events"]
+        return {e["event_type"]: e for e in events}
+
+    mine = read(api.browser_of(world.alice), "/tickets")
+    desk = read(api.browser_of(world.dave), "/desk/tickets")
+
+    author = desk["external_comment"]["payload"]["author"]
+    assert author
+    assert "author" not in mine["external_comment"]["payload"]
+    assert desk["status_changed"]["actor_type"] == "system"
+    assert mine["status_changed"]["actor_type"] == "staff"
+    assert mine["status_changed"]["payload"]["source"] == "external_desk"
