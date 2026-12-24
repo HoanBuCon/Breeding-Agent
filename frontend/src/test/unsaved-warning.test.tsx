@@ -1,8 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { approvalDetail, deskTicket } from "./fixtures";
-import { employee, mockBackend, renderApp, staff } from "./harness";
+import { apiError, employee, mockBackend, renderApp, router, staff } from "./harness";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -58,5 +58,62 @@ describe("leaving with something typed and not sent", () => {
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Phê duyệt yêu cầu" }));
     await screen.findByText(/Đã ghi quyết định:/);
     expect(closingIsBlocked()).toBe(false);
+  });
+
+  it("asks before another page of the app is opened, and keeps the words when the person stays", async () => {
+    desk();
+    const user = userEvent.setup();
+    renderApp("/desk/INC-000123");
+    await user.type(await onDesk("Nội dung ghi chú"), "abc");
+    await act(() => router.navigate("/tickets"));
+    const dialog = await screen.findByRole("dialog", { name: "Rời trang này?" });
+    expect(within(dialog).getByRole("button", { name: "Ở lại" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(router.location.pathname).toBe("/desk/INC-000123");
+    expect(screen.getByLabelText("Nội dung ghi chú")).toHaveValue("abc");
+
+    await act(() => router.navigate("/tickets"));
+    await user.click(await screen.findByRole("button", { name: "Rời trang" }));
+    await waitFor(() => expect(router.location.pathname).toBe("/tickets"));
+  });
+
+  it("does not ask once the words are sent", async () => {
+    desk();
+    const user = userEvent.setup();
+    renderApp("/desk/INC-000123");
+    await user.type(await onDesk("Nội dung ghi chú"), "abc");
+    await user.click(screen.getByRole("button", { name: "Thêm ghi chú nội bộ" }));
+    await waitFor(() => expect(screen.getByLabelText("Nội dung ghi chú")).toHaveValue(""));
+    await act(() => router.navigate("/tickets"));
+    expect(router.location.pathname).toBe("/tickets");
+  });
+
+  it.each([
+    ["expires", "Thêm ghi chú nội bộ"],
+    ["is logged out", "Đăng xuất"],
+  ])("does not ask when the session %s and the app goes to sign-in", async (_how, action) => {
+    let signedIn = true;
+    const end = () => {
+      signedIn = false;
+      return apiError(401, "unauthorized", "Hết phiên");
+    };
+    mockBackend({
+      "GET /api/auth/me": () => (signedIn ? staff : apiError(401, "unauthorized", "Hết phiên")),
+      "GET /api/desk/tickets/INC-000123": () => deskTicket(),
+      "GET /api/desk/staff": () => [],
+      "POST /api/desk/tickets/INC-000123/notes": end,
+      "POST /api/auth/logout": () => ((signedIn = false), {}),
+    });
+    const user = userEvent.setup();
+    renderApp("/desk/INC-000123");
+    await user.type(await onDesk("Nội dung ghi chú"), "abc");
+    if (action === "Đăng xuất") {
+      await user.click(screen.getByRole("button", { name: /^Tài khoản/ }));
+      await user.click(await screen.findByRole("menuitem", { name: action }));
+    } else {
+      await user.click(screen.getByRole("button", { name: action }));
+    }
+    await waitFor(() => expect(router.location.pathname).toBe("/login"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
