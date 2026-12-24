@@ -56,13 +56,29 @@ Mọi tool chạy trong Core, trừ `consult_documents`: tài liệu và RAG ở
 
 ## 5. Bản HTTP
 
-- Core và Agent 67 gọi nhau qua `/internal/v1/...`, có OpenAPI; CI kiểm lệch như `openapi.json` hiện nay (FR-SVC-09).
-- **Hai lớp:** khóa dịch vụ (`INTERNAL_API_KEY`) chứng minh bên gọi là service của mình; mã lượt chứng minh lượt này do Core mở. Mã lượt là HMAC-SHA256 trên `{hội thoại, tin nhắn, phạm vi tài liệu, hết hạn}`, khóa `TURN_TOKEN_KEY` chỉ Core có; hết hạn sau thời gian tối đa của một lượt. Core từ chối mã sai, hết hạn, hoặc của một lượt đã đóng (Core giữ danh sách lượt đang mở trong bộ nhớ). Yêu cầu không có trường hội thoại nào khác để khai.
+- Core và Agent 67 gọi nhau qua `/internal/v1/...`. Mỗi bên có OpenAPI riêng lưu trong repo, sinh từ code; CI kiểm lệch (FR-SVC-09). Thân yêu cầu và phản hồi là chính các kiểu trong `contract`.
+- **Hai lớp:** khóa dịch vụ (`INTERNAL_API_KEY`) chứng minh bên gọi là service của mình; mã lượt chứng minh lượt này do Core mở. Mã lượt là HMAC-SHA256 trên `{hội thoại, tin nhắn, phạm vi tài liệu, hết hạn, số ngẫu nhiên của lượt}`, khóa dẫn xuất từ `APP_SECRET_KEY`, bí mật chỉ Core có. Core từ chối mã sai, hết hạn, hoặc của một lượt đã đóng. Yêu cầu không có trường hội thoại nào khác để khai.
+- Danh sách lượt đang mở nằm trong bộ nhớ, nên **Core chạy một tiến trình API**. Khởi động lại Core thì mọi lượt dở bị từ chối, đúng như mong muốn.
 - Agent 67 không kiểm được chữ ký vì không giữ khóa. Nó tin phạm vi tài liệu vì yêu cầu mang khóa dịch vụ của Core.
-- Sự kiện tiến độ trả về dạng dòng JSON trong cùng phản hồi của lượt.
-- **Không gọi lại tự động lượt chat.** Chạy tool được gọi lại an toàn vì đã chống lặp theo mã lời gọi và khóa tự nhiên.
-- Agent 67 không trả lời: Core trả lỗi `assistant_unavailable`, khung chat báo tạm ngừng; phần còn lại của cổng vẫn chạy (FR-SVC-08).
+- Đường gọi ngược của Core nằm cùng cổng với cổng web, là ứng dụng con riêng, chỉ có khi cấu hình dùng bản HTTP, và luôn đòi khóa dịch vụ. Các lời gọi ngược dùng nhóm luồng riêng: nếu dùng chung với các lượt chat đang chờ, đủ nhiều lượt sẽ khóa chết nhau.
+- Phản hồi của một lượt là các dòng JSON: sự kiện tiến độ, dòng giữ nhịp khi lâu không có gì, cuối cùng là câu trả lời hoặc lỗi. Core coi mất nhịp là Agent 67 đã tắt.
+- Agent 67 chỉ chạy một lượt cho mỗi hội thoại; lượt thứ hai đến khi lượt trước chưa dừng thì bị từ chối (`conversation_busy`). Tình huống này có khi Core mất kết nối giữa lượt.
+- **Không tự gọi lại** ở cả hai chiều. Lượt chết giữa chừng được sửa ở tin nhắn kế tiếp: kết quả tool đã chạy được đọc lại từ Core.
+- Agent 67 không trả lời: Core trả lỗi `assistant_unavailable`, khung chat báo tạm ngừng; phần còn lại của cổng vẫn chạy (FR-SVC-08). Trang trace cần dữ liệu của Agent 67 nên cũng báo tạm ngừng.
 - Cổng của Agent 67 chỉ nằm trong mạng nội bộ của Docker (FR-SVC-07).
+
+Cấu hình:
+
+| Biến | Ý nghĩa |
+|---|---|
+| `AGENT_BASE_URL` | Trống: Agent 67 chạy trong tiến trình Core. Có giá trị: Core gọi qua HTTP |
+| `CORE_BASE_URL` | Chỉ tiến trình Agent 67 dùng |
+| `INTERNAL_API_KEY` | Bắt buộc ở cả hai bên khi dùng HTTP |
+| `AGENT_DB_NAME`, `AGENT_DB_OWNER_PASSWORD`, `AGENT_DB_APP_PASSWORD` | Trống: chung CSDL với Core. Có giá trị: CSDL và hai tài khoản riêng |
+
+Tiến trình Agent 67 khởi động được khi không có `APP_SECRET_KEY`, mật khẩu CSDL của Core, khóa GLPI hay Keycloak. Tiến trình Core khởi động được khi không có `LLM_API_KEY`, mật khẩu CSDL của Agent 67. Mật khẩu quản trị và chủ sở hữu CSDL chỉ dùng cho lệnh quản trị.
+
+Hai CSDL luôn được dựng lại cùng nhau: `conversation_id` là số do Core cấp, dựng lại riêng Core sẽ làm hội thoại mới trùng số với lịch sử cũ của Agent 67. `reset-db` vì vậy làm cả hai, và lúc khởi động hai bên so một mã dữ liệu chung; lệch thì Agent 67 bị coi là không dùng được.
 
 ## 6. Thứ tự làm
 
