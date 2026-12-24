@@ -5,12 +5,13 @@ from datetime import date, datetime
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from helpdesk.models.base import Base, IdMixin, false_default, fk, one_of, zero_default
+from helpdesk.contract.enums import EmployeeRole
+from helpdesk.core.model_base import IdMixin, false_default, fk, one_of, zero_default
+from helpdesk.models.base import Base
 from helpdesk.models.enums import (
     AccountStatus,
     DeviceKind,
     DeviceMessageKind,
-    EmployeeRole,
     EmploymentStatus,
     LockReason,
     OtpStatus,

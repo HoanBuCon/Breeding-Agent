@@ -1,7 +1,7 @@
 import pytest
 from access_rows import conversation_for
 
-from helpdesk.models.conversations import Message
+from agent67.models.history import Message
 
 
 @pytest.fixture

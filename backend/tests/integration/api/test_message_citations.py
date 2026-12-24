@@ -4,12 +4,13 @@ from pathlib import Path
 
 import pytest
 from access_rows import conversation_for
+from ingest_support import ingest
 from knowledge_corpus import write_doc
 from sqlalchemy import select
 
-from helpdesk.models.conversations import Conversation, Message
-from helpdesk.models.documents import Document, DocumentChunk
-from helpdesk.services.knowledge.ingest import ingest_knowledge
+from agent67.models.documents import Document, DocumentChunk
+from agent67.models.history import Message
+from helpdesk.models.conversations import Conversation
 
 BODY = "# Tiêu đề\n\n## Mục một\n\nNội dung mục một.\n"
 
@@ -40,7 +41,7 @@ def library(owner_session, tmp_path: Path, frozen_clock):
         audience="[{department: KD}]",
         title="Bảng lương bí mật",
     )
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     owner_session.commit()
     refs = {}
     for code in ("KB-001", "KB-002", "CS-001"):

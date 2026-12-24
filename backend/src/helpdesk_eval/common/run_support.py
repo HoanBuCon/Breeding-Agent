@@ -7,8 +7,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from helpdesk.agent.llm.pricing import PriceTable
-from helpdesk.agent.prompts import load_system_prompt
+from agent67.llm.pricing import PriceTable
+from agent67.prompts import load_system_prompt
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels

@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -12,11 +12,11 @@ from fastapi import FastAPI
 from sqlalchemy import select
 from typer.testing import CliRunner
 
+from helpdesk import assembly
 from helpdesk.api import app as api_app
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.deps import AppCore
 from helpdesk.cli import app as cli_app
-from helpdesk.core.config import IdentityProvider
 from helpdesk.models.itsm import Ticket
 
 pytestmark = pytest.mark.db
@@ -124,30 +124,34 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
     closed_with: list[object] = []
 
     @contextmanager
-    def fake_runtime(rc):
-        yield SimpleNamespace(lock_timeout=None)
+    def fake_agent(rc, core):
+        yield SimpleNamespace()
 
     checked: list[object] = []
     logging_set_up: list[object] = []
     monkeypatch.setattr(api_app, "configure_logging", lambda: logging_set_up.append(True))
     fake_rc = SimpleNamespace(
         clock=real.rc.clock,
-        engine=object(),
-        settings=SimpleNamespace(identity_provider=IdentityProvider.SIMULATED),
+        engine=SimpleNamespace(connect=nullcontext),
+        session_factory=object(),
+        directory=None,
+        settings=real.rc.settings,
         close=lambda: closed_with.append(True),
     )
-    monkeypatch.setattr(api_app, "check_configured_model", checked.append)
+    monkeypatch.setattr(assembly, "check_configured_model", checked.append)
+    monkeypatch.setattr("helpdesk.preflight.revision_problem", lambda *_: None)
+    monkeypatch.setattr(assembly, "open_configured_agent", fake_agent)
     ready: list[tuple[object, object]] = []
     monkeypatch.setattr(api_app, "require_ready", lambda *args: ready.append(args))
-    monkeypatch.setattr(api_app, "build_configured_run_context", lambda: fake_rc)
-    monkeypatch.setattr(api_app, "open_configured_runtime", fake_runtime)
+    monkeypatch.setattr(api_app, "_run_context", lambda _build_directory: fake_rc)
     monkeypatch.setattr(
         api_app, "run_ticket_lifecycle", lambda rc, policy: calls.append((rc, policy)) or {}
     )
     application = FastAPI()
 
     async def start_and_stop() -> AppCore:
-        async with api_app._production_core_lifespan(ApiSettings())(application):
+        lifespan = api_app._production_core_lifespan(ApiSettings(), assembly.open_chat)
+        async with lifespan(application):
             return application.state.core
 
     core = asyncio.run(start_and_stop())

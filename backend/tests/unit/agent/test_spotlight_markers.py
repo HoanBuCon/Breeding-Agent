@@ -1,4 +1,4 @@
-from helpdesk.agent.spotlight import (
+from agent67.spotlight import (
     DATA_CLOSE,
     DATA_OPEN,
     EVENT_OPEN,

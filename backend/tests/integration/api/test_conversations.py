@@ -4,11 +4,12 @@ from api_support import build_harness, give_account
 from identity_rows import add_device, phone_otp
 from sqlalchemy import select
 
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
+from agent67.llm.fake import text_reply, tool_call_reply
+from agent67.models.history import Message
 from helpdesk.api.security import CONVERSATIONS_COOKIE
 from helpdesk.core.db import conversation_lock
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.conversations import Conversation, Message
+from helpdesk.models.conversations import Conversation
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account
 from helpdesk.services.conversation import conversations as conversation_service
@@ -363,7 +364,7 @@ def test_a_request_on_a_busy_conversation_answers_busy_instead_of_waiting(rc, wo
 
 def test_the_turn_limit_is_checked_while_the_conversation_lock_is_held(rc, world):
     harness = build_harness(rc, [text_reply("ok")] * 2)
-    runtime = harness.core.runtime
+    chat = harness.core.chat
     browser = harness.browser()
     public_id = open_anonymous(browser)
     seen: list[bool] = []
@@ -383,4 +384,4 @@ def test_the_turn_limit_is_checked_while_the_conversation_lock_is_held(rc, world
     finally:
         conversation_service.assert_turn_available = original
     assert seen == [True]
-    assert runtime.lock_timeout is not None
+    assert chat.lock_timeout is not None

@@ -1,6 +1,6 @@
 """What every data-changing service returns."""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -44,17 +44,3 @@ class ServiceResult:
     @property
     def ok(self) -> bool:
         return self.decision.outcome == "allow"
-
-
-def result_content(
-    status: str,
-    data: dict[str, Any] | None = None,
-    rule_ids: Sequence[str] = (),
-    hint: str = "",
-) -> dict[str, Any]:
-    """The shape of a tool result, as the model reads it and the trace stores it."""
-    return {
-        "status": status,
-        "data": data or {},
-        "policy": {"rule_ids": list(rule_ids), "hint": hint},
-    }

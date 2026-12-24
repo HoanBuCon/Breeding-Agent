@@ -10,8 +10,8 @@ import os
 from dataclasses import asdict
 from pathlib import Path
 
-from helpdesk.agent.prompts import DEFAULT_VERSION, load_prompt_file
-from helpdesk.agent.toolset import build_registry
+from agent67.prompts import DEFAULT_VERSION, load_prompt_file
+from helpdesk.gateway.toolset import build_registry
 
 CONTRACT = Path(__file__).with_name("llm_contract.json")
 PROMPTS = (

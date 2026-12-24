@@ -10,7 +10,7 @@ from fake_sink import FakeSink
 from sqlalchemy import func, select, text
 from ticket_rows import incident_draft, logged_in_ctx
 
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
+from agent67.llm.fake import text_reply, tool_call_reply
 from helpdesk.core.integrations import Assignee
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import TicketStatus

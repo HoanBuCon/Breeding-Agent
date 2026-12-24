@@ -2,8 +2,8 @@ from datetime import date
 
 import pytest
 
-from helpdesk.services.knowledge import chunking
-from helpdesk.services.knowledge.markdown import KnowledgeFormatError, parse_markdown
+from agent67.knowledge import chunking
+from agent67.knowledge.markdown import KnowledgeFormatError, parse_markdown
 
 FRONT = """---
 code: KB-001

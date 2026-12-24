@@ -8,23 +8,23 @@ from types import SimpleNamespace
 from typing import Any
 
 from access_rows import AccessWorld, approvals_of, build_access_world, memberships_of
+from batch_support import run_batch
 from company_rows import START, add_conversation, add_message, run_context
 from fake_directory import FakeDirectory, Stored
 from sqlalchemy import Engine, select, text, update
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tool_results import ToolResult
-from helpdesk.agent.tools.access import ACCESS_TOOLS
-from helpdesk.agent.tools.account import ACCOUNT_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
 from helpdesk.api.routers import access as access_router
 from helpdesk.api.routers import approvals as approvals_router
 from helpdesk.api.schemas.approvals import DecisionRequest
+from helpdesk.contract.tools import ToolCall, ToolResult
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.access import ACCESS_TOOLS
+from helpdesk.gateway.tools.account import ACCOUNT_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.models.access import Group, GroupMembership
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import Conversation, ConversationEvent, ToolInvocation
@@ -105,7 +105,8 @@ class External:
         self, name: str, call_id: str = "call-1", conversation: str = "c-1", **arguments: str
     ) -> ToolResult:
         conversation_id, message_id = self.conversations[conversation]
-        batch = self.gateway.execute_batch(
+        batch = run_batch(
+            self.gateway,
             conversation_id,
             message_id,
             [ToolCall(id=call_id, name=name, arguments=json.dumps(arguments))],

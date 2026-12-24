@@ -1,11 +1,12 @@
 """What a tool records for people stays out of what the model reads, also on a replay."""
 
+from batch_support import run_batch
 from company_rows import add_conversation, add_message, build_world, invocations
 from gw_dummies import Runs, dummy
 
-from helpdesk.agent.gateway import STORED_TRACE_KEY, ToolGateway, recorded_result
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.registry import ToolOutcome, ToolRegistry
+from helpdesk.contract.tools import ToolCall
+from helpdesk.gateway.gateway import STORED_TRACE_KEY, ToolGateway, recorded_result
+from helpdesk.gateway.tools.registry import ToolOutcome, ToolRegistry
 from helpdesk.policy.engine import PolicyEngine
 
 TRACE = {"retrieval_mode": "hybrid", "stage_scores": {"KB-001#1": {"dense": 0.5}}}
@@ -24,8 +25,8 @@ def test_the_trace_is_stored_but_the_model_never_sees_it(rc, owner_session):
     )
     call = ToolCall("call_1", "traced", "{}")
 
-    first = gateway.execute_batch(conv.id, msg.id, [call], writes_left=3, request_id="r").results[0]
-    again = gateway.execute_batch(conv.id, msg.id, [call], writes_left=3, request_id="r").results[0]
+    first = run_batch(gateway, conv.id, msg.id, [call], writes_left=3, request_id="r").results[0]
+    again = run_batch(gateway, conv.id, msg.id, [call], writes_left=3, request_id="r").results[0]
 
     stored = invocations(owner_session)[0].result or {}
     assert stored[STORED_TRACE_KEY] == TRACE

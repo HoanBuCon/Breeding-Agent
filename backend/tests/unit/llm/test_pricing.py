@@ -1,7 +1,7 @@
 import pytest
 
-from helpdesk.agent.llm.pricing import PriceTable
-from helpdesk.agent.llm.provider import Usage
+from agent67.llm.pricing import PriceTable
+from agent67.llm.provider import Usage
 
 TABLE = {"m": {"input_hit": 0.1, "input_miss": 1.0, "output": 2.0, "effective_date": "2026-12-01"}}
 

@@ -1,13 +1,13 @@
 from golden_sample import SAMPLE
 
-from helpdesk.services.knowledge.chunking import (
+from agent67.knowledge.chunking import (
     BlockElement,
     HeadingElement,
     chunk_body,
     chunk_outline,
 )
-from helpdesk.services.knowledge.ingest import content_hash
-from helpdesk.services.knowledge.markdown import parse_markdown
+from agent67.knowledge.ingest import content_hash
+from agent67.knowledge.markdown import parse_markdown
 
 # Computed with the Markdown chunking code before the outline path was added.
 GOLDEN_MARKDOWN_HASH = "98688d06b2f9ee770aab9ea115f5ff9658896318852af1d263b40323219d735e"

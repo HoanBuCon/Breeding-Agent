@@ -8,14 +8,15 @@ from psycopg import sql
 from sqlalchemy import text
 from typer.testing import CliRunner
 
+from helpdesk.assembly import TABLES
 from helpdesk.cli import app
 from helpdesk.core import db_admin
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
 from helpdesk.models import schema
 
-# The tables of the models and alembic_version
-TABLE_COUNT = 31
+# The tables of both sets of models and their two Alembic version tables
+TABLE_COUNT = 34
 
 
 def test_only_the_project_database_names_are_managed() -> None:
@@ -40,7 +41,7 @@ def test_reset_twice_gives_an_empty_working_database(
     scratch = f"{test_database}_reset"
     try:
         for _ in range(2):
-            schema.reset_database(settings, scratch)
+            schema.reset_database(settings, scratch, TABLES)
             owner = make_engine(settings, role="owner", database=scratch)
             try:
                 with owner.begin() as conn:
@@ -63,7 +64,7 @@ def test_template_can_be_cloned_and_refuses_connections(
 ) -> None:
     template, clone_name = f"{test_database}_template", f"run_{test_database}_clone"
     try:
-        schema.create_template(settings, template)
+        schema.create_template(settings, template, TABLES)
         with pytest.raises(psycopg.OperationalError):
             db_admin.connect(settings, "app", template)
         started = time.perf_counter()

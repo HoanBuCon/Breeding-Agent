@@ -33,21 +33,23 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from helpdesk.core.config import Settings
-from helpdesk.core.db import make_engine
-from helpdesk.core.retrieval import RetrievalModels
-from helpdesk.models.documents import Document
-from helpdesk.models.org import Department, Employee
-from helpdesk.policy.context import ActionContext
-from helpdesk.seed.spec import load_fixtures
-from helpdesk.services.knowledge.acl import allowed_document_ids
-from helpdesk.services.knowledge.onnx_models import load_retrieval_models
-from helpdesk.services.knowledge.search import (
+from agent67.knowledge.acl import allowed_document_ids
+from agent67.knowledge.onnx_models import load_retrieval_models
+from agent67.knowledge.search import (
     RetrievalMode,
     SearchHit,
     missing_models,
     search,
 )
+from agent67.models.documents import Document
+from helpdesk.contract.agent_client import DocumentScope
+from helpdesk.core.config import Settings
+from helpdesk.core.db import make_engine
+from helpdesk.core.retrieval import RetrievalModels
+from helpdesk.models.org import Department, Employee
+from helpdesk.policy.context import ActionContext
+from helpdesk.seed.spec import load_fixtures
+from helpdesk.services.context import document_scope
 from helpdesk_eval.common.paths import REPOSITORY
 from helpdesk_eval.common.split_lock import hash_file
 from helpdesk_eval.common.uncertainty import (
@@ -213,10 +215,10 @@ def _mean(values: Iterable[float]) -> float | None:
     return sum(numbers) / len(numbers) if numbers else None
 
 
-def persona_context(session: Session, persona: str | None) -> ActionContext:
-    """The context a logged-in employee (or nobody) would have, built as the server builds it."""
+def persona_scope(session: Session, persona: str | None) -> DocumentScope:
+    """What a logged-in employee (or nobody) may read from, as the server would decide it."""
     if persona is None:
-        return ActionContext(channel="agent")
+        return DocumentScope()
     row = session.execute(
         select(Employee.id, Employee.role, Department.code)
         .join(Department, Department.id == Employee.department_id)
@@ -224,18 +226,20 @@ def persona_context(session: Session, persona: str | None) -> ActionContext:
     ).first()
     if row is None:
         raise ValueError(f"persona {persona} is not an active employee in this database")
-    return ActionContext(
-        channel="agent",
-        identity_level="authenticated",
-        authenticated_employee_id=row.id,
-        department_code=row.code,
-        role=row.role,
+    return document_scope(
+        ActionContext(
+            channel="agent",
+            identity_level="authenticated",
+            authenticated_employee_id=row.id,
+            department_code=row.code,
+            role=row.role,
+        )
     )
 
 
 def readable_document_codes(session: Session, persona: str | None) -> frozenset[str]:
     """Codes of the documents ``persona`` may read, by the system's ACL."""
-    return _codes_of(session, allowed_document_ids(session, persona_context(session, persona)))
+    return _codes_of(session, allowed_document_ids(session, persona_scope(session, persona)))
 
 
 def _codes_of(session: Session, document_ids: frozenset[int]) -> frozenset[str]:
@@ -325,12 +329,12 @@ def _warm_up(models: RetrievalModels) -> None:
 def _run_question(
     session: Session, sample: Sample, mode: RetrievalMode, models: RetrievalModels
 ) -> QuestionOutcome:
-    ctx = persona_context(session, sample.persona)
+    scope = persona_scope(session, sample.persona)
     started = time.perf_counter()
-    allowed_ids = allowed_document_ids(session, ctx)
+    allowed_ids = allowed_document_ids(session, scope)
     result = search(
         session,
-        ctx,
+        scope,
         sample.question,
         allowed_ids=allowed_ids,
         top_k=RANKING_DEPTH,

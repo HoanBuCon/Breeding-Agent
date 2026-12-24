@@ -9,13 +9,13 @@ from typing import Annotated, cast, get_args
 
 import typer
 
-from helpdesk.agent.llm.openai_compat import OpenAICompatProvider
-from helpdesk.agent.llm.pricing import PriceTable
+from agent67.knowledge.onnx_models import load_retrieval_models
+from agent67.knowledge.search import RetrievalMode
+from agent67.llm.openai_compat import OpenAICompatProvider
+from agent67.llm.pricing import PriceTable
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
-from helpdesk.services.knowledge.onnx_models import load_retrieval_models
-from helpdesk.services.knowledge.search import RetrievalMode
 from helpdesk_eval.common.agent_configs import agent_config
 from helpdesk_eval.common.cli_support import (
     DEFAULT_RESULTS,

@@ -2,7 +2,7 @@
 
 import pytest
 
-from helpdesk.services.knowledge.search import SearchHit
+from agent67.knowledge.search import SearchHit
 from helpdesk_eval.docqa.dataset import GoldPassage, Sample
 from helpdesk_eval.docqa.retrieval import (
     QuestionOutcome,

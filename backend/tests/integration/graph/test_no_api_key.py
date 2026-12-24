@@ -8,10 +8,11 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
 
-from helpdesk.agent.bootstrap import open_configured_runtime
-from helpdesk.agent.checkpoint import setup_checkpoint_tables
-from helpdesk.agent.runtime import APOLOGY
-from helpdesk.models.conversations import LlmCall
+from agent67.bootstrap import open_configured_agent
+from agent67.checkpoint import setup_checkpoint_tables
+from agent67.models.history import LlmCall
+from agent67.runtime import APOLOGY
+from helpdesk.assembly import wire
 from helpdesk.models.itsm import Ticket
 
 pytestmark = pytest.mark.db
@@ -34,7 +35,9 @@ def test_without_a_key_a_turn_is_handed_to_a_technician_without_a_call(
     rc = replace(rc, settings=keyless)
 
     setup_checkpoint_tables(settings, settings.db_name)
-    with caplog.at_level(logging.WARNING), open_configured_runtime(rc) as runtime:
+    wiring = wire(rc)
+    with caplog.at_level(logging.WARNING), open_configured_agent(rc, wiring.core) as agent:
+        runtime = wiring.chat(agent)
         first = runtime.send_message(conversation.id, "máy in không in được")
         runtime.send_message(conversation.id, "vẫn chưa được")
 

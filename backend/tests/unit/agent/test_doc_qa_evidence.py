@@ -2,9 +2,9 @@
 
 import pytest
 
-from helpdesk.agent.doc_qa import evidence
-from helpdesk.agent.doc_qa.evidence import SearchRecord, expand, merge, passages_by_idea
-from helpdesk.services.knowledge.search import SearchHit
+from agent67.doc_qa import evidence
+from agent67.doc_qa.evidence import SearchRecord, expand, merge, passages_by_idea
+from agent67.knowledge.search import SearchHit
 
 STRONG = evidence.BM25_EVIDENCE_SCORE
 WEAK = evidence.BM25_EVIDENCE_SCORE - 0.1

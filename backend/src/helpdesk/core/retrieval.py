@@ -1,7 +1,7 @@
 """What the retrieval pipeline needs from embedding and reranking models (ADR-012, ADR-019).
 
 Only the contracts live here, so the product code depends on them and not on onnxruntime.
-Implementations are in ``services/knowledge/onnx_models.py``; tests use fakes.
+Implementations are in ``agent67/knowledge/onnx_models.py``; tests use fakes.
 """
 
 from collections.abc import Sequence

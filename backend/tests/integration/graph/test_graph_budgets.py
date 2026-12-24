@@ -4,11 +4,11 @@ from graph_support import Counter, make_graph, stored_messages, tool, turn
 from langchain_core.messages import AnyMessage
 from sqlalchemy import select
 
-from helpdesk.agent.llm.convert import missing_tool_results
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.agent.llm.provider import Usage
-from helpdesk.agent.nodes.handoff import HANDOFF_WITH_TICKET
-from helpdesk.agent.state import MAX_LLM_STEPS, MAX_WRITE_CALLS
+from agent67.llm.convert import missing_tool_results
+from agent67.llm.fake import text_reply, tool_call_reply
+from agent67.llm.provider import Usage
+from agent67.nodes.handoff import HANDOFF_WITH_TICKET
+from agent67.state import MAX_LLM_STEPS, MAX_WRITE_CALLS
 from helpdesk.models.itsm import Ticket
 
 

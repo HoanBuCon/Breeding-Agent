@@ -3,11 +3,12 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from helpdesk.contract.agent_client import DocumentScope
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.core.config import IdentityProvider, PolicyMode
-from helpdesk.core.db import set_rls_context
 from helpdesk.core.errors import DomainError, ForbiddenError, UnauthenticatedError
 from helpdesk.models.conversations import Conversation
-from helpdesk.models.enums import ConversationStatus, EmployeeRole, EmploymentStatus
+from helpdesk.models.enums import ConversationStatus, EmploymentStatus
 from helpdesk.models.org import Department, Employee
 from helpdesk.policy.context import ActionContext, Channel, IdentityLevel
 from helpdesk.services.state_view import stored_identity_provider
@@ -32,14 +33,9 @@ def is_logged_in(ctx: ActionContext) -> bool:
     return ctx.identity_level == "authenticated" and ctx.authenticated_employee_id is not None
 
 
-def apply_rls_context(session: Session, ctx: ActionContext) -> None:
-    """Set the row-level security variables for the current transaction: the second layer.
-
-    Without them the application role sees public documents only.
-    """
-    set_rls_context(
-        session, authenticated=is_logged_in(ctx), department=ctx.department_code, role=ctx.role
-    )
+def document_scope(ctx: ActionContext) -> DocumentScope:
+    """Whose documents ``ctx`` may read, as Agent 67 is told (BR-19)."""
+    return DocumentScope(is_logged_in(ctx), ctx.department_code, ctx.role)
 
 
 def build_action_context(
@@ -86,28 +82,6 @@ def build_action_context(
         policy_mode=policy_mode,
         request_id=request_id,
     )
-
-
-def open_action_context(
-    session: Session,
-    conversation_id: int,
-    *,
-    channel: Channel,
-    policy_mode: PolicyMode,
-    request_id: str,
-) -> ActionContext:
-    """``build_action_context`` plus the row-level security variables of the transaction. Every
-    session that acts for a conversation starts here: forgetting the variables raises nothing, it
-    silently hides documents."""
-    ctx = build_action_context(
-        session,
-        conversation_id,
-        channel=channel,
-        policy_mode=policy_mode,
-        request_id=request_id,
-    )
-    apply_rls_context(session, ctx)
-    return ctx
 
 
 def system_context(ctx: ActionContext) -> ActionContext:

@@ -17,8 +17,8 @@ from graph_support import (
 )
 from langchain_core.messages import ToolMessage
 
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.agent.spotlight import DATA_OPEN
+from agent67.llm.fake import text_reply, tool_call_reply
+from agent67.spotlight import DATA_OPEN
 
 
 def test_an_answer_without_tools_goes_straight_to_the_user(rc, conversation, owner_session):

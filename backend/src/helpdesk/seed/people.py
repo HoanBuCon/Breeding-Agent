@@ -4,7 +4,7 @@ import unicodedata
 
 from faker import Faker
 
-from helpdesk.models.enums import EmployeeRole
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.seed.spec import Fixtures, PersonSpec
 
 GENERATED_PURPOSE = "Nhân viên sinh tự động (Faker), không có trạng thái đặc biệt."

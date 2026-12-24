@@ -15,7 +15,6 @@ from fastapi import Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.runtime import AgentRuntime
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.external_sessions import ExternalSessions
 from helpdesk.api.hub import EventHub
@@ -26,10 +25,12 @@ from helpdesk.api.security import (
     ConversationCookie,
     SessionCodec,
 )
+from helpdesk.chat.service import ChatService
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.core.errors import ForbiddenError, NotFoundError
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import Conversation
-from helpdesk.models.enums import STAFF_ROLES, EmployeeRole
+from helpdesk.models.enums import STAFF_ROLES
 from helpdesk.models.org import Department
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
@@ -47,7 +48,7 @@ class AppCore:
     """Everything one API process shares. Built once, at startup or by a test."""
 
     rc: RunContext
-    runtime: AgentRuntime
+    chat: ChatService
     api: ApiSettings
     hub: EventHub
     policy: PolicyEngine

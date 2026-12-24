@@ -169,7 +169,35 @@ Dùng plugin cộng đồng samlSSO, đã thử bản **1.4.0** với GLPI 12.0.
 5. Trong GLPI, tắt tác vụ tự động `updateGeoIP` của plugin nếu không muốn máy chủ tự tải dữ liệu vị trí IP từ `download.db-ip.com`.
 6. Tạo tài khoản GLPI cho từng nhân viên IT với kiểu xác thực **External**, tên đăng nhập trùng Keycloak, và gán profile. Tài khoản có mật khẩu nội bộ của GLPI (kể cả tài khoản dịch vụ của hệ thống này) không vào được bằng SAML; hãy giữ ít nhất một quản trị nội bộ làm đường lùi.
 
-## 9. Sự cố thường gặp
+## 9. Chạy bốn service bằng Docker (tùy chọn)
+
+Core (cổng web), Agent 67, worker và PostgreSQL chạy riêng, mỗi bên một CSDL ([SERVICE_SPLIT](../design/SERVICE_SPLIT.md)). Cách chạy một tiến trình ở trên không đổi. Bản này dùng hai CSDL mới (`helpdesk_stack`, `helpdesk_agent`), không đụng `DB_NAME`.
+
+Thêm vào `.env`, ngoài các biến ở mục 4:
+
+| Biến | Giá trị |
+|---|---|
+| `INTERNAL_API_KEY` | Chuỗi ngẫu nhiên từ 32 ký tự, tạo như `APP_SECRET_KEY` |
+| `AGENT_DB_OWNER_PASSWORD`, `AGENT_DB_APP_PASSWORD` | Mật khẩu của hai role CSDL của Agent 67 |
+| `HF_HOME` hoặc `STACK_HF_CACHE` | Thư mục model trên máy, gắn chỉ đọc; chỉ cần khi `RETRIEVAL_MODE` khác `bm25`. Tải model trước (mục 6) |
+
+```
+docker compose up -d --wait db
+docker compose run --rm --build admin reset-db   # XÓA và tạo lại hai CSDL, nạp dữ liệu mẫu và tài liệu (hỏi xác nhận)
+make stack-up      # build rồi bật db, core, agent67; giao diện tại http://127.0.0.1:8000
+make stack-logs
+make stack-stop    # giữ PostgreSQL
+```
+
+- Đổi cổng web bằng `STACK_PORT`, giới hạn bộ nhớ của Agent 67 bằng `STACK_AGENT_MEMORY` (mặc định 3g).
+- Lệnh quản trị khác: `docker compose run --rm admin <lệnh>`, ví dụ `upgrade-db`, `ingest-docs`, `integration-check`. Chỉ container `admin` có mật khẩu quản trị và chủ sở hữu CSDL.
+- Agent 67 tắt thì cổng web vẫn chạy, riêng chat và trang trace báo tạm ngừng.
+- Worker chỉ cần khi dùng GLPI hoặc Keycloak: `docker compose up -d worker`.
+- Keycloak và GLPI trong Compose (`docker compose up -d keycloak glpi`) cần `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`, `GLPI_DB_PASSWORD`, rồi cấu hình như mục 7 và 8. Container gọi nhau bằng `http://glpi` và `http://keycloak.localhost:8081` (đổi bằng `STACK_GLPI_URL`, `STACK_KEYCLOAK_URL`). Đường dẫn ticket GLPI hiện trên cổng cũng dùng địa chỉ này, nên trình duyệt không mở được `http://glpi`.
+- Bộ nhớ đo được với `hybrid_rerank`: Agent 67 khoảng 1,9 GB, Core 160 MB, PostgreSQL 400 MB, Keycloak 780 MB, GLPI và MySQL 760 MB. Chạy đủ cần Docker có ít nhất 5 GB.
+- Đã chạy thật ngày 2026-12-24 trên Windows; chưa chạy worker trong container và chưa nối Core với Keycloak, GLPI của Compose (HO-044).
+
+## 10. Sự cố thường gặp
 
 | Hiện tượng | Nguyên nhân và cách xử lý |
 |---|---|

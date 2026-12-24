@@ -5,14 +5,14 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from helpdesk.agent.tools.registry import (
-    Access,
+from helpdesk.contract.tools import Access
+from helpdesk.core.errors import DomainError
+from helpdesk.gateway.tools.registry import (
     RequiredIdentity,
     ToolEnv,
     ToolOutcome,
     ToolSpec,
 )
-from helpdesk.core.errors import DomainError
 from helpdesk.policy.context import ActionContext
 from helpdesk.services import audit
 

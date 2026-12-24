@@ -4,6 +4,7 @@ import pytest
 from graph_support import (
     Counter,
     config_of,
+    graph_context,
     llm_call_rows,
     lookup_tool,
     make_graph,
@@ -13,12 +14,12 @@ from graph_support import (
 )
 from sqlalchemy import func, select
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.agent.llm.provider import LLMError
-from helpdesk.agent.nodes.citations import UNVERIFIED_SOURCE_NOTE
-from helpdesk.agent.nodes.finalize import CITATION_REJECTED_ACTION
-from helpdesk.agent.spotlight import EVENT_OPEN
+from agent67.llm.fake import text_reply, tool_call_reply
+from agent67.llm.provider import LLMError
+from agent67.nodes.citations import UNVERIFIED_SOURCE_NOTE
+from agent67.spotlight import EVENT_OPEN
+from helpdesk.gateway.core_client import CITATION_REJECTED_ACTION
+from helpdesk.gateway.gateway import ToolGateway
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import ConversationEvent, ToolInvocation
 from helpdesk.models.enums import ConversationEventKind
@@ -230,12 +231,13 @@ def test_rerunning_the_gateway_after_a_crash_does_not_repeat_the_write(
 
     with pytest.raises(RuntimeError, match="process died"):
         turn(graph, rc, conversation, "ghi đi")
-    out = graph.invoke(
-        None,
-        config_of(conversation),  # type: ignore[arg-type]
-        context=rc,
-        durability="sync",
-    )
+    with graph_context(rc, conversation) as context:
+        out = graph.invoke(
+            None,
+            config_of(conversation),  # type: ignore[arg-type]
+            context=context,
+            durability="sync",
+        )
 
     assert out["reply"] == "Đã ghi."
     assert counter.count("write") == 1

@@ -2,12 +2,14 @@
 
 A service that changes something a conversation must hear about publishes an event in the same
 transaction as the change. The graph never receives it from outside: the next turn's ``prepare``
-node takes the undelivered events and puts them into the history. Callers own the transaction.
+node reads the undelivered events, puts them into the history and then confirms them.
+Callers own the transaction.
 """
 
+from collections.abc import Sequence
 from typing import Any, Final
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import Clock
@@ -54,12 +56,9 @@ def publish(
     session.flush()
 
 
-def take_undelivered(
-    session: Session, clock: Clock, conversation_id: int
-) -> list[ConversationEvent]:
-    """Events not reported yet, oldest first, marked delivered now. The row lock makes a second
-    reader wait instead of reporting the same event twice."""
-    rows = list(
+def undelivered(session: Session, conversation_id: int) -> list[ConversationEvent]:
+    """Events the agent has not confirmed yet, oldest first. Reading marks nothing."""
+    return list(
         session.scalars(
             select(ConversationEvent)
             .where(
@@ -67,14 +66,23 @@ def take_undelivered(
                 ConversationEvent.delivered_at.is_(None),
             )
             .order_by(ConversationEvent.id)
-            .with_for_update()
         )
     )
-    now = clock.now()
-    for row in rows:
-        row.delivered_at = now
-    session.flush()
-    return rows
+
+
+def mark_delivered(
+    session: Session, clock: Clock, conversation_id: int, event_ids: Sequence[int]
+) -> None:
+    """Only events of this conversation; one already marked keeps its time."""
+    session.execute(
+        update(ConversationEvent)
+        .where(
+            ConversationEvent.conversation_id == conversation_id,
+            ConversationEvent.id.in_(event_ids),
+            ConversationEvent.delivered_at.is_(None),
+        )
+        .values(delivered_at=clock.now())
+    )
 
 
 def list_for_stream(

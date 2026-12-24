@@ -1,16 +1,17 @@
 import json
 
 import pytest
+from batch_support import run_batch
 from company_rows import add_conversation, add_message, build_world, invocations
 from sqlalchemy import func, select
 from ticket_rows import incident_draft, logged_in_ctx
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.intake import INTAKE_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
-from helpdesk.agent.tools.tickets import TICKET_TOOLS
+from helpdesk.contract.tools import ToolCall
 from helpdesk.core.run_context import RunContext
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.intake import INTAKE_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
+from helpdesk.gateway.tools.tickets import TICKET_TOOLS
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import TicketStatus
 from helpdesk.models.itsm import Ticket
@@ -37,8 +38,8 @@ def tool_gateway(rc: RunContext) -> ToolGateway:
 
 def call(gateway, conversation, message, name: str, arguments: dict, call_id: str = "c1"):
     request = ToolCall(call_id, name, json.dumps(arguments))
-    batch = gateway.execute_batch(
-        conversation.id, message.id, [request], writes_left=3, request_id="r"
+    batch = run_batch(
+        gateway, conversation.id, message.id, [request], writes_left=3, request_id="r"
     )
     return batch.results[0]
 

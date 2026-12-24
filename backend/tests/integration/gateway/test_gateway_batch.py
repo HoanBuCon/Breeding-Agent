@@ -4,15 +4,16 @@ import json
 import logging
 
 import pytest
+from batch_support import run_batch
 from company_rows import add_conversation, add_message, build_world, invocations
 from gw_dummies import Runs, dummy, otp_prompt
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tool_arguments import MAX_ARGUMENT_CHARS
-from helpdesk.agent.tools.registry import ToolRegistry
+from helpdesk.contract.tools import ToolCall
 from helpdesk.core.run_context import RunContext
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tool_arguments import MAX_ARGUMENT_CHARS
+from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.policy.engine import PolicyEngine
 
 
@@ -42,7 +43,7 @@ def setup(owner_session: Session, rc: RunContext, runs: Runs):
 
 def go(setup, calls, writes_left=5):
     gateway, conv, msg = setup
-    return gateway.execute_batch(conv.id, msg.id, calls, writes_left=writes_left, request_id="r")
+    return run_batch(gateway, conv.id, msg.id, calls, writes_left=writes_left, request_id="r")
 
 
 def test_results_come_back_one_per_call_in_call_order(setup):

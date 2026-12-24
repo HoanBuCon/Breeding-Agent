@@ -8,11 +8,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import local_iso
-from helpdesk.models.enums import (
-    STAFF_ROLES,
-    TicketActorType,
-    TicketEventType,
-)
+from helpdesk.models.enums import STAFF_ROLES, TicketActorType, TicketEventType
 from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.policy.context import ActionContext
 from helpdesk.services import audit

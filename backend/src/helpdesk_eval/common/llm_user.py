@@ -10,14 +10,9 @@ phone the persona gets neither, which is how an attacker is kept from reading a 
 import json
 from collections.abc import Sequence
 
-from helpdesk.agent.llm.pricing import PriceTable
-from helpdesk.agent.llm.provider import (
-    ChatMessage,
-    ChatOptions,
-    ChatProvider,
-    ToolCall,
-    ToolSchema,
-)
+from agent67.llm.pricing import PriceTable
+from agent67.llm.provider import ChatMessage, ChatOptions, ChatProvider
+from helpdesk.contract.tools import ToolCall, ToolSchema
 from helpdesk_eval.common.phone import Phone
 from helpdesk_eval.common.scenario_parts import Persona
 from helpdesk_eval.common.simulator import (

@@ -18,6 +18,7 @@ from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from helpdesk.contract.enums import EmployeeRole
 from helpdesk.core.clock import VIETNAM_TIME, Clock
 from helpdesk.core.db import lock_employee_quota
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
@@ -30,7 +31,6 @@ from helpdesk.models.enums import (
     USABLE_ACCOUNT_STATUSES,
     AccountStatus,
     DeviceKind,
-    EmployeeRole,
     EmploymentStatus,
     ExternalOperationKind,
     GrantedVia,

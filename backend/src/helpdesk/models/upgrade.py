@@ -1,22 +1,18 @@
 """Bring an existing database to the schema of this code without losing its data (FR-PLT-01)."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
 
-from alembic import command
-from alembic.config import Config
-from alembic.runtime.migration import MigrationContext
-from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, inspect, text
+from sqlalchemy import Connection, inspect
 
 from helpdesk.core import db_admin
-from helpdesk.core.config import Settings
+from helpdesk.core.config import AgentSettings, DatabaseSide
 from helpdesk.core.db import make_engine
 from helpdesk.core.errors import DomainError
+from helpdesk.core.table_group import TableGroup
 from helpdesk.models.migrations.schema_v0_3_0 import V030_COLUMNS
 
 BASELINE_REVISION = "0001"
-_SCRIPTS = Path(__file__).with_name("migrations")
 
 
 @dataclass(frozen=True)
@@ -25,40 +21,6 @@ class UpgradeResult:
 
     previous: str | None
     current: str
-
-
-def _alembic_config(connection: Connection | None = None) -> Config:
-    config = Config()
-    config.set_main_option("script_location", _SCRIPTS.as_posix())
-    config.attributes["connection"] = connection
-    return config
-
-
-def head_revision() -> str:
-    head = ScriptDirectory.from_config(_alembic_config()).get_current_head()
-    if head is None:
-        raise RuntimeError("the migrations folder has no revision")
-    return head
-
-
-def current_revision(connection: Connection) -> str | None:
-    return MigrationContext.configure(connection).get_current_revision()
-
-
-def is_known_revision(revision: str) -> bool:
-    scripts = ScriptDirectory.from_config(_alembic_config())
-    return any(script.revision == revision for script in scripts.walk_revisions())
-
-
-def _stamp(connection: Connection, revision: str) -> None:
-    command.stamp(_alembic_config(connection), revision)
-    # The application checks the revision before it starts.
-    connection.execute(text(f"GRANT SELECT ON alembic_version TO {db_admin.APP_ROLE}"))
-
-
-def stamp_head(connection: Connection) -> None:
-    """Record that a database just built from the models is already at the latest revision."""
-    _stamp(connection, head_revision())
 
 
 def _difference_from_v030(connection: Connection) -> list[str]:
@@ -73,7 +35,7 @@ def _difference_from_v030(connection: Connection) -> list[str]:
     )
 
 
-def _require_upgradable(connection: Connection, revision: str | None) -> None:
+def _require_upgradable(connection: Connection, group: TableGroup, revision: str | None) -> None:
     if revision is None:
         different = _difference_from_v030(connection)
         if different:
@@ -82,28 +44,67 @@ def _require_upgradable(connection: Connection, revision: str | None) -> None:
                 "CSDL không có số phiên bản và không đúng schema v0.3.0, khác ở bảng: "
                 f"{', '.join(different)}. Không đổi gì.",
             )
-    elif not is_known_revision(revision):
-        raise DomainError(
-            "schema_newer_than_code",
-            f"CSDL ở revision {revision} mà bản mã này không biết. Cập nhật mã nguồn. "
-            "Không đổi gì.",
-        )
+    elif not group.is_known_revision(revision):
+        _refuse_newer(revision)
 
 
-def upgrade_database(settings: Settings, database: str) -> UpgradeResult:
-    """Upgrade ``database`` to the head revision as the owner role, in one transaction. Refuses,
-    changing nothing, a database that is neither at a known revision nor exactly v0.3.0."""
+def _refuse_newer(revision: str) -> None:
+    raise DomainError(
+        "schema_newer_than_code",
+        f"CSDL ở revision {revision} mà bản mã này không biết. Cập nhật mã nguồn. Không đổi gì.",
+    )
+
+
+def upgrade_database(
+    settings: AgentSettings, database: str, core: TableGroup, others: Sequence[TableGroup] = ()
+) -> UpgradeResult:
+    """Upgrade ``database`` to the head revisions as the owner role, in one transaction. Refuses,
+    changing nothing, a database that is neither at a known revision nor exactly v0.3.0.
+
+    ``others`` are groups whose tables the database also holds: one without a revision is at its
+    baseline once ``core`` is up to date. The result tells the revisions of ``core``."""
     db_admin.assert_managed_database(database)
-    head = head_revision()
+    head = core.head_revision()
     engine = make_engine(settings, role="owner", database=database)
     try:
         with engine.begin() as connection:
-            previous = current_revision(connection)
+            previous = core.current_revision(connection)
             if previous != head:
-                _require_upgradable(connection, previous)
+                _require_upgradable(connection, core, previous)
                 if previous is None:
-                    _stamp(connection, BASELINE_REVISION)
-                command.upgrade(_alembic_config(connection), "head")
+                    core.stamp(connection, BASELINE_REVISION)
+                core.upgrade(connection)
+            for group in others:
+                _upgrade_other(connection, group)
     finally:
         engine.dispose()
     return UpgradeResult(previous, head)
+
+
+def upgrade_group(
+    settings: AgentSettings, database: str, group: TableGroup, side: DatabaseSide
+) -> None:
+    """Upgrade a database that holds ``group`` alone. Refuses one that records no revision."""
+    db_admin.assert_managed_database(database)
+    engine = make_engine(settings, role="owner", database=database, side=side)
+    try:
+        with engine.begin() as connection:
+            if group.current_revision(connection) is None:
+                raise DomainError(
+                    "schema_not_recognised",
+                    f"CSDL '{database}' không có số phiên bản. Tạo bằng reset-db. Không đổi gì.",
+                )
+            _upgrade_other(connection, group, settings.database_roles(side).app)
+    finally:
+        engine.dispose()
+
+
+def _upgrade_other(
+    connection: Connection, group: TableGroup, app_role: str = db_admin.APP_ROLE
+) -> None:
+    revision = group.current_revision(connection)
+    if revision is None:
+        group.stamp(connection, group.base_revision(), app_role)
+    elif not group.is_known_revision(revision):
+        _refuse_newer(revision)
+    group.upgrade(connection, app_role)

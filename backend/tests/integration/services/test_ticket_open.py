@@ -15,13 +15,7 @@ from ticket_rows import (
 from helpdesk.core.clock import VIETNAM_TIME
 from helpdesk.core.errors import DomainError
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.enums import (
-    Impact,
-    TicketCategory,
-    TicketStatus,
-    TicketType,
-    Urgency,
-)
+from helpdesk.models.enums import Impact, TicketCategory, TicketStatus, TicketType, Urgency
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.tickets import filing, transitions
 from helpdesk.services.tickets.filing import TicketDraft

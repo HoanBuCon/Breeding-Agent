@@ -6,24 +6,25 @@ from pathlib import Path
 
 import pytest
 from contexts import ACCOUNTANT, ANONYMOUS, HR_STAFF
+from ingest_support import ingest
 from knowledge_corpus import add_departments, write_doc
 from retrieval_fakes import FakeEmbedder, FakeReranker, fake_models
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from helpdesk.core.clock import FrozenClock
-from helpdesk.core.retrieval import RetrievalModels
-from helpdesk.models.documents import Document, DocumentChunk
-from helpdesk.policy.context import ActionContext
-from helpdesk.services.knowledge import search as search_module
-from helpdesk.services.knowledge.acl import allowed_document_ids
-from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
-from helpdesk.services.knowledge.search import (
+from agent67.knowledge import search as search_module
+from agent67.knowledge.acl import allowed_document_ids
+from agent67.knowledge.ingest import embed_chunks
+from agent67.knowledge.search import (
     FUSED_DEPTH,
     SEARCH_DEPTH,
     SearchResult,
     search,
 )
+from agent67.models.documents import Document, DocumentChunk
+from helpdesk.contract.agent_client import DocumentScope
+from helpdesk.core.clock import FrozenClock
+from helpdesk.core.retrieval import RetrievalModels
 
 pytestmark = pytest.mark.db
 
@@ -46,7 +47,7 @@ def knowledge(owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock)
     write_doc(
         tmp_path, "CS-001", SECRET_BODY, visibility="restricted", audience="[{department: NS}]"
     )
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     owner_session.commit()
     return tmp_path
 
@@ -65,7 +66,7 @@ Run = Callable[..., SearchResult]
 
 
 def runner(db_session: Session) -> Run:
-    def run(ctx: ActionContext, query: str, **kwargs) -> SearchResult:
+    def run(ctx: DocumentScope, query: str, **kwargs) -> SearchResult:
         allowed = allowed_document_ids(db_session, ctx)
         options = {"top_k": 5, "mode": "hybrid", **kwargs}
         return search(db_session, ctx, query, allowed_ids=allowed, **options)
@@ -151,7 +152,7 @@ def crowded(owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock):
     write_doc(tmp_path, "KB-003", f"# Vector\n\n{vectors}", visibility="public")
     long_filler = " ".join(f"dài{n}" for n in range(400))
     write_doc(tmp_path, "KB-002", f"# Xa\n\nvpn {long_filler}\n", visibility="public")
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     embedder = FakeEmbedder(["vpn", "luong"])
     embed_chunks(owner_session, embedder)
     owner_session.commit()
@@ -188,10 +189,10 @@ def tied(owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock):
     add_departments(owner_session)
     body = "# Giống\n\nCài vpn bằng ứng dụng.\n"
     write_doc(tmp_path, "KB-012", body, visibility="public", title="Giống nhau")
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     for code in ("KB-011", "KB-010"):
         write_doc(tmp_path, code, body, visibility="public", title="Giống nhau")
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     embedder = FakeEmbedder(["vpn"])
     embed_chunks(owner_session, embedder)
     owner_session.commit()
@@ -269,7 +270,7 @@ def test_forbidden_chunks_do_not_use_up_the_vector_ranking(
         audience="[{department: NS}]",
     )
     write_doc(tmp_path, "KB-001", "# Máy in\n\nCài máy in.\n", visibility="public")
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     embedder = FakeEmbedder(["vpn"])
     embed_chunks(owner_session, embedder)
     owner_session.commit()

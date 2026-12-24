@@ -1,19 +1,15 @@
-"""Conversation trace: messages and tool invocations (ERD 2.6).
-
-Callers hold the conversation lock (ADR-017 item 4), which is what keeps ``seq`` gap-free; the
-UNIQUE (conversation_id, seq) constraint turns a violation of that rule into a loud error.
-"""
+"""What Core keeps of a conversation: what the person typed and each tool call (ERD 2.6)."""
 
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from helpdesk.core.clock import VIETNAM_TIME, Clock
-from helpdesk.models.conversations import LlmCall, Message, ToolInvocation
-from helpdesk.models.enums import InvocationDecision, InvocationState, LlmPurpose, MessageRole
+from helpdesk.core.clock import Clock
+from helpdesk.models.conversations import RequesterMessage, ToolInvocation
+from helpdesk.models.enums import InvocationDecision, InvocationState
 from helpdesk.models.itsm import Ticket
 from helpdesk.policy.decision import Outcome
 from helpdesk.services.audit import assert_safe_json
@@ -22,33 +18,25 @@ MAX_REQUESTER_MESSAGES = 20
 _GUARD_OUTCOMES = ("allow", "denied", "needs_verification", "needs_approval")
 
 
-def add_message(
-    session: Session,
-    clock: Clock,
-    conversation_id: int,
-    *,
-    role: MessageRole | str,
-    content: str,
-    tool_calls: list[dict[str, Any]] | None = None,
-    tool_call_id: str | None = None,
-) -> Message:
-    next_seq = session.execute(
-        select(func.coalesce(func.max(Message.seq), 0) + 1).where(
-            Message.conversation_id == conversation_id
-        )
-    ).scalar_one()
-    message = Message(
-        conversation_id=conversation_id,
-        seq=next_seq,
-        role=MessageRole(role).value,
-        content=content,
-        tool_calls=tool_calls,
-        tool_call_id=tool_call_id,
-        created_at=clock.now(),
+def add_requester_message(
+    session: Session, clock: Clock, conversation_id: int, content: str
+) -> RequesterMessage:
+    """``content`` must already be free of secrets."""
+    message = RequesterMessage(
+        conversation_id=conversation_id, content=content, created_at=clock.now()
     )
     session.add(message)
     session.flush()
     return message
+
+
+def latest_requester_message(session: Session, conversation_id: int) -> RequesterMessage | None:
+    return session.scalars(
+        select(RequesterMessage)
+        .where(RequesterMessage.conversation_id == conversation_id)
+        .order_by(RequesterMessage.id.desc())
+        .limit(1)
+    ).first()
 
 
 def requester_messages(session: Session, ticket: Ticket, *, until: datetime) -> list[str]:
@@ -62,11 +50,12 @@ def requester_messages(session: Session, ticket: Ticket, *, until: datetime) -> 
     if ticket.conversation_id is None:
         return []
     typed = (
-        Message.conversation_id == ticket.conversation_id,
-        Message.role == MessageRole.USER.value,
-        Message.created_at <= until,
+        RequesterMessage.conversation_id == ticket.conversation_id,
+        RequesterMessage.created_at <= until,
     )
-    last_typed = session.execute(select(func.max(Message.created_at)).where(*typed)).scalar_one()
+    last_typed = session.execute(
+        select(func.max(RequesterMessage.created_at)).where(*typed)
+    ).scalar_one()
     if last_typed is None:
         return []
     previous_ticket = session.execute(
@@ -76,86 +65,13 @@ def requester_messages(session: Session, ticket: Ticket, *, until: datetime) -> 
             Ticket.created_at < last_typed,
         )
     ).scalar_one()
-    query = select(Message.content).where(*typed)
+    query = select(RequesterMessage.content).where(*typed)
     if previous_ticket is not None:
-        query = query.where(Message.created_at > previous_ticket)
-    latest = session.scalars(query.order_by(Message.seq.desc()).limit(MAX_REQUESTER_MESSAGES)).all()
+        query = query.where(RequesterMessage.created_at > previous_ticket)
+    latest = session.scalars(
+        query.order_by(RequesterMessage.id.desc()).limit(MAX_REQUESTER_MESSAGES)
+    ).all()
     return list(reversed(latest))
-
-
-def has_tool_message_after(
-    session: Session, conversation_id: int, assistant_message_id: int, tool_call_id: str
-) -> bool:
-    """Whether the answer to one tool call of an assistant message is already stored. The model
-    reuses ids such as ``call_1`` across turns, so the assistant message anchors the search; it
-    lets a re-run node avoid writing the same row twice."""
-    return (
-        session.execute(
-            select(Message.id)
-            .where(
-                Message.conversation_id == conversation_id,
-                Message.role == MessageRole.TOOL.value,
-                Message.tool_call_id == tool_call_id,
-                Message.id > assistant_message_id,
-            )
-            .limit(1)
-        ).first()
-        is not None
-    )
-
-
-def record_llm_call(
-    session: Session,
-    clock: Clock,
-    *,
-    conversation_id: int | None,
-    purpose: LlmPurpose,
-    graph_node: str | None,
-    model: str,
-    thinking: bool,
-    prompt_tokens: int = 0,
-    cache_hit_tokens: int = 0,
-    cache_miss_tokens: int = 0,
-    completion_tokens: int = 0,
-    cost_usd: float | None,
-    latency_ms: int,
-    finish_reason: str | None = None,
-    error: str | None = None,
-) -> LlmCall:
-    """One ``llm_calls`` row. ``error`` is an error class and status, never a message body."""
-    row = LlmCall(
-        conversation_id=conversation_id,
-        purpose=purpose.value,
-        graph_node=graph_node,
-        model=model,
-        thinking=thinking,
-        prompt_tokens=prompt_tokens,
-        cache_hit_tokens=cache_hit_tokens,
-        cache_miss_tokens=cache_miss_tokens,
-        completion_tokens=completion_tokens,
-        cost_usd=cost_usd,
-        latency_ms=latency_ms,
-        finish_reason=finish_reason,
-        error=error,
-        created_at=clock.now(),
-    )
-    session.add(row)
-    session.flush()
-    return row
-
-
-def llm_cost_today_usd(session: Session, clock: Clock) -> float:
-    """Spend of the current day in Vietnam time (UTC+7), where DeepSeek's price periods and the
-    operator's day are. Calls without a cost count as 0 here: the metering layer refuses to call
-    a model without a price, so such rows are failed calls with no tokens."""
-    local_now = clock.now().astimezone(VIETNAM_TIME)
-    day_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
-    total = session.execute(
-        select(func.coalesce(func.sum(LlmCall.cost_usd), 0.0)).where(
-            LlmCall.created_at >= day_start, LlmCall.created_at < day_start + timedelta(days=1)
-        )
-    ).scalar_one()
-    return float(total)
 
 
 def start_invocation(

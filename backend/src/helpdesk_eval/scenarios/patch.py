@@ -2,9 +2,8 @@
 
 from sqlalchemy import Engine, delete, insert, update
 
-from helpdesk.models import Base
 from helpdesk_eval.common.references import ReferenceResolver
-from helpdesk_eval.scenarios.rows import capture, rows_matching
+from helpdesk_eval.scenarios.rows import ALL_TABLES, capture, rows_matching
 from helpdesk_eval.scenarios.scenario import PatchOperation
 
 
@@ -22,7 +21,7 @@ def apply_patch(
     would make the scenario test a different state.
     """
     for operation in operations:
-        table = Base.metadata.tables[operation.table]
+        table = ALL_TABLES[operation.table]
         values = resolver.resolve_where(dict(operation.values))
         if operation.op == "insert":
             statement = insert(table).values(**values)

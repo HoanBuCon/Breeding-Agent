@@ -7,21 +7,21 @@ from pathlib import Path
 import pytest
 from company_rows import run_context
 from contexts import ANONYMOUS
+from ingest_support import ingest
 from knowledge_corpus import add_departments, write_doc
 from retrieval_fakes import fake_models
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.doc_qa import DocQa
-from helpdesk.agent.llm.fake import FakeProvider, text_reply
-from helpdesk.agent.tools.documents import ConsultDocumentsArgs, build_consult_documents_tool
-from helpdesk.agent.tools.registry import ToolEnv
+from agent67.doc_qa import DocQa
+from agent67.doc_qa.lookup import run_lookup
+from agent67.knowledge.ingest import embed_chunks
+from agent67.llm.fake import FakeProvider, text_reply
+from helpdesk.contract.agent_client import Turn
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.rng import SeededRng
-from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
 
 pytestmark = pytest.mark.db
 
@@ -55,7 +55,7 @@ def indexed(owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock):
         visibility="restricted",
         audience="[{department: NS}]",
     )
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     models, embedder, reranker = fake_models()
     embed_chunks(owner_session, embedder)
     owner_session.commit()
@@ -85,16 +85,14 @@ def qa_for(
 
 
 def test_the_trace_not_the_model_view_carries_mode_and_stage_scores_without_passage_text(
-    qa_for, indexed, session: Session, frozen_clock: FrozenClock, seeded_rng: SeededRng, settings
+    qa_for, indexed
 ) -> None:
     models, _, _ = indexed
-    tool = build_consult_documents_tool(qa_for(models, "hybrid_rerank"))
-    env = ToolEnv(
-        session, ANONYMOUS, PolicyEngine(frozen_clock), frozen_clock, seeded_rng, settings
-    )
 
-    outcome = tool.handler(
-        env, ConsultDocumentsArgs(question="quên mật khẩu", purpose="troubleshooting")
+    outcome = run_lookup(
+        qa_for(models, "hybrid_rerank"),
+        Turn("token", 1, "c-1", ANONYMOUS),
+        {"question": "quên mật khẩu", "purpose": "troubleshooting"},
     )
 
     data = outcome.data
@@ -119,7 +117,7 @@ def test_the_trace_not_the_model_view_carries_mode_and_stage_scores_without_pass
 
 
 def test_a_fallback_is_recorded_as_the_mode_that_really_ran(qa_for, indexed) -> None:
-    answer = qa_for(RetrievalModels(), "hybrid").answer(ANONYMOUS, "quên mật khẩu", "policy")
+    answer = qa_for(RetrievalModels(), "hybrid").answer(ANONYMOUS, 1, "quên mật khẩu", "policy")
 
     assert answer.retrieval_mode == "bm25"
     assert set(answer.stage_scores["KB-001#1"]) == {"bm25"}

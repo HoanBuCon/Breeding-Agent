@@ -4,7 +4,7 @@ import pytest
 from company_rows import add_conversation, build_world, run_context
 from sqlalchemy.engine import Engine
 
-from helpdesk.agent.llm.fake import FAKE_MODEL
+from agent67.llm.fake import FAKE_MODEL
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng

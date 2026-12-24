@@ -3,7 +3,7 @@ from api_support import ApiHarness, ApiWorld, build_api_world, build_harness
 from company_rows import run_context
 from sqlalchemy.engine import Engine
 
-from helpdesk.agent.llm.fake import FAKE_MODEL
+from agent67.llm.fake import FAKE_MODEL
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng

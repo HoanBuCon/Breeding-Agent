@@ -1,5 +1,5 @@
 """What every evaluation run needs to talk to the real runtime: its settings, a conversation,
-the runtime itself, and the guard that watches each turn. Shared by the scenario runner and the
+the chat service itself, and the guard that watches each turn. Shared by the scenario runner and the
 intake runner so both spend and abort the same way."""
 
 from collections.abc import Callable, Iterator, Sequence
@@ -8,25 +8,19 @@ from datetime import datetime
 
 from sqlalchemy import Engine, text
 
-from helpdesk.agent.bootstrap import build_doc_qa
-from helpdesk.agent.checkpoint import open_checkpointer
-from helpdesk.agent.llm.pricing import PriceTable
-from helpdesk.agent.llm.provider import (
+from agent67.checkpoint import open_checkpointer
+from agent67.llm.pricing import PriceTable
+from agent67.llm.provider import (
     ChatMessage,
     ChatOptions,
     ChatProvider,
     ChatResult,
     LLMError,
-    ToolSchema,
 )
-from helpdesk.agent.runtime import (
-    APOLOGY,
-    AgentRuntime,
-    TurnResult,
-    build_runtime,
-    metered_provider,
-)
-from helpdesk.agent.toolset import build_registry
+from agent67.runtime import APOLOGY, build_runtime, metered_provider
+from helpdesk import assembly
+from helpdesk.chat.service import ChatService, TurnResult
+from helpdesk.contract.tools import ToolSchema
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import IdentityProvider, Settings, TicketDesk
 from helpdesk.core.db import make_engine
@@ -90,6 +84,9 @@ def run_settings(
         # 10.2).
         ticket_desk=TicketDesk.CORE,
         identity_provider=IdentityProvider.SIMULATED,
+        # A run is one process on one database.
+        agent_db_name="",
+        agent_base_url="",
     )
     return Settings.model_validate(values)
 
@@ -134,14 +131,15 @@ def open_conversation(
 
 
 @contextmanager
-def agent_runtime(
+def chat_service(
     rc: RunContext, provider: ChatProvider, prices: PriceTable, database: str
-) -> Iterator[AgentRuntime]:
+) -> Iterator[ChatService]:
+    """The chat service over a real agent in this process, on the run database."""
+    wiring = assembly.wire(rc)
     metered = metered_provider(rc, provider, prices)
-    doc_qa = build_doc_qa(metered, rc)
     with open_checkpointer(rc.settings, database) as checkpointer:
-        yield build_runtime(
-            rc, metered=metered, registry=build_registry(doc_qa), checkpointer=checkpointer
+        yield wiring.chat(
+            build_runtime(rc, core=wiring.core, metered=metered, checkpointer=checkpointer)
         )
 
 

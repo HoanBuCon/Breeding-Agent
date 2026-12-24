@@ -4,8 +4,8 @@ import logging
 
 import pytest
 
-from helpdesk.agent.llm import model_check
-from helpdesk.agent.llm.provider import LLMError
+from agent67.llm import model_check
+from agent67.llm.provider import LLMError
 from helpdesk.core.config import Settings
 
 KEY = "sk-test-secret"

@@ -6,7 +6,7 @@ from pathlib import Path
 from eval_support import RUN_STARTED, Playbook, eval_settings
 from graph_support import PRICES
 
-from helpdesk.agent.llm.fake import FakeProvider
+from agent67.llm.fake import FakeProvider
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk_eval.common.agent_configs import AGENT_CONFIGS

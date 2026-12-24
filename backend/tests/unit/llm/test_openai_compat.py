@@ -6,8 +6,9 @@ import httpx2
 import openai
 import pytest
 
-from helpdesk.agent.llm.openai_compat import OpenAICompatProvider
-from helpdesk.agent.llm.provider import ChatMessage, ChatOptions, LLMError, ToolCall, ToolSchema
+from agent67.llm.openai_compat import OpenAICompatProvider
+from agent67.llm.provider import ChatMessage, ChatOptions, LLMError
+from helpdesk.contract.tools import ToolCall, ToolSchema
 from helpdesk.core.config import Settings
 
 SECRET = "sk-test-secret-123"

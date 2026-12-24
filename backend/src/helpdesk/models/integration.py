@@ -19,8 +19,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from helpdesk.models.base import (
-    Base,
+from helpdesk.core.model_base import (
     IdMixin,
     empty_json_object,
     false_default,
@@ -28,6 +27,7 @@ from helpdesk.models.base import (
     one_of,
     zero_default,
 )
+from helpdesk.models.base import Base
 from helpdesk.models.enums import (
     ExternalOperationKind,
     ExternalOperationState,
@@ -61,6 +61,8 @@ class IntegrationState(Base):
         server_default=text(f"'{IdentityProvider.SIMULATED}'")
     )
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Written by reset-db; Agent 67 holds the same value when its data belongs to this database
+    data_code: Mapped[str | None]
 
 
 @event.listens_for(IntegrationState.__table__, "after_create")

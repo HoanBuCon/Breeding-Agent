@@ -7,12 +7,13 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agent67.models.history import Message
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_session_factory
 from helpdesk.core.rng import SeededRng
 from helpdesk.core.run_context import RunContext
-from helpdesk.models.conversations import Conversation, Message, ToolInvocation
+from helpdesk.models.conversations import Conversation, ToolInvocation
 from helpdesk.models.org import Account, Department, Employee
 
 START = datetime(2026, 1, 5, 8, 0, tzinfo=UTC)

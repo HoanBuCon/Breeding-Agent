@@ -7,7 +7,13 @@ from sqlalchemy import BigInteger, Index
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from helpdesk.models.base import Base, IdMixin, empty_json_array, empty_json_object, one_of
+from helpdesk.core.model_base import (
+    IdMixin,
+    empty_json_array,
+    empty_json_object,
+    one_of,
+)
+from helpdesk.models.base import Base
 from helpdesk.models.enums import AuditOutcome, Channel, PolicyModeValue
 
 

@@ -4,15 +4,15 @@ from pathlib import Path
 
 import pytest
 from contexts import ACCOUNTANT, ANONYMOUS, HR_STAFF
+from ingest_support import ingest
 from knowledge_corpus import add_departments, write_doc
 from sqlalchemy.orm import Session
 
+from agent67.knowledge import search as search_module
+from agent67.knowledge.acl import allowed_document_ids
+from agent67.knowledge.search import SearchHit, search
+from helpdesk.contract.agent_client import DocumentScope
 from helpdesk.core.clock import FrozenClock
-from helpdesk.policy.context import ActionContext
-from helpdesk.services.knowledge import search as search_module
-from helpdesk.services.knowledge.acl import allowed_document_ids
-from helpdesk.services.knowledge.ingest import ingest_knowledge
-from helpdesk.services.knowledge.search import SearchHit, search
 
 pytestmark = pytest.mark.db
 
@@ -37,7 +37,7 @@ def knowledge_dir(owner_session: Session, tmp_path: Path, frozen_clock: FrozenCl
     write_doc(
         tmp_path, "CS-001", SALARY_BODY, visibility="restricted", audience="[{department: NS}]"
     )
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     owner_session.commit()
     return tmp_path
 
@@ -47,7 +47,7 @@ Run = Callable[..., list[SearchHit]]
 
 @pytest.fixture
 def run(session: Session, knowledge_dir: Path) -> Run:
-    def run(ctx: ActionContext, query: str, **kwargs) -> list[SearchHit]:
+    def run(ctx: DocumentScope, query: str, **kwargs) -> list[SearchHit]:
         allowed = allowed_document_ids(session, ctx)
         options = {"top_k": 5, "mode": "bm25", **kwargs}
         return search(session, ctx, query, allowed_ids=allowed, **options).hits
@@ -108,7 +108,7 @@ def test_scores_do_not_change_when_a_forbidden_document_is_added(
         visibility="restricted",
         audience="[{department: NS}]",
     )
-    ingest_knowledge(owner_session, knowledge_dir, clock=frozen_clock)
+    ingest(owner_session, knowledge_dir, clock=frozen_clock)
     owner_session.commit()
 
     after = [(h.ref, h.score) for h in run(ACCOUNTANT, query)]

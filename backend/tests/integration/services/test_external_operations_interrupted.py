@@ -12,7 +12,7 @@ from external_rows import GRANT_GROUP, External
 from fake_directory import Stored
 from sqlalchemy import event, select, text
 
-from helpdesk.agent.llm.provider import ToolCall
+from helpdesk.contract.tools import ToolCall
 from helpdesk.core.db import lock_employee_quota
 from helpdesk.core.directory import TemporaryDirectoryError
 from helpdesk.models.integration import ExternalOperation

@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from helpdesk.agent.prompts import load_system_prompt
-from helpdesk.agent.spotlight import DATA_CLOSE, DATA_OPEN, EVENT_OPEN
+from agent67.prompts import load_system_prompt
+from agent67.spotlight import DATA_CLOSE, DATA_OPEN, EVENT_OPEN
 
 
 def test_the_prompt_names_the_markers_the_graph_really_uses() -> None:

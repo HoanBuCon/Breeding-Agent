@@ -2,13 +2,13 @@ import pytest
 from company_rows import run_context
 from sqlalchemy import Engine
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.tools.account import ACCOUNT_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng
 from helpdesk.core.run_context import RunContext
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.account import ACCOUNT_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.policy.engine import PolicyEngine
 
 

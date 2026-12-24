@@ -4,14 +4,15 @@ import json
 from pathlib import Path
 
 import pytest
+from ingest_support import ingest
 from knowledge_corpus import add_departments, add_employee, write_doc
 from retrieval_fakes import fake_models
 from sqlalchemy.orm import Session
 
+from agent67.knowledge.ingest import embed_chunks
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.retrieval import RetrievalModels
-from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
 from helpdesk_eval.docqa.retrieval import (
     WARM_UP_TEXT,
     check_dataset,
@@ -50,7 +51,7 @@ def corpus(owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock) ->
         visibility="restricted",
         audience="[{department: NS}]",
     )
-    ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    ingest(owner_session, knowledge, clock=frozen_clock)
     owner_session.commit()
     return knowledge
 

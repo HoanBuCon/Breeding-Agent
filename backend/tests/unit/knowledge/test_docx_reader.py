@@ -1,9 +1,9 @@
 import pytest
 from office_files import HEADING, LIST_ITEM, PARAGRAPH, TABLE, TITLE, docx_bytes
 
-from helpdesk.services.knowledge.chunking import BlockElement, HeadingElement
-from helpdesk.services.knowledge.docx_reader import read_docx
-from helpdesk.services.knowledge.markdown import KnowledgeFormatError
+from agent67.knowledge.chunking import BlockElement, HeadingElement
+from agent67.knowledge.docx_reader import read_docx
+from agent67.knowledge.markdown import KnowledgeFormatError
 
 
 def test_word_heading_styles_become_headings_with_their_level() -> None:

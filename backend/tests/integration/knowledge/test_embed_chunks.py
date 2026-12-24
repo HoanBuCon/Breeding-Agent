@@ -3,15 +3,16 @@
 from pathlib import Path
 
 import pytest
+from ingest_support import ingest
 from knowledge_corpus import add_departments, write_doc
 from retrieval_fakes import FakeEmbedder
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agent67.knowledge.ingest import embed_chunks
+from agent67.models.documents import Document, DocumentChunk
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.errors import DomainError
-from helpdesk.models.documents import Document, DocumentChunk
-from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
 
 pytestmark = pytest.mark.db
 
@@ -23,7 +24,7 @@ def knowledge(owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock)
     add_departments(owner_session)
     write_doc(tmp_path, "KB-001", BODY, visibility="public")
     write_doc(tmp_path, "KB-002", "# VPN\n\nCài vpn.\n", visibility="public")
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     owner_session.commit()
     return tmp_path
 
@@ -65,7 +66,7 @@ def test_only_the_chunks_of_a_changed_document_are_embedded_after_a_reingest(
     embedder = FakeEmbedder(["vpn"])
     embed_chunks(owner_session, embedder)
     write_doc(knowledge, "KB-002", "# VPN\n\nCài vpn trên điện thoại.\n", visibility="public")
-    ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    ingest(owner_session, knowledge, clock=frozen_clock)
 
     assert embed_chunks(owner_session, embedder) == 1
     assert "Cài vpn trên điện thoại." in embedder.passage_calls[-1][0]
@@ -87,7 +88,7 @@ def test_a_title_change_alone_re_ingests_the_document_with_the_new_text(
 ) -> None:
     write_doc(knowledge, "KB-002", "# VPN\n\nCài vpn.\n", visibility="public", title="Mạng riêng")
 
-    report = ingest_knowledge(owner_session, knowledge, clock=frozen_clock)
+    report = ingest(owner_session, knowledge, clock=frozen_clock)
 
     assert report.updated == ("KB-002",)
     document = owner_session.scalars(select(Document).where(Document.code == "KB-002")).one()

@@ -4,19 +4,19 @@ from pathlib import Path
 import pytest
 from company_rows import run_context
 from contexts import ACCOUNTANT, ANONYMOUS, HR_STAFF
+from ingest_support import ingest
 from knowledge_corpus import add_departments, write_doc
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from helpdesk.agent import doc_qa as doc_qa_module
-from helpdesk.agent.doc_qa import DocQa, DocQaAnswer
-from helpdesk.agent.llm.fake import FakeProvider, text_reply
-from helpdesk.agent.llm.provider import ChatResult, LLMError, Usage
+from agent67 import doc_qa as doc_qa_module
+from agent67.doc_qa import DocQa, DocQaAnswer
+from agent67.llm.fake import FakeProvider, text_reply
+from agent67.llm.provider import ChatResult, LLMError, Usage
+from helpdesk.contract.agent_client import DocumentScope
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng
-from helpdesk.policy.context import ActionContext
-from helpdesk.services.knowledge.ingest import ingest_knowledge
 
 pytestmark = pytest.mark.db
 
@@ -40,7 +40,7 @@ def qa_corpus(owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock)
         visibility="restricted",
         audience="[{department: NS}]",
     )
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
+    ingest(owner_session, tmp_path, clock=frozen_clock)
     owner_session.commit()
 
 
@@ -69,8 +69,13 @@ GOOD = reply(answer="Đặt lại mật khẩu ở cổng tự phục vụ [KB-0
 QUESTION = "Quên mật khẩu thì làm sao?"
 
 
-def ask(qa: DocQa, ctx: ActionContext = ANONYMOUS, question: str = QUESTION) -> DocQaAnswer:
-    return qa.answer(ctx, question, "troubleshooting")
+def ask(
+    qa: DocQa,
+    ctx: DocumentScope = ANONYMOUS,
+    question: str = QUESTION,
+    conversation_id: int = 1,
+) -> DocQaAnswer:
+    return qa.answer(ctx, conversation_id, question, "troubleshooting")
 
 
 def all_prompt_text(provider: FakeProvider) -> str:

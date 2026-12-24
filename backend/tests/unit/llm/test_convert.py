@@ -1,12 +1,13 @@
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from helpdesk.agent.llm.convert import (
+from agent67.llm.convert import (
     from_chat_message,
     missing_chat_tool_results,
     missing_tool_results,
     to_chat_messages,
 )
-from helpdesk.agent.llm.provider import ChatMessage, ToolCall
+from agent67.llm.provider import ChatMessage
+from helpdesk.contract.tools import ToolCall
 
 
 def test_valid_tool_call_becomes_dict_args_and_round_trips_raw_text() -> None:

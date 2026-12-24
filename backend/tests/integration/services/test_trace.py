@@ -2,6 +2,7 @@ import pytest
 from company_rows import add_conversation, add_message, build_world
 from sqlalchemy.exc import IntegrityError
 
+from agent67 import history
 from helpdesk.services.conversation import trace
 
 
@@ -11,7 +12,7 @@ def test_seq_is_per_conversation_and_gapless(owner_session, session, frozen_cloc
     two = add_conversation(owner_session, "c-2")
 
     seqs = [
-        trace.add_message(session, frozen_clock, c.id, role="user", content="x").seq
+        history.add_message(session, frozen_clock, c.id, role="user", content="x").seq
         for c in (one, one, two, one)
     ]
 

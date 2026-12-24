@@ -8,10 +8,8 @@ from access_rows import portal_ctx
 from external_rows import GRANT_GROUP, External
 from sqlalchemy import event
 
-from helpdesk.agent.bootstrap import build_configured_run_context
-from helpdesk.agent.gateway import recorded_result
-from helpdesk.agent.llm.provider import ToolCall
 from helpdesk.api.errors import status_of
+from helpdesk.contract.tools import ToolCall
 from helpdesk.core.config import IdentityProvider
 from helpdesk.core.directory import (
     DirectoryError,
@@ -20,12 +18,18 @@ from helpdesk.core.directory import (
     UnreachableDirectoryError,
 )
 from helpdesk.core.errors import DomainError
+from helpdesk.gateway.gateway import recorded_result
 from helpdesk.models.enums import ExternalOperationKind
 from helpdesk.models.integration import ExternalOperation
 from helpdesk.models.itsm import ApprovalRequest
 from helpdesk.models.org import Employee
 from helpdesk.policy.decision import Decision
-from helpdesk.preflight import NotReadyError, check_integration_state, require_portal
+from helpdesk.preflight import (
+    NotReadyError,
+    check_integration_state,
+    require_directory,
+    require_portal,
+)
 from helpdesk.services.identity import authentication
 from helpdesk.services.integration.identity_operations import (
     FIRST_RETRY_DELAY,
@@ -639,7 +643,7 @@ def test_in_this_mode_only_a_process_with_the_adapter_runs_and_no_portal(
     with pytest.raises(NotReadyError, match="PORTAL_PUBLIC_URL"):
         require_portal(keycloak)
     with pytest.raises(NotReadyError, match="adapter"):
-        build_configured_run_context(keycloak)
+        require_directory(keycloak, False)
     rc = external.rc
     jobs = configured_jobs(rc.settings, rc.session_factory, rc.clock, directory=external.directory)
     assert [job.name for job in jobs] == [IDENTITY_JOB_NAME, RECONCILE_JOB_NAME]

@@ -3,18 +3,19 @@
 from datetime import timedelta
 
 import pytest
+from batch_support import run_batch
 from company_rows import add_conversation, add_message, run_context
 from seed_helpers import NOW
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from helpdesk.agent.gateway import ToolGateway
-from helpdesk.agent.llm.provider import ToolCall
-from helpdesk.agent.tools.account import ACCOUNT_TOOLS
-from helpdesk.agent.tools.registry import ToolRegistry
+from helpdesk.contract.tools import ToolCall
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.config import Settings
 from helpdesk.core.rng import SeededRng
+from helpdesk.gateway.gateway import ToolGateway
+from helpdesk.gateway.tools.account import ACCOUNT_TOOLS
+from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.models.access import Resource
 from helpdesk.models.org import Account, Employee
 from helpdesk.policy.approvers import select_approver
@@ -45,7 +46,8 @@ def test_unlock_through_the_gateway(seeded: Engine, app_engine: Engine, settings
             )
             message = add_message(session, conversation.id)
 
-            result = gateway.execute_batch(
+            result = run_batch(
+                gateway,
                 conversation.id,
                 message.id,
                 [ToolCall("call_1", "unlock_account", "{}")],

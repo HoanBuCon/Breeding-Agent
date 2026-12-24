@@ -134,7 +134,7 @@ const APPROVAL_DETAIL_LABEL: LabelTable = {
 
 const DETAIL_FALLBACK_LABEL = "Thông tin thêm";
 
-// Reason codes of a handoff to IT (agent/nodes/handoff.py); the same field also holds sentences.
+// Reason codes of a handoff to IT (backend `helpdesk/contract/handoff.py`); the same field also holds sentences.
 const HANDOFF_REASON_LABEL: LabelTable = {
   budget_exceeded: "Trợ lý vượt giới hạn số bước xử lý",
   llm_error: "Hệ thống AI gặp lỗi",

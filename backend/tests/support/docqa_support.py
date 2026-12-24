@@ -10,8 +10,8 @@ from typing import Any
 from eval_support import RUN_STARTED, eval_settings
 from graph_support import PRICES
 
-from helpdesk.agent.llm.fake import FakeProvider, text_reply, tool_call_reply
-from helpdesk.agent.llm.provider import ChatResult, Usage
+from agent67.llm.fake import FakeProvider, text_reply, tool_call_reply
+from agent67.llm.provider import ChatResult, Usage
 from helpdesk.core.config import Settings
 from helpdesk_eval.common.records import RunMetadata
 from helpdesk_eval.docqa.answer_grading import AnswerGrade, Lookup, Observed, Passage
