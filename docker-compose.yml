@@ -18,6 +18,8 @@ x-integrations: &integrations
   IDENTITY_PROVIDER:
   # Addresses as the containers see them
   GLPI_BASE_URL: ${STACK_GLPI_URL:-http://glpi}
+  # Ticket links are opened by the browser, which does not know the name "glpi"
+  GLPI_PUBLIC_URL: ${STACK_GLPI_PUBLIC_URL:-http://127.0.0.1:${STACK_GLPI_PORT:-8080}}
   GLPI_CLIENT_ID:
   GLPI_CLIENT_SECRET:
   GLPI_USERNAME:
@@ -77,6 +79,7 @@ services:
       KEYCLOAK_PORTAL_CLIENT_SECRET:
       PORTAL_PUBLIC_URL: ${STACK_PORTAL_URL:-http://127.0.0.1:${STACK_PORT:-8000}}
       API_COOKIE_SECURE:
+      API_TRUSTED_PROXIES:
       API_SESSION_MAX_AGE_SECONDS:
     ports:
       - "127.0.0.1:${STACK_PORT:-8000}:8000"

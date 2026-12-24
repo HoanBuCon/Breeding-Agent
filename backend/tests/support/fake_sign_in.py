@@ -6,8 +6,10 @@ from helpdesk.core.directory import DirectoryAccount, DirectoryError, DirectoryR
 from helpdesk.core.sign_in import ExternalIdentity, SignInEndedError, SignInTokens
 
 
-def identity_of(*codes: str) -> ExternalIdentity:
+def identity_of(*codes: str, username: str | None = None) -> ExternalIdentity:
+    """The sign-in name is the one the test rows use (the code in lower case) unless given."""
     return ExternalIdentity(
+        username=username if username is not None else "".join(codes[:1]).lower(),
         account=DirectoryAccount(
             enabled=True, locked_out=False, must_change_password=False, groups=frozenset()
         ),

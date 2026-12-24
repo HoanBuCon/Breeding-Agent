@@ -43,6 +43,7 @@ const SECONDS_PER_HOUR = 3600;
 
 const EXTERNAL_SOURCE = "external_desk";
 const EXTERNAL_ACTOR = "Từ hệ thống ticket bên ngoài";
+const REQUESTER_EXTERNAL_ACTOR = "Bộ phận IT";
 const UNNAMED_TECHNICIAN = "Kỹ thuật viên";
 
 const isExternal = (payload: Record<string, unknown>) => payload.source === EXTERNAL_SOURCE;
@@ -175,7 +176,9 @@ export function describeEvent(event: Pick<TicketEvent, "event_type" | "actor_typ
     return value ? [{ kind: label, text: noteText(event.event_type, key, value) }] : [];
   });
   const comment = event.event_type === "external_comment";
-  const outside = isExternal(payload) ? EXTERNAL_ACTOR : undefined;
+  // The server gives the requester such a change as done by staff, and IT reads it as recorded by the system.
+  const outsideActor = event.actor_type === "staff" ? REQUESTER_EXTERNAL_ACTOR : EXTERNAL_ACTOR;
+  const outside = isExternal(payload) ? outsideActor : undefined;
   return {
     actor: comment ? (text(payload, "author") ?? UNNAMED_TECHNICIAN) : (outside ?? actorOf(event)),
     writtenAt: comment ? text(payload, "written_at") : undefined,

@@ -42,10 +42,7 @@ from helpdesk.services.integration.resolution import Resolution, resolve_status
 from helpdesk.services.requests import catalog
 from helpdesk.services.state_view import SqlStateView
 from helpdesk.services.tickets import history, sla, transitions
-
-# Written on every event that came from outside.
-SOURCE_KEY = "source"
-EXTERNAL_SOURCE = "external_desk"
+from helpdesk.services.tickets.history import EXTERNAL_SOURCE, SOURCE_KEY
 
 _HELD_MESSAGES = {
     SyncConflictKind.CHANGED_AFTER_END: (

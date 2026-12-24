@@ -82,6 +82,7 @@ class ActionType(StrEnum):
     APPLY_EXTERNAL_CHANGE = "integration.apply_change"
     SWITCH_DESK = "integration.switch_desk"
     SWITCH_IDENTITY = "integration.switch_identity"
+    UNLINK_IDENTITY = "integration.unlink_identity"
 
 
 # What moves a ticket along, done by IT staff on the desk. The guards of the desk (who may, and
@@ -108,7 +109,7 @@ class Action(BaseModel):
 
     type: ActionType
     # START_VERIFICATION, RESET_PASSWORD, UNLOCK_ACCOUNT, RELEASE_SECURITY_HOLD,
-    # RELEASE_LOGIN_LOCK, the JML actions, REVOKE_ACCESS
+    # RELEASE_LOGIN_LOCK, the JML actions, REVOKE_ACCESS, UNLINK_IDENTITY
     target_employee_id: int | None = None
     resource_code: str | None = None  # REQUEST_ACCESS, REVOKE_ACCESS
     item_code: str | None = None  # REQUEST_CATALOG_ITEM

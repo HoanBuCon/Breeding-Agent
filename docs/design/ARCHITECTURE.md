@@ -247,7 +247,7 @@ sequenceDiagram
 | Chế độ | Cách chạy |
 |---|---|
 | CSDL | `docker compose up -d db` (PostgreSQL 17 + pgvector); `uv run helpdesk-admin reset-db` tạo schema, role, RLS, seed, nạp tài liệu; database mẫu cho eval tạo riêng bằng `helpdesk-admin create-template` |
-| Phát triển | `uv run uvicorn helpdesk.server:app --reload` + `npm run dev` (Vite proxy tới API) |
+| Phát triển | `uv run uvicorn helpdesk.server:app --reload --no-proxy-headers` + `npm run dev` (Vite proxy tới API) |
 | Demo/nộp bài | `make demo` (`npm run build` rồi uvicorn): khi có `frontend/dist`, FastAPI phục vụ nó tại `/` (`api/web.py`), đường dẫn của router phía client trả `index.html`, `/api` và `/assets` thiếu vẫn là 404 JSON; `index.html` không cache, `assets/` cache một năm; kèm CSP chỉ cho nguồn cùng gốc (NFR-SEC-07; `style-src` cần `'unsafe-inline'` cho thư viện dialog). Kiểm có `dist` lúc khởi động. Cần Docker Desktop (cho PostgreSQL), Python, Node để build, và `.env`; `LLM_API_KEY` rỗng thì vẫn khởi động, mỗi lượt chat đi theo đường lỗi LLM (chuyển kỹ thuật viên) |
 | Bốn service (tùy chọn) | `core`, `worker`, `agent67`, `db` bằng Docker Compose, hai CSDL; cổng của `agent67` không mở ra ngoài ([SERVICE_SPLIT](SERVICE_SPLIT.md), [INSTALL mục 9](../guides/INSTALL.md)) |
 | Nạp tài liệu | `uv run helpdesk-admin ingest-docs` (cũng chạy trong bước seed; chỉ tính lại embedding cho tài liệu đổi `content_hash`) |
