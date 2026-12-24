@@ -46,7 +46,8 @@ SUBCATEGORY_HELP = (
     "file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, "
     "internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, "
     "scan, driver · hardware: laptop (cả pin, sạc, bản lề), monitor (cả màn hình của laptop), "
-    "peripheral (chuột, bàn phím, tai nghe), request_new (xin cấp thiết bị mới) · software: "
+    "peripheral (chuột, bàn phím, tai nghe), request_new (chỉ khi món xin không có trong danh "
+    "mục; món có trong danh mục thì lấy đúng danh mục con của món đó) · software: "
     "install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ "
     "ngồi hay khu vực là wifi; không ra được internet là internet."
 )
