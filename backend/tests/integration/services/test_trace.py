@@ -1,5 +1,6 @@
 import pytest
 from company_rows import add_conversation, add_message, build_world
+from sqlalchemy.exc import IntegrityError
 
 from helpdesk.services.conversation import trace
 
@@ -71,3 +72,21 @@ def test_arguments_with_secret_keys_are_refused(owner_session, session, frozen_c
             tool_name="t",
             arguments={"password": "p"},
         )
+
+
+def test_same_call_id_twice_in_a_conversation_is_refused_by_the_database(
+    owner_session, session, frozen_clock
+):
+    build_world(owner_session)
+    conv = add_conversation(owner_session)
+    args = {
+        "conversation_id": conv.id,
+        "message_id": None,
+        "tool_call_id": "dup",
+        "tool_name": "t",
+        "arguments": {},
+    }
+    trace.start_invocation(session, frozen_clock, **args)
+
+    with pytest.raises(IntegrityError), session.begin_nested():
+        trace.start_invocation(session, frozen_clock, **args)

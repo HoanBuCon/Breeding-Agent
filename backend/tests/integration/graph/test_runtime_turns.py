@@ -211,3 +211,18 @@ def test_a_turn_killed_between_tool_and_checkpoint_does_not_block_the_next_one(
     assert counter.count("write") == 1
     answer = next(m for m in fake.calls[1].messages if m.role == "tool")
     assert '"echo": "x"' in answer.content  # what really happened, not "skipped"
+
+
+def test_typing_a_message_instead_of_the_code_is_answered_in_the_same_turn(rc, conversation):
+    runtime, fake = make_runtime(
+        rc,
+        [tool_call_reply(("start_identity_verification", {})), text_reply("Đang là buổi sáng.")],
+        [otp_tool(Counter())],
+    )
+    runtime.send_message(conversation.id, "mở khóa giúp mình")
+
+    result = runtime.send_message(conversation.id, "mà bây giờ là buổi nào?")
+
+    assert (result.reply, result.ui_action) == ("Đang là buổi sáng.", None)
+    assert len(fake.calls) == 2
+    assert fake.calls[1].messages[-1].content == "mà bây giờ là buổi nào?"

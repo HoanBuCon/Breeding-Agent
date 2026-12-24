@@ -237,6 +237,8 @@ def test_an_otp_typed_into_the_chat_is_hidden_and_the_box_stays_open(rc, world, 
     assert browser.get(f"/conversations/{public_id}").json()["awaiting_otp"] is True
     assert code not in stored_text(owner_session)
     assert code not in " ".join(m.content for call in harness.fake.calls for m in call.messages)
+    told = " ".join(m.content for m in harness.fake.calls[-1].messages)
+    assert "ô nhập mã vẫn mở" in told
     owner_session.expire_all()
     account = owner_session.scalars(
         select(Account).where(Account.employee_id == world.alice.id)
