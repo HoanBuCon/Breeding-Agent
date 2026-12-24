@@ -13,11 +13,12 @@ import re
 from collections.abc import AsyncGenerator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from helpdesk.api.deps import AppCore, Core, Owned, OwnedConversation
+from helpdesk.api.external_sessions import VERIFY_LIMIT
 from helpdesk.services.conversation import events
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
@@ -62,13 +63,18 @@ def _latest_id(core: AppCore, conversation_id: int) -> int:
 
 
 async def event_stream(
-    core: AppCore, conversation: OwnedConversation, after_id: int | None
+    core: AppCore,
+    conversation: OwnedConversation,
+    after_id: int | None,
+    *,
+    seconds: float | None = None,
 ) -> AsyncGenerator[str, None]:
-    """Events until ``sse_max_seconds`` has passed, then the stream ends and the browser comes
-    back with ``Last-Event-ID``. Progress is read from the hub; the outbox is polled."""
+    """Events until ``seconds`` (else ``sse_max_seconds``) has passed, then the stream ends and
+    the browser comes back with ``Last-Event-ID``. Progress is read from the hub; the outbox is
+    polled."""
     subscription = core.hub.subscribe(conversation.public_id)
     clock = asyncio.get_running_loop().time
-    deadline = clock() + core.api.sse_max_seconds
+    deadline = clock() + (core.api.sse_max_seconds if seconds is None else seconds)
     idle_polls = 0
     try:
         yield f"retry: {RECONNECT_DELAY_MS}\n\n"
@@ -100,6 +106,16 @@ async def event_stream(
         subscription.close()
 
 
+def _stream_seconds(request: Request, core: AppCore) -> float:
+    """A stream opened with an external sign-in ends when that session is due to be verified
+    again, so that it does not outlive it (FR-IDP-09); the reconnection is checked."""
+    checked_at = getattr(request.state, "session_checked_at", None)
+    if checked_at is None:
+        return core.api.sse_max_seconds
+    left = (checked_at + VERIFY_LIMIT - core.rc.clock.now()).total_seconds()
+    return min(core.api.sse_max_seconds, max(left, 0.0))
+
+
 @router.get(
     "/{public_id}/events",
     operation_id="conversations_events",
@@ -107,6 +123,7 @@ async def event_stream(
     responses={200: {"content": {"text/event-stream": {}}, "description": "Event stream"}},
 )
 def watch_conversation(
+    request: Request,
     conversation: Owned,
     core: Core,
     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
@@ -127,7 +144,7 @@ def watch_conversation(
     from_header = parse_last_event_id(last_event_id)
     after_id = from_header if from_header is not None else after_id
     return StreamingResponse(
-        event_stream(core, conversation, after_id),
+        event_stream(core, conversation, after_id, seconds=_stream_seconds(request, core)),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

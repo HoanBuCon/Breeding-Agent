@@ -53,6 +53,11 @@ _KEYCLOAK_SETTINGS = (
     "keycloak_readonly_client_id",
     "keycloak_readonly_client_secret",
 )
+_PORTAL_SIGN_IN_SETTINGS = (
+    "keycloak_portal_client_id",
+    "keycloak_portal_client_secret",
+    "portal_public_url",
+)
 
 
 def _is_web_address(value: str) -> bool:
@@ -118,6 +123,11 @@ class Settings(BaseSettings):
     keycloak_lifecycle_client_secret: SecretStr = SecretStr("")
     keycloak_readonly_client_id: str = ""
     keycloak_readonly_client_secret: SecretStr = SecretStr("")
+    # Sign-in to the web portal (FR-IDP-08); only the portal needs these three
+    keycloak_portal_client_id: str = ""
+    keycloak_portal_client_secret: SecretStr = SecretStr("")
+    # The address the browser uses for the portal; the sign-in returns there
+    portal_public_url: str = ""
 
     @model_validator(mode="after")
     def _policy_can_only_be_relaxed_for_evaluation(self) -> Self:
@@ -137,6 +147,15 @@ class Settings(BaseSettings):
     def missing_keycloak_settings(self) -> list[str]:
         """Names of the environment variables Keycloak needs that are empty."""
         return [name.upper() for name in _KEYCLOAK_SETTINGS if not self._text_of(name)]
+
+    def portal_sign_in_problems(self) -> list[str]:
+        """What the sign-in of the web portal through Keycloak lacks, by variable name."""
+        missing = [name.upper() for name in _PORTAL_SIGN_IN_SETTINGS if not self._text_of(name)]
+        problems = [f"thiếu {', '.join(missing)}"] if missing else []
+        address = self._text_of("portal_public_url")
+        if address and not _is_web_address(address):
+            problems.append("PORTAL_PUBLIC_URL không phải địa chỉ http hoặc https")
+        return problems
 
     @model_validator(mode="after")
     def _selected_integrations_are_configured(self) -> Self:

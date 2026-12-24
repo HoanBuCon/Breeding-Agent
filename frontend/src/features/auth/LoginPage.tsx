@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { User } from "@/api/types";
@@ -12,7 +12,7 @@ import { roleLabel } from "@/lib/labels";
 import { PASSWORD_FIELD_MAX_CHARS, USERNAME_MAX_CHARS } from "@/lib/limits";
 import { phonePath, ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import { useMe } from "./session";
+import { useMe, useSignInMethod } from "./session";
 import { useValidatedForm } from "./useValidatedForm";
 
 /** The first sentence says who the account is; the rest explains the test scenario. */
@@ -22,17 +22,49 @@ export function splitPurpose(purpose: string): { headline: string; detail: strin
   return { headline: purpose.slice(0, end + 1), detail: purpose.slice(end + 1).trim() };
 }
 
+/** The fixed codes a failed external sign-in comes back with; anything else in the address is ignored. */
+const EXTERNAL_LOGIN_ERRORS: Record<string, string> = {
+  expired: "Lần đăng nhập đã hết hạn. Hãy đăng nhập lại.",
+  cancelled: "Chưa đăng nhập xong. Hãy đăng nhập lại.",
+  failed: "Không đăng nhập được. Hãy thử lại.",
+  unavailable: "Hệ thống tài khoản chưa trả lời. Hãy thử lại sau.",
+  not_linked: "Tài khoản này chưa gắn được với nhân viên nào. Hãy liên hệ bộ phận IT.",
+  disabled: "Tài khoản đã bị vô hiệu hóa.",
+  locked: "Tài khoản đang bị khóa. Bạn có thể trò chuyện với IT để được mở khóa.",
+  denied: "Không đăng nhập được lúc này.",
+};
+
 export function LoginPage() {
   const me = useMe();
+  const signIn = useSignInMethod();
   const location = useLocation();
   const target = (location.state as { from?: string } | null)?.from ?? "/";
-  if (me.isPending) return <Loading />;
+  if (me.isPending || signIn.isPending) return <Loading />;
   // Also the redirect that runs right after logging in, so it has to honour a forced change.
   if (me.data) return <Navigate to={me.data.must_change_password ? ROUTES.changePassword : target} replace />;
-  return <LoginForm target={target} />;
+  return <LoginForm target={target} external={signIn.external} />;
 }
 
-function LoginForm({ target }: { target: string }) {
+function ExternalSignIn({ target }: { target: string }) {
+  const [params] = useSearchParams();
+  const code = params.get("login_error");
+  const problem = code === null ? null : (EXTERNAL_LOGIN_ERRORS[code] ?? EXTERNAL_LOGIN_ERRORS.failed);
+  return (
+    <>
+      {problem && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
+      <Button asChild className="self-start">
+        {/* A full page load: the server sends the browser on to the account system. */}
+        <a href={`/api/auth/oidc/start?return_to=${encodeURIComponent(target)}`}>Đăng nhập bằng tài khoản công ty</a>
+      </Button>
+    </>
+  );
+}
+
+function LoginForm({ target, external }: { target: string; external: boolean }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
@@ -81,46 +113,50 @@ function LoginForm({ target }: { target: string }) {
         )}
       >
         <h1 className="text-lg font-semibold">Đăng nhập</h1>
-        <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-          <InlineError error={login.error} />
-          <FormField label="Tên đăng nhập" error={form.errors.username}>
-            {(control) => (
-              <Input
-                {...control}
-                name="username"
-                value={username}
-                onChange={(e) => {
-                  setUsername(e.target.value);
-                  form.recheck("username", { ...values, username: e.target.value });
-                }}
-                onBlur={(e) => form.checkOnBlur(e, "username", values)}
-                autoComplete="username"
-                maxLength={USERNAME_MAX_CHARS}
-                autoFocus
-              />
-            )}
-          </FormField>
-          <FormField label="Mật khẩu" error={form.errors.password}>
-            {(control) => (
-              <Input
-                {...control}
-                name="password"
-                type="password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  form.recheck("password", { ...values, password: e.target.value });
-                }}
-                onBlur={(e) => form.checkOnBlur(e, "password", values)}
-                autoComplete="current-password"
-                maxLength={PASSWORD_FIELD_MAX_CHARS}
-              />
-            )}
-          </FormField>
-          <Button type="submit" loading={login.isPending}>
-            Đăng nhập
-          </Button>
-        </form>
+        {external ? (
+          <ExternalSignIn target={target} />
+        ) : (
+          <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+            <InlineError error={login.error} />
+            <FormField label="Tên đăng nhập" error={form.errors.username}>
+              {(control) => (
+                <Input
+                  {...control}
+                  name="username"
+                  value={username}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    form.recheck("username", { ...values, username: e.target.value });
+                  }}
+                  onBlur={(e) => form.checkOnBlur(e, "username", values)}
+                  autoComplete="username"
+                  maxLength={USERNAME_MAX_CHARS}
+                  autoFocus
+                />
+              )}
+            </FormField>
+            <FormField label="Mật khẩu" error={form.errors.password}>
+              {(control) => (
+                <Input
+                  {...control}
+                  name="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    form.recheck("password", { ...values, password: e.target.value });
+                  }}
+                  onBlur={(e) => form.checkOnBlur(e, "password", values)}
+                  autoComplete="current-password"
+                  maxLength={PASSWORD_FIELD_MAX_CHARS}
+                />
+              )}
+            </FormField>
+            <Button type="submit" loading={login.isPending}>
+              Đăng nhập
+            </Button>
+          </form>
+        )}
         <p className="text-cell text-muted-foreground">
           Quên mật khẩu hoặc bị khóa?{" "}
           <Link to={ROUTES.chat} className="link">
@@ -132,7 +168,7 @@ function LoginForm({ target }: { target: string }) {
       {demo.isSuccess && (
         <section aria-labelledby="demo-heading" className="min-w-0 flex-1 border-t border-border lg:border-t-0">
           <h2 id="demo-heading" className="px-(--page-gutter) py-4 text-sm font-semibold">
-            Đăng nhập nhanh bằng tài khoản mẫu
+            {external ? "Tài khoản mẫu" : "Đăng nhập nhanh bằng tài khoản mẫu"}
           </h2>
           <InlineError error={demoLogin.error} />
           <ul className="border-t border-border">
@@ -156,15 +192,17 @@ function LoginForm({ target }: { target: string }) {
                       </Link>
                     )}
                   </div>
-                  <Button
-                    size="row"
-                    variant="ghost"
-                    disabled={demoLogin.isPending}
-                    onClick={() => demoLogin.mutate(account.employee_code)}
-                  >
-                    Dùng <span className="max-sm:sr-only">tài khoản này</span>{" "}
-                    <span className="sr-only">{account.employee_code}</span>
-                  </Button>
+                  {!external && (
+                    <Button
+                      size="row"
+                      variant="ghost"
+                      disabled={demoLogin.isPending}
+                      onClick={() => demoLogin.mutate(account.employee_code)}
+                    >
+                      Dùng <span className="max-sm:sr-only">tài khoản này</span>{" "}
+                      <span className="sr-only">{account.employee_code}</span>
+                    </Button>
+                  )}
                 </li>
               );
             })}

@@ -19,6 +19,7 @@ type Page = { limit: number; offset: number };
 export const queryKeys = {
   me: ["me"] as const,
   demoAccounts: ["demo-accounts"] as const,
+  health: ["health"] as const,
   phone: (token: string) => ["phone", token] as const,
 
   conversations: ["conversations"] as const,

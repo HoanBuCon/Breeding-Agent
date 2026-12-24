@@ -171,7 +171,7 @@ def test_the_api_does_not_start_while_the_portal_cannot_sign_in(
         async with api_app._production_core_lifespan(ApiSettings())(FastAPI()):
             pass
 
-    with pytest.raises(NotReadyError, match="OIDC"):
+    with pytest.raises(NotReadyError, match="PORTAL_PUBLIC_URL"):
         asyncio.run(start())
 
 
@@ -358,7 +358,7 @@ def test_the_server_brings_the_adapter_and_still_stops_at_sign_in(
         async with server.app.router.lifespan_context(server.app):
             pass
 
-    with pytest.raises(NotReadyError, match="OIDC"):
+    with pytest.raises(NotReadyError, match="PORTAL_PUBLIC_URL"):
         asyncio.run(start())
 
 

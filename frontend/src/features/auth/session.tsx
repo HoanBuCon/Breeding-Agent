@@ -28,6 +28,15 @@ export function useMe() {
   });
 }
 
+/**
+ * How people sign in here (fixed while the server runs). `external` is true when another system
+ * holds the passwords: there is then no password form and no password change in this application.
+ */
+export function useSignInMethod() {
+  const health = useQuery({ queryKey: queryKeys.health, queryFn: api.health, retry: false, staleTime: Infinity });
+  return { isPending: health.isPending, external: health.data?.external_sign_in === true };
+}
+
 /** Turns "401 anywhere" and "password change required anywhere" into a session change. */
 export function SessionWatcher({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();

@@ -281,7 +281,7 @@
           "auth"
         ],
         "summary": "Logout",
-        "description": "Drops the cookie of this browser. The session is stateless, so a copied cookie stays valid\nuntil it expires or the password changes.",
+        "description": "Drops the cookie of this browser. A session of its own is stateless, so a copied cookie\nstays valid until it expires or the password changes; an external sign-in is ended over there\nand its cookie stops working.",
         "operationId": "auth_logout",
         "responses": {
           "204": {
@@ -3242,7 +3242,7 @@
           "desk"
         ],
         "summary": "Change Status",
-        "description": "Move a ticket along its lifecycle, including resolving and closing it.",
+        "description": "Move a ticket along its lifecycle, including resolving and closing it.\n\nResolving the ticket of a change made by hand on the external account system is how the IT\nadmin says it is made: it is read back there first, and written down only if it shows.",
         "operationId": "desk_change_status",
         "parameters": [
           {
@@ -7409,12 +7409,17 @@
           "demo_mode": {
             "type": "boolean",
             "title": "Demo Mode"
+          },
+          "external_sign_in": {
+            "type": "boolean",
+            "title": "External Sign In"
           }
         },
         "type": "object",
         "required": [
           "status",
-          "demo_mode"
+          "demo_mode",
+          "external_sign_in"
         ],
         "title": "Health"
       },

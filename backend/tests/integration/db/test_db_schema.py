@@ -20,7 +20,7 @@ EXPECTED_COLUMNS: dict[str, set[str]] = {
     "accounts": {
         "employee_id", "username", "password_hash", "status", "lock_reason",
         "must_change_password", "failed_login_count", "locked_until", "is_privileged",
-        "password_changed_at", "disabled_at",
+        "password_changed_at", "disabled_at", "external_subject",
     },
     "registered_devices": {
         "employee_id", "kind", "address", "phone_token_hash", "is_active", "registered_at",

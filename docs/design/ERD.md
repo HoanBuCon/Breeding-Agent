@@ -81,6 +81,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | locked_until | DATETIME NULL | Khóa do `failed_logins` tự mở sau 15 phút (ADR-017); `security_hold` không tự mở (NULL) |
 | is_privileged | BOOL | Tài khoản quản trị (BR-05) |
 | password_changed_at, disabled_at | DATETIME NULL | |
+| external_subject | TEXT NULL UNIQUE | Id cố định (`sub`) của tài khoản ở hệ thống tài khoản bên ngoài, ghi ở lần đăng nhập đầu (FR-IDP-08, migration 0008); trống khi `simulated` |
 
 **registered_devices** — kênh nhận OTP đã đăng ký từ trước
 | Cột | Kiểu | Ghi chú |

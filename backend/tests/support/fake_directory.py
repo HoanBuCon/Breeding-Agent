@@ -49,6 +49,7 @@ class Stored:
 class FakeDirectory:
     def __init__(self) -> None:
         self.accounts: dict[str, Stored] = {}
+        self.administrators: frozenset[str] = frozenset()
         self.calls: list[str] = []
         self.hook: Hook = lambda _operation, _username, _phase: None
         self.failures: dict[str, DirectoryError] = {}
@@ -182,3 +183,14 @@ class FakeDirectory:
     def list_accounts(self) -> dict[str, bool]:
         self.calls.append("list_accounts")
         return {n: s.enabled for n, s in self.accounts.items() if not s.privileged}
+
+    def group_members(self, group_codes: Collection[str]) -> dict[str, frozenset[str]]:
+        self.calls.append("group_members")
+        if "group_members" in self.failures:
+            raise self.failures["group_members"]
+        held = {n.casefold(): s.groups & set(group_codes) for n, s in self.accounts.items()}
+        return {name: frozenset(groups) for name, groups in held.items() if groups}
+
+    def administrators_outside_privileged(self) -> frozenset[str]:
+        self.calls.append("administrators_outside_privileged")
+        return self.administrators

@@ -18,7 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useMe } from "@/features/auth/session";
+import { useMe, useSignInMethod } from "@/features/auth/session";
 import { pageTitle } from "@/lib/pageTitle";
 import { ROUTES } from "@/lib/routes";
 import { COMPACT_QUERY, NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
@@ -35,6 +35,7 @@ function readCollapsed(): boolean {
 
 function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean }) {
   const session = useMe();
+  const { external } = useSignInMethod();
   const me = session.data;
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -64,9 +65,11 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
         <DropdownMenuItem onSelect={() => navigate(ROUTES.access)}>
           <ShieldCheck className="size-4" aria-hidden /> Quyền của tôi
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => navigate(ROUTES.changePassword)}>
-          <KeyRound className="size-4" aria-hidden /> Đổi mật khẩu
-        </DropdownMenuItem>
+        {!external && (
+          <DropdownMenuItem onSelect={() => navigate(ROUTES.changePassword)}>
+            <KeyRound className="size-4" aria-hidden /> Đổi mật khẩu
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem disabled={loggingOut} onSelect={onLogout}>
           <LogOut className="size-4" aria-hidden /> Đăng xuất
         </DropdownMenuItem>

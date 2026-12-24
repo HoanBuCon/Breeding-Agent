@@ -23,6 +23,7 @@ from helpdesk.core.directory import (
     TemporaryDirectoryError,
 )
 from helpdesk.core.integrations import CheckOutcome, CheckResult
+from helpdesk.core.sign_in import ExternalIdentity
 from helpdesk.integrations.keycloak_client import (
     Call,
     KeycloakClient,
@@ -39,6 +40,8 @@ _NAME_TAKEN = (
 )
 _PAGE_SIZE = 100
 _PASSWORD_CHANGE = "UPDATE_PASSWORD"  # noqa: S105 - the name of a required action
+_ADMIN_CLIENT = "realm-management"
+_ADMIN_ROLE = "admin"
 _NOT_VISIBLE = (
     "Hệ thống tài khoản không cho thấy tài khoản này (không có, hoặc nằm ngoài phạm vi được phép)."
 )
@@ -102,6 +105,13 @@ def _employee_codes(row: dict[str, Any]) -> list[str]:
     return [str(value) for value in values]
 
 
+def _code_holders(call: Call, employee_code: str) -> list[dict[str, Any]]:
+    # The filter is ignored when misspelt, so every row is compared again.
+    query = f"{_EMPLOYEE_CODE}:{employee_code}"
+    rows = _rows(call, "/users", "tìm mã nhân viên", q=query, max=_PAGE_SIZE, first=0)
+    return [row for row in rows if employee_code in _employee_codes(row)]
+
+
 def groups_of(call: Call, account_id: str) -> frozenset[str]:
     """Names of the top-level groups of the account that the service account may see."""
     names: set[str] = set()
@@ -119,6 +129,10 @@ def groups_of(call: Call, account_id: str) -> frozenset[str]:
 def _account_state(call: Call, username: str) -> DirectoryAccount:
     account_id = user_id(call, username)
     user = _record(call, f"/users/{account_id}", "đọc tài khoản")
+    return _state_of(call, account_id, user)
+
+
+def _state_of(call: Call, account_id: str, user: dict[str, Any]) -> DirectoryAccount:
     groups = groups_of(call, account_id)
     lock = _record(call, f"/attack-detection/brute-force/users/{account_id}", "đọc trạng thái khóa")
     actions = user.get("requiredActions", [])
@@ -146,12 +160,62 @@ class KeycloakReader:
         return _account_state(self._client.call(), username)
 
     def privileged_usernames(self) -> frozenset[str]:
+        return self._members(PRIVILEGED_GROUP)
+
+    def identity(self, subject: str) -> ExternalIdentity:
         call = self._client.call()
-        members = f"/groups/{group_id(call, PRIVILEGED_GROUP)}/members"
+        account_id = checked_identifier(subject)
+        user = _record(call, f"/users/{account_id}", "đọc tài khoản")
+        credentials = _rows(call, f"/users/{account_id}/credentials", "đọc thông tin mật khẩu")
+        return ExternalIdentity(
+            account=_state_of(call, account_id, user),
+            employee_codes=tuple(_employee_codes(user)),
+            password_set_at=next(
+                (row.get("createdDate") for row in credentials if row.get("type") == "password"),
+                None,
+            ),
+        )
+
+    def holders_of_code(self, employee_code: str) -> frozenset[str]:
+        rows = _code_holders(self._client.call(), employee_code)
+        return frozenset(str(row.get("id")) for row in rows)
+
+    def group_members(self, group_codes: Collection[str]) -> dict[str, frozenset[str]]:
+        groups: dict[str, set[str]] = {}
+        for code in sorted(group_codes):
+            for username in self._members(code):
+                groups.setdefault(username, set()).add(code)
+        return {username: frozenset(codes) for username, codes in groups.items()}
+
+    def administrators_outside_privileged(self) -> frozenset[str]:
+        """Sees roles given to the account itself, not those a group passes on."""
+        privileged = self.privileged_usernames()
+        found: set[str] = set()
+        first = 0
+        while True:
+            rows = _rows(self._client.call(), "/users", "liệt kê", first=first, max=_PAGE_SIZE)
+            for row in rows:
+                username = str(row.get("username", "")).casefold()
+                if username not in privileged and self._is_administrator(row.get("id")):
+                    found.add(username)
+            if len(rows) < _PAGE_SIZE:
+                return frozenset(found)
+            first += _PAGE_SIZE
+
+    def _is_administrator(self, account_id: object) -> bool:
+        path = f"/users/{checked_identifier(account_id)}/role-mappings"
+        roles = _record(self._client.call(), path, "đọc vai trò")
+        if _ADMIN_CLIENT in (roles.get("clientMappings") or {}):
+            return True
+        return any(row.get("name") == _ADMIN_ROLE for row in roles.get("realmMappings") or [])
+
+    def _members(self, group_code: str) -> frozenset[str]:
+        call = self._client.call()
+        members = f"/groups/{group_id(call, group_code)}/members"
         names: set[str] = set()
         first = 0
         while True:
-            rows = _rows(call, members, "đọc người đặc quyền", first=first, max=_PAGE_SIZE)
+            rows = _rows(call, members, "đọc thành viên nhóm", first=first, max=_PAGE_SIZE)
             names.update(str(row.get("username", "")).casefold() for row in rows)
             if len(rows) < _PAGE_SIZE:
                 return frozenset(names)
@@ -230,10 +294,7 @@ class KeycloakDirectory:
                 raise DirectoryRejectedError(_NAME_TAKEN)
             return
         # Keycloak accepts the same employee code twice, which would blur who is who (FR-IDP-08).
-        # The filter is ignored when misspelt, so every row is compared again.
-        query = f"{_EMPLOYEE_CODE}:{account.employee_code}"
-        holders = _rows(call, "/users", "tìm mã nhân viên", q=query, max=_PAGE_SIZE, first=0)
-        if any(account.employee_code in _employee_codes(row) for row in holders):
+        if _code_holders(call, account.employee_code):
             raise DirectoryRejectedError(_NAME_TAKEN)
         *family, given = account.full_name.split() or [account.username]
         body = {
@@ -299,6 +360,12 @@ class KeycloakDirectory:
                 "PUT", f"/users/{account_id}/reset-password", body=credential
             ),
         )
+
+    def group_members(self, group_codes: Collection[str]) -> dict[str, frozenset[str]]:
+        return self._reader.group_members(group_codes)
+
+    def administrators_outside_privileged(self) -> frozenset[str]:
+        return self._reader.administrators_outside_privileged()
 
     def list_accounts(self) -> dict[str, bool]:
         accounts: dict[str, bool] = {}

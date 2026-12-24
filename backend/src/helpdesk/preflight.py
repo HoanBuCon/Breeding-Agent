@@ -68,11 +68,12 @@ def portal_problem(settings: Settings) -> str | None:
     """Why the web portal cannot run with these settings; the worker and the terminal chat can."""
     if settings.identity_provider is IdentityProvider.SIMULATED:
         return None
-    return (
-        f"IDENTITY_PROVIDER={settings.identity_provider}: API và cổng web chưa khởi động được vì "
-        "bản này chưa có đăng nhập qua hệ thống đó (OIDC). Chỉ worker (run-worker) và chat dòng "
-        "lệnh (chat) chạy được."
-    )
+    if problems := settings.portal_sign_in_problems():
+        return (
+            f"IDENTITY_PROVIDER={settings.identity_provider}: cổng web chưa cấu hình được đăng "
+            f"nhập qua hệ thống đó: {'; '.join(problems)}."
+        )
+    return None
 
 
 # In order: a later check may rely on what an earlier one established.

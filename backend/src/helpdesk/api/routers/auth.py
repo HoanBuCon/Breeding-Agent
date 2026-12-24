@@ -8,10 +8,9 @@ from helpdesk.api.deps import (
     Core,
     CurrentUser,
     LoggedInAnyPasswordState,
-    client_ip,
+    anonymous_context,
     load_user,
     portal_context,
-    request_id,
     transaction,
 )
 from helpdesk.api.errors import error_response
@@ -29,7 +28,6 @@ from helpdesk.core.security import demo_phone_token
 from helpdesk.models.enums import EmployeeRole
 from helpdesk.policy.context import ActionContext
 from helpdesk.seed.demo import demo_accounts
-from helpdesk.services.conversation import conversations
 from helpdesk.services.identity import authentication, phone
 from helpdesk.services.identity.authentication import LoginResult
 from helpdesk.services.people import employee_lifecycle
@@ -65,6 +63,12 @@ def _require_demo(core: AppCore) -> None:
         raise HTTPException(status_code=404, detail="not_found")
 
 
+def _require_own_passwords(core: AppCore) -> None:
+    """With an external sign-in there is no local password and no quick login (FR-IDP-11)."""
+    if core.external is not None:
+        raise HTTPException(status_code=404, detail="not_found")
+
+
 def _set_session_cookie(response: Response, core: AppCore, claims: SessionClaims) -> None:
     set_http_only_cookie(
         response,
@@ -72,16 +76,6 @@ def _set_session_cookie(response: Response, core: AppCore, claims: SessionClaims
         core.sessions.encode(claims),
         max_age=core.api.session_max_age_seconds,
         secure=core.api.cookie_secure,
-    )
-
-
-def _anonymous_context(core: AppCore, request: Request) -> ActionContext:
-    return ActionContext(
-        channel="portal",
-        policy_mode=core.rc.settings.policy_mode,
-        request_id=request_id(request),
-        # A keyed hash, not the address: this lands in audit rows and the login throttle.
-        source_key=conversations.network_key(core.secret, client_ip(request)),
     )
 
 
@@ -119,10 +113,11 @@ def _signed_in(
 @router.post("/login", operation_id="auth_login", response_model=UserOut)
 def login(body: LoginRequest, request: Request, response: Response, core: Core):
     """User name and password. Five wrong passwords lock the account for 15 minutes."""
+    _require_own_passwords(core)
     with transaction(core) as session:
         result = authentication.login(
             session,
-            _anonymous_context(core, request),
+            anonymous_context(core, request),
             username=body.username,
             password=body.password,
             policy=core.policy,
@@ -158,12 +153,13 @@ def list_demo_accounts(core: Core):
 def demo_login(body: DemoLoginRequest, request: Request, response: Response, core: Core):
     """Login as a persona without a password. Only in demo mode; a locked account stays locked."""
     _require_demo(core)
+    _require_own_passwords(core)
     if body.employee_code.strip().upper() not in {a.code for a in demo_accounts(core.secret)}:
         raise HTTPException(status_code=404, detail="not_found")
     with transaction(core) as session:
         result = authentication.login_as_demo(
             session,
-            _anonymous_context(core, request),
+            anonymous_context(core, request),
             employee_code=body.employee_code,
             policy=core.policy,
             clock=core.rc.clock,
@@ -172,9 +168,12 @@ def demo_login(body: DemoLoginRequest, request: Request, response: Response, cor
 
 
 @router.post("/logout", operation_id="auth_logout", status_code=204)
-def logout(response: Response) -> None:
-    """Drops the cookie of this browser. The session is stateless, so a copied cookie stays valid
-    until it expires or the password changes."""
+def logout(request: Request, response: Response, core: Core) -> None:
+    """Drops the cookie of this browser. A session of its own is stateless, so a copied cookie
+    stays valid until it expires or the password changes; an external sign-in is ended over there
+    and its cookie stops working."""
+    if core.external is not None:
+        core.external.close(request.cookies.get(SESSION_COOKIE, ""))
     response.delete_cookie(SESSION_COOKIE, path="/")
 
 
@@ -194,6 +193,7 @@ def change_password(
 ):
     """Set a new password. Required while ``must_change_password`` is set (FR-AUTH-05). The
     session cookie is issued again because the old one dies with the old password."""
+    _require_own_passwords(core)
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         result = authentication.change_own_password(

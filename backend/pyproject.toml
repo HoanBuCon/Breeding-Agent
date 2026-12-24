@@ -23,6 +23,7 @@ dependencies = [
   "pypdf>=6,<7",
   "alembic>=1.16,<2",
   "httpx>=0.29",
+  "pyjwt[crypto]>=2.13,<3",
 ]
 
 [project.scripts]

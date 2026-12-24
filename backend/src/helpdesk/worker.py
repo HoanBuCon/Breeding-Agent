@@ -5,6 +5,7 @@ import logging
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,9 +21,12 @@ from helpdesk.integrations.glpi import GlpiTicketSink
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.integration.cycle import JOB_NAME, sync_tickets
 from helpdesk.services.integration.identity_operations import IdentityOperations
+from helpdesk.services.integration.reconcile import reconcile
 
 CYCLE_SECONDS = 30.0
 IDENTITY_JOB_NAME = "identity_operations"
+RECONCILE_JOB_NAME = "access_reconciliation"
+RECONCILE_INTERVAL = timedelta(minutes=10)  # FR-IDP-12
 
 logger = logging.getLogger(__name__)
 
@@ -62,9 +66,26 @@ def configured_jobs(
             session_factory, clock, rng or SystemRng(), PolicyEngine(clock), directory
         )
         jobs.append(WorkerJob(IDENTITY_JOB_NAME, identity.work))
+        jobs.append(_reconcile_job(session_factory, clock, directory))
     if settings.ticket_desk is TicketDesk.GLPI:
         jobs.append(_ticket_sync_job(settings, session_factory, clock))
     return jobs
+
+
+def _reconcile_job(
+    session_factory: sessionmaker[Session], clock: Clock, directory: DirectoryAdapter
+) -> WorkerJob:
+    """On the first cycle of a worker, then every ``RECONCILE_INTERVAL``."""
+    due: datetime | None = None
+
+    def run(ensure_lock: Callable[[], None]) -> None:
+        nonlocal due
+        if due is not None and clock.now() < due:
+            return
+        reconcile(session_factory, clock, directory, ensure_lock)
+        due = clock.now() + RECONCILE_INTERVAL
+
+    return WorkerJob(RECONCILE_JOB_NAME, run)
 
 
 def _ticket_sync_job(

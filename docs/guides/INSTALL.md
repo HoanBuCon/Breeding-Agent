@@ -104,9 +104,9 @@ Mặc định không cần phần này. Đã thử với GLPI 12.0.3; bản khá
 
 Quay về: dừng API và worker, `uv run helpdesk-admin switch-desk --to core`, đặt lại `TICKET_DESK=core`. Bình luận nội bộ ở GLPI không mang về. Không sửa `TICKET_DESK` bằng tay mà bỏ qua lệnh: ứng dụng sẽ không khởi động.
 
-## 8. Dùng Keycloak làm hệ thống tài khoản (đang làm dở)
+## 8. Dùng Keycloak làm hệ thống tài khoản
 
-Mặc định không cần phần này. Đã thử với Keycloak 26.8.4; bản khác chưa thử. Ở chế độ này **API và cổng web không khởi động** vì chưa có đăng nhập OIDC; chỉ `helpdesk-admin chat` và worker chạy được. Vì cổng web chưa chạy được, chỉ nên chuyển một CSDL thử.
+Mặc định không cần phần này. Đã thử với Keycloak 26.8.4 ở chế độ `start-dev` trên một máy; bản khác, HTTPS và chế độ chạy thật chưa thử.
 
 1. Trong Keycloak: tạo nhóm cấp cao nhất trùng mã nhóm ở đây, thuộc tính người dùng `employeeCode`, nhóm `agent67-managed`, nhóm `privileged` cho người đặc quyền và ba tài khoản dịch vụ với quyền theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4.3. Chỉ tài khoản chỉ đọc (`svc-readonly`) được gán vai trò `view-users`; không tài khoản nào được gán `manage-users` hay `realm-admin`.
 2. Điền các biến `KEYCLOAK_*` trong `.env`, gồm cả ba cặp client.
@@ -128,6 +128,31 @@ uv run helpdesk-admin switch-identity --to keycloak
 Lệnh tạo hoặc chỉnh người và nhóm ở Keycloak, đọc lại từng người và chỉ ghi chuyển khi khớp hết; chạy lại được. Tài khoản đặc quyền không được ghi: hãy tự tạo ở Keycloak (đúng nhóm, đúng trạng thái bật), lệnh đối chiếu chúng bằng tài khoản chỉ đọc và đặt mật khẩu của chúng là việc của quản trị. Mật khẩu không chuyển được: ai có thiết bị đã đăng ký nhận mật khẩu tạm, người còn lại được liệt kê (dữ liệu demo: `--demo-password` đặt mật khẩu demo chung, cần `DEMO_MODE`). Sau đó đặt `IDENTITY_PROVIDER=keycloak`.
 
 6. Quay lại: dừng API và worker, chạy `uv run helpdesk-admin switch-identity --to simulated`, đặt `IDENTITY_PROVIDER=simulated`. Trạng thái và nhóm được đọc từ Keycloak; người đã nghỉ việc mà còn bật hoặc còn nhóm ở đó làm lệnh dừng lại. Mọi người nhận mật khẩu mới ở đây, ai không có thiết bị thì chưa đăng nhập được.
+
+### Đăng nhập cổng web
+
+Tạo thêm một client cho cổng trong realm:
+
+- Client bí mật (Client authentication bật), chỉ bật **Standard flow**; tắt Direct access grants, Implicit flow, Service accounts và Full scope allowed.
+- PKCE bắt buộc `S256`.
+- Valid redirect URIs: đúng một địa chỉ, `<PORTAL_PUBLIC_URL>/api/auth/oidc/callback`.
+- Bỏ mọi optional client scope (không cấp `offline_access`).
+
+Cấu hình realm:
+
+- Tắt **Forgot password** và **User registration** (Realm settings, Login). Tài khoản dịch vụ không đọc được hai cờ này nên hệ thống **không tự kiểm**; phải kiểm bằng tay (FR-IDP-11).
+- User Profile: `employeeCode` chỉ `admin` được xem và sửa. Nếu người dùng sửa được mã của mình thì lần đăng nhập đầu có thể bị gắn nhầm.
+- Phiên SSO nghỉ nên từ 30 phút trở lên; không bật xoay vòng refresh token (chưa thử).
+
+Điền `KEYCLOAK_PORTAL_CLIENT_ID`, `KEYCLOAK_PORTAL_CLIENT_SECRET`, `PORTAL_PUBLIC_URL` trong `.env`. `PORTAL_PUBLIC_URL` là đúng địa chỉ gõ trên trình duyệt (`127.0.0.1` và `localhost` là hai địa chỉ khác nhau). `KEYCLOAK_BASE_URL` phải là địa chỉ mà cả trình duyệt và máy chủ cùng dùng, vì ID token ghi địa chỉ đó. Cổng chạy bằng `uvicorn helpdesk.server:app`, **một tiến trình**.
+
+Khi chạy ở chế độ này:
+
+- Cổng không còn form mật khẩu, đăng nhập nhanh hay trang đổi mật khẩu; Keycloak hỏi mật khẩu ở mỗi lần đăng nhập và tự bắt đổi mật khẩu tạm.
+- Lần đăng nhập đầu gắn tài khoản Keycloak với nhân viên theo `employeeCode`; sau đó phải khớp cả mã lẫn `sub`. Chưa có lệnh gỡ liên kết: nếu quản trị xóa rồi tạo lại tài khoản ở Keycloak thì người đó không đăng nhập được cho tới khi cột `accounts.external_subject` được xóa bằng tay.
+- Vô hiệu hóa, ngắt phiên hoặc đổi mật khẩu ở Keycloak làm phiên cổng hết trong tối đa 5 phút. Keycloak không trả lời quá 5 phút thì phiên cũng hết.
+- Khởi động lại API thì mọi người đăng nhập lại.
+- Worker đối soát mỗi 10 phút. Ai có nhóm quyền ở Keycloak mà ở đây không có căn cứ được ghi một dòng nhật ký kiểm toán `integration.access_unexplained` (trang Nhật ký, chỉ `it_admin`); hết thì ghi `integration.access_explained`. Hệ thống không tự gỡ gì. Người có vai trò quản trị Keycloak mà không thuộc `privileged` **chưa được phát hiện tự động** vì `svc-readonly` không thấy vai trò; phải kiểm bằng tay.
 
 Cả hai chiều đều từ chối khi còn thao tác tài khoản đang chờ worker, hoặc việc làm tay mà ticket chưa bị hủy hay từ chối.
 

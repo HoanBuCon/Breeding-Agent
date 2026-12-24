@@ -76,8 +76,9 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Drops the cookie of this browser. The session is stateless, so a copied cookie stays valid
-         *     until it expires or the password changes.
+         * @description Drops the cookie of this browser. A session of its own is stateless, so a copied cookie
+         *     stays valid until it expires or the password changes; an external sign-in is ended over there
+         *     and its cookie stops working.
          */
         post: operations["auth_logout"];
         delete?: never;
@@ -617,6 +618,9 @@ export interface paths {
         /**
          * Change Status
          * @description Move a ticket along its lifecycle, including resolving and closing it.
+         *
+         *     Resolving the ticket of a change made by hand on the external account system is how the IT
+         *     admin says it is made: it is read back there first, and written down only if it shows.
          */
         post: operations["desk_change_status"];
         delete?: never;
@@ -1642,6 +1646,8 @@ export interface components {
             status: "ok";
             /** Demo Mode */
             demo_mode: boolean;
+            /** External Sign In */
+            external_sign_in: boolean;
         };
         /**
          * Impact

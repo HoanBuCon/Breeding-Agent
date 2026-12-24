@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from helpdesk.agent.runtime import AgentRuntime
 from helpdesk.api.config import ApiSettings
+from helpdesk.api.external_sessions import ExternalSessions
 from helpdesk.api.hub import EventHub
 from helpdesk.api.security import (
     CONVERSATIONS_COOKIE,
@@ -50,6 +51,8 @@ class AppCore:
     api: ApiSettings
     hub: EventHub
     policy: PolicyEngine
+    # Set when an external system signs people in; the portal then has no passwords of its own
+    external: ExternalSessions | None = None
 
     @property
     def secret(self) -> str:
@@ -116,7 +119,9 @@ class CurrentUser:
         return self.role in STAFF_ROLES
 
 
-def load_user(session: Session, employee_id: int, stamp: int) -> CurrentUser | None:
+def load_user(
+    session: Session, employee_id: int, stamp: int, *, external: bool = False
+) -> CurrentUser | None:
     """The person behind a session, None when the session must stop working (see
     ``authentication.session_account``)."""
     found = authentication.session_account(session, employee_id, stamp)
@@ -134,17 +139,28 @@ def load_user(session: Session, employee_id: int, stamp: int) -> CurrentUser | N
         department_code=department.code,
         department_name=department.name,
         role=employee.role,
-        must_change_password=found.account.must_change_password,
+        # Over there the change is forced during the sign-in itself.
+        must_change_password=found.account.must_change_password and not external,
         password_stamp=stamp,
     )
 
 
 def _load_user(core: AppCore, request: Request) -> CurrentUser | None:
-    claims = core.sessions.decode(request.cookies.get(SESSION_COOKIE))
-    if claims is None:
-        return None
+    cookie = request.cookies.get(SESSION_COOKIE)
+    if core.external is not None:
+        # Checked against the external system outside any transaction.
+        held = core.external.current(cookie or "")
+        if held is None:
+            return None
+        request.state.session_checked_at = held.checked_at
+        employee_id, stamp = held.employee_id, held.password_stamp
+    else:
+        claims = core.sessions.decode(cookie)
+        if claims is None:
+            return None
+        employee_id, stamp = claims.employee_id, claims.password_stamp
     with core.rc.session_factory() as session:
-        return load_user(session, claims.employee_id, claims.password_stamp)
+        return load_user(session, employee_id, stamp, external=core.external is not None)
 
 
 def optional_user(request: Request, core: Core) -> CurrentUser | None:
@@ -184,6 +200,16 @@ LoggedIn = Annotated[CurrentUser, Depends(current_user)]
 LoggedInAnyPasswordState = Annotated[CurrentUser, Depends(user_any_password_state)]
 Staff = Annotated[CurrentUser, Depends(staff_user)]
 Admin = Annotated[CurrentUser, Depends(admin_user)]
+
+
+def anonymous_context(core: AppCore, request: Request) -> ActionContext:
+    return ActionContext(
+        channel="portal",
+        policy_mode=core.rc.settings.policy_mode,
+        request_id=request_id(request),
+        # A keyed hash, not the address: this lands in audit rows and the login throttle.
+        source_key=conversations.network_key(core.secret, client_ip(request)),
+    )
 
 
 def portal_context(

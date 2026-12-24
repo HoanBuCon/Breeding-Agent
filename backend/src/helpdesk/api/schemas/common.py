@@ -32,3 +32,5 @@ class ErrorResponse(BaseModel):
 class Health(BaseModel):
     status: Literal["ok"]
     demo_mode: bool
+    # An external system signs people in: no password form and no password change here
+    external_sign_in: bool

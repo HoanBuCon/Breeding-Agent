@@ -20,6 +20,7 @@ from helpdesk.agent.llm.model_check import check_configured_model
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.deps import AppCore, Core
 from helpdesk.api.errors import install_error_handlers
+from helpdesk.api.external_sessions import ExternalSessions
 from helpdesk.api.hub import EventHub
 from helpdesk.api.openapi import install_stream_schema
 from helpdesk.api.routers import (
@@ -30,6 +31,7 @@ from helpdesk.api.routers import (
     conversations,
     desk,
     events,
+    external_login,
     people,
     phone,
     sync,
@@ -39,13 +41,14 @@ from helpdesk.api.routers import (
 from helpdesk.api.schemas.common import ErrorResponse, Health
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
 from helpdesk.api.web import FRONTEND_DIST, serve_frontend
-from helpdesk.core.config import Settings
+from helpdesk.core.config import IdentityProvider, Settings
 from helpdesk.core.directory import DirectoryAdapter
 from helpdesk.core.logging import configure_logging
 from helpdesk.core.run_context import RunContext
+from helpdesk.core.sign_in import SignInProvider
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.preflight import require_portal, require_ready
+from helpdesk.preflight import NotReadyError, require_portal, require_ready
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +71,7 @@ def _run_ticket_lifecycle_at_startup(core: AppCore) -> None:
 
 
 DirectoryBuilder = Callable[[Settings], DirectoryAdapter | None]
+SignInBuilder = Callable[[Settings], SignInProvider | None]
 
 
 def _run_context(build_directory: DirectoryBuilder | None) -> RunContext:
@@ -77,7 +81,31 @@ def _run_context(build_directory: DirectoryBuilder | None) -> RunContext:
     return build_configured_run_context(settings, directory=build_directory(settings))
 
 
-def _production_core_lifespan(api: ApiSettings, build_directory: DirectoryBuilder | None = None):
+def _external_sessions(
+    rc: RunContext, api: ApiSettings, build_sign_in: SignInBuilder | None
+) -> ExternalSessions | None:
+    if rc.settings.identity_provider is IdentityProvider.SIMULATED:
+        return None
+    provider = build_sign_in(rc.settings) if build_sign_in is not None else None
+    if provider is None:
+        raise NotReadyError(
+            f"IDENTITY_PROVIDER={rc.settings.identity_provider}: tiến trình này không được dựng "
+            "kèm đăng nhập qua hệ thống đó. Chạy API bằng helpdesk.server:app."
+        )
+    return ExternalSessions(
+        provider,
+        rc.clock,
+        rc.rng,
+        public_url=rc.settings.portal_public_url,
+        max_age_seconds=api.session_max_age_seconds,
+    )
+
+
+def _production_core_lifespan(
+    api: ApiSettings,
+    build_directory: DirectoryBuilder | None = None,
+    build_sign_in: SignInBuilder | None = None,
+):
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging()
@@ -86,11 +114,19 @@ def _production_core_lifespan(api: ApiSettings, build_directory: DirectoryBuilde
             stack.callback(rc.close)
             require_ready(rc.engine, rc.settings)
             require_portal(rc.settings)
+            external = _external_sessions(rc, api, build_sign_in)
+            if external is not None:
+                stack.callback(external.provider.close)
             check_configured_model(rc.settings)
             runtime = stack.enter_context(open_configured_runtime(rc))
             runtime.lock_timeout = api.conversation_lock_timeout_seconds
             core = AppCore(
-                rc=rc, runtime=runtime, api=api, hub=EventHub(), policy=PolicyEngine(rc.clock)
+                rc=rc,
+                runtime=runtime,
+                api=api,
+                hub=EventHub(),
+                policy=PolicyEngine(rc.clock),
+                external=external,
             )
             _run_ticket_lifecycle_at_startup(core)
             app.state.core = core
@@ -104,12 +140,15 @@ def create_app(
     *,
     web_dist: Path = FRONTEND_DIST,
     build_directory: DirectoryBuilder | None = None,
+    build_sign_in: SignInBuilder | None = None,
 ) -> FastAPI:
     api = core.api if core is not None else ApiSettings()
     app = FastAPI(
         title="IT Helpdesk API",
         version=version("helpdesk"),
-        lifespan=None if core is not None else _production_core_lifespan(api, build_directory),
+        lifespan=None
+        if core is not None
+        else _production_core_lifespan(api, build_directory, build_sign_in),
         dependencies=[Depends(verify_csrf)],
         generate_unique_id_function=_operation_id,
     )
@@ -131,6 +170,7 @@ def create_app(
     )
     for module in (
         auth,
+        external_login,
         conversations,
         events,
         tickets,
@@ -147,7 +187,11 @@ def create_app(
 
     @root.get("/health", operation_id="health", response_model=Health, tags=["health"])
     def health(core: Core) -> Health:
-        return Health(status="ok", demo_mode=core.rc.settings.demo_mode)
+        return Health(
+            status="ok",
+            demo_mode=core.rc.settings.demo_mode,
+            external_sign_in=core.external is not None,
+        )
 
     app.include_router(root)
     install_stream_schema(app)

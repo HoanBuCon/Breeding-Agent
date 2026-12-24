@@ -117,3 +117,14 @@ class DirectoryAdapter(Protocol):
     def list_accounts(self) -> dict[str, bool]:
         """Username to enabled, of every account under management."""
         ...
+
+    # Reconciliation (FR-IDP-12) reads with the account that sees everybody
+
+    def group_members(self, group_codes: Collection[str]) -> dict[str, frozenset[str]]:
+        """Casefolded username to those of ``group_codes`` it belongs to."""
+        ...
+
+    def administrators_outside_privileged(self) -> frozenset[str]:
+        """Casefolded usernames that hold an administrative role over there without being held
+        as privileged (INTEGRATION_SRS 4.3 item 8)."""
+        ...

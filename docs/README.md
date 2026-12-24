@@ -18,9 +18,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..022: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.44** (2026-12-24).
+Trạng thái chung: **v0.5.46** (2026-12-24).
 
 ## Nhật ký thay đổi
+
+### v0.5.46 — 2026-12-24
+- Chế độ Keycloak: cổng web chạy được, đăng nhập bằng OIDC Authorization Code + PKCE, phiên hết hiệu lực trong tối đa 5 phút (FR-IDP-08..11); worker đối soát quyền, chỉ báo (FR-IDP-12); migration 0008; thêm PyJWT. Cập nhật ERD, ARCHITECTURE, INSTALL, TECH_STACK, INTEGRATION. Bàn giao HO-042.
 
 ### v0.5.45 — 2026-12-24
 - Chế độ Keycloak: tiếp nhận, chuyển phòng, nghỉ việc và mở khóa trên cổng IT đi hai bước (FR-IDP-06, 07); thay đổi trên tài khoản đặc quyền thành việc làm tay, chỉ ghi hoàn thành khi tài khoản chỉ đọc `svc-readonly` thấy đúng (FR-IDP-14); lệnh `switch-identity` (FR-IDP-13); migration 0007. Đổi thứ tự lớp: `integration` đứng trên `people`. Cập nhật ERD, ARCHITECTURE, INSTALL. Bàn giao HO-041.

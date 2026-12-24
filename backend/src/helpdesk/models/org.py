@@ -68,6 +68,8 @@ class Account(IdMixin, Base):
     is_privileged: Mapped[bool] = mapped_column(server_default=false_default())
     password_changed_at: Mapped[datetime | None]
     disabled_at: Mapped[datetime | None]
+    # The account at the external system this one is tied to, from its first sign-in (FR-IDP-08)
+    external_subject: Mapped[str | None] = mapped_column(unique=True)
 
 
 class RegisteredDevice(IdMixin, Base):

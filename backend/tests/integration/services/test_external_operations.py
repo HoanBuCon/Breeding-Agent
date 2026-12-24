@@ -33,7 +33,7 @@ from helpdesk.services.integration.identity_operations import (
 )
 from helpdesk.services.people import employee_lifecycle
 from helpdesk.services.result import PendingChange
-from helpdesk.worker import IDENTITY_JOB_NAME, configured_jobs
+from helpdesk.worker import IDENTITY_JOB_NAME, RECONCILE_JOB_NAME, configured_jobs
 
 DOWN = TemporaryDirectoryError("máy chủ bận")
 # For calls that must be refused before they look at anything
@@ -636,11 +636,11 @@ def test_in_this_mode_only_a_process_with_the_adapter_runs_and_no_portal(
 
     with external.rc.engine.connect() as connection:
         assert check_integration_state(connection, keycloak) is None
-    with pytest.raises(NotReadyError, match="OIDC"):
+    with pytest.raises(NotReadyError, match="PORTAL_PUBLIC_URL"):
         require_portal(keycloak)
     with pytest.raises(NotReadyError, match="adapter"):
         build_configured_run_context(keycloak)
     rc = external.rc
     jobs = configured_jobs(rc.settings, rc.session_factory, rc.clock, directory=external.directory)
-    assert [job.name for job in jobs] == [IDENTITY_JOB_NAME]
+    assert [job.name for job in jobs] == [IDENTITY_JOB_NAME, RECONCILE_JOB_NAME]
     assert configured_jobs(rc.settings, rc.session_factory, rc.clock) == []
