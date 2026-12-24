@@ -11,6 +11,8 @@ const ACTION_LABEL: LabelTable = {
   "account.release_login_lock": "Mở sớm khóa do nhập sai mật khẩu",
   "access.request": "Yêu cầu quyền truy cập",
   "access.revoke": "Tự gỡ quyền truy cập",
+  "access.expire": "Gỡ quyền hết hạn",
+  "identity.change_device": "Đổi thiết bị nhận mã xác minh",
   "jml.onboard": "Tiếp nhận nhân viên mới",
   "jml.transfer": "Chuyển phòng",
   "jml.offboard": "Cho nghỉ việc",

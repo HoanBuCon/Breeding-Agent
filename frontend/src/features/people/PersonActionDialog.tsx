@@ -9,6 +9,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input, Select } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { PHONE_MAX_CHARS } from "@/lib/limits";
+import { phoneProblem } from "@/lib/phone";
 
 export const ACTION_LABEL: Record<PersonActionName, string> = {
   onboard: "Tiếp nhận",
@@ -17,17 +18,6 @@ export const ACTION_LABEL: Record<PersonActionName, string> = {
 };
 
 const DEPARTMENT_REQUIRED = "Hãy chọn phòng chuyển đến.";
-const PHONE_REQUIRED = "Hãy nhập số điện thoại.";
-const PHONE_INVALID = "Số di động chưa đúng, ví dụ 0912 345 678.";
-// The server checks the same pattern; 000 is the unassigned range the demo data uses.
-const MOBILE = /^(?:\+84|0)(?:[35789]\d{8}|000\d{7})$/;
-
-function phoneProblem(value: string): string | null {
-  const typed = value.replaceAll(" ", "");
-  if (typed === "") return PHONE_REQUIRED;
-  return MOBILE.test(typed) ? null : PHONE_INVALID;
-}
-
 function consequence(action: PersonActionName, person: Person): string {
   if (action === "onboard") {
     const send =

@@ -3,23 +3,27 @@
 import threading
 
 import pytest
-from access_rows import portal_ctx
+from access_rows import agent_login_ctx, approvals_of, conversation_for, portal_ctx
+from catalog_rows import add_item
+from company_rows import START
 from people_rows import ALICE_GROUPS, build_people_world, groups_of
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from ticket_rows import incident_draft
 
 from helpdesk.core.db import lock_employee_quota
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.core.rng import SeededRng
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.catalog import CatalogItem, JmlRequest
+from helpdesk.models.catalog import CatalogItem, CatalogRequest, JmlRequest
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account, Department, DeviceMessage, Employee, RegisteredDevice
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.identity import authentication
 from helpdesk.services.identity.accounts import TEMP_PASSWORD_PREFIX
 from helpdesk.services.people import employee_lifecycle
-from helpdesk.services.requests import access
+from helpdesk.services.requests import access, catalog
+from helpdesk.services.tickets import filing
 
 
 @pytest.fixture
@@ -380,3 +384,68 @@ def test_offboarding_waits_for_the_handover_of_catalogue_approval(pw, run, owner
         run(employee_lifecycle.offboard, pw.hr, "NV0001")
 
     assert "SW-X" in raised.value.message
+
+
+@pytest.mark.parametrize(
+    "holder, typed",
+    [("hr", "+84 900 000 777"), ("alice", "0900000777")],
+    ids=["their-own", "written-differently"],
+)
+def test_onboarding_refuses_the_active_phone_of_somebody_else(
+    holder, typed, pw, run, owner_session
+):
+    owner_session.scalars(
+        select(RegisteredDevice).where(RegisteredDevice.employee_id == pw.newcomer.id)
+    ).one().is_active = False
+    person = getattr(pw, holder)
+    owner_session.add(
+        RegisteredDevice(
+            employee_id=person.id,
+            kind="phone",
+            address="+84 900 000 777",
+            is_active=True,
+            registered_at=START,
+        )
+    )
+    owner_session.commit()
+
+    with pytest.raises(DomainError) as raised:
+        run(employee_lifecycle.onboard, pw.hr, "NV0302", rng=SeededRng(1), phone_number=typed)
+
+    assert raised.value.code == "phone_number_unavailable"
+    assert person.code not in raised.value.message
+    assert employee_row(owner_session, pw.newcomer).employment_status == "pre_hire"
+
+
+def test_offboarding_closes_their_waiting_requests_and_leaves_incidents_alone(
+    pw, run, owner_session, app_engine, frozen_clock
+):
+    for code, policy in (
+        ("SW-PAID", "approval_required"),
+        ("SW-FREE", "allowed"),
+    ):
+        add_item(owner_session, code, policy=policy, subcategory="license")
+    conversation = conversation_for(owner_session, pw.alice)
+    owner_session.commit()
+    ctx = agent_login_ctx(pw.alice, conversation)
+    rules = {"policy": PolicyEngine(frozen_clock), "clock": frozen_clock}
+    with Session(app_engine) as session, session.begin():
+        access.request_access(
+            session, ctx, resource_code="KD-HOPDONG", justification="Cần", **rules
+        )
+        for code in ("SW-PAID", "SW-FREE"):
+            catalog.request_item(session, ctx, item_code=code, justification="Cần", **rules)
+        incident, _ = filing.open_ticket(session, ctx, incident_draft(), clock=frozen_clock)
+        incident_number = incident.number
+
+    assert run(employee_lifecycle.offboard, pw.hr, "NV0001").ok
+
+    assert [a.status for a in approvals_of(owner_session)] == ["expired", "expired"]
+    assert set(owner_session.scalars(select(CatalogRequest.status))) == {"cancelled"}
+    statuses = {t.number: t.status for t in owner_session.scalars(select(Ticket))}
+    assert statuses.pop(incident_number) == "new"
+    (leaver,) = [n for n, status in statuses.items() if status == "resolved"]
+    statuses.pop(leaver)
+    assert list(statuses.values()) == ["cancelled"] * 3
+    assert len(audits(owner_session, "approval.expire")) == 2
+    assert len(audits(owner_session, "catalog.cancel")) == 1

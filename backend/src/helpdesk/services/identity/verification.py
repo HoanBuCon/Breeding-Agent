@@ -136,6 +136,26 @@ def _resolve_target(session: Session, ctx: ActionContext, employee_code: str | N
     return _Target(employee, device, None if device else "no_device")
 
 
+def _device_under_lock(session: Session, employee: Employee) -> _Target:
+    """The device read again: an administrator may have replaced it while this waited."""
+    device = active_device(session, employee.id)
+    return _Target(employee, device, None if device else "no_device")
+
+
+def cancel_pending_codes(session: Session, secret: str, employee_id: int) -> None:
+    """Expire every code this person is waiting for and blank it on their device."""
+    pending = session.scalars(
+        select(OtpChallenge)
+        .where(
+            OtpChallenge.employee_id == employee_id,
+            OtpChallenge.status == OtpStatus.PENDING.value,
+        )
+        .with_for_update()
+    )
+    for challenge in pending:
+        _close(session, secret, challenge, OtpStatus.EXPIRED)
+
+
 def _decide(
     session: Session, ctx: ActionContext, policy: PolicyEngine, target: _Target
 ) -> tuple[Decision, _Target]:
@@ -258,6 +278,7 @@ def start_verification(
     lock_source_quota(session, ctx.source_key)
     if target.device is not None and target.employee is not None:
         lock_employee_quota(session, target.employee.id)
+        target = _device_under_lock(session, target.employee)
 
     decision, target = _decide(session, ctx, policy, target)
     blocked_by = decision.reason if decision.outcome != "allow" else target.decoy_reason

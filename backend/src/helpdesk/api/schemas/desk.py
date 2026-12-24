@@ -10,12 +10,14 @@ from helpdesk.api.schemas.common import (
     Body,
     OperationStatus,
 )
+from helpdesk.api.schemas.people import MobileNumber
 from helpdesk.api.schemas.tickets import TicketEventOut, TicketSummaryOut
 from helpdesk.contract.enums import EmployeeRole
 from helpdesk.models.enums import (
     AccountStatus,
     AssignedGroup,
     Channel,
+    DeviceVerification,
     Impact,
     LockReason,
     Priority,
@@ -148,3 +150,9 @@ class UnlockedOut(BaseModel):
     ticket_number: str | None = Field(
         default=None, description="The IT ticket of a change that failed or is made by hand"
     )
+
+
+class ChangeDeviceRequest(Body):
+    phone_number: MobileNumber = Field(max_length=20)
+    verification_method: DeviceVerification
+    verification_note: str = Field(min_length=1, max_length=MAX_VERIFICATION_NOTE_CHARS)

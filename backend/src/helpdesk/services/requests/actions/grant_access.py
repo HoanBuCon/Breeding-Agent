@@ -1,6 +1,7 @@
 """``grant_access``: an approved request adds the beneficiary to the group of the resource."""
 
 from collections.abc import Sequence
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -10,13 +11,15 @@ from sqlalchemy.orm import Session
 from helpdesk.core.clock import Clock
 from helpdesk.core.errors import DomainError
 from helpdesk.models.access import GroupMembership, Resource
-from helpdesk.models.enums import ApprovalStatus, GrantedVia, TicketStatus
+from helpdesk.models.enums import ApprovalStatus, GrantedVia, Sensitivity, TicketStatus
 from helpdesk.models.itsm import ApprovalRequest
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules.base import RuleInput
 from helpdesk.policy.rules.br_07_access_routing import AccessRoutingRule
 from helpdesk.policy.state import StateView
+
+SENSITIVE_ACCESS_VALIDITY = timedelta(days=90)  # FR-ACCESS-05
 
 
 class GrantAccessAction:
@@ -48,12 +51,14 @@ class GrantAccessAction:
         resource = _find_resource(session, approval)
         if resource is None:
             raise DomainError("resource_not_found", "Tài nguyên trong yêu cầu không còn tồn tại.")
+        now = clock.now()
         statement = (
             pg_insert(GroupMembership)
             .values(
                 group_id=resource.access_group_id,
                 account_id=approval.action_params["beneficiary_account_id"],
-                granted_at=clock.now(),
+                granted_at=now,
+                expires_at=_expiry(resource, now),
                 granted_via=GrantedVia.APPROVAL.value,
                 source_ticket_id=approval.ticket_id,
             )
@@ -79,6 +84,12 @@ class GrantAccessAction:
         self, session: Session, approval: ApprovalRequest, closed_as: ApprovalStatus, clock: Clock
     ) -> None:
         """Nothing to undo: the request left no state of its own besides the ticket."""
+
+
+def _expiry(resource: Resource, granted_at: datetime) -> datetime | None:
+    if resource.sensitivity != Sensitivity.SENSITIVE.value:
+        return None
+    return granted_at + SENSITIVE_ACCESS_VALIDITY
 
 
 def _find_resource(session: Session, approval: ApprovalRequest) -> Resource | None:

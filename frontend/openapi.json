@@ -3442,6 +3442,109 @@
         }
       }
     },
+    "/api/desk/tickets/{number}/device": {
+      "post": {
+        "tags": [
+          "desk"
+        ],
+        "summary": "Change Device",
+        "description": "Register another phone for the requester of an ``account/mfa_device`` ticket (BR-17).\nOpen to any IT role at this door so that the attempt of an ``it_agent`` reaches the rule and\nis audited as denied.",
+        "operationId": "desk_change_device",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDeviceRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketActionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/desk/locked-accounts": {
       "get": {
         "tags": [
@@ -6454,6 +6557,32 @@
         ],
         "title": "AuditPage"
       },
+      "ChangeDeviceRequest": {
+        "properties": {
+          "phone_number": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Phone Number"
+          },
+          "verification_method": {
+            "$ref": "#/components/schemas/DeviceVerification"
+          },
+          "verification_note": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Verification Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "phone_number",
+          "verification_method",
+          "verification_note"
+        ],
+        "title": "ChangeDeviceRequest"
+      },
       "ChangeGroupRequest": {
         "properties": {
           "group": {
@@ -7311,6 +7440,16 @@
         ],
         "title": "DeviceMessageKind"
       },
+      "DeviceVerification": {
+        "type": "string",
+        "enum": [
+          "call_back_extension",
+          "manager_confirmation",
+          "in_person"
+        ],
+        "title": "DeviceVerification",
+        "description": "How an IT admin made sure who asked for another device (URD 3.6). Not a column."
+      },
       "EmployeeRole": {
         "type": "string",
         "enum": [
@@ -7690,6 +7829,19 @@
             "format": "date-time",
             "title": "Granted At"
           },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "None for access that does not run out"
+          },
           "removable": {
             "type": "boolean",
             "title": "Removable",
@@ -7711,6 +7863,7 @@
           "sensitivity",
           "granted_via",
           "granted_at",
+          "expires_at",
           "removable",
           "removal_pending"
         ],

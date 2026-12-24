@@ -34,6 +34,7 @@ const access = {
   sensitivity: "normal",
   granted_via: "approval",
   granted_at: "2026-01-05T08:00:00Z",
+  expires_at: null,
   removable: true,
 };
 const defaultGroup = {

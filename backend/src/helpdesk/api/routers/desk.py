@@ -20,6 +20,7 @@ from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS
 from helpdesk.api.schemas.desk import (
     AddNoteRequest,
     AssignTicketRequest,
+    ChangeDeviceRequest,
     ChangeGroupRequest,
     ChangeStatusRequest,
     DeskTicketOut,
@@ -35,7 +36,7 @@ from helpdesk.api.schemas.desk import (
 )
 from helpdesk.api.schemas.tickets import TicketActionOut
 from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
-from helpdesk.services.desk import desk_actions, ticket_queue
+from helpdesk.services.desk import desk_actions, otp_device, ticket_queue
 from helpdesk.services.identity import accounts
 from helpdesk.services.integration.identity_operations import IdentityOperations
 from helpdesk.services.paging import SortOrder
@@ -230,6 +231,34 @@ def add_note(number: str, body: AddNoteRequest, request: Request, core: Core, us
         ctx = portal_context(session, core, request, user)
         result = desk_actions.add_ticket_note(
             session, ctx, number, body.text, policy=core.policy, clock=core.rc.clock
+        )
+        if not result.ok:
+            return denial_response(result.decision)
+        return TicketActionOut.model_validate(result.data)
+
+
+@router.post(
+    "/tickets/{number}/device", operation_id="desk_change_device", response_model=TicketActionOut
+)
+def change_device(
+    number: str, body: ChangeDeviceRequest, request: Request, core: Core, user: Staff
+):
+    """Register another phone for the requester of an ``account/mfa_device`` ticket (BR-17).
+    Open to any IT role at this door so that the attempt of an ``it_agent`` reaches the rule and
+    is audited as denied."""
+    with transaction(core) as session:
+        ctx = portal_context(session, core, request, user)
+        result = otp_device.change_otp_device(
+            session,
+            ctx,
+            number,
+            body.phone_number,
+            body.verification_method,
+            body.verification_note,
+            policy=core.policy,
+            clock=core.rc.clock,
+            secret=core.secret,
+            demo_phone_secret=core.secret if core.rc.settings.demo_mode else None,
         )
         if not result.ok:
             return denial_response(result.decision)
