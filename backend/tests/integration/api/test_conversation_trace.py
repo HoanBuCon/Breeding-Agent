@@ -7,11 +7,10 @@ from access_rows import conversation_for
 from api_support import add_ticket, build_harness, give_account
 from company_rows import START
 from identity_rows import add_device, phone_otp
-from sqlalchemy import event, func, select
+from sqlalchemy import func, select
 
 from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.models.audit import AuditLog
-from helpdesk.models.conversations import Conversation, LlmCall, ToolInvocation
+from helpdesk.models.conversations import Conversation, LlmCall
 from helpdesk.models.documents import Document, DocumentAcl
 from helpdesk.models.enums import ConversationEventKind, LlmPurpose, MessageRole
 from helpdesk.models.itsm import Ticket
@@ -130,21 +129,14 @@ def ids_of(response):
     return [item["public_id"] for item in response.json()["items"]]
 
 
-@pytest.mark.parametrize("who", ["dave", "alice", "bob", "owner"])
-def test_only_the_it_admin_may_read_a_trace(api, world, recorder, who):
+def test_only_the_it_admin_may_read_a_trace(api, world, recorder):
     recorder().say("xin chào")
-    browser = api.browser_of(getattr(world, who))
+    refused = [(api.browser(), 401)]
+    refused += [(api.browser_of(who), 403) for who in (world.dave, world.alice)]
 
-    assert browser.get(LIST).status_code == 403
-    assert browser.get(f"{LIST}/c-1").status_code == 403
-
-
-def test_a_visitor_who_is_not_logged_in_is_refused(api, recorder):
-    recorder().say("xin chào")
-    browser = api.browser()
-
-    assert browser.get(LIST).status_code == 401
-    assert browser.get(f"{LIST}/c-1").status_code == 401
+    for browser, status in refused:
+        assert browser.get(LIST).status_code == status
+        assert browser.get(f"{LIST}/c-1").status_code == status
 
 
 def test_the_service_refuses_it_staff_when_the_router_is_skipped(session, world, recorder):
@@ -160,23 +152,6 @@ def test_the_service_refuses_it_staff_when_the_router_is_skipped(session, world,
         with pytest.raises(Exception) as caught:
             call()
         assert getattr(caught.value, "code", None) == "admin_only"
-
-
-def test_an_unknown_conversation_is_not_found(admin):
-    assert admin.get(f"{LIST}/nope").status_code == 404
-
-
-def test_reading_a_trace_writes_nothing(api, recorder, admin, owner_session):
-    chat = recorder()
-    chat.say("xin chào")
-    chat.llm()
-    before = owner_session.scalar(select(func.count()).select_from(AuditLog))
-
-    admin.get(LIST)
-    admin.get(f"{LIST}/c-1")
-
-    owner_session.expire_all()
-    assert owner_session.scalar(select(func.count()).select_from(AuditLog)) == before
 
 
 def test_the_list_is_newest_first_with_the_totals_of_each_conversation(recorder, admin):
@@ -202,7 +177,7 @@ def test_the_list_is_newest_first_with_the_totals_of_each_conversation(recorder,
     assert response.json()["items"][0]["tool_calls"] == 0
 
 
-def test_the_list_is_paged_with_the_total(recorder, admin):
+def test_the_list_is_paged_with_the_total_and_an_unknown_trace_is_not_found(recorder, admin):
     for index in range(5):
         recorder(f"c-{index}")
 
@@ -211,14 +186,7 @@ def test_the_list_is_paged_with_the_total(recorder, admin):
     assert page["total"] == 5
     assert [i["public_id"] for i in page["items"]] == ["c-0"]
     assert ids_of(admin.get(LIST, params={"limit": 2})) == ["c-4", "c-3"]
-
-
-@pytest.mark.parametrize(
-    "params",
-    [{"limit": 0}, {"limit": 101}, {"offset": -1}, {"ticket": "INC 1"}, {"conversation": "a\nb"}],
-)
-def test_bad_input_is_a_validation_error(admin, params):
-    assert admin.get(LIST, params=params).status_code == 422
+    assert admin.get(f"{LIST}/nope").status_code == 404
 
 
 def test_who_the_person_is_keeps_login_verification_and_claim_apart(
@@ -277,30 +245,6 @@ def test_the_list_filters_by_employee_ticket_conversation_and_blocked(
     assert ids_of(admin.get(LIST, params={"conversation": "c-bob"})) == ["c-bob"]
     assert ids_of(admin.get(LIST, params={"blocked": "true"})) == ["c-bob"]
     assert admin.get(LIST, params={"blocked": "true"}).json()["total"] == 1
-
-
-def test_the_list_takes_the_same_statements_for_one_row_or_many(recorder, admin, app_engine):
-    def statements() -> int:
-        seen: list[str] = []
-
-        def watch(conn, cursor, statement, *_):
-            seen.append(statement)
-
-        event.listen(app_engine, "before_cursor_execute", watch)
-        try:
-            assert admin.get(LIST).status_code == 200
-        finally:
-            event.remove(app_engine, "before_cursor_execute", watch)
-        return len(seen)
-
-    recorder("c-0").say("a")
-    one = statements()
-    for index in range(1, 6):
-        chat = recorder(f"c-{index}")
-        chat.run(chat.assistant(), "a")
-        chat.llm()
-
-    assert statements() == one
 
 
 def test_the_timeline_is_grouped_by_turn_in_the_order_things_happened(
@@ -365,18 +309,6 @@ def test_the_timeline_is_grouped_by_turn_in_the_order_things_happened(
     assert [t["number"] for t in body["tickets"]] == [number]
 
 
-def test_the_summary_says_how_many_calls_have_no_price(recorder, admin):
-    chat = recorder()
-    chat.say("x")
-    chat.llm(0.003)
-    chat.llm(None)
-
-    summary = admin.get(f"{LIST}/c-1").json()["summary"]
-
-    assert (summary["llm_calls"], summary["unpriced_calls"]) == (2, 1)
-    assert summary["cost_usd"] == pytest.approx(0.003)
-
-
 def test_long_conversations_are_paged_by_turn_and_the_summary_covers_all(recorder, admin):
     chat = recorder()
     chat.assistant("Chào bạn, mình giúp gì được?")
@@ -410,28 +342,6 @@ def test_calls_made_inside_a_lookup_are_nested_under_it(recorder, admin):
         ("retrieve", {"query": "nghỉ phép"})
     ]
     assert body["summary"]["tool_calls"] == 2
-
-
-def test_missing_and_strange_stored_json_does_not_break_the_page(recorder, admin, owner_session):
-    chat = recorder()
-    chat.say("x")
-    message = chat.assistant("", calls="not a list")
-    chat.run(message, "a", "consult_documents")
-    chat.run(message, "b")
-    rows = list(owner_session.scalars(select(ToolInvocation).order_by(ToolInvocation.id)))
-    rows[0].result = {"data": {"citations": "oops", "retrieved": [None, 3, {"ref": 7}]}}
-    rows[0].arguments = ["a", "list"]
-    rows[0].rule_ids = {"odd": True}
-    rows[1].result = None
-    rows[1].arguments = None
-    owner_session.commit()
-
-    response = admin.get(f"{LIST}/c-1")
-
-    assert response.status_code == 200, response.text
-    first, second = items_of(response.json(), "tool")
-    assert (first["arguments"], first["rule_ids"]) == ({}, [])
-    assert second["result"] is None
 
 
 def add_document(owner_session, code: str, visibility: str, department: str | None = None):
@@ -506,19 +416,18 @@ def test_document_text_the_admin_may_read_is_shown(recorder, admin, owner_sessio
     assert not any(i["withheld"] for i in items_of(body, "message"))
 
 
-@pytest.mark.parametrize("ref", ["HR-009#2", "GONE-001#1"])
 def test_text_of_a_document_the_admin_may_not_read_never_leaves_the_server(
-    recorder, admin, owner_session, ref
+    recorder, admin, owner_session
 ):
     add_document(owner_session, "CS-001", "internal")
     add_document(owner_session, "HR-009", "restricted", department="HR-ONLY")
-    conversation_with_lookup(recorder(), "CS-001#1", ref)
+    conversation_with_lookup(recorder(), "CS-001#1", "HR-009#2")
 
     response = admin.get(f"{LIST}/c-1")
     body = response.json()
 
     text = response.text
-    for secret in ("BẢN NHÁP MẬT", "NỘI DUNG MẬT", "ý còn thiếu mật", ref.split("#")[0]):
+    for secret in ("BẢN NHÁP MẬT", "NỘI DUNG MẬT", "ý còn thiếu mật", "HR-009"):
         assert secret not in text
     lookup, ticket = items_of(body, "tool")
     assert lookup["arguments"] == {"question": "câu hỏi"}

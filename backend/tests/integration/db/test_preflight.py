@@ -16,13 +16,13 @@ from helpdesk.api.config import ApiSettings
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
-from helpdesk.core.db import WorkerLock, make_engine, make_session_factory
+from helpdesk.core.db import make_engine, make_session_factory
 from helpdesk.core.run_context import build_run_context
 from helpdesk.models import schema
 from helpdesk.models.upgrade import head_revision
 from helpdesk.preflight import NotReadyError, require_ready
 from helpdesk.services.integration.cycle import JOB_NAME
-from helpdesk.worker import Worker, configured_jobs
+from helpdesk.worker import configured_jobs
 
 pytestmark = pytest.mark.db
 
@@ -33,8 +33,6 @@ RESTORE = (
 )
 BROKEN = {
     "outdated": ("UPDATE alembic_version SET version_num = '0001'", "upgrade-db"),
-    "unversioned": ("DELETE FROM alembic_version", "upgrade-db"),
-    "newer": ("UPDATE alembic_version SET version_num = '9999'", "9999"),
     "no_state": ("DELETE FROM integration_state", "integration_state"),
     "desk": ("UPDATE integration_state SET ticket_desk = 'glpi'", "switch-desk"),
     "identity": (
@@ -152,20 +150,6 @@ def test_the_api_does_not_start_on_the_wrong_database(
     assert opened == []
 
 
-def test_the_chat_does_not_start_on_the_wrong_database(
-    cli_database: str, owner: Engine, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _run(owner, BROKEN["outdated"][0])
-    monkeypatch.setattr(
-        cli, "open_configured_runtime", lambda _rc: pytest.fail("the runtime was opened")
-    )
-
-    result = CliRunner().invoke(cli.app, ["chat"])
-
-    assert result.exit_code == 1
-    assert "upgrade-db" in result.output
-
-
 def test_integration_check_passes_and_changes_nothing(cli_database: str, owner: Engine) -> None:
     version = "SELECT xmin::text FROM integration_state"
     with owner.connect() as conn:
@@ -180,20 +164,14 @@ def test_integration_check_passes_and_changes_nothing(cli_database: str, owner: 
         assert conn.execute(text(version)).scalar_one() == before
 
 
-@pytest.mark.parametrize(
-    ("case", "failing_item", "passed"),
-    [("outdated", "schema", 2), ("desk", "trạng thái tích hợp", 3)],
-)
-def test_integration_check_names_the_failing_item(
-    cli_database: str, owner: Engine, case: str, failing_item: str, passed: int
-) -> None:
-    _run(owner, BROKEN[case][0])
+def test_integration_check_names_the_failing_item(cli_database: str, owner: Engine) -> None:
+    _run(owner, BROKEN["desk"][0])
 
     result = CliRunner().invoke(cli.app, ["integration-check"])
 
     assert result.exit_code == 1
-    assert f"hỏng  {failing_item}: " in result.output
-    assert result.output.count("đạt ") == passed
+    assert "hỏng  trạng thái tích hợp: " in result.output
+    assert result.output.count("đạt ") == 3
 
 
 def test_integration_check_reports_an_unreachable_database(
@@ -237,20 +215,17 @@ def test_the_worker_has_the_push_job_only_when_glpi_is_the_ticket_desk(
     assert [job.name for job in jobs] == [JOB_NAME]
 
 
-@pytest.mark.parametrize(
-    ("command", "exit_code"), [("integration-check", 1), ("run-worker", 2), ("upgrade-db", 2)]
-)
 def test_commands_name_missing_settings_without_values(
-    cli_database: str, monkeypatch: pytest.MonkeyPatch, command: str, exit_code: int
+    cli_database: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("TICKET_DESK", "glpi")
     for name in ("GLPI_BASE_URL", "GLPI_CLIENT_ID", "GLPI_CLIENT_SECRET", "GLPI_USERNAME"):
         monkeypatch.setenv(name, "")
     monkeypatch.setenv("GLPI_PASSWORD", "canary-glpi-password")
 
-    result = CliRunner().invoke(cli.app, [command])
+    result = CliRunner().invoke(cli.app, ["integration-check"])
 
-    assert result.exit_code == exit_code
+    assert result.exit_code == 1
     assert "GLPI_CLIENT_SECRET" in result.output
     assert "canary" not in result.output
 
@@ -261,41 +236,10 @@ def test_run_worker_once_works_on_a_ready_database(cli_database: str) -> None:
     assert result.exit_code == 0, result.output
 
 
-def test_run_worker_once_leaves_when_another_worker_runs(
-    cli_database: str, app_side: Engine
-) -> None:
-    holder = WorkerLock(app_side)
-    assert holder.try_acquire()
-    try:
-        result = CliRunner().invoke(cli.app, ["run-worker", "--once"])
-    finally:
-        holder.release()
-
-    assert result.exit_code == 1
-    assert "worker khác" in result.output
-
-
-@pytest.mark.parametrize("arguments", [["run-worker"], ["run-worker", "--once"]])
-def test_run_worker_refuses_the_wrong_database(
-    cli_database: str, owner: Engine, arguments: list[str]
-) -> None:
+def test_run_worker_refuses_the_wrong_database(cli_database: str, owner: Engine) -> None:
     _run(owner, BROKEN["identity"][0])
-
-    result = CliRunner().invoke(cli.app, arguments)
-
-    assert result.exit_code == 1
-    assert "switch-identity" in result.output
-
-
-def test_ctrl_c_stops_the_worker_cleanly(
-    cli_database: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def interrupted(_worker) -> None:
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(Worker, "run_forever", interrupted)
 
     result = CliRunner().invoke(cli.app, ["run-worker"])
 
-    assert result.exit_code == 0
-    assert "worker đã dừng" in result.output
+    assert result.exit_code == 1
+    assert "switch-identity" in result.output

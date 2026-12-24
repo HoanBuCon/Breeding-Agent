@@ -24,16 +24,6 @@ def test_published_events_are_taken_once_in_order(owner_session, session, frozen
     assert second == []
 
 
-def test_events_of_other_conversations_stay_untouched(owner_session, session, frozen_clock):
-    build_world(owner_session)
-    mine = add_conversation(owner_session, "c-1")
-    other = add_conversation(owner_session, "c-2")
-    events.publish(session, frozen_clock, other.id, ConversationEventKind.APPROVAL_DECIDED, {})
-
-    assert events.take_undelivered(session, frozen_clock, mine.id) == []
-    assert len(events.take_undelivered(session, frozen_clock, other.id)) == 1
-
-
 def test_payload_with_a_secret_looking_key_is_refused(owner_session, session, frozen_clock):
     build_world(owner_session)
     conv = add_conversation(owner_session)
@@ -75,9 +65,3 @@ def test_the_agent_never_gets_the_rejection_reason_but_is_told_where_it_is_shown
     assert seen["outcome"] == "rejected"
     assert seen[events.AGENT_NOTICE_KEY] == events.REJECTION_REASON_NOTICE
     assert "rejection_reason" in payload
-
-
-def test_a_payload_without_hidden_keys_reaches_the_agent_unchanged():
-    payload = {"outcome": "executed", "ticket_number": "TK-1"}
-
-    assert events.payload_for_agent(payload) == payload

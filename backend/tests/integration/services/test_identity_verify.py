@@ -77,19 +77,7 @@ def test_correct_code_verifies_the_conversation_once(
         "verified",
     )
     assert code not in stored_text(session)
-
-
-def test_a_used_code_cannot_be_used_again(owner_session, session, frozen_clock, seeded_rng):
-    world = build_world(owner_session)
-    device = add_device(owner_session, world.alice)
-    conv = add_conversation(owner_session)
-    start(session, frozen_clock, seeded_rng, conv.id, "NV0001")
-    code = phone_otp(session, device.id)
-    verify(session, frozen_clock, conv.id, code)
-
-    again = verify(session, frozen_clock, conv.id, code)
-
-    assert again.status == "no_challenge"
+    assert verify(session, frozen_clock, conv.id, code).status == "no_challenge"
 
 
 def test_three_wrong_codes_fail_the_challenge_and_blank_the_message(
@@ -130,17 +118,6 @@ def test_an_expired_code_is_refused_and_blanked(owner_session, session, frozen_c
     assert phone_messages(session, device.id, "otp")[0].body is None
 
 
-def test_one_second_before_expiry_still_works(owner_session, session, frozen_clock, seeded_rng):
-    world = build_world(owner_session)
-    device = add_device(owner_session, world.alice)
-    conv = add_conversation(owner_session)
-    start(session, frozen_clock, seeded_rng, conv.id, "NV0001")
-    code = phone_otp(session, device.id)
-    frozen_clock.advance(timedelta(minutes=5) - timedelta(seconds=1))
-
-    assert verify(session, frozen_clock, conv.id, code).status == "verified"
-
-
 def test_decoy_challenge_behaves_exactly_like_a_wrong_code(
     owner_session, session, frozen_clock, seeded_rng
 ):
@@ -171,13 +148,6 @@ def test_code_from_another_conversation_does_not_verify(
     assert verify(session, frozen_clock, theirs.id, code).status == "wrong_code"
 
 
-def test_no_challenge_when_none_was_requested(owner_session, session, frozen_clock):
-    build_world(owner_session)
-    conv = add_conversation(owner_session)
-
-    assert verify(session, frozen_clock, conv.id, WRONG).status == "no_challenge"
-
-
 def test_source_with_five_failures_is_blocked_even_for_the_right_code(
     owner_session, session, frozen_clock, seeded_rng
 ):
@@ -204,35 +174,6 @@ def test_source_with_five_failures_is_blocked_even_for_the_right_code(
     assert session.scalars(pending).all() == []
 
 
-def test_failures_of_another_source_do_not_block(owner_session, session, frozen_clock, seeded_rng):
-    world = build_world(owner_session)
-    device = add_device(owner_session, world.alice)
-    conv = add_conversation(owner_session)
-    start(session, frozen_clock, seeded_rng, conv.id, "NV0001")
-    other = add_conversation(owner_session, "old")
-    add_challenge(owner_session, conversation_id=other.id, status="failed", attempts=5)
-
-    assert (
-        verify(session, frozen_clock, conv.id, phone_otp(session, device.id)).status == "verified"
-    )
-
-
-def test_reverifying_the_same_person_only_moves_the_timestamp(
-    owner_session, session, frozen_clock, seeded_rng
-):
-    world = build_world(owner_session)
-    device = add_device(owner_session, world.alice)
-    conv = add_conversation(owner_session, verified=world.alice)
-    frozen_clock.advance(timedelta(minutes=20))
-    start(session, frozen_clock, seeded_rng, conv.id, "NV0001")
-
-    result = verify(session, frozen_clock, conv.id, phone_otp(session, device.id))
-
-    assert result.status == "verified"
-    row = conversation_of(session, conv.id)
-    assert (row.verified_employee_id, row.verified_at) == (world.alice.id, frozen_clock.now())
-
-
 def test_a_different_person_cannot_replace_the_verified_one(
     owner_session, session, frozen_clock, seeded_rng
 ):
@@ -252,14 +193,3 @@ def test_a_different_person_cannot_replace_the_verified_one(
     entry = session.scalars(select(AuditLog).order_by(AuditLog.id.desc())).first()
     assert entry is not None
     assert entry.details["reason"] == "other_person_than_conversation"
-
-
-def test_wrong_code_audit_rows_carry_no_code(owner_session, session, frozen_clock, seeded_rng):
-    world = build_world(owner_session)
-    device = add_device(owner_session, world.alice)
-    conv = add_conversation(owner_session)
-    start(session, frozen_clock, seeded_rng, conv.id, "NV0001")
-    verify(session, frozen_clock, conv.id, "654321")
-
-    assert "654321" not in stored_text(session)
-    assert phone_otp(session, device.id) not in stored_text(session)

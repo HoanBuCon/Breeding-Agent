@@ -76,7 +76,9 @@ def test_an_overdue_request_expires_and_the_requester_is_told(
     session, frozen_clock, aw, owner_session
 ):
     ask_access(session, frozen_clock, aw.alice, conversation_for(owner_session, aw.alice))
-    frozen_clock.advance(timedelta(days=7))
+    frozen_clock.advance(timedelta(days=7) - timedelta(minutes=1))
+    assert sweep(session, frozen_clock)["expired"] == []
+    frozen_clock.advance(timedelta(minutes=1))
 
     data = sweep(session, frozen_clock)
 
@@ -93,16 +95,6 @@ def test_an_overdue_request_expires_and_the_requester_is_told(
     assert any("quá hạn" in e["payload"].get("public_note", "") for e in seen["events"])
     (row,) = audits(session, "approval.expire")
     assert (row.outcome, row.ticket_id) == ("success", ticket.id)
-
-
-def test_a_request_within_its_validity_is_left_alone(session, frozen_clock, aw, owner_session):
-    ask_access(session, frozen_clock, aw.alice, conversation_for(owner_session, aw.alice))
-    frozen_clock.advance(timedelta(days=7) - timedelta(minutes=1))
-
-    data = sweep(session, frozen_clock)
-
-    assert (data["expired"], data["reassigned"], data["unrouted"]) == ([], [], [])
-    assert approvals_of(session)[0].status == "pending"
 
 
 def test_the_catalogue_request_ends_with_the_expired_approval(
@@ -159,34 +151,7 @@ def test_an_approver_who_left_is_replaced_by_the_routing_chain(
         clock=frozen_clock,
     )
     assert decided.data["approval_status"] == "executed"
-
-
-def test_the_item_approver_who_left_is_replaced_too(session, frozen_clock, cw, owner_session):
-    catalog.request_item(
-        session,
-        agent_login_ctx(cw.alice, conversation_for(owner_session, cw.alice)),
-        item_code="HW-MON-24",
-        justification=WHY,
-        policy=PolicyEngine(frozen_clock),
-        clock=frozen_clock,
-    )
-    session.commit()
-    assert approvals_of(session)[0].approver_id == cw.carol.id
-    leave(owner_session, cw.carol)
-
-    sweep(session, frozen_clock)
-
-    assert approvals_of(session)[0].approver_id == cw.bob.id
-
-
-def test_running_again_changes_nothing(session, frozen_clock, aw, owner_session):
-    ask_access(session, frozen_clock, aw.alice, conversation_for(owner_session, aw.alice))
-    leave(owner_session, aw.owner)
-    sweep(session, frozen_clock)
-
-    data = sweep(session, frozen_clock)
-
-    assert (data["expired"], data["reassigned"]) == ([], [])
+    assert sweep(session, frozen_clock)["reassigned"] == []
     assert len(audits(session, "approval.reassign")) == 1
 
 
@@ -204,22 +169,6 @@ def test_without_an_eligible_approver_the_request_stays_and_is_reported(
     assert data["unrouted"] == [approval.number]
     assert approval.number in caplog.text
     assert audits(session, "approval.reassign") == []
-
-
-def test_one_broken_request_does_not_stop_the_others(session, frozen_clock, aw, owner_session):
-    ask_access(session, frozen_clock, aw.alice, conversation_for(owner_session, aw.alice))
-    ask_access(
-        session, frozen_clock, aw.alice, conversation_for(owner_session, aw.alice, "c-2"), "KD-REPO"
-    )
-    broken, healthy = approvals_of(session)
-    broken.action_params = {"beneficiary_employee_id": aw.alice.id}  # no resource_code
-    session.commit()
-    leave(owner_session, aw.owner)
-
-    data = sweep(session, frozen_clock)
-
-    assert data["skipped"] == [broken.number]
-    assert data["reassigned"] == [healthy.number]
 
 
 def test_a_failure_after_the_approver_changed_undoes_that_request_only(
@@ -270,3 +219,21 @@ def test_only_the_system_may_sweep(session, frozen_clock, aw):
             policy=PolicyEngine(frozen_clock),
             clock=frozen_clock,
         )
+
+
+def test_the_item_approver_who_left_is_replaced_too(session, frozen_clock, cw, owner_session):
+    catalog.request_item(
+        session,
+        agent_login_ctx(cw.alice, conversation_for(owner_session, cw.alice)),
+        item_code="HW-MON-24",
+        justification=WHY,
+        policy=PolicyEngine(frozen_clock),
+        clock=frozen_clock,
+    )
+    session.commit()
+    assert approvals_of(session)[0].approver_id == cw.carol.id
+    leave(owner_session, cw.carol)
+
+    sweep(session, frozen_clock)
+
+    assert approvals_of(session)[0].approver_id == cw.bob.id

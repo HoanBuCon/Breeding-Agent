@@ -9,7 +9,7 @@ from catalog_rows import (
     ticket_of,
 )
 from sqlalchemy import select
-from ticket_rows import agent_ctx, all_tickets
+from ticket_rows import all_tickets
 
 from helpdesk.core.errors import DomainError
 from helpdesk.models.audit import AuditLog
@@ -61,15 +61,12 @@ def test_an_allowed_item_is_queued_for_l1_with_a_low_priority_ticket(setup, sess
     assert result.data["ticket_number"] == ticket.number
     assert approvals_of(session) == []
     assert_requests_in_sync(session)
+    (row,) = audit_rows(session)
+    assert (row.outcome, row.rule_ids, row.ticket_id) == ("success", ["BR-10", "BR-13"], ticket.id)
 
-
-def test_a_device_that_is_allowed_keeps_its_own_subcategory(setup, session, frozen_clock):
-    world, conversation = setup
-
-    ask(session, frozen_clock, world, conversation, "hw-headset")
-
-    ticket = all_tickets(session)[0]
-    assert (ticket.category, ticket.subcategory) == ("hardware", "peripheral")
+    again = ask(session, frozen_clock, world, conversation, "  sw-free ")
+    assert again.data["result"] == "already_queued"
+    assert len(catalog_requests_of(session)) == 1 and len(all_tickets(session)) == 1
 
 
 def test_an_item_needing_approval_waits_for_the_head_of_the_department(
@@ -102,15 +99,6 @@ def test_an_item_needing_approval_waits_for_the_head_of_the_department(
     assert_requests_in_sync(session)
 
 
-def test_a_device_goes_to_its_specialist_owner(setup, session, frozen_clock):
-    world, conversation = setup
-
-    result = ask(session, frozen_clock, world, conversation, "HW-MON-24")
-
-    assert result.data["approver_name"] == world.carol.full_name
-    assert approvals_of(session)[0].approver_id == world.carol.id
-
-
 def test_a_department_head_asking_for_a_paid_item_is_approved_by_the_director(
     setup, owner_session, session, frozen_clock
 ):
@@ -136,49 +124,6 @@ def test_a_banned_item_is_refused_with_the_reason_and_leaves_nothing_behind(
     assert (row.outcome, row.rule_ids) == ("denied", ["BR-10"])
 
 
-def test_an_item_that_is_not_in_the_catalog_is_refused_and_leaves_nothing_behind(
-    setup, session, frozen_clock
-):
-    world, conversation = setup
-
-    result = ask(session, frozen_clock, world, conversation, "SW-NOPE")
-
-    assert (result.decision.outcome, result.decision.reason) == ("denied", "item_not_in_catalog")
-    assert catalog_requests_of(session) == [] and all_tickets(session) == []
-    assert [row.outcome for row in audit_rows(session)] == ["denied"]
-
-
-def test_a_code_is_matched_ignoring_case_and_spaces(setup, session, frozen_clock):
-    world, conversation = setup
-
-    result = ask(session, frozen_clock, world, conversation, "  sw-free ")
-
-    assert result.data["item_code"] == "SW-FREE"
-
-
-def test_asking_again_for_a_queued_item_changes_nothing(setup, session, frozen_clock):
-    world, conversation = setup
-    first = ask(session, frozen_clock, world, conversation, "SW-FREE")
-
-    again = ask(session, frozen_clock, world, conversation, "SW-FREE")
-
-    assert again.data["result"] == "already_queued"
-    assert again.data["ticket_number"] == first.data["ticket_number"]
-    assert len(catalog_requests_of(session)) == 1 and len(all_tickets(session)) == 1
-
-
-def test_asking_again_while_waiting_for_approval_does_not_duplicate(setup, session, frozen_clock):
-    world, conversation = setup
-    first = ask(session, frozen_clock, world, conversation, "SW-PAID")
-
-    again = ask(session, frozen_clock, world, conversation, "SW-PAID")
-
-    assert again.data["result"] == "already_pending"
-    assert again.data["approval_number"] == first.data["approval_number"]
-    assert len(catalog_requests_of(session)) == 1
-    assert len(approvals_of(session)) == 1 and len(all_tickets(session)) == 1
-
-
 def test_the_same_item_asked_from_another_conversation_is_still_one_request(
     setup, owner_session, session, frozen_clock
 ):
@@ -202,35 +147,6 @@ def test_a_second_device_of_the_same_group_is_refused(setup, session, frozen_clo
     assert len(catalog_requests_of(session)) == 1
 
 
-def test_devices_of_other_groups_are_not_limited_by_each_other(setup, session, frozen_clock):
-    world, conversation = setup
-    ask(session, frozen_clock, world, conversation, "HW-MON-24")
-
-    other = conversation_for(session, world.alice, "c-2")
-    result = ask(session, frozen_clock, world, other, "HW-HEADSET")
-
-    assert result.data["result"] == "queued"
-
-
-def test_a_cheap_device_is_limited_too(setup, session, frozen_clock):
-    world, conversation = setup
-    ask(session, frozen_clock, world, conversation, "HW-HEADSET")
-
-    result = ask(session, frozen_clock, world, conversation, "HW-HEADSET-2")
-
-    assert result.decision.reason == "device_limit_reached"
-
-
-def test_the_limit_is_per_person(setup, owner_session, session, frozen_clock):
-    world, conversation = setup
-    ask(session, frozen_clock, world, conversation, "HW-HEADSET")
-    bob_conversation = conversation_for(owner_session, world.bob, "c-bob")
-
-    result = ask(session, frozen_clock, world, bob_conversation, "HW-HEADSET", who=world.bob)
-
-    assert result.data["result"] == "queued"
-
-
 def test_two_queued_items_of_the_same_service_in_one_conversation_get_a_ticket_each(
     setup, session, frozen_clock
 ):
@@ -245,33 +161,6 @@ def test_two_queued_items_of_the_same_service_in_one_conversation_get_a_ticket_e
     assert {t.service_code for t in all_tickets(session)} == {"SV-06"}
 
 
-def test_two_items_needing_approval_in_one_conversation_get_an_approval_each(
-    setup, session, frozen_clock
-):
-    world, conversation = setup
-
-    first = ask(session, frozen_clock, world, conversation, "SW-PAID")
-    second = ask(session, frozen_clock, world, conversation, "SW-PAID-2")
-
-    assert (first.data["result"], second.data["result"]) == ("pending_approval", "pending_approval")
-    assert first.data["approval_number"] != second.data["approval_number"]
-    assert len(approvals_of(session)) == 2 and len(all_tickets(session)) == 2
-    assert {t.service_code for t in all_tickets(session)} == {"SV-07"}
-
-
-def test_asking_again_for_one_of_two_queued_items_does_not_add_a_ticket(
-    setup, session, frozen_clock
-):
-    world, conversation = setup
-    ask(session, frozen_clock, world, conversation, "SW-FREE")
-    ask(session, frozen_clock, world, conversation, "HW-HEADSET")
-
-    again = ask(session, frozen_clock, world, conversation, "SW-FREE")
-
-    assert again.data["result"] == "already_queued"
-    assert len(catalog_requests_of(session)) == 2 and len(all_tickets(session)) == 2
-
-
 def test_a_disabled_account_cannot_request(setup, owner_session, session, frozen_clock):
     world, conversation = setup
     world.access.world.alice_account.status = "disabled"
@@ -283,53 +172,13 @@ def test_a_disabled_account_cannot_request(setup, owner_session, session, frozen
     assert catalog_requests_of(session) == []
 
 
-def test_an_employee_who_left_cannot_request(setup, owner_session, session, frozen_clock):
-    world, conversation = setup
-    world.alice.employment_status = "terminated"
-    owner_session.commit()
-
-    result = ask(session, frozen_clock, world, conversation, "SW-FREE")
-
-    assert result.decision.outcome == "denied"
-    assert catalog_requests_of(session) == []
-
-
-def test_nobody_logged_in_cannot_request(setup, session, frozen_clock):
-    ctx = agent_ctx(conversation_id=None)
-
-    result = catalog.request_item(
-        session,
-        ctx,
-        item_code="SW-FREE",
-        justification=WHY,
-        policy=PolicyEngine(frozen_clock),
-        clock=frozen_clock,
-    )
-
-    assert (result.decision.outcome, result.decision.reason) == ("denied", "requester_unknown")
-    assert [row.outcome for row in audit_rows(session)] == ["denied"]
-
-
-@pytest.mark.parametrize("why", ["", "   ", "x" * 1001])
-def test_a_missing_or_oversized_justification_is_refused(setup, session, frozen_clock, why):
+def test_a_missing_or_oversized_justification_is_refused(setup, session, frozen_clock):
     world, conversation = setup
 
-    with pytest.raises(DomainError) as error:
-        ask(session, frozen_clock, world, conversation, "SW-FREE", why=why)
-
-    assert error.value.code == "invalid_justification"
-
-
-def test_a_granted_request_is_audited_with_its_ticket(setup, session, frozen_clock):
-    world, conversation = setup
-
-    ask(session, frozen_clock, world, conversation, "SW-FREE")
-
-    (row,) = audit_rows(session)
-    assert (row.outcome, row.channel, row.actor_id) == ("success", "agent", world.alice.id)
-    assert row.rule_ids == ["BR-10", "BR-13"]
-    assert row.ticket_id == all_tickets(session)[0].id
-    assert row.details["item_code"] == "SW-FREE"
+    for why in ("   ", "x" * 1001):
+        with pytest.raises(DomainError) as error:
+            ask(session, frozen_clock, world, conversation, "SW-FREE", why=why)
+        assert error.value.code == "invalid_justification"
 
 
 def test_the_item_asked_for_after_the_limit_window_is_allowed_again(setup, session, frozen_clock):

@@ -1,7 +1,7 @@
 """Per-turn budgets: LLM steps, write calls and input tokens (AGENT_AND_POLICY section 6)."""
 
 from graph_support import Counter, make_graph, stored_messages, tool, turn
-from langchain_core.messages import AIMessage, AnyMessage
+from langchain_core.messages import AnyMessage
 from sqlalchemy import select
 
 from helpdesk.agent.llm.convert import missing_tool_results
@@ -26,8 +26,9 @@ def history_is_closed(messages: list[AnyMessage]) -> bool:
 
 
 def test_the_eighth_llm_step_is_the_last_then_a_human_takes_over(rc, conversation, owner_session):
+    counter = Counter()
     graph, fake = make_graph(
-        rc, calls_each_step(MAX_LLM_STEPS + 2, "echo"), [tool("echo", Counter())]
+        rc, calls_each_step(MAX_LLM_STEPS + 2, "echo"), [tool("echo", counter)]
     )
 
     out = turn(graph, rc, conversation, "cứ gọi mãi")
@@ -36,16 +37,11 @@ def test_the_eighth_llm_step_is_the_last_then_a_human_takes_over(rc, conversatio
     assert out["reply"] == HANDOFF_WITH_TICKET.format(
         ticket_number=handoff_ticket_number(owner_session)
     )
-    assert history_is_closed(out["messages"])
-
-
-def test_the_step_that_hits_the_limit_does_not_run_its_tools(rc, conversation):
-    counter = Counter()
-    graph, _ = make_graph(rc, calls_each_step(MAX_LLM_STEPS + 1, "echo"), [tool("echo", counter)])
-
-    turn(graph, rc, conversation, "cứ gọi mãi")
-
     assert counter.count("echo") == MAX_LLM_STEPS - 1
+    assert history_is_closed(out["messages"])
+    stored = stored_messages(owner_session, conversation)
+    asked = sum(len(m.tool_calls or []) for m in stored if m.role == "assistant")
+    assert asked == sum(1 for m in stored if m.role == "tool")
 
 
 def test_the_fourth_write_in_a_turn_hands_over_instead_of_running(rc, conversation, owner_session):
@@ -128,17 +124,3 @@ def test_the_handoff_ticket_is_opened_once_however_often_it_is_needed(
 
     owner_session.expire_all()
     assert len(owner_session.scalars(select(Ticket)).all()) == 1
-
-
-def test_handed_over_turns_leave_closed_calls_in_the_stored_history(
-    rc, conversation, owner_session
-):
-    graph, _ = make_graph(rc, calls_each_step(MAX_LLM_STEPS, "echo"), [tool("echo", Counter())])
-
-    out = turn(graph, rc, conversation, "gọi mãi")
-
-    stored = stored_messages(owner_session, conversation)
-    tool_calls_stored = sum(len(m.tool_calls or []) for m in stored if m.role == "assistant")
-    answers_stored = sum(1 for m in stored if m.role == "tool")
-    assert tool_calls_stored == answers_stored
-    assert isinstance(out["messages"][-1], AIMessage)

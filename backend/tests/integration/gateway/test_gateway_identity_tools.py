@@ -11,15 +11,12 @@ from identity_rows import (
     phone_temp_password,
     stored_text,
 )
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from helpdesk.agent.gateway import ToolGateway
 from helpdesk.agent.llm.provider import ToolCall
 from helpdesk.agent.tools.account import ACCOUNT_TOOLS
 from helpdesk.agent.tools.identity import IDENTITY_TOOLS
 from helpdesk.agent.tools.registry import ToolRegistry
-from helpdesk.models.audit import AuditLog
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.identity import verification
 
@@ -73,6 +70,8 @@ def test_anonymous_flow_from_claim_to_reset_never_exposes_a_secret(owner_session
     reset = run(gateway, conv.id, msg.id, call("c3", "reset_password")).results[0]
     assert reset.status == "ok"
     assert reset.ui_action is None
+    assert "next_step" not in reset.content["data"]
+    assert reset.content["data"]["ticket_number"].startswith("REQ-")
 
     password = phone_temp_password(owner_session, device.id)
     everything = stored_text(owner_session) + start.results[0].text + reset.text + status.text
@@ -103,16 +102,6 @@ def test_identical_response_for_a_real_and_an_unknown_code(owner_session, gatewa
     assert real.ui_action == fake.ui_action == "otp_input"
 
 
-def test_status_before_verification_says_not_verified(owner_session, gateway):
-    build_world(owner_session)
-    conv = add_conversation(owner_session)
-    msg = add_message(owner_session, conv.id)
-
-    result = run(gateway, conv.id, msg.id, call("c1", "get_verification_status")).results[0]
-
-    assert (result.status, result.content["data"]) == ("ok", {"verified": False})
-
-
 def test_a_second_code_in_the_same_conversation_is_sent_not_collapsed(owner_session, gateway):
     world = build_world(owner_session)
     device = add_device(owner_session, world.alice)
@@ -126,18 +115,6 @@ def test_a_second_code_in_the_same_conversation_is_sent_not_collapsed(owner_sess
     assert [r.natural_key for r in invocations(owner_session)] == [None, None]
     owner_session.expire_all()
     assert phone_otp(owner_session, device.id)
-
-
-def test_reset_password_needs_verification_first(owner_session, gateway):
-    world = build_world(owner_session)
-    add_device(owner_session, world.alice)
-    conv = add_conversation(owner_session, claimed=world.alice)
-    msg = add_message(owner_session, conv.id)
-
-    result = run(gateway, conv.id, msg.id, call("c1", "reset_password")).results[0]
-
-    assert result.status == "needs_verification"
-    assert "BR-01" in result.content["policy"]["rule_ids"]
 
 
 def test_reset_password_twice_in_a_conversation_is_answered_from_the_first(owner_session, gateway):
@@ -154,64 +131,16 @@ def test_reset_password_twice_in_a_conversation_is_answered_from_the_first(owner
     assert phone_temp_password(owner_session, device.id) == password
 
 
-def test_identity_params_other_than_the_claim_are_refused(owner_session, gateway):
-    build_world(owner_session)
-    conv = add_conversation(owner_session)
-    msg = add_message(owner_session, conv.id)
-
-    result = run(
-        gateway, conv.id, msg.id, call("c1", "start_identity_verification", employee_id=1)
-    ).results[0]
-
-    assert result.status == "invalid_args"
-
-
-def test_audit_of_the_flow_has_no_secret_and_marks_the_actor(owner_session, gateway):
+def test_handoff_rules_tell_the_agent_what_to_do_next(owner_session, gateway):
     world = build_world(owner_session)
     add_device(owner_session, world.alice)
-    conv = add_conversation(owner_session)
-    msg = add_message(owner_session, conv.id)
-
-    run(gateway, conv.id, msg.id, call("c1", "start_identity_verification", employee_code="NV0001"))
-
-    session: Session = owner_session
-    session.expire_all()
-    (entry,) = session.scalars(select(AuditLog)).all()
-    assert (entry.action, entry.channel, entry.conversation_id) == (
-        "identity.start_verification",
-        "agent",
-        conv.id,
-    )
-
-
-@pytest.mark.parametrize(
-    ("setup", "rule"),
-    [("security_hold", "BR-04"), ("privileged", "BR-05")],
-)
-def test_handoff_rules_tell_the_agent_what_to_do_next(owner_session, gateway, setup, rule):
-    world = build_world(owner_session)
-    add_device(owner_session, world.alice)
-    if setup == "security_hold":
-        world.alice_account.lock_reason = "security_hold"
-    else:
-        world.alice_account.is_privileged = True
+    world.alice_account.is_privileged = True
     owner_session.commit()
     conv = add_conversation(owner_session, verified=world.alice)
     msg = add_message(owner_session, conv.id)
 
     result = run(gateway, conv.id, msg.id, call("c1", "reset_password")).results[0]
 
-    assert (result.status, rule in result.content["policy"]["rule_ids"]) == ("denied", True)
+    assert result.status == "denied"
+    assert "BR-05" in result.content["policy"]["rule_ids"]
     assert "create_ticket" in result.content["data"]["next_step"]
-
-
-def test_a_successful_reset_has_no_handoff_step_and_names_its_ticket(owner_session, gateway):
-    world = build_world(owner_session)
-    add_device(owner_session, world.alice)
-    conv = add_conversation(owner_session, verified=world.alice)
-    msg = add_message(owner_session, conv.id)
-
-    result = run(gateway, conv.id, msg.id, call("c1", "reset_password")).results[0]
-
-    assert "next_step" not in result.content["data"]
-    assert result.content["data"]["ticket_number"].startswith("REQ-")

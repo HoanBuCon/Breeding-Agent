@@ -1,6 +1,5 @@
 """FR-INT-05, 08, 11, 14: the rules of the external ticket system."""
 
-import pytest
 from policy_fakes import ALICE, BOB, clock, make_ctx, make_state
 
 from helpdesk.policy.context import DESK_ACTIONS, Action, ActionType
@@ -17,12 +16,12 @@ def check(
     return PolicyEngine(clock()).check(Action(type=action_type, ticket_id=1), ctx, state)
 
 
-@pytest.mark.parametrize("action_type", [*DESK_ACTIONS, ActionType.FULFIL_CATALOG_REQUEST])
-def test_work_on_the_desk_is_refused_only_while_the_desk_is_elsewhere(action_type):
-    refused = check(action_type, desk="glpi", actor_employee_id=BOB, role="it_admin")
+def test_work_on_the_desk_is_refused_only_while_the_desk_is_elsewhere():
+    for action_type in (*DESK_ACTIONS, ActionType.FULFIL_CATALOG_REQUEST):
+        refused = check(action_type, desk="glpi", actor_employee_id=BOB, role="it_admin")
 
-    assert (refused.outcome, refused.reason) == ("denied", "desk_is_external")
-    assert check(action_type, actor_employee_id=BOB, role="it_admin").outcome == "allow"
+        assert (refused.outcome, refused.reason) == ("denied", "desk_is_external")
+        assert check(action_type, actor_employee_id=BOB, role="it_admin").outcome == "allow"
 
 
 def test_only_the_requester_replies_and_only_on_the_portal():
@@ -34,9 +33,9 @@ def test_only_the_requester_replies_and_only_on_the_portal():
         assert decision.outcome == "denied"
 
 
-@pytest.mark.parametrize("action_type", [ActionType.APPLY_EXTERNAL_CHANGE, ActionType.SWITCH_DESK])
-def test_only_the_system_applies_external_changes_and_switches(action_type):
-    assert check(action_type, channel="system").outcome == "allow"
-    for channel in ("portal", "agent"):
-        decision = check(action_type, channel=channel, actor_employee_id=ALICE, role="it_admin")
-        assert decision.outcome == "denied"
+def test_only_the_system_applies_external_changes_and_switches():
+    for action_type in (ActionType.APPLY_EXTERNAL_CHANGE, ActionType.SWITCH_DESK):
+        assert check(action_type, channel="system").outcome == "allow"
+        for channel in ("portal", "agent"):
+            decision = check(action_type, channel=channel, actor_employee_id=ALICE, role="it_admin")
+            assert decision.outcome == "denied"

@@ -61,14 +61,14 @@ def glpi(api):
     api.core.rc.settings.ticket_desk = TicketDesk.GLPI
 
 
-@pytest.mark.parametrize("who", ["dave", "alice", "bob", "owner"])
-def test_only_the_it_admin_may_see_or_retry(api, world, glpi, tickets, who):
-    browser = api.browser_of(getattr(world, who))
-
-    assert browser.get(OVERVIEW).status_code == 403
-    assert browser.get(TICKETS).status_code == 403
-    assert browser.post(RETRY_ALL).status_code == 403
-    assert browser.post(_retry(tickets["failed"].number)).status_code == 403
+def test_only_the_it_admin_may_see_or_retry(api, world, glpi, tickets):
+    for who in (world.dave, world.alice):
+        browser = api.browser_of(who)
+        assert browser.get(OVERVIEW).status_code == 403
+        assert browser.get(TICKETS).status_code == 403
+        assert browser.get(f"{OVERVIEW}/conflicts").status_code == 403
+        assert browser.post(RETRY_ALL).status_code == 403
+        assert browser.post(_retry(tickets["failed"].number)).status_code == 403
 
 
 def test_the_service_checks_the_role_itself(rc, world):
@@ -103,26 +103,30 @@ def test_the_list_filters_by_state_and_pages(admin, glpi, tickets):
     assert admin.get(TICKETS, params={"limit": 1000}).status_code == 422
 
 
-@pytest.mark.parametrize("state", ["failed", "conflict", "pending"])
-def test_one_ticket_is_put_back_in_the_queue(admin, glpi, tickets, owner_session, state):
-    ticket = tickets[state]
+def test_one_ticket_is_put_back_in_the_queue(admin, glpi, tickets, owner_session):
+    for state in ("failed", "conflict", "pending"):
+        ticket = tickets[state]
 
-    response = admin.post(_retry(ticket.number))
+        response = admin.post(_retry(ticket.number))
 
-    assert response.status_code == 200, response.text
-    assert response.json()["retried"] == 1
-    owner_session.expire_all()
-    row = owner_session.scalars(select(TicketSync).where(TicketSync.ticket_id == ticket.id)).one()
-    assert (row.state, row.attempts, row.next_attempt_at, row.last_error) == (
-        "pending",
-        0,
-        None,
-        None,
-    )
-    (entry,) = owner_session.scalars(
-        select(AuditLog).where(AuditLog.action == "integration.retry_sync")
-    )
-    assert (entry.outcome, entry.ticket_id) == ("success", ticket.id)
+        assert response.status_code == 200, response.text
+        assert response.json()["retried"] == 1
+        owner_session.expire_all()
+        row = owner_session.scalars(
+            select(TicketSync).where(TicketSync.ticket_id == ticket.id)
+        ).one()
+        assert (row.state, row.attempts, row.next_attempt_at, row.last_error) == (
+            "pending",
+            0,
+            None,
+            None,
+        )
+        (entry,) = owner_session.scalars(
+            select(AuditLog).where(
+                AuditLog.action == "integration.retry_sync", AuditLog.ticket_id == ticket.id
+            )
+        )
+        assert entry.outcome == "success"
 
 
 def test_every_failed_ticket_is_retried_but_no_conflict(admin, glpi, tickets, owner_session):
@@ -134,16 +138,10 @@ def test_every_failed_ticket_is_retried_but_no_conflict(admin, glpi, tickets, ow
     assert admin.post(RETRY_ALL).json()["retried"] == 0
 
 
-@pytest.mark.parametrize(
-    ("number", "status", "code"),
-    [("synced", 409, "nothing_to_retry"), ("INC-999999", 404, "ticket_not_found")],
-)
-def test_there_is_nothing_to_retry(admin, glpi, tickets, number, status, code):
-    number = tickets[number].number if number in tickets else number
+def test_a_synced_ticket_has_nothing_to_retry(admin, glpi, tickets):
+    response = admin.post(_retry(tickets["synced"].number))
 
-    response = admin.post(_retry(number))
-
-    assert (response.status_code, response.json()["error"]["code"]) == (status, code)
+    assert (response.status_code, response.json()["error"]["code"]) == (409, "nothing_to_retry")
 
 
 def test_a_synced_ticket_that_changed_since_counts_as_waiting(admin, glpi, tickets, owner_session):

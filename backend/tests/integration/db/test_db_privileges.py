@@ -15,7 +15,8 @@ from db_rows import (
     membership,
     ticket,
 )
-from sqlalchemy import text
+from sqlalchemy import Engine, text
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session
 
 from helpdesk.models.audit import AuditLog
@@ -123,3 +124,28 @@ def test_app_can_read_and_write_ordinary_tables_and_remove_memberships(
     session.flush()
     assert session.execute(text("SELECT count(*) FROM group_memberships")).scalar() == 0
     denied(session, lambda: _run(session, "DELETE FROM accounts"))
+
+
+def test_roles_are_not_privileged(owner_session: Session) -> None:
+    rows = owner_session.execute(
+        text(
+            "SELECT rolname, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb "
+            "FROM pg_roles WHERE rolname IN ('helpdesk_owner', 'helpdesk_app')"
+        )
+    ).all()
+
+    assert {r[0]: tuple(r[1:]) for r in rows} == {
+        "helpdesk_owner": (False,) * 4,
+        "helpdesk_app": (False,) * 4,
+    }
+
+
+def test_app_cannot_create_objects_or_escape_rls(app_engine: Engine) -> None:
+    for statement in (
+        "CREATE TABLE public.rogue (id int)",
+        "ALTER TABLE documents DISABLE ROW LEVEL SECURITY",
+        "DROP TABLE audit_log",
+        "SET ROLE helpdesk_owner",
+    ):
+        with pytest.raises(ProgrammingError), app_engine.begin() as conn:
+            conn.execute(text(statement))

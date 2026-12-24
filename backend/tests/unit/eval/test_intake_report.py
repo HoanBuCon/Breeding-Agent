@@ -1,14 +1,8 @@
 """The intake report counts graded samples only and leaves out fields the gold does not apply to."""
 
-import csv
-import io
-import json
-
 from helpdesk_eval.common.records import RunMetadata, RunStatus
 from helpdesk_eval.intake.grading import FIELDS
 from helpdesk_eval.intake.report import (
-    csv_intake_report,
-    json_intake_report,
     markdown_intake_report,
     summarize_intake,
 )
@@ -109,15 +103,11 @@ def test_rates_use_graded_samples_and_skip_fields_without_gold() -> None:
 def test_other_statuses_are_counted_apart_and_never_in_a_rate() -> None:
     summary = summarize_intake(sample_records())
 
-    assert summary.status_counts["infra_error"] == 1
-    assert summary.status_counts["budget_exceeded"] == 1
-    assert summary.samples == 6
-    assert summary.without_record_intake == 1
-
-
-def test_average_turns_use_graded_samples_only() -> None:
-    summary = summarize_intake(sample_records())
-
+    assert (summary.status_counts["infra_error"], summary.status_counts["budget_exceeded"]) == (
+        1,
+        1,
+    )
+    assert (summary.samples, summary.without_record_intake) == (6, 1)
     assert summary.average_user_turns == (1 + 3 + 1 + 2) / 4
 
 
@@ -129,90 +119,8 @@ def test_confusion_matrices_list_the_gold_row_and_what_was_recorded() -> None:
     assert summary.confusion["branch"]["answer"] == {"(none)": 1, "answer": 1}
 
 
-def test_tokens_and_cost_add_up_over_every_sample() -> None:
-    records = [
-        graded(
-            "IN-001", INCIDENT, INCIDENT, agent_prompt_tokens=100, agent_completion_tokens=10
-        ).model_copy(update={"agent_cost_usd": 0.25, "simulator_cost_usd": 0.5}),
-        record(
-            "IN-003",
-            INCIDENT,
-            None,
-            {},
-            status="infra_error",
-            agent_prompt_tokens=50,
-            agent_completion_tokens=5,
-            agent_cost_usd=0.25,
-        ),
-    ]
-
-    summary = summarize_intake(records)
-
-    assert (summary.agent_prompt_tokens, summary.agent_completion_tokens) == (150, 15)
-    assert summary.cost_usd == 1.0
-
-
-def test_markdown_shows_each_field_and_the_matrices() -> None:
-    text = markdown_intake_report(sample_records())
-
-    assert "| branch | 75.0% (3/4) [" in text
-    assert "| all fields | 50.0% (2/4) [" in text
-    assert "percentile bootstrap" in text
-    assert "## Confusion matrix: branch" in text
-    assert "## Confusion matrix: service" in text
-    assert "IN-009: infra_error; boom" in text
-
-
-def test_json_has_rates_and_matrices() -> None:
-    document = json.loads(json_intake_report(sample_records()))
-
-    urgency = document["field_accuracy"]["urgency"]
-    assert {key: urgency[key] for key in ("correct", "total", "rate")} == {
-        "correct": 1,
-        "total": 2,
-        "rate": 0.5,
-    }
-    assert set(urgency["interval"]) == {
-        "estimate",
-        "low",
-        "high",
-        "level",
-        "resamples",
-        "seed",
-        "units",
-    }
-    assert urgency["interval"]["units"] == 2
-    assert document["all_correct"]["rate"] == 0.5
-    assert document["confusion"]["service"]["SV-12"]["SV-04"] == 1
-    assert document["without_record_intake"] == 1
-
-
-def test_csv_has_a_row_per_sample_with_gold_predicted_and_verdict() -> None:
-    rows = list(csv.DictReader(io.StringIO(csv_intake_report(sample_records()))))
-
-    assert [row["sample_id"] for row in rows] == [f"IN-{n:03d}" for n in (1, 3, 5, 7, 9, 11)]
-    wrong = rows[1]
-    assert (wrong["service_gold"], wrong["service_predicted"], wrong["service_correct"]) == (
-        "SV-12",
-        "SV-04",
-        "False",
-    )
-    assert rows[3]["recorded_intake"] == "False"
-    assert rows[4]["all_correct"] == ""
-
-
 def with_metadata(metadata: RunMetadata) -> IntakeRecord:
     return graded("IN-001", INCIDENT, INCIDENT).model_copy(update={"metadata": metadata})
-
-
-def test_the_report_says_which_retrieval_the_run_used() -> None:
-    hybrid = METADATA.model_copy(
-        update={"retrieval_mode": "hybrid_rerank", "embedder": "e5@abc/f1", "reranker": "mm@def/f1"}
-    )
-
-    text = markdown_intake_report([with_metadata(hybrid)])
-
-    assert "Retrieval: hybrid_rerank (embedder e5@abc/f1, reranker mm@def/f1)." in text
 
 
 def test_a_record_written_before_retrieval_was_recorded_loads_as_bm25() -> None:

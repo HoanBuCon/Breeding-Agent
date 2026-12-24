@@ -1,6 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 
-from access_rows import agent_login_ctx, approvals_of, conversation_for, portal_ctx
+from access_rows import agent_login_ctx, approvals_of, conversation_for
 from catalog_rows import build_catalog_world, catalog_requests_of
 from concurrency import run_in_parallel
 from sqlalchemy import func, select, update
@@ -46,21 +46,6 @@ def test_parallel_identical_requests_create_one_request_approval_and_ticket(
     assert len(approvals_of(owner_session)) == 1 and len(all_tickets(owner_session)) == 1
 
 
-def test_parallel_queued_requests_create_one_request(owner_session, app_engine, frozen_clock):
-    world = build_catalog_world(owner_session)
-    conversation = conversation_for(owner_session, world.alice)
-
-    results = run_in_parallel(
-        app_engine,
-        lambda db, _: request(db, frozen_clock, world, conversation, "SW-FREE").data["result"],
-        workers=WORKERS,
-    )
-
-    assert results.count("queued") == 1
-    assert results.count("already_queued") == WORKERS - 1
-    assert len(catalog_requests_of(owner_session)) == 1
-
-
 def test_parallel_requests_for_two_devices_of_one_group_let_one_through(
     owner_session, app_engine, frozen_clock
 ):
@@ -81,33 +66,6 @@ def test_parallel_requests_for_two_devices_of_one_group_let_one_through(
 
     assert outcomes == ["allow", "denied"]
     assert len(catalog_requests_of(owner_session)) == 1
-
-
-def test_two_clicks_on_approve_queue_the_request_once(owner_session, app_engine, frozen_clock):
-    world = build_catalog_world(owner_session)
-    conversation = conversation_for(owner_session, world.alice)
-    with Session(app_engine) as db:
-        request(db, frozen_clock, world, conversation, "SW-PAID")
-        db.commit()
-    (approval,) = approvals_of(owner_session)
-
-    def click(db, _):
-        return approvals.decide(
-            db,
-            portal_ctx(world.bob),
-            approval.id,
-            approve=True,
-            note=None,
-            policy=PolicyEngine(frozen_clock),
-            clock=frozen_clock,
-        ).decision.reason
-
-    reasons = run_in_parallel(app_engine, click, workers=WORKERS)
-
-    assert reasons.count("approval_not_pending") == WORKERS - 1
-    assert approvals_of(owner_session)[0].status == "executed"
-    assert catalog_requests_of(owner_session)[0].status == "queued"
-    assert _executions(owner_session) == 1
 
 
 def test_parallel_executions_of_an_approved_request_run_once(

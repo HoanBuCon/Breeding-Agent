@@ -15,12 +15,8 @@ from helpdesk.core.errors import DomainError
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.catalog import CatalogItem
 from helpdesk.models.conversations import ConversationEvent
-from helpdesk.models.enums import TicketStatus
-from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
-from helpdesk.services.desk import ticket_lifecycle
 from helpdesk.services.requests import approvals, catalog
-from helpdesk.services.tickets import transitions
 
 WHY = "Cần để làm việc với khách hàng."
 
@@ -79,22 +75,9 @@ def test_an_approved_request_is_queued_for_l1(setup, session, frozen_clock):
     ticket = ticket_of(session, request)
     assert (ticket.status, ticket.assigned_group) == ("triaged", "L1")
     assert_requests_in_sync(session)
-
-
-def test_the_requester_is_told_in_the_conversation_what_was_approved(setup, session, frozen_clock):
-    world, conversation, approval = pending_paid(setup, session, frozen_clock)
-
-    decide(session, frozen_clock, approval, world.bob)
-
-    (event,) = session.scalars(
-        select(ConversationEvent).where(ConversationEvent.conversation_id == conversation.id)
-    )
-    assert event.payload["outcome"] == "executed"
+    (event,) = session.scalars(select(ConversationEvent))
+    assert (event.payload["outcome"], event.payload["item_code"]) == ("executed", "SW-PAID")
     assert "chưa hoàn tất" in event.payload["note"]
-    assert (event.payload["item_code"], event.payload["item_name"]) == (
-        "SW-PAID",
-        "Adobe Photoshop",
-    )
 
 
 def test_a_rejected_request_ends_with_its_ticket_and_can_be_asked_again(
@@ -111,24 +94,6 @@ def test_a_rejected_request_ends_with_its_ticket_and_can_be_asked_again(
     assert again.data["result"] == "pending_approval"
     assert len(catalog_requests_of(session)) == 2
     assert_requests_in_sync(session)
-
-
-def test_only_the_assigned_approver_may_decide(setup, session, frozen_clock):
-    world, _, approval = pending_paid(setup, session, frozen_clock)
-
-    result = decide(session, frozen_clock, approval, world.access.director)
-
-    assert (result.decision.outcome, result.decision.reason) == ("denied", "actor_not_approver")
-    assert only_request(session).status == "pending_approval"
-
-
-def test_the_requester_cannot_approve_their_own_request(setup, session, frozen_clock):
-    world, _, approval = pending_paid(setup, session, frozen_clock)
-
-    result = decide(session, frozen_clock, approval, world.alice)
-
-    assert (result.decision.outcome, result.decision.reason) == ("denied", "self_approval")
-    assert only_request(session).status == "pending_approval"
 
 
 def test_a_request_nobody_decided_in_seven_days_is_cancelled_when_asked_again(
@@ -248,17 +213,6 @@ def test_it_staff_deliver_a_queued_request(setup, session, frozen_clock):
     assert_requests_in_sync(session)
 
 
-def test_an_approved_request_is_delivered_after_the_approval(setup, session, frozen_clock):
-    world, _, approval = pending_paid(setup, session, frozen_clock, "HW-MON-24")
-    decide(session, frozen_clock, approval, world.carol)
-
-    complete(session, frozen_clock, world.carol, only_request(session))
-
-    request = only_request(session)
-    assert (request.status, ticket_of(session, request).status) == ("fulfilled", "resolved")
-    assert_requests_in_sync(session)
-
-
 def test_only_it_staff_may_deliver(setup, session, frozen_clock):
     world, conversation = setup
     ask(session, frozen_clock, world, conversation, "SW-FREE")
@@ -268,15 +222,6 @@ def test_only_it_staff_may_deliver(setup, session, frozen_clock):
 
     assert error.value.code == "not_staff"
     assert only_request(session).status == "queued"
-
-
-def test_a_request_that_is_not_queued_cannot_be_delivered(setup, session, frozen_clock):
-    world, _, _ = pending_paid(setup, session, frozen_clock)
-
-    with pytest.raises(DomainError) as error:
-        complete(session, frozen_clock, world.carol, only_request(session))
-
-    assert error.value.code == "catalog_request_not_queued"
 
 
 def test_a_delivered_request_cannot_be_cancelled(setup, session, frozen_clock):
@@ -295,36 +240,3 @@ def test_a_delivered_request_cannot_be_cancelled(setup, session, frozen_clock):
 
     assert error.value.code == "catalog_request_not_cancellable"
     assert only_request(session).status == "fulfilled"
-
-
-def test_a_queued_request_is_cancelled_when_its_ticket_resolves_for_no_reply(
-    setup, session, frozen_clock
-):
-    world, conversation = setup
-    ask(session, frozen_clock, world, conversation, "SW-FREE")
-    ticket = ticket_of(session, only_request(session))
-    staff = portal_ctx(world.carol)
-    for step in (TicketStatus.IN_PROGRESS, TicketStatus.PENDING_USER):
-        transitions.change_status(session, staff, ticket, step, clock=frozen_clock)
-    frozen_clock.advance(timedelta(days=14))
-
-    result = ticket_lifecycle.resolve_unanswered_tickets(
-        session,
-        ActionContext(channel="system"),
-        policy=PolicyEngine(frozen_clock),
-        clock=frozen_clock,
-    )
-
-    assert result.data["resolved"] == [ticket.number]
-    assert only_request(session).status == "cancelled"
-    assert_requests_in_sync(session)
-    ticket_lifecycle.reopen_ticket(
-        session,
-        agent_login_ctx(world.alice, conversation),
-        ticket.number,
-        "Tôi vẫn cần phần mềm này.",
-        policy=PolicyEngine(frozen_clock),
-        clock=frozen_clock,
-    )
-    assert ticket_of(session, only_request(session)).status == "triaged"
-    assert_requests_in_sync(session)

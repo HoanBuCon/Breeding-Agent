@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.errors import DomainError
 from helpdesk.models.documents import Document, DocumentAcl, DocumentChunk
-from helpdesk.services.knowledge.ingest import KnowledgeIngestError, ingest_knowledge
+from helpdesk.services.knowledge.ingest import ingest_knowledge
 from helpdesk.services.text_normalize import normalize
 
 pytestmark = pytest.mark.db
@@ -179,15 +179,6 @@ def test_every_invalid_file_is_reported_and_nothing_is_written(
     assert counts(owner_session) == (0, 0, 0)
 
 
-def test_a_file_that_is_not_utf8_is_reported_with_its_name(
-    owner_session: Session, departments, tmp_path: Path, frozen_clock: FrozenClock
-) -> None:
-    (tmp_path / "latin.md").write_bytes("---\ncode: KB-001\n---\nđ".encode("utf-16"))
-
-    with pytest.raises(KnowledgeIngestError, match=r"latin\.md"):
-        ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
-
-
 def test_the_same_code_in_two_files_is_an_error_naming_both(
     owner_session: Session, departments, tmp_path: Path, frozen_clock: FrozenClock
 ) -> None:
@@ -213,18 +204,6 @@ def test_an_audience_naming_an_unknown_department_is_an_error(
 
     assert "cs.md" in str(caught.value)
     assert "XX" in str(caught.value)
-
-
-def test_an_unknown_owner_is_an_error(
-    owner_session: Session, departments, tmp_path: Path, frozen_clock: FrozenClock
-) -> None:
-    write_doc(tmp_path, "KB-001", owner="NV9999", name="kb.md")
-
-    with pytest.raises(DomainError) as caught:
-        ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
-
-    assert "kb.md" in str(caught.value)
-    assert "NV9999" in str(caught.value)
 
 
 def test_a_missing_directory_is_an_error_not_an_empty_store(

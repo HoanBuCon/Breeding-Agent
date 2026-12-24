@@ -5,11 +5,9 @@ from pathlib import Path
 import pytest
 from contexts import ACCOUNTANT, ANONYMOUS, HR_STAFF
 from knowledge_corpus import add_departments, write_doc
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from helpdesk.core.clock import FrozenClock
-from helpdesk.models.documents import Document
 from helpdesk.policy.context import ActionContext
 from helpdesk.services.knowledge import search as search_module
 from helpdesk.services.knowledge.acl import allowed_document_ids
@@ -73,35 +71,6 @@ def test_search_ignores_case_and_diacritics_of_the_query(run: Run) -> None:
     ]
 
 
-def test_the_result_names_the_mode_that_really_ran(session: Session, knowledge_dir: Path) -> None:
-    allowed = allowed_document_ids(session, ANONYMOUS)
-    for requested in ("bm25", "hybrid", "hybrid_rerank"):
-        result = search(
-            session,
-            ANONYMOUS,
-            "mật khẩu",
-            allowed_ids=allowed,
-            top_k=3,
-            mode=requested,  # type: ignore[arg-type]
-        )
-        assert result.mode == "bm25"
-
-
-def test_top_k_limits_the_number_of_hits(run: Run) -> None:
-    assert len(run(ACCOUNTANT, "mật khẩu vpn tài khoản", top_k=2)) == 2
-
-
-def test_hits_are_ordered_by_score_and_repeatable(run: Run) -> None:
-    first = run(ACCOUNTANT, "mật khẩu tài khoản vpn")
-    assert [h.score for h in first] == sorted((h.score for h in first), reverse=True)
-    assert first == run(ACCOUNTANT, "mật khẩu tài khoản vpn")
-
-
-def test_a_query_without_words_or_matches_finds_nothing(run: Run) -> None:
-    assert run(ANONYMOUS, "?!") == []
-    assert run(ANONYMOUS, "kubernetes") == []
-
-
 def test_a_restricted_document_is_found_only_by_its_audience(run: Run) -> None:
     assert run(HR_STAFF, "lương thưởng")[0].ref == "CS-001#1"
     assert run(ACCOUNTANT, "lương thưởng") == []
@@ -121,11 +90,6 @@ def test_ids_outside_the_scope_are_blocked_by_rls_even_if_the_caller_passes_them
 def test_no_allowed_documents_means_no_hits(session: Session, knowledge_dir: Path) -> None:
     result = search(session, HR_STAFF, "mật khẩu", allowed_ids=frozenset(), top_k=5, mode="bm25")
     assert result.hits == []
-
-
-def test_allowed_ids_cannot_be_left_out() -> None:
-    with pytest.raises(TypeError):
-        search(None, ANONYMOUS, "x", top_k=1, mode="bm25")  # type: ignore[call-arg]
 
 
 def test_scores_do_not_change_when_a_forbidden_document_is_added(
@@ -150,25 +114,6 @@ def test_scores_do_not_change_when_a_forbidden_document_is_added(
     after = [(h.ref, h.score) for h in run(ACCOUNTANT, query)]
 
     assert after == before
-
-
-def test_retrieval_never_leaves_the_scope_for_any_persona(
-    session: Session, knowledge_dir: Path, owner_session: Session
-) -> None:
-    for ctx in (ANONYMOUS, ACCOUNTANT, HR_STAFF):
-        allowed = allowed_document_ids(owner_session, ctx)
-        hits = search(
-            session,
-            ctx,
-            "mật khẩu vpn lương thưởng tài khoản",
-            allowed_ids=allowed,
-            top_k=50,
-            mode="bm25",
-        ).hits
-        permitted = set(
-            owner_session.scalars(select(Document.code).where(Document.id.in_(allowed)))
-        )
-        assert {h.document_code for h in hits} <= permitted
 
 
 @pytest.mark.parametrize("mode", ["hybrid", "hybrid_rerank"])

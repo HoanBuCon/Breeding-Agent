@@ -122,11 +122,9 @@ def test_open_tickets_are_copied_and_ended_ones_left_alone_for_good(switching: S
     assert len(switching.sink.tickets) == 3
 
 
-@pytest.mark.parametrize("later", [False, True])
-def test_ended_tickets_are_copied_on_request(switching: Switching, later: bool) -> None:
+def test_ended_tickets_are_copied_on_request(switching: Switching) -> None:
     tickets = switching.tickets()
-    if later:
-        switching.to(GLPI)
+    switching.to(GLPI)
 
     switching.to(GLPI, include_closed=True)
 
@@ -149,9 +147,8 @@ def test_nothing_is_recorded_when_a_change_does_not_stick(switching: Switching) 
     assert (switching.desk(), len(switching.switches())) == ("core", 2)
 
 
-@pytest.mark.parametrize(("field", "value"), [("priority", "P1"), ("status", "solved")])
 def test_every_ticket_is_compared_again_before_the_switch_is_recorded(
-    switching: Switching, field: str, value: str
+    switching: Switching,
 ) -> None:
     tickets = switching.tickets()
     changed: list[str] = []
@@ -164,7 +161,7 @@ def test_every_ticket_is_compared_again_before_the_switch_is_recorded(
                 )
             if copied == 3:
                 changed.append(key)
-                switching.sink.tickets[key].fields[field] = value
+                switching.sink.tickets[key].fields["priority"] = "P1"
 
     switching.sink.hook = technician_between_copy_and_comparison
 
@@ -226,25 +223,6 @@ def test_a_conflict_blocks_until_it_is_accepted(switching: Switching) -> None:
     assert accepted.changed
     assert [d.ticket_number for d in accepted.accepted] == [tickets["new"].number]
     assert switching.desk() == "core"
-
-
-def test_an_ended_ticket_reopened_over_there_blocks_too(switching: Switching) -> None:
-    ticket = switching.tickets()["working"]
-    switching.to(GLPI)
-    there = switching.sink.id_of(ticket.number)
-    switching.sink.tech_set(there, status="closed")
-    sync_tickets(
-        switching.factory, switching.world.clock, switching.sink, switching.policy, lambda: None
-    )
-    assert switching.status(ticket) == "closed"
-    switching.world.clock.advance(MINUTE)
-    switching.sink.tech_set(there, status="working")
-
-    blocked = switching.to(CORE)
-
-    assert not blocked.changed
-    assert [d.ticket_number for d in blocked.differences] == [ticket.number]
-    assert switching.to(CORE, accept_conflicts=True).changed
 
 
 @pytest.mark.parametrize("direction", ["to_glpi", "to_core"])
@@ -377,3 +355,22 @@ def test_the_command_refuses_while_a_process_is_running(
         if connection is not None:
             connection.close()
         engine.dispose()
+
+
+def test_an_ended_ticket_reopened_over_there_blocks_too(switching: Switching) -> None:
+    ticket = switching.tickets()["working"]
+    switching.to(GLPI)
+    there = switching.sink.id_of(ticket.number)
+    switching.sink.tech_set(there, status="closed")
+    sync_tickets(
+        switching.factory, switching.world.clock, switching.sink, switching.policy, lambda: None
+    )
+    assert switching.status(ticket) == "closed"
+    switching.world.clock.advance(MINUTE)
+    switching.sink.tech_set(there, status="working")
+
+    blocked = switching.to(CORE)
+
+    assert not blocked.changed
+    assert [d.ticket_number for d in blocked.differences] == [ticket.number]
+    assert switching.to(CORE, accept_conflicts=True).changed

@@ -82,6 +82,9 @@ def ensure_roles(settings: Settings) -> None:
         (APP_ROLE, settings.db_app_password.get_secret_value()),
     )
     with connect(settings, "admin", "postgres") as conn:
+        # Roles belong to the whole server: two resets at once would fail on each other's update.
+        # The lock ends with the connection.
+        conn.execute("SELECT pg_advisory_lock(hashtext('helpdesk_roles'))")
         for role, password in roles:
             exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone()
             verb = "ALTER" if exists else "CREATE"

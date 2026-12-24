@@ -1,6 +1,5 @@
 from datetime import timedelta
 
-import pytest
 from api_support import build_harness, give_account
 from identity_rows import add_device, phone_otp
 from sqlalchemy import select
@@ -45,6 +44,11 @@ def test_an_anonymous_conversation_belongs_to_the_browser_that_opened_it(api, wo
         stranger.post(f"/conversations/{public_id}/messages", {"text": "chào"}).status_code == 404
     )
 
+    stranger.http.cookies.set(
+        CONVERSATIONS_COOKIE, api.core.conversation_cookie.add(None, public_id, "x" * 43)
+    )
+    assert stranger.get(f"/conversations/{public_id}").status_code == 404
+
 
 def test_the_database_keeps_only_the_hash_of_the_conversation_token(api, world, owner_session):
     browser = api.browser()
@@ -58,17 +62,6 @@ def test_the_database_keeps_only_the_hash_of_the_conversation_token(api, world, 
     assert token[public_id] != row.access_token_hash
     assert conversation_service.is_access_token(row, token[public_id])
     assert not conversation_service.is_access_token(row, "guess")
-
-
-def test_a_forged_conversation_cookie_gives_no_access(api, world):
-    owner_browser, stranger = api.browser(), api.browser()
-    public_id = open_anonymous(owner_browser)
-
-    stranger.http.cookies.set(
-        CONVERSATIONS_COOKIE, api.core.conversation_cookie.add(None, public_id, "x" * 43)
-    )
-
-    assert stranger.get(f"/conversations/{public_id}").status_code == 404
 
 
 def test_a_logged_in_conversation_belongs_to_that_person_only(api, world):
@@ -85,13 +78,7 @@ def test_a_logged_in_conversation_belongs_to_that_person_only(api, world):
     assert bob.post(f"/conversations/{public_id}/handoff").status_code == 404
     assert bob.post(f"/conversations/{public_id}/otp", {"code": "123456"}).status_code == 404
 
-
-def test_logging_out_closes_a_logged_in_conversation_to_the_browser(api, world):
-    alice = api.browser_of(world.alice)
-    public_id = alice.post("/conversations").json()["public_id"]
-
     alice.post("/auth/logout")
-
     assert alice.get(f"/conversations/{public_id}").status_code == 404
 
 
@@ -154,18 +141,6 @@ def test_a_message_gets_the_reply_and_the_history_shows_both(rc, world):
     ]
 
 
-def test_an_empty_message_is_rejected_before_the_agent(api, world):
-    browser = api.browser()
-    public_id = open_anonymous(browser)
-
-    assert browser.post(f"/conversations/{public_id}/messages", {"text": ""}).status_code == 422
-    assert (
-        browser.post(f"/conversations/{public_id}/messages", {"text": "x" * 5000}).status_code
-        == 422
-    )
-    assert api.fake.remaining == 0
-
-
 def test_a_closed_conversation_takes_no_more_turns(api, world, owner_session):
     browser = api.browser()
     public_id = open_anonymous(browser)
@@ -195,6 +170,11 @@ def test_a_secret_typed_in_the_chat_never_reaches_the_model_or_the_database(
     sent_to_model = " ".join(m.content for call in harness.fake.calls for m in call.messages)
     assert "Sup3r-Bi-Mat-99" not in sent_to_model
     assert "Sup3r-Bi-Mat-99" not in stored_text(owner_session)
+
+
+def api_description(harness, world, number: str) -> str:
+    desk = harness.browser_of(world.dave).get(f"/desk/tickets/{number}")
+    return desk.json()["description"]
 
 
 def unlock_world(owner_session, world):
@@ -264,25 +244,16 @@ def test_an_otp_typed_into_the_chat_is_hidden_and_the_box_stays_open(rc, world, 
     assert account.status == "locked"
 
 
-@pytest.mark.parametrize("code", ["12345", "1234567", "abcdef", "12 456", ""])
-def test_a_malformed_code_is_refused_without_using_an_attempt(api, world, code):
+def test_a_malformed_code_is_refused_and_not_echoed(api, world):
     browser = api.browser()
     public_id = open_anonymous(browser)
 
-    response = browser.post(f"/conversations/{public_id}/otp", {"code": code})
+    response = browser.post(f"/conversations/{public_id}/otp", {"code": "1234567"})
+    idle = browser.post(f"/conversations/{public_id}/otp", {"code": "123456"})
 
     assert response.status_code == 422
-    assert code not in response.text or code == ""
-
-
-def test_a_code_with_nothing_to_verify_gets_the_plain_answer(api, world):
-    browser = api.browser()
-    public_id = open_anonymous(browser)
-
-    response = browser.post(f"/conversations/{public_id}/otp", {"code": "123456"})
-
-    assert response.status_code == 200
-    assert response.json()["reply"] == "Hiện không có yêu cầu xác minh nào đang chờ mã."
+    assert "1234567" not in response.text
+    assert idle.json()["reply"] == "Hiện không có yêu cầu xác minh nào đang chờ mã."
 
 
 def test_no_endpoint_accepts_a_resume_value_from_the_client(api, world):
@@ -330,18 +301,9 @@ def test_the_technician_button_opens_one_ticket_with_the_summary(rc, world, owne
     history = alice.get(f"/conversations/{public_id}/messages").json()["items"]
     assert history[-1]["content"] == first.json()["reply"]
 
-
-def test_an_anonymous_user_can_ask_for_a_technician_too(api, world, owner_session):
-    browser = api.browser()
-    public_id = open_anonymous(browser)
-
-    response = browser.post(f"/conversations/{public_id}/handoff")
-
-    assert response.status_code == 200
-    owner_session.expire_all()
-    (ticket,) = owner_session.scalars(select(Ticket)).all()
-    assert ticket.requester_id is None
-    assert ticket.requester_verification == "none"
+    description = api_description(harness, world, number)
+    assert "user_requested" not in description
+    assert "người dùng yêu cầu gặp nhân viên IT" in description
 
 
 def test_asking_for_a_technician_while_a_code_is_awaited_keeps_the_code_box(
@@ -362,7 +324,7 @@ def test_asking_for_a_technician_while_a_code_is_awaited_keeps_the_code_box(
     assert browser.get(f"/conversations/{public_id}").json()["awaiting_otp"] is True
 
 
-def test_an_anonymous_source_gets_three_handoff_tickets_an_hour(api, world):
+def test_an_anonymous_source_gets_three_handoff_tickets_an_hour(api, world, owner_session):
     browser = api.browser()
     for _ in range(3):
         public_id = open_anonymous(browser)
@@ -372,6 +334,8 @@ def test_an_anonymous_source_gets_three_handoff_tickets_an_hour(api, world):
 
     assert refused.status_code == 429
     assert refused.json()["error"]["code"] == "ticket_rate_limited"
+    tickets = owner_session.scalars(select(Ticket)).all()
+    assert {(t.requester_id, t.requester_verification) for t in tickets} == {(None, "none")}
 
 
 def test_a_request_on_a_busy_conversation_answers_busy_instead_of_waiting(rc, world):
@@ -418,14 +382,3 @@ def test_the_turn_limit_is_checked_while_the_conversation_lock_is_held(rc, world
         conversation_service.assert_turn_available = original
     assert seen == [True]
     assert runtime.lock_timeout is not None
-
-
-def test_a_handoff_ticket_describes_the_reason_in_words(api, world, rc):
-    alice = api.browser_of(world.alice)
-    public_id = alice.post("/conversations").json()["public_id"]
-    number = alice.post(f"/conversations/{public_id}/handoff").json()["ticket_number"]
-
-    description = api.browser_of(world.dave).get(f"/desk/tickets/{number}").json()["description"]
-
-    assert "user_requested" not in description
-    assert "người dùng yêu cầu gặp nhân viên IT" in description

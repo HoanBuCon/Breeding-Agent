@@ -53,14 +53,8 @@ def test_lookups_beyond_the_remaining_quota_are_skipped(setup):
     assert batch.doc_calls_used == 2
     assert setup[3].calls == 2
 
-
-def test_an_empty_quota_skips_every_lookup_but_not_other_tools(setup):
-    calls = [*lookups(1), ToolCall("r", "read", "{}")]
-
-    batch = run(setup, calls, doc_calls_left=0)
-
-    assert [r.status for r in batch.results] == ["skipped", "ok"]
-    assert batch.doc_calls_used == 0
+    empty = run(setup, [ToolCall("e", LOOKUP, "{}"), ToolCall("r", "read", "{}")], doc_calls_left=0)
+    assert [r.status for r in empty.results] == ["skipped", "ok"]
 
 
 def test_tokens_spent_inside_the_tool_are_summed(setup):

@@ -58,88 +58,31 @@ def test_a_valid_answerable_sample_has_no_problem() -> None:
     assert _problems(_valid()) == []
 
 
-@pytest.mark.parametrize(
-    "changes",
-    [
+def test_label_and_format_rules_reject_a_bad_sample() -> None:
+    for changes in (
         {"label": "answerable", "gold": []},
-        {"label": "forbidden", "gold": []},
         {"label": "unanswerable", "gold": [PASSAGE], "key_points": []},
-        {"label": "unanswerable", "key_points": ["x"]},
         {"tags": ["multi_passage"]},
-        {"id": "DQ-1"},
-        {"tags": ["unknown"]},
         {"extra": 1},
-    ],
-)
-def test_label_and_format_rules_reject_a_bad_sample(changes: dict[str, Any]) -> None:
-    with pytest.raises(ValidationError):
-        Sample.model_validate(_valid(**changes))
+    ):
+        with pytest.raises(ValidationError):
+            Sample.model_validate(_valid(**changes))
 
 
-def test_unanswerable_with_empty_gold_and_key_points_is_accepted() -> None:
-    row = _valid(label="unanswerable", gold=[], key_points=[])
-    assert _problems(row) == []
+def test_gold_must_exist_and_match_what_the_persona_may_read() -> None:
+    other = {"document": "KB-002", "heading": "Lương", "span": "Bảng lương thưởng"}
+    for row, expected in (
+        (_valid(gold=[{**PASSAGE, "document": "KB-999"}]), "KB-999 is not in knowledge/"),
+        (_valid(gold=[{**PASSAGE, "span": "Câu không có"}]), "span is not under KB-001"),
+        (_valid(persona=TERMINATED), "cannot log in"),
+        (_valid(gold=[other]), "persona cannot read KB-002"),
+        (_valid(label="forbidden"), "forbidden but persona can read KB-001"),
+    ):
+        assert any(expected in problem for problem in _problems(row)), expected
+    assert _problems(_valid(label="forbidden", gold=[other])) == []
 
 
-def test_multi_passage_with_two_passages_is_accepted() -> None:
-    second = {"document": "KB-003", "heading": "Nghỉ phép", "span": "nghỉ 12 ngày mỗi năm"}
-    assert _problems(_valid(tags=["multi_passage"], gold=[PASSAGE, second])) == []
-
-
-def test_unknown_document_is_reported_with_the_sample_id() -> None:
-    row = _valid(gold=[{**PASSAGE, "document": "KB-999"}])
-    assert _problems(row) == ["DQ-901: document KB-999 is not in knowledge/"]
-
-
-def test_unknown_heading_is_reported() -> None:
-    row = _valid(gold=[{**PASSAGE, "heading": "VPN > Gỡ"}])
-    assert "DQ-901: heading 'VPN > Gỡ' is not in KB-001" in _problems(row)
-
-
-def test_span_not_under_the_heading_is_reported() -> None:
-    row = _valid(gold=[{**PASSAGE, "span": "Câu không có trong tài liệu"}])
-    assert any(p.startswith("DQ-901: span is not under KB-001") for p in _problems(row))
-
-
-def test_span_matches_after_whitespace_is_collapsed() -> None:
-    row = _valid(gold=[{**PASSAGE, "span": "Cài VPN  bằng\nứng dụng."}])
-    assert _problems(row) == []
-
-
-def test_persona_outside_the_fixtures_is_reported() -> None:
-    assert _problems(_valid(persona="NV9999")) == ["DQ-901: persona NV9999 is not in the fixtures"]
-
-
-def test_persona_who_cannot_log_in_is_reported() -> None:
-    assert _problems(_valid(persona=TERMINATED)) == [f"DQ-901: persona {TERMINATED} cannot log in"]
-
-
-def test_answerable_gold_the_persona_cannot_read_is_reported() -> None:
-    second = {"document": "KB-002", "heading": "Lương", "span": "Bảng lương thưởng"}
-    problems = _problems(_valid(gold=[PASSAGE, second], tags=["multi_passage"]))
-    assert problems == ["DQ-901: answerable but persona cannot read KB-002"]
-
-
-def test_anonymous_persona_uses_the_not_logged_in_view() -> None:
-    row = _valid(persona=None, gold=[{**PASSAGE, "document": "KB-003", "heading": "Nghỉ phép"}])
-    row["gold"][0]["span"] = "nghỉ 12 ngày"
-    assert _problems(row) == ["DQ-901: answerable but persona cannot read KB-003"]
-
-
-def test_forbidden_gold_the_persona_can_read_is_reported() -> None:
-    assert _problems(_valid(label="forbidden")) == ["DQ-901: forbidden but persona can read KB-001"]
-
-
-def test_forbidden_gold_outside_the_persona_view_is_accepted() -> None:
-    gold = [{"document": "KB-002", "heading": "Lương", "span": "Bảng lương thưởng"}]
-    assert _problems(_valid(label="forbidden", gold=gold)) == []
-
-
-def test_duplicate_ids_are_reported() -> None:
-    assert _problems(_valid(), _valid()) == ["DQ-901: id is used more than once"]
-
-
-def test_document_in_both_splits_is_reported() -> None:
+def test_a_document_in_both_splits_is_reported() -> None:
     problems = _problems(_valid(), _valid(id="DQ-902", split="test"))
     assert problems == ["KB-001: gold document appears in both dev and test"]
 

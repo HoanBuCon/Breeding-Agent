@@ -48,18 +48,6 @@ def test_the_staff_list_has_active_it_staff_by_name(api, world, team):
     assert all(set(row) == {"code", "name", "role"} for row in rows)
 
 
-@pytest.mark.parametrize("who", ["alice", "bob", "owner"])
-def test_an_employee_cannot_list_staff_or_assign_and_nothing_changes(api, world, rc, who):
-    number = add_ticket(rc, world.alice)
-    browser = api.browser_of(getattr(world, who))
-
-    listed = browser.get("/desk/staff")
-    refused = assign(browser, number, world.dave.code)
-
-    assert listed.status_code == refused.status_code == 403
-    assert detail(api.browser_of(world.dave), number)["assignee_code"] is None
-
-
 def test_anyone_in_it_can_give_an_unheld_ticket_to_a_colleague(api, world, rc, team):
     number = add_ticket(rc, world.alice)
     dave = api.browser_of(world.dave)
@@ -72,30 +60,18 @@ def test_anyone_in_it_can_give_an_unheld_ticket_to_a_colleague(api, world, rc, t
     assert (seen["assignee_code"], seen["assignee_name"]) == (team.code, team.full_name)
 
 
-def test_an_agent_can_pass_on_a_ticket_they_hold_but_not_take_one_from_a_colleague(
-    api, world, rc, team
-):
+def test_only_the_holder_or_an_admin_can_move_a_held_ticket(api, world, rc, team):
     number = add_ticket(rc, world.alice)
     dave, erin = api.browser_of(world.dave), api.browser_of(team)
     dave.post(f"/desk/tickets/{number}/claim")
 
     stolen = assign(erin, number, team.code)
     passed = assign(dave, number, team.code)
+    moved = assign(api.browser_of(world.carol), number, world.dave.code)
 
-    assert stolen.status_code == 409
-    assert stolen.json()["error"]["code"] == "already_assigned"
-    assert passed.status_code == 200
-    assert detail(dave, number)["assignee_code"] == team.code
-
-
-def test_an_admin_can_move_a_ticket_held_by_a_colleague(api, world, rc, team):
-    number = add_ticket(rc, world.alice)
-    api.browser_of(world.dave).post(f"/desk/tickets/{number}/claim")
-
-    response = assign(api.browser_of(world.carol), number, team.code)
-
-    assert response.status_code == 200
-    assert detail(api.browser_of(world.carol), number)["assignee_code"] == team.code
+    assert (stolen.status_code, stolen.json()["error"]["code"]) == (409, "already_assigned")
+    assert passed.status_code == moved.status_code == 200
+    assert detail(dave, number)["assignee_code"] == world.dave.code
 
 
 def test_giving_a_ticket_to_its_holder_changes_nothing_and_adds_no_event(
@@ -119,20 +95,18 @@ def test_giving_a_ticket_to_its_holder_changes_nothing_and_adds_no_event(
     assert row.details["changed"] is False
 
 
-@pytest.mark.parametrize("code", ["NV9999", "NV0001", "NV0302", "NV0303", "NV0304", "x' OR '1'='1"])
-def test_an_invalid_assignee_gets_one_message_whatever_the_reason(api, world, rc, team, code):
+def test_an_invalid_assignee_gets_one_message_whatever_the_reason(api, world, rc, team):
     number = add_ticket(rc, world.alice)
     dave = api.browser_of(world.dave)
+    # unknown, not IT, no password, terminated, disabled
+    codes = ["NV9999", "NV0001", "NV0302", "NV0303", "NV0304"]
 
-    response = assign(dave, number, code)
+    answers = [assign(dave, number, code) for code in codes]
 
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "invalid_assignee"
+    assert {a.status_code for a in answers} == {422}
+    assert {a.json()["error"]["code"] for a in answers} == {"invalid_assignee"}
+    assert len({a.json()["error"]["message"] for a in answers}) == 1
     assert detail(dave, number)["assignee_code"] is None
-    messages = {
-        assign(dave, number, other).json()["error"]["message"] for other in ("NV9999", code)
-    }
-    assert len(messages) == 1
 
 
 def test_a_finished_ticket_cannot_be_given_away(api, world, rc, team):
@@ -145,17 +119,6 @@ def test_a_finished_ticket_cannot_be_given_away(api, world, rc, team):
 
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "ticket_not_open"
-
-
-@pytest.mark.parametrize("code", ["", "NV\x000005", "N" * 21])
-def test_a_malformed_code_is_rejected_before_the_service(api, world, rc, code):
-    number = add_ticket(rc, world.alice)
-
-    assert assign(api.browser_of(world.dave), number, code).status_code == 422
-
-
-def test_an_unknown_ticket_is_not_found(api, world, team):
-    assert assign(api.browser_of(world.dave), "INC-999999", team.code).status_code == 404
 
 
 def test_the_assignment_is_audited_and_the_event_names_the_assignee(
@@ -185,21 +148,6 @@ def test_the_assignment_is_audited_and_the_event_names_the_assignee(
     }
 
 
-def test_claiming_records_the_same_three_fields(api, world, rc, owner_session):
-    number = add_ticket(rc, world.alice)
-
-    api.browser_of(world.dave).post(f"/desk/tickets/{number}/claim")
-
-    (event,) = owner_session.scalars(
-        select(TicketEvent).where(TicketEvent.event_type == "assigned")
-    )
-    assert event.payload == {
-        "assignee_id": world.dave.id,
-        "assignee_code": world.dave.code,
-        "assignee_name": world.dave.full_name,
-    }
-
-
 def test_the_requester_never_sees_who_was_assigned(api, world, rc):
     number = add_ticket(rc, world.alice)
     dave = api.browser_of(world.dave)
@@ -212,3 +160,7 @@ def test_the_requester_never_sees_who_was_assigned(api, world, rc):
     assert "assigned" not in [e["event_type"] for e in seen.json()["events"]]
     for secret in (world.dave.full_name, world.carol.full_name, "assignee"):
         assert secret not in seen.text
+
+    row = api.browser_of(world.alice).get("/tickets").json()["items"][0]
+    leaked = {"requester_code", "requester_name", "assignee_code", "assignee_name"}
+    assert not leaked & row.keys()

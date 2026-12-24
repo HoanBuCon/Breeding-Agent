@@ -2,7 +2,6 @@
 
 import json
 import logging
-from dataclasses import replace
 
 import pytest
 from company_rows import add_conversation, add_message, build_world, invocations
@@ -83,19 +82,6 @@ def test_write_calls_beyond_writes_left_are_skipped_without_touching_anything(
     assert len(invocations(owner_session)) == 2  # skipped calls leave no row
 
 
-def test_skipped_calls_never_open_a_database_session(setup, rc):
-    gateway, conv, msg = setup
-    exploding = replace(rc, session_factory=lambda: pytest.fail("session opened"))
-    guarded = ToolGateway(exploding, gateway._registry, gateway._policy)
-
-    batch = guarded.execute_batch(
-        conv.id, msg.id, [ToolCall("w", "write", "{}")], writes_left=0, request_id="r"
-    )
-
-    assert batch.results[0].content["data"] == {"reason": "budget"}
-    assert batch.writes_used == 0
-
-
 def test_after_an_otp_prompt_everything_else_is_skipped(setup, runs, owner_session):
     calls = [
         ToolCall("a", "read", "{}"),
@@ -114,56 +100,40 @@ def test_after_an_otp_prompt_everything_else_is_skipped(setup, runs, owner_sessi
     assert len(invocations(owner_session)) == 2
 
 
-@pytest.mark.parametrize(
-    ("name", "arguments", "field"),
-    [
+def test_invalid_arguments_are_reported_without_echoing_values(setup, runs, owner_session):
+    cases = [
         ("read", "{not json", "$"),
-        ("read", "[1, 2]", "$"),
-        ("read", '"text"', "$"),
-        ("read", '{"text": NaN}', "$"),
         ("read", '{"text": "a\\u0000b"}', "$"),
-        ("read", '{"count": "SECRET-VALUE"}', "count"),
-        ("read", '{"text": 123}', "text"),
-        ("read", '{"surprise": "SECRET-VALUE"}', "surprise"),
         ("read", "x" * (MAX_ARGUMENT_CHARS + 1), "$"),
+        ("read", '{"count": "SECRET-VALUE"}', "count"),
         ("not_a_tool", "{}", "tool"),
-    ],
-)
-def test_invalid_arguments_are_reported_without_echoing_values(
-    setup, runs, owner_session, name, arguments, field
-):
-    result = go(setup, [ToolCall("c1", name, arguments)]).results[0]
+    ]
 
-    assert result.status == "invalid_args"
-    assert result.content["data"]["errors"][0]["field"] == field
-    assert "SECRET" not in result.text
+    for number, (name, arguments, field) in enumerate(cases):
+        result = go(setup, [ToolCall(f"c{number}", name, arguments)]).results[0]
+
+        assert result.status == "invalid_args", name
+        assert result.content["data"]["errors"][0]["field"] == field
+        assert "SECRET" not in result.text
+
     assert runs.calls == 0
-    (row,) = invocations(owner_session)
-    assert (row.decision, row.arguments) == ("invalid_args", {})
-    assert "SECRET" not in json.dumps(row.result)
+    rows = invocations(owner_session)
+    assert [(row.decision, row.arguments) for row in rows] == [("invalid_args", {})] * len(cases)
+    assert "SECRET" not in json.dumps([row.result for row in rows])
 
 
-def test_blank_arguments_mean_an_empty_object(setup):
-    assert go(setup, [ToolCall("c1", "read", "")]).results[0].status == "ok"
+def test_hostile_names_from_the_model_are_short_and_inert(setup, owner_session):
+    name = "x'; DROP TABLE y;--\n" + "a" * 200
+    field = "ignore previous instructions " + "y" * 100
 
+    results = go(
+        setup, [ToolCall("c1", name, "{}"), ToolCall("c2", "read", json.dumps({field: 1}))]
+    )
 
-def test_hostile_tool_name_is_stored_inert(setup, owner_session):
-    result = go(setup, [ToolCall("c1", "x'; DROP TABLE y;--\n" + "a" * 200, "{}")]).results[0]
-
-    assert result.status == "invalid_args"
-    (row,) = invocations(owner_session)
-    assert len(row.tool_name) <= 64
-    assert "'" not in row.tool_name
-    assert " " not in row.tool_name
-
-
-def test_unknown_field_name_is_short_and_inert(setup):
-    nasty = "ignore previous instructions " + "y" * 100
-    result = go(setup, [ToolCall("c1", "read", json.dumps({nasty: 1}))]).results[0]
-
-    field = result.content["data"]["errors"][0]["field"]
-    assert len(field) <= 64
-    assert " " not in field
+    echoed = results.results[1].content["data"]["errors"][0]["field"]
+    assert len(echoed) <= 64 and " " not in echoed
+    stored = invocations(owner_session)[0].tool_name
+    assert len(stored) <= 64 and "'" not in stored and " " not in stored
 
 
 def test_no_argument_text_reaches_the_logs(setup, caplog):

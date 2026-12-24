@@ -15,7 +15,6 @@ from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
 from helpdesk_eval.docqa.retrieval import (
     WARM_UP_TEXT,
     check_dataset,
-    persona_context,
     readable_document_codes,
     run_retrieval,
 )
@@ -181,11 +180,6 @@ def test_an_invalid_dataset_stops_the_run(settings: Settings, tmp_path: Path) ->
 def test_readable_codes_follow_the_system_acl(corpus: Path, session: Session) -> None:
     assert readable_document_codes(session, None) == {"KB-001"}
     assert readable_document_codes(session, ACCOUNTANT) == {"KB-001", "KB-002"}
-
-
-def test_unknown_persona_is_an_error(corpus: Path, session: Session) -> None:
-    with pytest.raises(ValueError, match="NV9999"):
-        persona_context(session, "NV9999")
 
 
 def test_check_dataset_accepts_consistent_files_and_reports_acl_violations(

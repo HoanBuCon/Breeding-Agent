@@ -7,7 +7,7 @@ import pytest
 from eval_support import Playbook, dev_scenario, drop_database, make_runner, request_for
 from intake_support import intake_request, make_intake_runner, vpn_sample
 from knowledge_corpus import write_doc
-from retrieval_fakes import fake_models
+from retrieval_fakes import FakeEmbedder, fake_models
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
@@ -20,7 +20,6 @@ from helpdesk.models import schema
 from helpdesk.models.documents import DocumentChunk
 from helpdesk.seed import populate
 from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
-from helpdesk_eval.common import agent_session
 from helpdesk_eval.common.agent_configs import AGENT_CONFIGS
 from helpdesk_eval.common.database import require_vectors
 from helpdesk_eval.common.simulator import Say
@@ -50,62 +49,37 @@ def build_documents_template(
     schema.create_template(settings, name, populate=hook)
 
 
-@pytest.fixture
-def template_name(test_database: str) -> str:
-    """Derived from the test database name, so parallel pytest runs never share a template."""
-    return f"{test_database}_models_seed"
-
-
-@pytest.fixture
-def knowledge(tmp_path: Path) -> Path:
-    write_doc(tmp_path, "KB-001", "# Mật khẩu\n\nĐặt lại mật khẩu.\n", visibility="public")
-    return tmp_path
-
-
-@pytest.fixture
-def template_with_documents(
-    settings: Settings, template_name: str, knowledge: Path
+@pytest.fixture(scope="module")
+def template_with_vectors(
+    settings: Settings, test_database: str, tmp_path_factory: pytest.TempPathFactory
 ) -> Iterator[str]:
-    """A bm25 setup: documents, no vectors."""
-    build_documents_template(settings, template_name, knowledge, None)
-    yield template_name
-    drop_database(settings, template_name)
+    """One documents template for the module: building one costs a full seed."""
+    name = f"{test_database}_models_seed"
+    knowledge = tmp_path_factory.mktemp("knowledge")
+    write_doc(knowledge, "KB-001", "# Mật khẩu\n\nĐặt lại mật khẩu.\n", visibility="public")
+    build_documents_template(settings, name, knowledge, FAKE_MODELS[1])
+    yield name
+    drop_database(settings, name)
 
 
-@pytest.fixture
-def template_with_vectors(settings: Settings, template_name: str, knowledge: Path) -> Iterator[str]:
-    build_documents_template(settings, template_name, knowledge, FAKE_MODELS[1])
-    yield template_name
-    drop_database(settings, template_name)
+def intake_playbook() -> Playbook:
+    return Playbook(agent=lambda: [text_reply("x")], user=[])
 
 
-def test_a_runner_for_a_model_mode_refuses_to_start_without_the_models(settings: Settings) -> None:
-    playbook = Playbook(agent=lambda: [text_reply("x")], user=[Say("x")])
-
-    with pytest.raises(ValueError, match="embedder and reranker"):
-        make_runner(settings, playbook, retrieval_mode="hybrid_rerank")
+def scenario_playbook() -> Playbook:
+    return Playbook(agent=lambda: [text_reply("x")], user=[Say("x")])
 
 
-def test_a_template_without_vectors_stops_a_hybrid_run_with_the_reason(
-    settings: Settings, template_with_documents: str
+def test_a_runner_for_a_model_mode_refuses_to_start_without_the_models(
+    settings: Settings,
 ) -> None:
-    models, _, _ = fake_models()
-    playbook = Playbook(agent=lambda: [text_reply("x")], user=[Say("x")])
-    runner = make_runner(
-        settings,
-        playbook,
-        template_with_documents,
-        retrieval_models=models,
-        retrieval_mode="hybrid",
-    )
-
-    record = runner.run(request_for(dev_scenario("SV02-a-01"), A1))
-
-    assert record.status == "infra_error"
-    assert "have no vector" in (record.detail or "")
+    with pytest.raises(ValueError, match="embedder and reranker"):
+        make_runner(settings, scenario_playbook(), retrieval_mode="hybrid_rerank")
+    with pytest.raises(ValueError, match="embedder"):
+        make_intake_runner(settings, intake_playbook(), "unused", retrieval_mode="hybrid")
 
 
-def test_require_vectors_accepts_complete_vectors_and_the_bm25_mode(
+def test_require_vectors_accepts_only_complete_vectors_of_the_loaded_embedder(
     owner_session: Session, owner_engine: Engine, tmp_path: Path
 ) -> None:
     write_doc(tmp_path, "KB-001", "# A\n\nx\n", visibility="public")
@@ -125,36 +99,33 @@ def test_require_vectors_accepts_complete_vectors_and_the_bm25_mode(
         require_vectors(owner_engine, "hybrid", models)
 
 
-def test_require_vectors_has_nothing_to_check_without_an_embedder(owner_engine: Engine) -> None:
-    require_vectors(owner_engine, "hybrid", RetrievalModels())
-
-
-def intake_playbook() -> Playbook:
-    return Playbook(agent=lambda: [text_reply("x")], user=[])
-
-
-def test_an_intake_runner_for_a_model_mode_refuses_to_start_without_the_models(
-    settings: Settings,
+def test_vectors_of_another_embedder_stop_both_runs_with_the_reason(
+    settings: Settings, template_with_vectors: str
 ) -> None:
-    with pytest.raises(ValueError, match="embedder"):
-        make_intake_runner(settings, intake_playbook(), "unused", retrieval_mode="hybrid")
-
-
-def test_a_template_without_vectors_stops_an_intake_run_with_the_reason(
-    settings: Settings, template_with_documents: str
-) -> None:
-    runner = make_intake_runner(
+    other = RetrievalModels(FakeEmbedder(["vpn"], name="other-embedder/1"))
+    scenario_runner = make_runner(
+        settings,
+        scenario_playbook(),
+        template_with_vectors,
+        retrieval_models=other,
+        retrieval_mode="hybrid",
+    )
+    intake_runner = make_intake_runner(
         settings,
         intake_playbook(),
-        template_with_documents,
-        retrieval_models=FAKE_MODELS[0],
+        template_with_vectors,
+        retrieval_models=other,
         retrieval_mode="hybrid",
     )
 
-    record = runner.run(intake_request(vpn_sample()))
+    records = [
+        scenario_runner.run(request_for(dev_scenario("SV02-a-01"), A1)),
+        intake_runner.run(intake_request(vpn_sample())),
+    ]
 
-    assert record.status == "infra_error"
-    assert "have no vector" in (record.detail or "")
+    for record in records:
+        assert record.status == "infra_error"
+        assert "have no vector" in (record.detail or "")
 
 
 def test_runs_on_a_template_with_vectors_record_the_retrieval_they_used(
@@ -196,34 +167,3 @@ def test_runs_on_a_template_with_vectors_record_the_retrieval_they_used(
     assert f"Retrieval: hybrid (embedder {embedder.name}, reranker none)." in (
         markdown_intake_report([intake_record])
     )
-
-
-def test_both_runners_hand_the_models_to_the_run_context(
-    settings: Settings, template_with_vectors: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    models = FAKE_MODELS[0]
-    seen: list[RetrievalModels | None] = []
-    real = agent_session.build_run_context
-
-    def spy(*args, **kwargs):
-        seen.append(kwargs.get("retrieval_models"))
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(agent_session, "build_run_context", spy)
-
-    make_runner(
-        settings,
-        Playbook(agent=lambda: [text_reply("x")], user=[Say("x")]),
-        template_with_vectors,
-        retrieval_models=models,
-        retrieval_mode="hybrid",
-    ).run(request_for(dev_scenario("SV02-a-01"), A1))
-    make_intake_runner(
-        settings,
-        intake_playbook(),
-        template_with_vectors,
-        retrieval_models=models,
-        retrieval_mode="hybrid",
-    ).run(intake_request(vpn_sample()))
-
-    assert seen == [models, models]

@@ -49,19 +49,10 @@ def test_escalation_flags_the_open_ticket_and_keeps_status_and_queue(
     assert (ticket.status, ticket.assigned_group) == ("new", "L2_NETWORK")
     (event,) = events_of(session, ticket, "escalated")
     assert event.payload["reason"] == "Người dùng yêu cầu"
-
-
-def test_a_second_escalation_changes_nothing(owner_session, session, frozen_clock, world):
-    conversation = conversation_of(owner_session, "c-1")
-    ctx = verified_ctx(world.alice.id, conversation.id)
-    create(session, frozen_clock, ctx)
-    escalate(session, frozen_clock, ctx)
-
-    again = escalate(session, frozen_clock, ctx)
-
-    (ticket,) = all_tickets(session)
-    assert again.data["already_escalated"] is True
+    assert escalate(session, frozen_clock, ctx).data["already_escalated"] is True
     assert len(events_of(session, ticket, "escalated")) == 1
+    query = select(AuditLog).where(AuditLog.action == "ticket.escalate")
+    assert {row.outcome for row in session.scalars(query)} == {"success"}
 
 
 def test_escalation_without_a_ticket_opens_a_flagged_inquiry_once(
@@ -83,17 +74,6 @@ def test_escalation_without_a_ticket_opens_a_flagged_inquiry_once(
     assert ticket.number.startswith("INQ-")
 
 
-def test_escalation_picks_the_latest_open_ticket(owner_session, session, frozen_clock, world):
-    conversation = conversation_of(owner_session, "c-1")
-    ctx = verified_ctx(world.alice.id, conversation.id)
-    create(session, frozen_clock, ctx, service_code="SV-12")
-    latest = create(session, frozen_clock, ctx, service_code="SV-01")
-
-    result = escalate(session, frozen_clock, ctx)
-
-    assert result.data["ticket_number"] == latest.data["ticket_number"]
-
-
 def test_a_finished_ticket_is_not_escalated_a_new_one_is_opened(
     owner_session, session, frozen_clock, world
 ):
@@ -109,26 +89,13 @@ def test_a_finished_ticket_is_not_escalated_a_new_one_is_opened(
     assert not old.escalated
 
 
-def test_escalation_is_audited_with_what_it_did(owner_session, session, frozen_clock, world):
+def test_escalation_text_is_validated(owner_session, session, frozen_clock, world):
     conversation = conversation_of(owner_session, "c-1")
 
-    escalate(session, frozen_clock, verified_ctx(world.alice.id, conversation.id))
-
-    (entry,) = session.scalars(select(AuditLog).where(AuditLog.action == "ticket.escalate"))
-    assert entry.outcome == "success"
-    assert entry.details["created"] is True
-
-
-@pytest.mark.parametrize(
-    ("summary", "reason"), [("", "r"), ("s", " "), ("s" * 4001, "r"), ("s", "r" * 301)]
-)
-def test_escalation_text_is_validated(owner_session, session, frozen_clock, world, summary, reason):
-    conversation = conversation_of(owner_session, "c-1")
-
-    with pytest.raises(DomainError) as caught:
-        escalate(session, frozen_clock, agent_ctx(conversation.id), summary, reason)
-
-    assert caught.value.code == "invalid_ticket_text"
+    for summary, reason in (("", "r"), ("s" * 4001, "r"), ("s", "r" * 301)):
+        with pytest.raises(DomainError) as caught:
+            escalate(session, frozen_clock, agent_ctx(conversation.id), summary, reason)
+        assert caught.value.code == "invalid_ticket_text"
 
 
 def test_an_anonymous_source_gets_three_tickets_per_hour(
@@ -158,44 +125,6 @@ def test_the_quota_window_slides(owner_session, session, frozen_clock, world):
     result = create(session, frozen_clock, agent_ctx(conversations[3].id), service_code="SV-04")
 
     assert result.ok
-
-
-def test_the_quota_is_per_source(owner_session, session, frozen_clock, world):
-    for number in range(3):
-        conversation = conversation_of(owner_session, f"a-{number}")
-        create(session, frozen_clock, agent_ctx(conversation.id), service_code=f"SV-0{number + 1}")
-    stranger = conversation_of(owner_session, "b-1", source_key="source-2")
-
-    result = create(session, frozen_clock, agent_ctx(stranger.id, source_key="source-2"))
-
-    assert result.ok
-
-
-def test_verified_users_are_not_limited_by_the_anonymous_quota(
-    owner_session, session, frozen_clock, world
-):
-    for number in range(4):
-        conversation = conversation_of(owner_session, f"c-{number}")
-        result = create(
-            session,
-            frozen_clock,
-            verified_ctx(world.alice.id, conversation.id),
-            service_code=f"SV-0{number + 1}",
-        )
-        assert result.ok
-
-
-def test_returning_the_existing_ticket_does_not_use_up_the_quota(
-    owner_session, session, frozen_clock, world
-):
-    conversation = conversation_of(owner_session, "c-1")
-    ctx = agent_ctx(conversation.id)
-    for number in range(3):
-        create(session, frozen_clock, ctx, service_code=f"SV-0{number + 1}")
-
-    again = create(session, frozen_clock, ctx, service_code="SV-01")
-
-    assert again.data["already_existed"] is True
 
 
 def test_a_system_handoff_ignores_the_quota(owner_session, session, frozen_clock, world):

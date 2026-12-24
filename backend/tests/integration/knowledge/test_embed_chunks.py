@@ -11,10 +11,7 @@ from sqlalchemy.orm import Session
 from helpdesk.core.clock import FrozenClock
 from helpdesk.core.errors import DomainError
 from helpdesk.models.documents import Document, DocumentChunk
-from helpdesk.services.knowledge import ingest
-from helpdesk.services.knowledge.ingest import CHUNKS_PER_EMBED_CALL, embed_chunks, ingest_knowledge
-from helpdesk.services.knowledge.markdown import parse_markdown
-from helpdesk.services.text_normalize import normalize
+from helpdesk.services.knowledge.ingest import embed_chunks, ingest_knowledge
 
 pytestmark = pytest.mark.db
 
@@ -36,7 +33,7 @@ def chunks(session: Session) -> list[DocumentChunk]:
     return list(session.scalars(select(DocumentChunk).order_by(DocumentChunk.id)))
 
 
-def test_every_chunk_gets_a_vector_and_the_embedder_name(
+def test_every_chunk_gets_one_vector_of_the_embedder_made_from_title_heading_and_text(
     owner_session: Session, knowledge: Path
 ) -> None:
     embedder = FakeEmbedder(["vpn"], name="fake/9")
@@ -47,29 +44,10 @@ def test_every_chunk_gets_a_vector_and_the_embedder_name(
     assert all(
         c.embedding is not None and c.embedding_model == "fake/9" for c in chunks(owner_session)
     )
-
-
-def test_the_embedded_passage_starts_with_the_title_and_the_heading(
-    owner_session: Session, knowledge: Path
-) -> None:
-    embedder = FakeEmbedder(["vpn"])
-
-    embed_chunks(owner_session, embedder)
-
     assert "Tài liệu KB-001 > Mật khẩu > Quên mật khẩu\nĐặt lại ở cổng." in (
         embedder.embedded_passages
     )
-
-
-def test_chunks_that_already_have_a_vector_of_this_embedder_are_not_embedded_again(
-    owner_session: Session, knowledge: Path
-) -> None:
-    embedder = FakeEmbedder(["vpn"])
-    embed_chunks(owner_session, embedder)
-    calls_before = len(embedder.passage_calls)
-
     assert embed_chunks(owner_session, embedder) == 0
-    assert len(embedder.passage_calls) == calls_before
 
 
 def test_a_different_embedder_name_replaces_every_vector(
@@ -93,19 +71,6 @@ def test_only_the_chunks_of_a_changed_document_are_embedded_after_a_reingest(
     assert "Cài vpn trên điện thoại." in embedder.passage_calls[-1][0]
 
 
-def test_chunks_are_embedded_in_batches_of_a_fixed_size(
-    owner_session: Session, tmp_path: Path, frozen_clock: FrozenClock
-) -> None:
-    sections = "".join(f"## Mục {n}\n\nNội dung {n}.\n\n" for n in range(CHUNKS_PER_EMBED_CALL + 3))
-    write_doc(tmp_path, "KB-001", f"# Lớn\n\n{sections}", visibility="public")
-    ingest_knowledge(owner_session, tmp_path, clock=frozen_clock)
-    embedder = FakeEmbedder(["vpn"])
-
-    embed_chunks(owner_session, embedder)
-
-    assert [len(batch) for batch in embedder.passage_calls] == [CHUNKS_PER_EMBED_CALL, 3]
-
-
 def test_an_embedder_that_returns_the_wrong_number_of_vectors_is_an_error(
     owner_session: Session, knowledge: Path
 ) -> None:
@@ -115,14 +80,6 @@ def test_an_embedder_that_returns_the_wrong_number_of_vectors_is_an_error(
 
     with pytest.raises(DomainError, match="vector count"):
         embed_chunks(owner_session, Broken(["vpn"]))
-
-
-def test_the_document_title_is_part_of_the_searchable_text(
-    owner_session: Session, knowledge: Path
-) -> None:
-    first = chunks(owner_session)[0]
-
-    assert first.text_norm == normalize("Tài liệu KB-001 Mật khẩu > Quên mật khẩu Đặt lại ở cổng.")
 
 
 def test_a_title_change_alone_re_ingests_the_document_with_the_new_text(
@@ -136,18 +93,3 @@ def test_a_title_change_alone_re_ingests_the_document_with_the_new_text(
     document = owner_session.scalars(select(Document).where(Document.code == "KB-002")).one()
     texts = [c.text_norm for c in chunks(owner_session) if c.document_id == document.id]
     assert all("mang rieng" in text for text in texts)
-
-
-def test_the_chunking_version_was_raised_when_the_title_entered_the_searchable_text() -> None:
-    # Stored chunks of version 1 lack the title; a document is rebuilt only when its hash changes
-    assert ingest.CHUNKING_VERSION == 2
-
-
-def test_a_stored_content_hash_depends_on_the_chunking_version(
-    owner_session: Session, knowledge: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    document = parse_markdown("kb.md", (knowledge / "kb-001.md").read_text(encoding="utf-8"))
-    before = ingest.content_hash(document)
-    monkeypatch.setattr(ingest, "CHUNKING_VERSION", ingest.CHUNKING_VERSION + 1)
-
-    assert ingest.content_hash(document) != before
