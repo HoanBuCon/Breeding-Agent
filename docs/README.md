@@ -22,6 +22,9 @@ Trạng thái chung: **v0.5.44** (2026-12-24).
 
 ## Nhật ký thay đổi
 
+### v0.5.45 — 2026-12-24
+- Chế độ Keycloak: tiếp nhận, chuyển phòng, nghỉ việc và mở khóa trên cổng IT đi hai bước (FR-IDP-06, 07); thay đổi trên tài khoản đặc quyền thành việc làm tay, chỉ ghi hoàn thành khi tài khoản chỉ đọc `svc-readonly` thấy đúng (FR-IDP-14); lệnh `switch-identity` (FR-IDP-13); migration 0007. Đổi thứ tự lớp: `integration` đứng trên `people`. Cập nhật ERD, ARCHITECTURE, INSTALL. Bàn giao HO-041.
+
 ### v0.5.44 — 2026-12-24
 - Adapter Keycloak cho SV-01..08 (mở khóa, đặt lại mật khẩu, cấp, gỡ, thực thi phê duyệt), mới chạy qua dòng lệnh và worker; tự gỡ quyền đi hai bước (migration 0006); agent đọc trạng thái mới từ hệ thống tài khoản; điểm chạy `helpdesk.server:app`; lệnh `verify-keycloak-permissions`. Cổng web chưa chạy ở chế độ `keycloak`. Cập nhật ARCHITECTURE, ERD, INSTALL, TECH_STACK, INTEGRATION.
 

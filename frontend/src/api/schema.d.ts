@@ -907,7 +907,8 @@ export interface paths {
         /**
          * Revoke
          * @description With accounts in an external system the removal is carried out after it is recorded; the
-         *     answer says ``pending`` when the system has not confirmed it yet.
+         *     answer says ``pending`` when the system has not confirmed it yet and ``manual`` when an IT
+         *     admin has to do it.
          */
         post: operations["access_revoke"];
         delete?: never;
@@ -1033,14 +1034,15 @@ export interface components {
     schemas: {
         /**
          * AccessRevokedOut
-         * @description ``pending``: recorded, not done yet. ``failed``: an IT admin has the ticket.
+         * @description ``pending``: recorded, not done yet. ``failed``: an IT admin has the ticket. ``manual``:
+         *     an IT admin has to do it by hand.
          */
         AccessRevokedOut: {
             /**
              * Status
              * @enum {string}
              */
-            status: "revoked" | "pending" | "failed";
+            status: "revoked" | "pending" | "failed" | "manual";
             /** Resource Code */
             resource_code: string;
             /** Ticket Number */
@@ -1368,6 +1370,11 @@ export interface components {
             /** Ticket Number */
             ticket_number: string;
             ticket_status: components["schemas"]["TicketStatus"];
+            /**
+             * Manual Ticket Number
+             * @description The IT ticket when the approved change has to be made by hand
+             */
+            manual_ticket_number?: string | null;
         };
         /** DecisionRequest */
         DecisionRequest: {
@@ -1830,11 +1837,20 @@ export interface components {
         MyTicketSort: "number" | "subject" | "status" | "priority" | "updated_at";
         /** OffboardedOut */
         OffboardedOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
             /** Ticket Number */
-            ticket_number: string;
-            /** Removed Groups */
+            ticket_number?: string | null;
+            /**
+             * Removed Groups
+             * @default []
+             */
             removed_groups: string[];
         };
         /** OnboardRequest */
@@ -1847,17 +1863,26 @@ export interface components {
         };
         /** OnboardedOut */
         OnboardedOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
             /** Ticket Number */
-            ticket_number: string;
-            /** Added Groups */
+            ticket_number?: string | null;
+            /**
+             * Added Groups
+             * @default []
+             */
             added_groups: string[];
             /**
              * Delivered To
              * @description Kind of device the temporary password went to
              */
-            delivered_to: string;
+            delivered_to?: string | null;
         };
         /** PeoplePage */
         PeoplePage: {
@@ -2456,17 +2481,29 @@ export interface components {
         };
         /** TransferredOut */
         TransferredOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
             /** Ticket Number */
-            ticket_number: string;
+            ticket_number?: string | null;
             /** From Department */
-            from_department: string;
+            from_department?: string | null;
             /** To Department */
-            to_department: string;
-            /** Removed Groups */
+            to_department?: string | null;
+            /**
+             * Removed Groups
+             * @default []
+             */
             removed_groups: string[];
-            /** Added Groups */
+            /**
+             * Added Groups
+             * @default []
+             */
             added_groups: string[];
         };
         /** TriageRequest */
@@ -2502,9 +2539,21 @@ export interface components {
         };
         /** UnlockedOut */
         UnlockedOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
-            account_status: components["schemas"]["AccountStatus"];
+            /** @description Only when ``status`` is ``done`` */
+            account_status?: components["schemas"]["AccountStatus"] | null;
+            /**
+             * Ticket Number
+             * @description The IT ticket of a change that failed or is made by hand
+             */
+            ticket_number?: string | null;
         };
         /**
          * Urgency

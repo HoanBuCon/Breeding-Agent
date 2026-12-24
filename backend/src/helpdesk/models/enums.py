@@ -301,12 +301,18 @@ class ExternalOperationKind(StrEnum):
     GRANT_ACCESS = "grant_access"
     EXECUTE_APPROVAL = "execute_approval"
     REVOKE_ACCESS = "revoke_access"
+    ONBOARD = "onboard"
+    TRANSFER = "transfer"
+    OFFBOARD = "offboard"
+    ADMIN_UNLOCK = "admin_unlock"
 
 
 class ExternalOperationState(StrEnum):
     PENDING = "pending"
     DONE = "done"
     FAILED = "failed"
+    # Nothing is sent: an IT admin does it by hand (FR-IDP-14)
+    MANUAL = "manual"
 
 
 class ConversationEventKind(StrEnum):

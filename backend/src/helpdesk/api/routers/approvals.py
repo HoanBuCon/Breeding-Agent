@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from helpdesk.api.deps import Core, LoggedIn, portal_context, transaction
 from helpdesk.api.errors import denial_response, error_response
+from helpdesk.api.external_changes import carry_out_change, record_change
 from helpdesk.api.params import DEFAULT_PAGE_SIZE, Limit, Offset
 from helpdesk.api.schemas.approvals import (
     ApprovalDetailOut,
@@ -130,10 +131,9 @@ def decide(number: str, body: DecisionRequest, request: Request, core: Core, use
             external=external.refresher(observation) if external else None,
         )
         if external and result.pending:
-            operation, _ = external.record(
-                session, result.pending, observation, approval_id=approval_id
+            recorded = record_change(
+                session, external, result.pending, observation, approval_id=approval_id
             )
-            recorded = operation.id, operation.attempts
         if not is_approver:
             # decide() still ran so the attempt is audited, but whatever it answered (pending,
             # already decided, expired) must not tell a stranger that the number exists.
@@ -141,7 +141,9 @@ def decide(number: str, body: DecisionRequest, request: Request, core: Core, use
         if not result.ok:
             return denial_response(result.decision)
     if external and recorded:
-        external.carry_out(*recorded)
+        status, outcome = carry_out_change(external, recorded)
         with transaction(core) as session:
-            return DecisionOut.model_validate(approvals.decision_data(session, approval_id))
+            data = approvals.decision_data(session, approval_id)
+        manual = outcome["ticket_number"] if status == "manual" else None
+        return DecisionOut.model_validate({**data, "manual_ticket_number": manual})
     return DecisionOut.model_validate(result.data)

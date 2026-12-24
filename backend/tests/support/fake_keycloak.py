@@ -33,6 +33,8 @@ def keycloak_settings(**changes: Any) -> Settings:
         "keycloak_recovery_client_secret": SECRET,
         "keycloak_lifecycle_client_id": "svc-lifecycle",
         "keycloak_lifecycle_client_secret": "canary-lifecycle",
+        "keycloak_readonly_client_id": "svc-readonly",
+        "keycloak_readonly_client_secret": "canary-readonly",
     }
     return Settings(_env_file=None, **{**values, **changes})  # pyright: ignore[reportCallIssue]
 
@@ -46,6 +48,7 @@ class Person:
         self.locked = False
         self.actions: list[str] = []
         self.groups = set(groups)
+        self.attributes: dict[str, list[str]] = {}
 
 
 Override = Callable[[httpx.Request], httpx.Response | None]
@@ -62,6 +65,8 @@ class FakeKeycloak:
         self.requests: list[httpx.Request] = []
         self.override: Override = lambda _request: None
         self.tokens = 0
+        self.lifecycle_tokens: set[str] = set()
+        self.readonly_tokens: set[str] = set()
         self.lets: set[str] = set()
 
     def add(self, username: str, **kw: Any) -> Person:
@@ -88,6 +93,10 @@ class FakeKeycloak:
             return response
         if request.url.path == TOKEN_PATH:
             self.tokens += 1
+            if b"client_id=svc-lifecycle" in request.content:
+                self.lifecycle_tokens.add(f"Bearer token-{self.tokens}")
+            if b"client_id=svc-readonly" in request.content:
+                self.readonly_tokens.add(f"Bearer token-{self.tokens}")
             return httpx.Response(
                 200, json={"access_token": f"token-{self.tokens}", "expires_in": 300}
             )
@@ -96,9 +105,13 @@ class FakeKeycloak:
         return self._admin(request, path.split("/")[1:])
 
     def _admin(self, request: httpx.Request, parts: list[str]) -> httpx.Response:
+        if request.headers["Authorization"] in self.readonly_tokens:
+            return self._read_only(request, parts)
         match request.method, parts:
             case "GET", ["users"]:
                 return self._search(request.url.params)
+            case "POST", ["users"] if request.headers["Authorization"] in self.lifecycle_tokens:
+                return self._create(json.loads(request.content))
             case "GET", ["groups"]:
                 return self._groups(request.url.params)
             case method, ["users", user_id, *rest]:
@@ -108,6 +121,34 @@ class FakeKeycloak:
             case _:
                 return self._forbidden("administration")
 
+    def _read_only(self, request: httpx.Request, parts: list[str]) -> httpx.Response:
+        """``view-users``: every user and group may be read, nothing may be written."""
+        if request.method != "GET":
+            return self._forbidden("writes by the reader")
+        match parts:
+            case ["users"]:
+                return self._search(request.url.params, everybody=True)
+            case ["groups"]:
+                return self._groups(request.url.params, everybody=True)
+            case ["groups", group_id, "members"]:
+                return self._members(group_id.removeprefix("gid-"), request.url.params)
+            case ["users", user_id, *rest] if user_id in self.people:
+                person = self.people[user_id]
+                if not rest:
+                    return httpx.Response(
+                        200, json={"enabled": person.enabled, "requiredActions": person.actions}
+                    )
+                return self._memberships(person, request.url.params, everybody=True)
+            case ["attack-detection", "brute-force", "users", user_id] if user_id in self.people:
+                return httpx.Response(200, json={"disabled": self.people[user_id].locked})
+            case _:
+                return httpx.Response(404, json={"error": "not found"})
+
+    def _members(self, name: str, params: httpx.QueryParams) -> httpx.Response:
+        rows = [{"username": p.username} for p in self.people.values() if name in p.groups]
+        first = int(params.get("first", "0"))
+        return httpx.Response(200, json=rows[first : first + int(params.get("max", "100"))])
+
     def _forbidden(self, what: str) -> httpx.Response:
         if what in self.lets:
             return httpx.Response(204)
@@ -116,25 +157,42 @@ class FakeKeycloak:
     def _visible(self) -> list[Person]:
         return [p for p in self.people.values() if not p.privileged]
 
-    def _search(self, params: httpx.QueryParams) -> httpx.Response:
+    def _search(self, params: httpx.QueryParams, *, everybody: bool = False) -> httpx.Response:
         wanted = params.get("username", "")
+        # A misspelt filter is ignored, and ``q`` matches loosely, as the server does.
+        code = params.get("q", "").rpartition(":")[2]
         rows = [
-            {"id": p.id, "username": p.username}
-            for p in self._visible()
+            {
+                "id": p.id,
+                "username": p.username,
+                "enabled": p.enabled,
+                "attributes": p.attributes,
+            }
+            for p in (self.people.values() if everybody else self._visible())
             if wanted.lower() in p.username.lower()
+            and (not code or any(code in value for value in p.attributes.get("employeeCode", [])))
         ]
         first = int(params.get("first", "0"))
         return httpx.Response(200, json=rows[first : first + int(params.get("max", "100"))])
 
+    def _create(self, body: dict[str, Any]) -> httpx.Response:
+        if f"id-{body['username']}" in self.people:
+            return httpx.Response(409, json={"errorMessage": "User exists with same username"})
+        groups = tuple(path.removeprefix("/") for path in body.get("groups", []))
+        person = self.add(body["username"], groups=groups)
+        person.enabled = body["enabled"]
+        person.attributes = body.get("attributes", {})
+        return httpx.Response(201)
+
     def _group(self, name: str) -> dict[str, str]:
         return {"id": f"gid-{name}", "name": name, "path": f"/{name}"}
 
-    def _groups(self, params: httpx.QueryParams) -> httpx.Response:
+    def _groups(self, params: httpx.QueryParams, *, everybody: bool = False) -> httpx.Response:
         wanted = params.get("search", "")
         rows = [
             self._group(name)
             for name in self.group_names
-            if wanted in name and name not in self.hidden_groups
+            if wanted in name and (everybody or name not in self.hidden_groups)
         ]
         return httpx.Response(200, json=rows[: int(params.get("max", "100"))])
 
@@ -151,23 +209,33 @@ class FakeKeycloak:
                 return httpx.Response(
                     200, json={"enabled": person.enabled, "requiredActions": person.actions}
                 )
+            case "PUT", []:
+                body = json.loads(request.content)
+                person.enabled = body.get("enabled", person.enabled)
+                person.actions = body.get("requiredActions", person.actions)
+                return httpx.Response(204)
             case "GET", ["groups"]:
                 return self._memberships(person, request.url.params)
             case "PUT" | "DELETE", ["groups", group_id]:
                 return self._membership(person, method, group_id.removeprefix("gid-"))
             case "PUT", ["reset-password"]:
-                if len(json.loads(request.content)["value"]) < MINIMUM_PASSWORD:
+                credential = json.loads(request.content)
+                if len(credential["value"]) < MINIMUM_PASSWORD:
                     return httpx.Response(400, json={"error": "invalidPasswordMinLengthMessage"})
-                person.actions = ["UPDATE_PASSWORD"]
+                person.actions = ["UPDATE_PASSWORD"] if credential["temporary"] else []
                 return httpx.Response(204)
             case "POST", ["logout"]:
                 return httpx.Response(204)
             case _:
                 return self._forbidden("administration")
 
-    def _memberships(self, person: Person, params: httpx.QueryParams) -> httpx.Response:
+    def _memberships(
+        self, person: Person, params: httpx.QueryParams, *, everybody: bool = False
+    ) -> httpx.Response:
         rows = [
-            self._group(name) for name in sorted(person.groups) if name not in self.hidden_groups
+            self._group(name)
+            for name in sorted(person.groups)
+            if everybody or name not in self.hidden_groups
         ]
         first = int(params.get("first", "0"))
         return httpx.Response(200, json=rows[first : first + int(params.get("max", "100"))])

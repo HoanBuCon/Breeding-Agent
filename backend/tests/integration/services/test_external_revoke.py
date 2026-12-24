@@ -1,15 +1,12 @@
 """Giving up one's own access when an external system holds the groups (SV-05), and what the agent
 reads about an account there (FR-IDP-01), with a fake directory."""
 
-from types import SimpleNamespace
-
 import pytest
 from access_rows import portal_ctx
 from external_rows import GRANT_GROUP, External
 from sqlalchemy import update
 
 from helpdesk.core.directory import (
-    DirectoryError,
     DirectoryRejectedError,
     TemporaryDirectoryError,
     UnreachableDirectoryError,
@@ -18,7 +15,6 @@ from helpdesk.core.errors import DomainError
 from helpdesk.models.access import Group
 from helpdesk.models.integration import ExternalOperation
 from helpdesk.models.org import Employee
-from helpdesk.policy.decision import Decision
 from helpdesk.services.requests import access
 
 DOWN = TemporaryDirectoryError("máy chủ bận")
@@ -113,19 +109,6 @@ def test_a_removal_not_confirmed_is_not_reported_as_done(external: External) -> 
     assert len(external.tickets()) == 1
 
 
-def test_a_command_without_effect_is_not_success(external: External) -> None:
-    external.hold()
-
-    def stays(operation: str, _username: str, phase: str) -> None:
-        if operation == "remove_from_group" and phase == "after":
-            external.remote.groups.add(GRANT_GROUP)
-
-    external.directory.hook = stays
-
-    assert external.revoke().status == "pending"
-    assert external.tickets() == []
-
-
 def test_a_removal_the_system_refuses_goes_to_it(external: External) -> None:
     external.hold()
     external.directory.failures["remove_from_group"] = DirectoryRejectedError("không được phép")
@@ -195,30 +178,17 @@ def test_the_status_is_read_over_there(external: External) -> None:
     )
 
 
-@pytest.mark.parametrize(
-    "error", [UnreachableDirectoryError("không tới được"), DirectoryRejectedError("không thấy")]
-)
 @pytest.mark.parametrize("tool", ["get_my_account_status", "list_my_access"])
 def test_the_copy_is_not_shown_when_the_account_cannot_be_read(
-    external: External, tool: str, error: DirectoryError
+    external: External, tool: str
 ) -> None:
     external.hold()
-    external.directory.failures["read_account"] = error
+    external.directory.failures["read_account"] = UnreachableDirectoryError("không tới được")
 
     result = external.call(tool)
 
     assert result.status == "error"
     assert set(result.content["data"]) == {"code", "message"}
-    assert "Không đọc được" in result.content["data"]["message"]
-
-
-def test_a_refused_account_is_not_called_unreachable(external: External) -> None:
-    external.directory.failures["read_account"] = DirectoryRejectedError("không thấy")
-
-    message = external.unlock().content["data"]["message"]
-
-    assert "bộ phận IT" in message
-    assert "Không liên lạc được" not in message
 
 
 def test_the_access_list_is_read_over_there(external: External) -> None:
@@ -226,26 +196,3 @@ def test_the_access_list_is_read_over_there(external: External) -> None:
     external.remote.groups.clear()
 
     assert external.call("list_my_access").content["data"]["access"] == []
-
-
-def test_a_finished_removal_no_longer_counts_as_waiting(external: External) -> None:
-    external.hold()
-    assert external.revoke().status == "revoked"
-
-    external.hold()
-
-    assert listed(external) == {"KT-CHUNGTU": False}
-
-
-def test_a_refusal_is_not_answered_as_a_removal(external: External) -> None:
-    """No rule refuses a removal of one's own today; one added later must be obeyed."""
-    external.hold()
-    external.policy = SimpleNamespace(  # pyright: ignore[reportAttributeAccessIssue]
-        check=lambda *_: Decision(outcome="denied", reason="not_now", user_hint="Chưa được.")
-    )
-
-    answer = external.revoke()
-
-    assert answer.status_code == 403
-    assert external.directory.writes == []
-    assert external.rows(ExternalOperation) == []

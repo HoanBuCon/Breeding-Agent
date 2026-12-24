@@ -5,10 +5,15 @@ are separate, groups, and a password that only this system knows.
 make the process die or the system fail at that point. ``failures`` makes one operation raise.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 
-from helpdesk.core.directory import DirectoryAccount, DirectoryError, DirectoryRejectedError
+from helpdesk.core.directory import (
+    DirectoryAccount,
+    DirectoryError,
+    DirectoryRejectedError,
+    NewDirectoryAccount,
+)
 
 Hook = Callable[[str, str, str], None]
 
@@ -18,6 +23,14 @@ WRITES = (
     "end_sessions",
     "add_to_group",
     "remove_from_group",
+    "create_account",
+    "enable_account",
+    "disable_account",
+    "require_password_change",
+    "join_groups",
+    "leave_groups",
+    "leave_all_groups",
+    "set_password",
 )
 
 
@@ -29,6 +42,8 @@ class Stored:
     groups: set[str] = field(default_factory=set)
     password: str = "original-password"
     sessions: int = 1
+    employee_code: str = ""
+    privileged: bool = False  # only the read-only account may see it
 
 
 class FakeDirectory:
@@ -48,7 +63,7 @@ class FakeDirectory:
         if operation in self.failures:
             raise self.failures[operation]
         stored = self.accounts.get(username)
-        if stored is None:
+        if stored is None or stored.privileged:
             raise DirectoryRejectedError("no such account")
         result = act(stored)
         self.hook(operation, username, "after")
@@ -90,3 +105,80 @@ class FakeDirectory:
 
     def remove_from_group(self, username: str, group_code: str) -> None:
         self._call("remove_from_group", username, lambda stored: stored.groups.discard(group_code))
+
+    def create_account(self, account: NewDirectoryAccount) -> None:
+        self.hook("create_account", account.username, "before")
+        self.calls.append("create_account")
+        if "create_account" in self.failures:
+            raise self.failures["create_account"]
+        stored = self.accounts.get(account.username)
+        others = [s for name, s in self.accounts.items() if name != account.username]
+        if (stored and stored.employee_code != account.employee_code) or any(
+            s.employee_code == account.employee_code for s in others
+        ):
+            raise DirectoryRejectedError("taken")
+        if stored is None:
+            self.accounts[account.username] = Stored(
+                enabled=False, password="", sessions=0, employee_code=account.employee_code
+            )
+        self.hook("create_account", account.username, "after")
+
+    def enable_account(self, username: str) -> None:
+        def act(stored: Stored) -> None:
+            stored.enabled = True
+
+        self._call("enable_account", username, act)
+
+    def disable_account(self, username: str) -> None:
+        def act(stored: Stored) -> None:
+            stored.enabled = False
+            stored.sessions = 0
+
+        self._call("disable_account", username, act)
+
+    def require_password_change(self, username: str) -> None:
+        def act(stored: Stored) -> None:
+            stored.must_change_password = True
+
+        self._call("require_password_change", username, act)
+
+    def join_groups(self, username: str, group_codes: Collection[str]) -> None:
+        self._call("join_groups", username, lambda stored: stored.groups.update(group_codes))
+
+    def leave_groups(self, username: str, group_codes: Collection[str]) -> None:
+        def act(stored: Stored) -> None:
+            stored.groups.difference_update(group_codes)
+
+        self._call("leave_groups", username, act)
+
+    def leave_all_groups(self, username: str, known: Collection[str]) -> None:
+        self._call("leave_all_groups", username, lambda stored: stored.groups.clear())
+
+    def set_password(self, username: str, password: str) -> None:
+        def act(stored: Stored) -> None:
+            stored.password = password
+            stored.must_change_password = False
+
+        self._call("set_password", username, act)
+
+    def inspect_account(self, username: str) -> DirectoryAccount:
+        self.calls.append("inspect_account")
+        if "inspect_account" in self.failures:
+            raise self.failures["inspect_account"]
+        stored = self.accounts.get(username)
+        if stored is None:
+            raise DirectoryRejectedError("not visible")
+        return DirectoryAccount(
+            enabled=stored.enabled,
+            locked_out=stored.locked_out,
+            must_change_password=stored.must_change_password,
+            groups=frozenset(stored.groups),
+        )
+
+    def privileged_usernames(self) -> frozenset[str]:
+        self.calls.append("privileged_usernames")
+        return frozenset(n.casefold() for n, s in self.accounts.items() if s.privileged)
+
+    def list_accounts(self) -> dict[str, bool]:
+        self.calls.append("list_accounts")
+        return {n: s.enabled for n, s in self.accounts.items() if not s.privileged}

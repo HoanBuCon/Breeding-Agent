@@ -105,7 +105,7 @@ layers = ["helpdesk.server", "helpdesk.cli | helpdesk.api", "helpdesk.agent | he
 name = "Service groups: what a group may use of the others"
 type = "layers"
 containers = ["helpdesk.services"]
-layers = ["oversight | desk | people | integration", "requests | identity", "tickets", "conversation | knowledge", "audit : context : result : paging : state_view : person_search : fuzzy_match : text_normalize"]
+layers = ["oversight | desk | integration", "people", "requests | identity", "tickets", "conversation | knowledge", "audit : context : result : paging : state_view : person_search : fuzzy_match : text_normalize"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]

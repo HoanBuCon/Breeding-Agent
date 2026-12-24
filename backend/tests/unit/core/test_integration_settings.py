@@ -27,6 +27,8 @@ KEYCLOAK = {
     "keycloak_recovery_client_secret": "canary-recovery",
     "keycloak_lifecycle_client_id": "svc-lifecycle",
     "keycloak_lifecycle_client_secret": "canary-lifecycle",
+    "keycloak_readonly_client_id": "svc-readonly",
+    "keycloak_readonly_client_secret": "canary-readonly",
 }
 SELECTIONS = (
     ({"ticket_desk": "glpi"}, GLPI),

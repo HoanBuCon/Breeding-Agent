@@ -82,7 +82,7 @@ Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
 3. Mọi service thay đổi dữ liệu nhận một `ActionContext` (ai, kênh nào, hội thoại nào, đã xác minh chưa) và gọi `policy.check()` trước khi ghi, rồi `audit.deny()` hoặc `audit.succeed()` trong **cùng transaction**. Phiên làm việc cho một hội thoại mở bằng `services/context.open_action_context`, hàm này đặt luôn biến RLS.
 4. `agent` chỉ chạm nghiệp vụ qua `ToolGateway`; tool là lớp mỏng gọi service.
 5. `eval` dùng agent và services như một client; không có đường tắt riêng.
-6. Trong `services/`, mỗi nhóm chỉ dùng nhóm ở lớp dưới nó; hai nhóm cùng lớp không gọi nhau. Từ trên xuống: `oversight`, `desk`, `people`, `integration`; `requests`, `identity`; `tickets`; `conversation`, `knowledge`; các module ở gốc. Thêm module hoặc nhóm mới mà chưa xếp lớp thì `lint-imports` báo lỗi.
+6. Trong `services/`, mỗi nhóm chỉ dùng nhóm ở lớp dưới nó; hai nhóm cùng lớp không gọi nhau. Từ trên xuống: `oversight`, `desk`, `integration`; `people`; `requests`, `identity`; `tickets`; `conversation`, `knowledge`; các module ở gốc. Thêm module hoặc nhóm mới mà chưa xếp lớp thì `lint-imports` báo lỗi.
 7. Trong `helpdesk_eval/`, ba bộ `scenarios` (D1), `intake` (D2), `docqa` (D3) không dùng lẫn nhau; phần chung ở `common/`, phần so sánh lần chạy ở `compare/`.
 8. Không giữ transaction khi gọi hệ thống ngoài. Sổ đồng bộ (`ticket_sync` và các bảng đi kèm) ghi không qua Rule Checker vì chỉ mô tả bản sao; thay đổi nhận về vào ticket thì qua đủ quy tắc và audit.
 
@@ -276,7 +276,7 @@ Trạng thái tính đến 2026-12-23: **Có** = đã có trong code; **Dự ki�
 | Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Có: `bm25`, `hybrid`, `hybrid_rerank` (mặc định `bm25`) |
 | Kênh giao tiếp (Teams, Slack, email) | Module mới ngang hàng với `api/` và `cli.py`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
 | Hệ thống ticket bên ngoài | Adapter theo `TicketSink` (`core/integrations.py`) trong `integrations/`, lắp ở `worker.py`. Quy ước: [INTEGRATION.md](INTEGRATION.md) | Rule Checker, agent, `services/integration` | Có: GLPI (HO-038) |
-| Hệ thống tài khoản bên ngoài (Keycloak; AD ngoài phạm vi) | Adapter theo `DirectoryAdapter` (`core/directory.py`) trong `integrations/`, lắp ở `server.py`, `worker.py`, `cli.py`; thực thi hai bước ở `services/integration/identity_operations.py` (ADR-021, [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4, 5) | Rule Checker, schema tool, prompt, graph | Một phần: Keycloak cho SV-01..08 qua dòng lệnh và worker. Cổng web chưa chạy ở chế độ này vì chưa có đăng nhập OIDC; chưa có vòng đời nhân viên |
+| Hệ thống tài khoản bên ngoài (Keycloak; AD ngoài phạm vi) | Adapter theo `DirectoryAdapter` (`core/directory.py`) trong `integrations/`, lắp ở `server.py`, `worker.py`, `cli.py`; thực thi hai bước ở `services/integration/identity_operations.py` (ADR-021, [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4, 5) | Rule Checker, schema tool, prompt, graph | Một phần: Keycloak cho SV-01..11, mở khóa trên cổng IT và `switch-identity`. Cổng web chưa chạy ở chế độ này vì chưa có đăng nhập OIDC |
 | Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho D1, D2, D3 |
 
 ### 9.2. Các bước thêm một nghiệp vụ

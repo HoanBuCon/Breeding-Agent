@@ -4,7 +4,12 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from helpdesk.api.schemas.common import AGENT_SUMMARY_LABEL, NO_CONTROL_CHARACTERS, Body
+from helpdesk.api.schemas.common import (
+    AGENT_SUMMARY_LABEL,
+    NO_CONTROL_CHARACTERS,
+    Body,
+    OperationStatus,
+)
 from helpdesk.api.schemas.tickets import TicketEventOut, TicketSummaryOut
 from helpdesk.models.enums import (
     AccountStatus,
@@ -135,5 +140,11 @@ class UnlockRequest(Body):
 
 
 class UnlockedOut(BaseModel):
+    status: OperationStatus = "done"
     employee_code: str
-    account_status: AccountStatus
+    account_status: AccountStatus | None = Field(
+        default=None, description="Only when ``status`` is ``done``"
+    )
+    ticket_number: str | None = Field(
+        default=None, description="The IT ticket of a change that failed or is made by hand"
+    )

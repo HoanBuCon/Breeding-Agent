@@ -61,7 +61,7 @@ def configured_jobs(
         identity = IdentityOperations(
             session_factory, clock, rng or SystemRng(), PolicyEngine(clock), directory
         )
-        jobs.append(WorkerJob(IDENTITY_JOB_NAME, identity.resume_due))
+        jobs.append(WorkerJob(IDENTITY_JOB_NAME, identity.work))
     if settings.ticket_desk is TicketDesk.GLPI:
         jobs.append(_ticket_sync_job(settings, session_factory, clock))
     return jobs

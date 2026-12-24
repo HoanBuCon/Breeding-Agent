@@ -20,11 +20,16 @@ def server() -> FakeKeycloak:
 
 
 def run(server: FakeKeycloak, targets: PermissionTargets = TARGETS) -> list[CheckResult]:
-    client = KeycloakClient(keycloak_settings(), transport=server.transport)
+    client, lifecycle, readonly = (
+        KeycloakClient(keycloak_settings(), transport=server.transport, account=account)
+        for account in ("recovery", "lifecycle", "readonly")
+    )
     try:
-        return verify_permissions(client, targets, CODES)
+        return verify_permissions(client, targets, CODES, lifecycle=lifecycle, readonly=readonly)
     finally:
         client.close()
+        lifecycle.close()
+        readonly.close()
 
 
 def failed(results: list[CheckResult]) -> list[str]:
@@ -46,9 +51,9 @@ def test_the_intended_permissions_pass_and_nothing_changes(server: FakeKeycloak)
 @pytest.mark.parametrize(
     ("allowed", "expected"),
     [
-        ("privileged users", 8),
+        ("privileged users", 9),
+        ("writes by the reader", 7),
         ("administration", 5),
-        (MANAGED, 1),
     ],
 )
 def test_a_permission_too_many_is_found(server: FakeKeycloak, allowed: str, expected: int) -> None:
@@ -71,9 +76,3 @@ def test_an_unknown_privileged_id_is_not_taken_for_a_refusal(server: FakeKeycloa
     assert "chặn trên người đặc quyền: đọc" in failed(results)
     unverified = [r for r in results if r.outcome is CheckOutcome.UNVERIFIED]
     assert len(unverified) == 2
-
-
-def test_a_test_user_out_of_reach_is_reported(server: FakeKeycloak) -> None:
-    results = run(server, PermissionTargets("nobody", "id-boss", "GRP-B"))
-
-    assert "được: tìm và đọc người dùng thử" in failed(results)

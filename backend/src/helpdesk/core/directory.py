@@ -6,6 +6,7 @@ Every call ends within ``CALL_TIMEOUT_SECONDS``, so that the lease on a pending 
 it. Calls that write have the same effect when repeated. Error messages hold no secret.
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -22,6 +23,14 @@ class DirectoryAccount:
     locked_out: bool
     must_change_password: bool
     groups: frozenset[str]
+
+
+@dataclass(frozen=True)
+class NewDirectoryAccount:
+    username: str
+    employee_code: str
+    full_name: str
+    email: str
 
 
 class DirectoryError(DomainError):
@@ -66,3 +75,45 @@ class DirectoryAdapter(Protocol):
     def add_to_group(self, username: str, group_code: str) -> None: ...
 
     def remove_from_group(self, username: str, group_code: str) -> None: ...
+
+    # Joiner, mover, leaver and the security hold act with rights of their own (SV-09..11, BR-04)
+
+    def create_account(self, account: NewDirectoryAccount) -> None:
+        """A disabled account under management, carrying the employee code. When the account is
+        already there with that code nothing happens; a username or a code that belongs to
+        somebody else is rejected."""
+        ...
+
+    def enable_account(self, username: str) -> None: ...
+
+    def disable_account(self, username: str) -> None:
+        """Also ends the sessions: they would come back to life when it is enabled again."""
+        ...
+
+    def require_password_change(self, username: str) -> None: ...
+
+    def join_groups(self, username: str, group_codes: Collection[str]) -> None: ...
+
+    def leave_groups(self, username: str, group_codes: Collection[str]) -> None: ...
+
+    def leave_all_groups(self, username: str, known: Collection[str]) -> None:
+        """Every business group of the account, those in ``known`` included. The account stays
+        under management."""
+        ...
+
+    def set_password(self, username: str, password: str) -> None:
+        """A lasting password. Only for demo data."""
+        ...
+
+    def inspect_account(self, username: str) -> DirectoryAccount:
+        """``read_account`` with the account that may see everybody and change nothing. For
+        privileged accounts only: every other read goes through ``read_account``."""
+        ...
+
+    def privileged_usernames(self) -> frozenset[str]:
+        """Who the external system holds as privileged, casefolded."""
+        ...
+
+    def list_accounts(self) -> dict[str, bool]:
+        """Username to enabled, of every account under management."""
+        ...

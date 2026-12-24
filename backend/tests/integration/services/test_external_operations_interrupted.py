@@ -7,7 +7,9 @@ from collections.abc import Callable
 from threading import Barrier, Thread
 
 import pytest
+from external_people_rows import NEWCOMER_USERNAME, ExternalPeople
 from external_rows import GRANT_GROUP, External
+from fake_directory import Stored
 from sqlalchemy import event, select, text
 
 from helpdesk.agent.llm.provider import ToolCall
@@ -44,12 +46,13 @@ def on_every_step(external: External, step: Callable[[str], None]) -> Callable[[
     return stop
 
 
-def die_at(external: External, point: int, act: Callable[[], object]) -> None:
+def die_at(external: External, point: int | str, act: Callable[[], object]) -> None:
+    """``point`` is the number of the step, or its name."""
     seen: list[str] = []
 
     def step(name: str) -> None:
         seen.append(name)
-        if len(seen) == point:
+        if point in (len(seen), name):
             raise Died
 
     stop = on_every_step(external, step)
@@ -61,7 +64,19 @@ def die_at(external: External, point: int, act: Callable[[], object]) -> None:
         stop()
 
 
-class Unlock:
+class Scenario:
+    fixture = "external"
+    command = "add_to_group"
+    external: External
+
+    def watched(self) -> Stored | None:
+        """The account over there whose password must not be lost."""
+        return self.external.remote
+
+
+class Unlock(Scenario):
+    command = "clear_failed_logins"
+
     def __init__(self, external: External) -> None:
         self.external = external
         external.lock_alice()
@@ -78,7 +93,9 @@ class Unlock:
         assert external.stored_result("unlock_account")["status"] == "ok"
 
 
-class Reset:
+class Reset(Scenario):
+    command = "end_sessions"
+
     def __init__(self, external: External) -> None:
         self.external = external
 
@@ -94,7 +111,7 @@ class Reset:
         assert external.stored_result("reset_password")["status"] == "ok"
 
 
-class Grant:
+class Grant(Scenario):
     def __init__(self, external: External) -> None:
         self.external = external
 
@@ -110,7 +127,7 @@ class Grant:
         assert external.stored_result("request_access")["status"] == "ok"
 
 
-class Approval:
+class Approval(Scenario):
     def __init__(self, external: External) -> None:
         self.external = external
         self.number = external.file_approval().number
@@ -134,7 +151,9 @@ class Approval:
         assert len(external.events()) == 1
 
 
-class Revoke:
+class Revoke(Scenario):
+    command = "remove_from_group"
+
     def __init__(self, external: External) -> None:
         self.external = external
         external.hold()
@@ -151,68 +170,169 @@ class Revoke:
         assert len(external.audits("access.revoke")) == 1
 
 
-SCENARIOS = [Unlock, Reset, Grant, Approval, Revoke]
+class PeopleScenario(Scenario):
+    fixture = "company"
+    external: ExternalPeople  # pyright: ignore[reportIncompatibleVariableOverride]
 
 
-def check_nothing_is_lost(external: External, scenario: object) -> None:
+class Onboard(PeopleScenario):
+    command = "enable_account"
+
+    def __init__(self, external: ExternalPeople) -> None:
+        self.external = external
+
+    def watched(self) -> Stored | None:
+        return self.external.directory.accounts.get(NEWCOMER_USERNAME)
+
+    def run(self) -> None:
+        if self.external.employee(self.external.newcomer).employment_status == "pre_hire":
+            self.external.onboard()
+
+    def check_done(self) -> None:
+        external = self.external
+        assert external.new_remote.enabled is True
+        assert external.delivered_passwords() == [external.new_remote.password]
+        assert external.held(external.newcomer) == ["GRP-KD-ALL", "GRP-RES-CHUNG"]
+        assert external.cases() == ["joiner"]
+        assert len(external.tickets()) == 1
+        assert len(external.audits("jml.onboard")) == 1
+
+
+class Transfer(PeopleScenario):
+    command = "join_groups"
+
+    def __init__(self, external: ExternalPeople) -> None:
+        self.external = external
+
+    def run(self) -> None:
+        if self.external.department_of(self.external.alice) == "KT":
+            self.external.transfer()
+
+    def check_done(self) -> None:
+        external = self.external
+        assert external.department_of(external.alice) == "KD"
+        assert set(external.held()) == external.remote.groups
+        assert external.cases() == ["mover"]
+        assert len(external.tickets()) == 1
+        assert len(external.audits("jml.transfer")) == 1
+
+
+class Offboard(PeopleScenario):
+    command = "leave_all_groups"
+
+    def __init__(self, external: ExternalPeople) -> None:
+        self.external = external
+
+    def run(self) -> None:
+        if self.external.employee(self.external.alice).employment_status == "active":
+            self.external.offboard()
+
+    def check_done(self) -> None:
+        external = self.external
+        assert (external.remote.enabled, external.remote.sessions) == (False, 0)
+        assert external.remote.groups == set()
+        assert external.held() == []
+        assert external.account().status == "disabled"
+        assert external.cases() == ["leaver"]
+        assert len(external.tickets()) == 1
+        assert len(external.audits("jml.offboard")) == 1
+
+
+class ReleaseHold(PeopleScenario):
+    command = "enable_account"
+
+    def __init__(self, external: ExternalPeople) -> None:
+        self.external = external
+        external.lock_here("security_hold")
+        external.remote.enabled = False
+
+    def run(self) -> None:
+        if self.external.account().status == "locked":
+            self.external.admin_unlock()
+
+    def check_done(self) -> None:
+        external = self.external
+        assert external.remote.enabled is True
+        assert external.remote.must_change_password is True
+        assert external.account().lock_reason is None
+        assert len(external.audits("account.release_security_hold")) == 1
+
+
+class ReleaseWithReset(ReleaseHold):
+    def run(self) -> None:
+        if self.external.account().status == "locked":
+            self.external.admin_unlock(reset=True)
+
+    def check_done(self) -> None:
+        super().check_done()
+        assert self.external.delivered_passwords() == [self.external.remote.password]
+
+
+# One for each way of being made good: a new secret, an approval, a new person. These die at every
+# step; the others share their code and die once, after the command and before the record.
+REPRESENTATIVES = [Reset, Approval, Onboard]
+OTHERS = [Unlock, Grant, Revoke, Transfer, Offboard, ReleaseHold, ReleaseWithReset]
+
+
+@pytest.fixture
+def scenario(request: pytest.FixtureRequest, scenario_type: type[Scenario]):
+    return scenario_type(request.getfixturevalue(scenario_type.fixture))  # pyright: ignore[reportCallIssue]
+
+
+def check_nothing_is_lost(scenario: Scenario) -> None:
     """What must hold at any moment, however the process ended."""
+    external = scenario.external  # type: ignore[attr-defined]
     pending = [row for row in external.rows(ExternalOperation) if row.state == "pending"]
-    remote = external.remote
-    if remote.password != "original-password":
+    remote = scenario.watched()
+    if remote and remote.password not in ("original-password", ""):
         # Either the user has the password, or somebody is still going to set a new one.
         assert pending or external.delivered_passwords() == [remote.password]
     if isinstance(scenario, Approval) and scenario.status == "executed":
+        assert remote is not None
         assert APPROVAL_GROUP in remote.groups
 
 
-def recover(external: External, scenario) -> None:
+def recover(scenario) -> None:
     """The worker takes up what was recorded; what was not is asked for again, the way a resumed
     graph or a second click would."""
+    external = scenario.external
     external.work()
     scenario.run()
     external.work()
 
 
 @pytest.mark.parametrize("point", range(1, POINTS + 1))
-@pytest.mark.parametrize("scenario_type", SCENARIOS)
-def test_dying_at_any_point_is_made_good(external: External, scenario_type, point: int) -> None:
-    scenario = scenario_type(external)
+@pytest.mark.parametrize("scenario_type", REPRESENTATIVES)
+def test_dying_at_any_point_is_made_good(scenario, point: int) -> None:
+    external = scenario.external
 
     die_at(external, point, scenario.run)
 
-    check_nothing_is_lost(external, scenario)
-    recover(external, scenario)
+    check_nothing_is_lost(scenario)
+    recover(scenario)
     scenario.check_done()
     assert len(external.rows(ExternalOperation)) == 1
 
 
 @pytest.mark.parametrize("point", range(1, POINTS + 1))
-@pytest.mark.parametrize("scenario_type", SCENARIOS)
-def test_the_worker_dying_at_any_point_is_made_good(
-    external: External, scenario_type, point: int
-) -> None:
-    scenario = scenario_type(external)
-    command = {
-        Unlock: "clear_failed_logins",
-        Reset: "end_sessions",
-        Revoke: "remove_from_group",
-    }.get(scenario_type, "add_to_group")
-    external.directory.failures[command] = TemporaryDirectoryError("máy chủ bận")
+@pytest.mark.parametrize("scenario_type", REPRESENTATIVES)
+def test_the_worker_dying_at_any_point_is_made_good(scenario, point: int) -> None:
+    external = scenario.external
+    external.directory.failures[scenario.command] = TemporaryDirectoryError("máy chủ bận")
     scenario.run()
     external.directory.failures.clear()
 
     die_at(external, point, external.work)
 
-    check_nothing_is_lost(external, scenario)
+    check_nothing_is_lost(scenario)
     external.work()
     scenario.check_done()
 
 
-@pytest.mark.parametrize("scenario_type", SCENARIOS)
-def test_every_point_is_covered(external: External, scenario_type) -> None:
-    scenario = scenario_type(external)
+@pytest.mark.parametrize("scenario_type", REPRESENTATIVES)
+def test_every_point_is_covered(scenario) -> None:
     seen: list[str] = []
-    stop = on_every_step(external, seen.append)
+    stop = on_every_step(scenario.external, seen.append)
 
     scenario.run()
 
@@ -220,12 +340,23 @@ def test_every_point_is_covered(external: External, scenario_type) -> None:
     assert 0 < len(seen) <= POINTS
 
 
-@pytest.mark.parametrize("scenario_type", SCENARIOS)
-def test_no_lock_is_held_while_the_external_system_answers(
-    external: External, scenario_type
-) -> None:
+@pytest.mark.parametrize("scenario_type", OTHERS)
+def test_dying_between_the_command_and_the_record_is_made_good(scenario) -> None:
+    external = scenario.external
+
+    die_at(external, f"after {scenario.command}", scenario.run)
+
+    assert external.directory.calls.count(scenario.command) == 1
+    check_nothing_is_lost(scenario)
+    recover(scenario)
+    scenario.check_done()
+    assert len(external.rows(ExternalOperation)) == 1
+
+
+@pytest.mark.parametrize("scenario_type", REPRESENTATIVES)
+def test_no_lock_is_held_while_the_external_system_answers(scenario) -> None:
     """Another transaction takes every lock the operation uses, from inside each call."""
-    scenario = scenario_type(external)
+    external = scenario.external
     blocked: list[str] = []
 
     def take_the_locks(operation: str, _username: str, _phase: str) -> None:
@@ -246,11 +377,9 @@ def test_no_lock_is_held_while_the_external_system_answers(
     scenario.check_done()
 
 
-@pytest.mark.parametrize("scenario_type", SCENARIOS)
-def test_the_worker_leaves_an_operation_somebody_is_working_on(
-    external: External, scenario_type
-) -> None:
-    scenario = scenario_type(external)
+@pytest.mark.parametrize("scenario_type", REPRESENTATIVES)
+def test_the_worker_leaves_an_operation_somebody_is_working_on(scenario) -> None:
+    external = scenario.external
     passes: list[int] = []
 
     def another_worker(_operation: str, _username: str, phase: str) -> None:
@@ -267,10 +396,10 @@ def test_the_worker_leaves_an_operation_somebody_is_working_on(
     assert external.operation.attempts == 1
 
 
-@pytest.mark.parametrize("scenario_type", SCENARIOS)
-def test_one_who_was_overtaken_writes_nothing(external: External, scenario_type) -> None:
+@pytest.mark.parametrize("scenario_type", REPRESENTATIVES)
+def test_one_who_was_overtaken_writes_nothing(scenario) -> None:
     """The first attempt stalls past its lease after reading back; a worker finishes."""
-    scenario = scenario_type(external)
+    external = scenario.external
     taken: list[int] = []
 
     def stall(operation: str, _username: str, phase: str) -> None:

@@ -6,6 +6,9 @@ from pydantic import BaseModel, ConfigDict
 
 IdentityLevelName = Literal["anonymous", "verified", "authenticated"]
 UiActionName = Literal["otp_input"]
+# Where a change stands. ``pending``: recorded, not confirmed yet. ``failed``: an IT admin has the
+# ticket. ``manual``: an IT admin has to make it by hand (privileged account).
+OperationStatus = Literal["done", "pending", "failed", "manual"]
 # NUL makes PostgreSQL reject the value; the others are never typed in a one-line field.
 NO_CONTROL_CHARACTERS = r"^[^\x00-\x1f\x7f]*$"
 AGENT_SUMMARY_LABEL = "AI tóm tắt, chưa kiểm chứng"

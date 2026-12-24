@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useRef, useState } from "react";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
-import type { LockedAccount } from "@/api/types";
+import type { LockedAccount, UnlockedAccount } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { InlineError } from "@/components/States";
 import { FormField } from "@/components/ui/form-field";
@@ -28,6 +28,23 @@ function consequence(hasDevice: boolean, reset: boolean): string {
   return hasDevice ? kept : `Chưa có thiết bị đã đăng ký để nhận mật khẩu tạm. ${kept}`;
 }
 
+/** Only a confirmed unlock may say it is done. */
+function unlockMessage(done: UnlockedAccount, reset: boolean): string {
+  const account = `tài khoản ${done.employee_code}`;
+  switch (done.status) {
+    case "pending":
+      return `Đã ghi nhận yêu cầu mở khóa ${account}, chưa mở xong. Hệ thống sẽ tự làm tiếp.`;
+    case "failed":
+      return `Chưa mở khóa được ${account}. Bộ phận IT đã nhận ticket ${done.ticket_number}.`;
+    case "manual":
+      return `Chưa mở khóa ${account}: tài khoản đặc quyền, phải làm tay theo ticket ${done.ticket_number}.`;
+    default: {
+      const sent = reset ? " Mật khẩu tạm đã gửi tới thiết bị đã đăng ký." : "";
+      return `Đã mở khóa ${account}.${sent}`;
+    }
+  }
+}
+
 /** FR-ACC-03, FR-AUTH-02: the admin states how the person was identified before the account is opened. */
 export function UnlockDialog({ account, onClose, onUnlocked }: UnlockDialogProps) {
   const queryClient = useQueryClient();
@@ -41,9 +58,8 @@ export function UnlockDialog({ account, onClose, onUnlocked }: UnlockDialogProps
   const field = useRef<HTMLTextAreaElement>(null);
   const unlock = useMutation({
     mutationFn: () => api.unlockAccount(account.employee_code, note.trim(), reset),
-    onSuccess: () => {
-      const sent = reset ? " Mật khẩu tạm đã gửi tới thiết bị đã đăng ký." : "";
-      toast.show({ message: `Đã mở khóa tài khoản ${account.employee_code}.${sent}` });
+    onSuccess: (done) => {
+      toast.show({ message: unlockMessage(done, reset) });
       onUnlocked();
     },
     // Also after a refusal: someone else may have released it, and the list must say so.

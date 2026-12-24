@@ -52,7 +52,7 @@ class External:
     ) -> None:
         self.clock = clock
         self.owner = owner
-        self.world: AccessWorld = build_access_world(owner)
+        self.world: AccessWorld = self.build_world(owner)
         self.directory = FakeDirectory()
         base = run_context(settings, engine, clock, rng)
         self.rc = replace(base, directory=self.directory)
@@ -73,6 +73,9 @@ class External:
         owner.commit()
         self.conversations: dict[str, tuple[int, int]] = {}
         self.open_conversation("c-1")
+
+    def build_world(self, owner: Session) -> AccessWorld:
+        return build_access_world(owner)
 
     @property
     def alice(self) -> Employee:

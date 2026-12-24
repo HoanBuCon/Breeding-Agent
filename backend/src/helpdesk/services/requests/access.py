@@ -12,7 +12,7 @@ request is recognised by the state instead: already a member, or a live request 
 
 from typing import Any, Final
 
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -32,6 +32,7 @@ from helpdesk.models.enums import (
     TicketType,
 )
 from helpdesk.models.integration import ExternalOperation
+from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account, Department
 from helpdesk.policy.context import Action, ActionContext, ActionType
 from helpdesk.policy.decision import Decision
@@ -262,13 +263,23 @@ def record_revoke(
 
 
 def _removals_pending(session: Session, employee_id: int) -> set[str]:
-    """Codes of the resources an external system still has to take away from them."""
+    """Codes of the resources an external system, or an IT admin there, still has to take away
+    from them."""
+    dropped = select(Ticket.number).where(
+        Ticket.status.in_([TicketStatus.CANCELLED.value, TicketStatus.REJECTED.value])
+    )
     return set(
         session.scalars(
             select(ExternalOperation.target_code).where(
                 ExternalOperation.employee_id == employee_id,
                 ExternalOperation.kind == ExternalOperationKind.REVOKE_ACCESS.value,
-                ExternalOperation.state == ExternalOperationState.PENDING.value,
+                or_(
+                    ExternalOperation.state == ExternalOperationState.PENDING.value,
+                    and_(
+                        ExternalOperation.state == ExternalOperationState.MANUAL.value,
+                        ExternalOperation.params["ticket_number"].astext.not_in(dropped),
+                    ),
+                ),
             )
         )
     )

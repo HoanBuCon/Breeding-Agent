@@ -57,7 +57,7 @@ from helpdesk.core.directory import DirectoryError
 from helpdesk.core.errors import DomainError
 from helpdesk.core.run_context import RunContext
 from helpdesk.models.conversations import ToolInvocation
-from helpdesk.models.enums import InvocationDecision, InvocationState
+from helpdesk.models.enums import ExternalOperationState, InvocationDecision, InvocationState
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.decision import Outcome
 from helpdesk.policy.engine import PolicyEngine
@@ -68,6 +68,7 @@ from helpdesk.services.integration.identity_operations import (
     PENDING_RESULT,
     IdentityOperations,
     Observation,
+    manual_result,
     unreadable_message,
 )
 from helpdesk.services.result import PendingChange, result_content
@@ -314,6 +315,19 @@ def _finish_with_outcome(
     )
 
 
+def _finish_manual(attempt: _Attempt, change: PendingChange, ticket_number: str) -> ToolResult:
+    """No natural key: asking again reports the same ticket, never an earlier success."""
+    decision = change.decision
+    content = manual_result(ticket_number)
+    return attempt.finish(
+        {**content, "policy": {"rule_ids": list(decision.rule_ids), "hint": ""}},
+        InvocationDecision(decision.outcome),
+        guard=decision.guard_outcome,
+        rule_ids=decision.rule_ids,
+        shadow_violations=decision.shadow_violations,
+    )
+
+
 def _finish_pending(
     attempt: _Attempt, change: PendingChange, natural_key: str | None, *, is_new: bool
 ) -> ToolResult:
@@ -427,7 +441,7 @@ class ToolGateway:
             ):
                 return None
         try:
-            return self._operations.observe(spec.account_of(ctx))
+            return self._operations.observe(spec.account_of(ctx), changing=spec.access != "read")
         except DirectoryError as exc:
             logger.warning("account system not readable", extra={"tool": request.name})
             return exc
@@ -547,6 +561,8 @@ class ToolGateway:
         if recorded is None or outcome.pending is None:
             return _finish_with_outcome(attempt, spec, outcome, natural_key)
         operation, is_new = recorded
+        if operation.state == ExternalOperationState.MANUAL.value:
+            return _finish_manual(attempt, outcome.pending, operation.params["ticket_number"])
         result = _finish_pending(attempt, outcome.pending, natural_key, is_new=is_new)
         if is_new:
             attempt.external.recorded = operation.id, operation.attempts

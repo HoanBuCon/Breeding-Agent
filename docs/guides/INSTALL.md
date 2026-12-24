@@ -106,18 +106,32 @@ Quay về: dừng API và worker, `uv run helpdesk-admin switch-desk --to core`,
 
 ## 8. Dùng Keycloak làm hệ thống tài khoản (đang làm dở)
 
-Mặc định không cần phần này. Đã thử với Keycloak 26.8.4; bản khác chưa thử. Ở chế độ này **API và cổng web không khởi động** vì chưa có đăng nhập OIDC; chỉ `helpdesk-admin chat` và worker chạy được. Chưa có lệnh chuyển một CSDL đang dùng sang chế độ này, nên chỉ thử trên CSDL riêng.
+Mặc định không cần phần này. Đã thử với Keycloak 26.8.4; bản khác chưa thử. Ở chế độ này **API và cổng web không khởi động** vì chưa có đăng nhập OIDC; chỉ `helpdesk-admin chat` và worker chạy được. Vì cổng web chưa chạy được, chỉ nên chuyển một CSDL thử.
 
-1. Trong Keycloak: tạo nhóm cấp cao nhất trùng mã nhóm ở đây, người dùng trùng tên đăng nhập, và hai tài khoản dịch vụ với quyền theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4.3. Không gán `manage-users`, `view-users` hay `realm-admin`.
-2. Điền các biến `KEYCLOAK_*` trong `.env` và đặt `IDENTITY_PROVIDER=keycloak`. CSDL phải ghi cùng giá trị này; lệnh `switch-identity` chưa có, nên trên CSDL thử chạy bằng tài khoản `helpdesk_owner` câu `UPDATE integration_state SET identity_provider = 'keycloak';`.
-3. Trong `backend/`: `uv run helpdesk-admin integration-check` đọc thử một người dùng và một nhóm.
+1. Trong Keycloak: tạo nhóm cấp cao nhất trùng mã nhóm ở đây, thuộc tính người dùng `employeeCode`, nhóm `agent67-managed`, nhóm `privileged` cho người đặc quyền và ba tài khoản dịch vụ với quyền theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4.3. Chỉ tài khoản chỉ đọc (`svc-readonly`) được gán vai trò `view-users`; không tài khoản nào được gán `manage-users` hay `realm-admin`.
+2. Điền các biến `KEYCLOAK_*` trong `.env`, gồm cả ba cặp client.
+3. Trong `backend/`: `uv run helpdesk-admin integration-check` đọc thử bằng từng tài khoản.
 4. Kiểm quyền bằng một người dùng thử (trong `agent67-managed`) và một người đặc quyền thử:
 
 ```
 uv run helpdesk-admin verify-keycloak-permissions --user <tên đăng nhập> --privileged-id <id trong Keycloak> --privileged-group <mã nhóm người đó đang ở>
 ```
 
-Lệnh chỉ gửi những yêu cầu mà nếu lỡ được chấp nhận cũng không đổi gì đáng kể, trừ việc ngắt phiên và xóa bộ đếm khóa của hai người thử. `--managed-group-id` và `--privileged-group-id` thêm hai phép thử tự đưa người vào nhóm. Mã thoát khác 0 khi có phép trượt.
+Lệnh kiểm tài khoản khôi phục, việc tài khoản vòng đời không đọc được người đặc quyền, và việc tài khoản chỉ đọc thấy người đặc quyền nhưng mọi lệnh ghi bị từ chối. Nó chỉ gửi những yêu cầu mà nếu lỡ được chấp nhận cũng không đổi gì đáng kể, trừ việc ngắt phiên và xóa bộ đếm khóa của hai người thử. `--managed-group-id` và `--privileged-group-id` thêm hai phép thử tự đưa người vào nhóm. Mã thoát khác 0 khi có phép trượt.
+
+5. Chuyển tài khoản sang Keycloak: dừng API và worker, sao lưu CSDL, rồi chạy
+
+```
+uv run helpdesk-admin switch-identity --to keycloak
+```
+
+Lệnh tạo hoặc chỉnh người và nhóm ở Keycloak, đọc lại từng người và chỉ ghi chuyển khi khớp hết; chạy lại được. Tài khoản đặc quyền không được ghi: hãy tự tạo ở Keycloak (đúng nhóm, đúng trạng thái bật), lệnh đối chiếu chúng bằng tài khoản chỉ đọc và đặt mật khẩu của chúng là việc của quản trị. Mật khẩu không chuyển được: ai có thiết bị đã đăng ký nhận mật khẩu tạm, người còn lại được liệt kê (dữ liệu demo: `--demo-password` đặt mật khẩu demo chung, cần `DEMO_MODE`). Sau đó đặt `IDENTITY_PROVIDER=keycloak`.
+
+6. Quay lại: dừng API và worker, chạy `uv run helpdesk-admin switch-identity --to simulated`, đặt `IDENTITY_PROVIDER=simulated`. Trạng thái và nhóm được đọc từ Keycloak; người đã nghỉ việc mà còn bật hoặc còn nhóm ở đó làm lệnh dừng lại. Mọi người nhận mật khẩu mới ở đây, ai không có thiết bị thì chưa đăng nhập được.
+
+Cả hai chiều đều từ chối khi còn thao tác tài khoản đang chờ worker, hoặc việc làm tay mà ticket chưa bị hủy hay từ chối.
+
+Việc làm tay cho người đặc quyền: thao tác cấp, gỡ quyền đã duyệt và mở khóa trên cổng IT tạo một ticket cho IT_ADMIN. Làm ở Keycloak xong, IT_ADMIN chuyển ticket sang đã giải quyết; hệ thống đọc lại bằng tài khoản chỉ đọc và chỉ chấp nhận khi thấy đúng, nếu không thì báo còn thiếu gì. Khi ticket được đóng ở hệ thống ticket ngoài, worker làm việc đọc lại này và ghi phần còn thiếu vào lịch sử ticket ở đây.
 
 ## 9. Sự cố thường gặp
 

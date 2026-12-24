@@ -1,12 +1,17 @@
-"""FR-INT-05, 14: applying what an external system says, and switching the desk, are done by the
-system itself (the worker and the command line), never on behalf of a person or the agent."""
+"""FR-INT-05, 14 and FR-IDP-13: applying what an external system says and switching where tickets
+or accounts are kept are done by the system itself (the worker and the command line), never on
+behalf of a person or the agent."""
 
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block
 from helpdesk.policy.rules.base import RuleInput, RuleKind
 
-_SYSTEM_ACTIONS = (ActionType.APPLY_EXTERNAL_CHANGE, ActionType.SWITCH_DESK)
+_SYSTEM_ACTIONS = (
+    ActionType.APPLY_EXTERNAL_CHANGE,
+    ActionType.SWITCH_DESK,
+    ActionType.SWITCH_IDENTITY,
+)
 
 
 class SystemIntegrationRule:

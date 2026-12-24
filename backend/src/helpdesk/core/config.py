@@ -50,6 +50,8 @@ _KEYCLOAK_SETTINGS = (
     "keycloak_recovery_client_secret",
     "keycloak_lifecycle_client_id",
     "keycloak_lifecycle_client_secret",
+    "keycloak_readonly_client_id",
+    "keycloak_readonly_client_secret",
 )
 
 
@@ -114,6 +116,8 @@ class Settings(BaseSettings):
     keycloak_recovery_client_secret: SecretStr = SecretStr("")
     keycloak_lifecycle_client_id: str = ""
     keycloak_lifecycle_client_secret: SecretStr = SecretStr("")
+    keycloak_readonly_client_id: str = ""
+    keycloak_readonly_client_secret: SecretStr = SecretStr("")
 
     @model_validator(mode="after")
     def _policy_can_only_be_relaxed_for_evaluation(self) -> Self:
@@ -129,6 +133,10 @@ class Settings(BaseSettings):
     def missing_glpi_settings(self) -> list[str]:
         """Names of the environment variables GLPI needs that are empty."""
         return [name.upper() for name in _GLPI_SETTINGS if not self._text_of(name)]
+
+    def missing_keycloak_settings(self) -> list[str]:
+        """Names of the environment variables Keycloak needs that are empty."""
+        return [name.upper() for name in _KEYCLOAK_SETTINGS if not self._text_of(name)]
 
     @model_validator(mode="after")
     def _selected_integrations_are_configured(self) -> Self:

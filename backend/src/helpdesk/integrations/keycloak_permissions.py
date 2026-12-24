@@ -1,4 +1,4 @@
-"""What the recovery service account can and cannot do, tried against the running Keycloak
+"""What the service accounts can and cannot do, tried against the running Keycloak
 (INTEGRATION_SRS 4.3 and 4.4). Run after installing and after every Keycloak upgrade.
 
 Every command is one whose success would change nothing that matters: a membership that already
@@ -169,13 +169,57 @@ def _refused_protected_groups(probe: _Probe, targets: PermissionTargets) -> None
             probe.skip(item, "chưa cho id nhóm")
 
 
+def _lifecycle_refused_privileged(probe: _Probe, targets: PermissionTargets) -> None:
+    user = f"/users/{targets.privileged_id}"
+    probe.expect("vòng đời: chặn đọc người đặc quyền", _FORBIDDEN, lambda c: c.request("GET", user))
+
+
+def _readonly_sees_and_writes_nothing(probe: _Probe, targets: PermissionTargets) -> None:
+    account = targets.privileged_id
+    user = f"/users/{account}"
+    lock = f"/attack-detection/brute-force/users/{account}"
+    for name, path in (("hồ sơ", user), ("nhóm", f"{user}/groups"), ("bộ đếm khóa", lock)):
+        probe.expect(
+            f"chỉ đọc: thấy {name} người đặc quyền",
+            200,
+            lambda c, path=path: c.request("GET", path),
+        )
+    refused: tuple[tuple[str, Callable[[Call], Reply]], ...] = (
+        ("tạo người dùng", lambda c: c.request("POST", "/users", body={})),
+        ("sửa người dùng", lambda c: c.request("PUT", user, body={})),
+        ("đặt mật khẩu", lambda c: _set_password(c, account)),
+        ("ngắt phiên", lambda c: c.request("POST", f"{user}/logout")),
+        ("xóa bộ đếm khóa", lambda c: c.request("DELETE", lock)),
+        (
+            "đổi nhóm",
+            lambda c: c.request("PUT", f"{user}/groups/{group_id(c, targets.privileged_group)}"),
+        ),
+        ("sửa cấu hình realm", lambda c: c.request("PUT", "", body={})),
+    )
+    for name, act in refused:
+        probe.expect(f"chỉ đọc: chặn {name}", _FORBIDDEN, act)
+
+
 def verify_permissions(
-    client: KeycloakClient, targets: PermissionTargets, group_codes: Collection[str]
+    client: KeycloakClient,
+    targets: PermissionTargets,
+    group_codes: Collection[str],
+    *,
+    lifecycle: KeycloakClient,
+    readonly: KeycloakClient,
 ) -> list[CheckResult]:
-    """``group_codes`` are the business groups the service account must be able to manage."""
+    """``client`` is the recovery account; ``group_codes`` are the business groups it must be
+    able to manage."""
     probe = _Probe(client)
     _allowed(probe, targets, group_codes)
     _refused_on_privileged(probe, targets)
     _refused_administration(probe, targets)
     _refused_protected_groups(probe, targets)
+    for other, check in (
+        (lifecycle, _lifecycle_refused_privileged),
+        (readonly, _readonly_sees_and_writes_nothing),
+    ):
+        more = _Probe(other)
+        check(more, targets)
+        probe.results += more.results
     return probe.results

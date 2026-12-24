@@ -354,6 +354,7 @@ def admin_unlock(
     policy: PolicyEngine,
     clock: Clock,
     rng: Rng,
+    external: RefreshCopy | None = None,
 ) -> ServiceResult:
     """``it_admin`` opens a locked account after checking who the person is: a ``security_hold``
     (FR-ACC-03), or a lock after wrong passwords before its 15 minutes are over (FR-AUTH-02).
@@ -366,8 +367,13 @@ def admin_unlock(
     row. Raises DomainError for a blank or oversized note, for an account that is not locked (a
     second click included) and for a reset without a registered device, NotFoundError for an
     unknown employee. A denial is a result, audited.
+
+    With an ``external`` account system the change is returned still to be made, and
+    ``record_admin_unlock`` writes it down. A privileged account cannot be read there, so what the
+    copy here says about its lock is not held against the request.
     """
-    require_local_identity(session)
+    if external is None:
+        require_local_identity(session)
     check_text(verification_note, "cách xác minh danh tính", MAX_VERIFICATION_NOTE_CHARS)
     target = session.scalars(select(Employee.id).where(Employee.code == employee_code)).first()
     account = None
@@ -379,7 +385,14 @@ def admin_unlock(
             .with_for_update()
             .execution_options(populate_existing=True)
         ).first()
-    login_lock = account is not None and account.lock_reason == LockReason.FAILED_LOGINS.value
+    if external is not None:
+        external(session)
+    unreadable = external is not None and account is not None and account.is_privileged
+    reason = account.lock_reason if account is not None else None
+    login_lock = account is not None and (
+        reason == LockReason.FAILED_LOGINS.value
+        or (unreadable and reason != LockReason.SECURITY_HOLD.value)
+    )
     action = Action(
         type=ActionType.RELEASE_LOGIN_LOCK if login_lock else ActionType.RELEASE_SECURITY_HOLD,
         target_employee_id=target,
@@ -391,7 +404,7 @@ def admin_unlock(
         )
     if account is None:
         raise NotFoundError("account_not_found", "Không tìm thấy tài khoản.")
-    if account.status != AccountStatus.LOCKED.value:
+    if account.status != AccountStatus.LOCKED.value and not unreadable:
         raise DomainError(
             "account_not_locked", "Tài khoản này không còn bị khóa (có thể đã được mở khóa)."
         )
@@ -405,26 +418,74 @@ def admin_unlock(
         )
 
     previous_reason = account.lock_reason
-    account_state.release_lock(account)
+    if external is not None:
+        return ServiceResult(
+            decision,
+            pending=PendingChange(
+                ExternalOperationKind.ADMIN_UNLOCK,
+                account.employee_id,
+                account.id,
+                ctx,
+                decision,
+                params={
+                    "previous_lock_reason": previous_reason,
+                    "login_lock": login_lock,
+                    "reset_password": device is not None,
+                    "verification_note": verification_note.strip(),
+                },
+            ),
+        )
     if device is not None:
         issue_temporary_password(session, account, device, clock=clock, rng=rng)
-    elif not login_lock:
+    return record_admin_unlock(
+        session,
+        ctx,
+        account,
+        decision,
+        login_lock=login_lock,
+        previous_reason=previous_reason,
+        verification_note=verification_note,
+        credential_reset=device is not None,
+        clock=clock,
+    )
+
+
+def record_admin_unlock(
+    session: Session,
+    ctx: ActionContext,
+    account: Account,
+    decision: Decision,
+    *,
+    login_lock: bool,
+    previous_reason: str | None,
+    verification_note: str,
+    credential_reset: bool,
+    clock: Clock,
+) -> ServiceResult:
+    """Write down an administrator's unlock: the copy and the audit row. A temporary password, if
+    one was asked for, is the caller's to set and send."""
+    account_state.release_lock(account)
+    if not credential_reset and not login_lock:
         account.must_change_password = True
         account.password_changed_at = clock.now()
     session.flush()
+    action = ActionType.RELEASE_LOGIN_LOCK if login_lock else ActionType.RELEASE_SECURITY_HOLD
     audit.succeed(
         session,
         clock,
         ctx,
-        action.type,
+        action,
         decision,
-        audit.AuditTarget("employee", target),
+        audit.AuditTarget("employee", account.employee_id),
         details={
             "previous_lock_reason": previous_reason,
             "verification_note": verification_note.strip(),
-            "credential_reset": device is not None,
+            "credential_reset": credential_reset,
         },
     )
+    employee_code = session.scalars(
+        select(Employee.code).where(Employee.id == account.employee_id)
+    ).one()
     return ServiceResult(
         decision,
         {"employee_code": employee_code, "account_status": account.status},

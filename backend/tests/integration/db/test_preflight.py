@@ -125,7 +125,7 @@ def test_a_mismatch_names_the_way_to_switch(
     assert "TICKET_DESK=glpi nhưng cấu hình là core" in message
     assert "IDENTITY_PROVIDER=keycloak nhưng cấu hình là simulated" in message
     assert "helpdesk-admin switch-desk --to core" in message
-    assert message.count("bản này chưa có lệnh đó") == 1
+    assert "helpdesk-admin switch-identity --to simulated" in message
     assert settings.db_app_password.get_secret_value() not in message
 
 
@@ -332,6 +332,8 @@ KEYCLOAK_ENVIRONMENT = {
     "KEYCLOAK_RECOVERY_CLIENT_SECRET": "canary-recovery-secret",
     "KEYCLOAK_LIFECYCLE_CLIENT_ID": "svc-lifecycle",
     "KEYCLOAK_LIFECYCLE_CLIENT_SECRET": "canary-lifecycle-secret",
+    "KEYCLOAK_READONLY_CLIENT_ID": "svc-readonly",
+    "KEYCLOAK_READONLY_CLIENT_SECRET": "canary-readonly-secret",
 }
 
 

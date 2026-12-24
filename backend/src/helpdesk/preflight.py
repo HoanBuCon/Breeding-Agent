@@ -51,7 +51,8 @@ def check_integration_state(connection: Connection, settings: Settings) -> str |
             "IDENTITY_PROVIDER",
             state.identity_provider,
             settings.identity_provider,
-            "phải dùng lệnh switch-identity, bản này chưa có lệnh đó",
+            "phải dùng lệnh helpdesk-admin switch-identity --to "
+            f"{settings.identity_provider} (dừng API và worker trước)",
         ),
     )
     differences = [

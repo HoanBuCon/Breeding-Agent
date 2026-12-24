@@ -34,7 +34,10 @@ def test_only_the_requester_replies_and_only_on_the_portal():
         assert decision.outcome == "denied"
 
 
-@pytest.mark.parametrize("action_type", [ActionType.APPLY_EXTERNAL_CHANGE, ActionType.SWITCH_DESK])
+@pytest.mark.parametrize(
+    "action_type",
+    [ActionType.APPLY_EXTERNAL_CHANGE, ActionType.SWITCH_DESK, ActionType.SWITCH_IDENTITY],
+)
 def test_only_the_system_applies_external_changes_and_switches(action_type):
     assert check(action_type, channel="system").outcome == "allow"
     for channel in ("portal", "agent"):

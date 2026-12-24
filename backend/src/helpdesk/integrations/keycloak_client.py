@@ -1,4 +1,4 @@
-"""HTTP to Keycloak with the recovery service account: the token, one time limit for all the
+"""HTTP to Keycloak with one of the three service accounts: the token, one time limit for all the
 requests of an operation, and what a failed answer means. Nothing Keycloak sends back in a
 failure, and nothing that was sent to it, appears in an error."""
 
@@ -7,7 +7,7 @@ import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 import httpx
@@ -144,8 +144,11 @@ class Call:
             raise UnreachableDirectoryError(_NO_CONNECTION) from None
 
 
+ServiceAccount = Literal["recovery", "lifecycle", "readonly"]
+
+
 class KeycloakClient:
-    """Keeps the access token in memory. Threads may share it."""
+    """One service account. Keeps its access token in memory. Threads may share it."""
 
     def __init__(
         self,
@@ -153,6 +156,7 @@ class KeycloakClient:
         *,
         transport: httpx.BaseTransport | None = None,
         monotonic: Callable[[], float] = time.monotonic,
+        account: ServiceAccount = "recovery",
     ) -> None:
         base = settings.keycloak_base_url.rstrip("/")
         realm = quote(settings.keycloak_realm, safe="")
@@ -160,8 +164,10 @@ class KeycloakClient:
         self.admin_root = f"{base}/admin/realms/{realm}"
         self.credentials = {
             "grant_type": "client_credentials",
-            "client_id": settings.keycloak_recovery_client_id,
-            "client_secret": settings.keycloak_recovery_client_secret.get_secret_value(),
+            "client_id": getattr(settings, f"keycloak_{account}_client_id"),
+            "client_secret": getattr(
+                settings, f"keycloak_{account}_client_secret"
+            ).get_secret_value(),
         }
         self.kept_token: tuple[str, float] | None = None
         self.monotonic = monotonic

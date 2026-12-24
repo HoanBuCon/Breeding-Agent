@@ -4,9 +4,13 @@ Same pattern as ``identity/accounts.py``: quota lock of the person concerned, th
 ``FOR UPDATE``, then ``policy.check``, then the change with its ticket, ``jml_requests`` row and
 audit row in the caller's transaction. A denial is a result; a business refusal raises
 ``DomainError`` before any write. Services never commit.
+
+With an ``external`` account system each operation returns the change still to be made, and
+``record_onboard``, ``record_transfer`` or ``record_offboard`` writes it down once that system
+confirms it.
 """
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,6 +32,7 @@ from helpdesk.models.enums import (
     DeviceKind,
     EmployeeRole,
     EmploymentStatus,
+    ExternalOperationKind,
     GrantedVia,
     GroupKind,
     JmlKind,
@@ -44,12 +49,15 @@ from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services import audit
 from helpdesk.services.context import require_local_identity
 from helpdesk.services.identity import account_state
-from helpdesk.services.identity.accounts import issue_temporary_password
+from helpdesk.services.identity.accounts import (
+    issue_temporary_password,
+    send_temporary_password,
+)
 from helpdesk.services.identity.verification import active_device
 from helpdesk.services.paging import MAX_PAGE_SIZE
 from helpdesk.services.person_search import person_matches
 from helpdesk.services.requests.access import COMPANY_WIDE_GROUP_CODE
-from helpdesk.services.result import ServiceResult
+from helpdesk.services.result import PendingChange, RefreshCopy, ServiceResult
 from helpdesk.services.state_view import SqlStateView
 from helpdesk.services.tickets.filing import MAX_SUBJECT_CHARS, TicketDraft, open_own_ticket
 from helpdesk.services.tickets.taxonomy import ServiceCode
@@ -85,6 +93,14 @@ def _lock_subject(session: Session, employee_code: str) -> _Subject | None:
     return _Subject(employee, account)
 
 
+def _relock(session: Session, employee_id: int) -> _Subject:
+    """``_lock_subject`` for a change confirmed over there, whose person is already known."""
+    code = session.scalars(select(Employee.code).where(Employee.id == employee_id)).one()
+    subject = _lock_subject(session, code)
+    assert subject is not None  # noqa: S101 - employees are never deleted
+    return subject
+
+
 def _check(
     session: Session,
     ctx: ActionContext,
@@ -93,10 +109,15 @@ def _check(
     *,
     policy: PolicyEngine,
     clock: Clock,
+    external: RefreshCopy | None,
 ) -> tuple[Decision, _Subject | None]:
     """Lock the person and ask the rules. A denial is audited here. An unknown code is only
     reported (NotFoundError) to someone the rules would have let act."""
+    if external is None:
+        require_local_identity(session)
     subject = _lock_subject(session, employee_code)
+    if external is not None:
+        external(session)
     target_id = subject.employee.id if subject else None
     action = Action(type=action_type, target_employee_id=target_id)
     decision = policy.check(action, ctx, SqlStateView(session))
@@ -115,6 +136,25 @@ def _headed_departments(session: Session, employee_id: int) -> Sequence[Departme
         .where(Department.head_employee_id == employee_id)
         .order_by(Department.code)
     ).all()
+
+
+def _held_group_codes(
+    session: Session, account: Account, *conditions: ColumnElement[bool]
+) -> list[str]:
+    """Codes of the groups the account is in that match ``conditions``."""
+    return list(
+        session.scalars(
+            select(Group.code)
+            .join(GroupMembership, GroupMembership.group_id == Group.id)
+            .where(GroupMembership.account_id == account.id, *conditions)
+            .order_by(Group.code)
+        )
+    )
+
+
+def _onboarding_group_ids(session: Session, department_id: int) -> list[int]:
+    company_wide = session.scalars(select(Group.id).where(Group.code == COMPANY_WIDE_GROUP_CODE))
+    return [*_default_group_ids(session, department_id), *company_wide]
 
 
 def _default_group_ids(session: Session, department_id: int) -> list[int]:
@@ -292,17 +332,20 @@ def _device_of_new_hire(
     return device
 
 
+def _demo_phone_hash(employee: Employee, demo_phone_secret: Secret | None) -> str | None:
+    """``demo_phone_secret`` (demo mode only) also gives the phone its simulated page."""
+    if demo_phone_secret is None:
+        return None
+    return hash_token(demo_phone_token(demo_phone_secret, employee.code))
+
+
 def _register_phone(
     session: Session,
     employee: Employee,
     phone_number: str,
     clock: Clock,
-    demo_phone_secret: Secret | None,
+    token_hash: str | None,
 ) -> RegisteredDevice:
-    """``demo_phone_secret`` (demo mode only) also gives the phone its simulated page."""
-    token_hash = None
-    if demo_phone_secret is not None:
-        token_hash = hash_token(demo_phone_token(demo_phone_secret, employee.code))
     device = RegisteredDevice(
         employee_id=employee.id,
         kind=DeviceKind.PHONE.value,
@@ -326,31 +369,111 @@ def onboard(
     rng: Rng,
     phone_number: str | None = None,
     demo_phone_secret: Secret | None = None,
+    external: RefreshCopy | None = None,
 ) -> ServiceResult:
     """SV-09: activate a ``pre_hire`` profile and its account, join the default groups and send
     a temporary password to the registered device (never returned). A profile without a device
     needs ``phone_number``, which is registered here. Raises DomainError for a profile that is not
     ``pre_hire`` (a second click included), and for a missing or unwanted phone number."""
-    require_local_identity(session)
     action = ActionType.ONBOARD_EMPLOYEE
-    decision, subject = _check(session, ctx, action, employee_code, policy=policy, clock=clock)
+    decision, subject = _check(
+        session, ctx, action, employee_code, policy=policy, clock=clock, external=external
+    )
     if decision.outcome != "allow" or subject is None:
         return ServiceResult(decision)
-    device = _device_of_new_hire(session, subject, phone_number)
+    _device_of_new_hire(session, subject, phone_number)
     employee = subject.employee
     account = subject.account or _new_account(session, employee)
+    token_hash = _demo_phone_hash(employee, demo_phone_secret)
+    if external is not None:
+        group_ids = _onboarding_group_ids(session, employee.department_id)
+        params = {"add": _group_codes(session, group_ids)}
+        if phone_number is not None:
+            params |= {"phone_number": phone_number, "phone_token_hash": token_hash}
+        return ServiceResult(
+            decision,
+            pending=PendingChange(
+                ExternalOperationKind.ONBOARD,
+                employee.id,
+                account.id,
+                ctx,
+                decision,
+                params=params,
+            ),
+        )
+    return _apply_onboard(
+        session,
+        ctx,
+        clock,
+        decision,
+        _Subject(employee, account),
+        phone_number=phone_number,
+        phone_token_hash=token_hash,
+        give_password=lambda device: issue_temporary_password(
+            session, account, device, clock=clock, rng=rng
+        ),
+    )
+
+
+def record_onboard(
+    session: Session,
+    ctx: ActionContext,
+    clock: Clock,
+    decision: Decision,
+    employee_id: int,
+    *,
+    phone_number: str | None,
+    phone_token_hash: str | None,
+    temporary_password: str,
+) -> ServiceResult:
+    """Write down an onboarding the external system has made, and send the password it was given
+    to the registered device."""
+    subject = _relock(session, employee_id)
+    account = subject.account
+    assert account is not None  # noqa: S101 - made when the operation was recorded
+
+    def give_password(device: RegisteredDevice) -> None:
+        account.must_change_password = True
+        account.password_changed_at = clock.now()
+        send_temporary_password(session, device, temporary_password, clock=clock)
+
+    return _apply_onboard(
+        session,
+        ctx,
+        clock,
+        decision,
+        subject,
+        phone_number=phone_number,
+        phone_token_hash=phone_token_hash,
+        give_password=give_password,
+    )
+
+
+def _apply_onboard(
+    session: Session,
+    ctx: ActionContext,
+    clock: Clock,
+    decision: Decision,
+    subject: _Subject,
+    *,
+    phone_number: str | None,
+    phone_token_hash: str | None,
+    give_password: Callable[[RegisteredDevice], None],
+) -> ServiceResult:
+    employee, account = subject.employee, subject.account
+    assert account is not None  # noqa: S101 - onboarding makes it first
+    device = active_device(session, employee.id)
     registering = device is None
     if device is None:
         assert phone_number is not None  # noqa: S101 - _device_of_new_hire refused otherwise
-        device = _register_phone(session, employee, phone_number, clock, demo_phone_secret)
+        device = _register_phone(session, employee, phone_number, clock, phone_token_hash)
     employee.employment_status = EmploymentStatus.ACTIVE.value
     account.status = AccountStatus.ACTIVE.value
-    issue_temporary_password(session, account, device, clock=clock, rng=rng)
+    give_password(device)
     ticket = _file_case(
         session, ctx, clock, JmlKind.JOINER, subject, service_code="SV-09", title="Tiếp nhận"
     )
-    group_ids = _default_group_ids(session, employee.department_id)
-    group_ids += session.scalars(select(Group.id).where(Group.code == COMPANY_WIDE_GROUP_CODE))
+    group_ids = _onboarding_group_ids(session, employee.department_id)
     added = _join_groups(session, account, group_ids, ticket, clock)
     # The number itself is personal data and stays out of the audit log.
     details = {
@@ -358,7 +481,9 @@ def onboard(
         "delivered_to": device.kind,
         "device_registered": registering,
     }
-    return _finish(session, ctx, clock, action, decision, subject, ticket, details)
+    return _finish(
+        session, ctx, clock, ActionType.ONBOARD_EMPLOYEE, decision, subject, ticket, details
+    )
 
 
 def transfer(
@@ -369,23 +494,21 @@ def transfer(
     *,
     policy: PolicyEngine,
     clock: Clock,
+    external: RefreshCopy | None = None,
 ) -> ServiceResult:
     """SV-10: move an active employee. The groups of the old department, its resources included,
     are removed; company-wide ones and grants from other departments stay. Raises DomainError for
     the current department (a second click included) and for a department head."""
-    require_local_identity(session)
     action = ActionType.TRANSFER_EMPLOYEE
-    decision, subject = _check(session, ctx, action, employee_code, policy=policy, clock=clock)
+    decision, subject = _check(
+        session, ctx, action, employee_code, policy=policy, clock=clock, external=external
+    )
     if decision.outcome != "allow" or subject is None:
         return ServiceResult(decision)
     employee, account = subject.employee, subject.account
     if employee.employment_status != EmploymentStatus.ACTIVE.value:
         raise DomainError("employee_not_active", "Chỉ chuyển phòng được nhân viên đang làm việc.")
-    department = session.scalars(
-        select(Department).where(Department.code == department_code)
-    ).first()
-    if department is None:
-        raise NotFoundError("department_not_found", "Không tìm thấy phòng ban.")
+    department = _department(session, department_code)
     if department.id == employee.department_id:
         raise DomainError("already_in_department", "Nhân viên đã ở phòng này.")
     if _headed_departments(session, employee.id):
@@ -395,7 +518,55 @@ def transfer(
         )
     if account is None or account.status not in USABLE_ACCOUNT_STATUSES:
         raise DomainError("account_not_usable", "Tài khoản của người này không còn sử dụng được.")
+    if external is not None:
+        leaving = _held_group_codes(session, account, Group.department_id == employee.department_id)
+        joining = _group_codes(session, _default_group_ids(session, department.id))
+        return ServiceResult(
+            decision,
+            pending=PendingChange(
+                ExternalOperationKind.TRANSFER,
+                employee.id,
+                account.id,
+                ctx,
+                decision,
+                target_code=department.code,
+                params={"add": joining, "remove": leaving},
+            ),
+        )
+    return _apply_transfer(session, ctx, clock, decision, subject, department)
 
+
+def record_transfer(
+    session: Session,
+    ctx: ActionContext,
+    clock: Clock,
+    decision: Decision,
+    employee_id: int,
+    department_code: str,
+) -> ServiceResult:
+    """Write down a move whose groups the external system has changed."""
+    subject = _relock(session, employee_id)
+    department = _department(session, department_code)
+    return _apply_transfer(session, ctx, clock, decision, subject, department)
+
+
+def _department(session: Session, code: str) -> Department:
+    department = session.scalars(select(Department).where(Department.code == code)).first()
+    if department is None:
+        raise NotFoundError("department_not_found", "Không tìm thấy phòng ban.")
+    return department
+
+
+def _apply_transfer(
+    session: Session,
+    ctx: ActionContext,
+    clock: Clock,
+    decision: Decision,
+    subject: _Subject,
+    department: Department,
+) -> ServiceResult:
+    employee, account = subject.employee, subject.account
+    assert account is not None  # noqa: S101 - a transfer needs a usable account
     old_department_id = employee.department_id
     old_code = session.scalars(
         select(Department.code).where(Department.id == old_department_id)
@@ -424,7 +595,9 @@ def transfer(
         "removed_groups": removed,
         "added_groups": added,
     }
-    return _finish(session, ctx, clock, action, decision, subject, ticket, details)
+    return _finish(
+        session, ctx, clock, ActionType.TRANSFER_EMPLOYEE, decision, subject, ticket, details
+    )
 
 
 def _handover_blockers(session: Session, employee_id: int) -> list[str]:
@@ -506,14 +679,16 @@ def offboard(
     *,
     policy: PolicyEngine,
     clock: Clock,
+    external: RefreshCopy | None = None,
 ) -> ServiceResult:
     """SV-11: mark the employee ``terminated``, disable the account (which ends their sessions),
     remove every group and deactivate their devices. Raises DomainError while they still head a
     department or own a resource or catalogue item, when there is nothing left to remove (a second
     click included) and when the BR-12 check after the change fails."""
-    require_local_identity(session)
     action = ActionType.OFFBOARD_EMPLOYEE
-    decision, subject = _check(session, ctx, action, employee_code, policy=policy, clock=clock)
+    decision, subject = _check(
+        session, ctx, action, employee_code, policy=policy, clock=clock, external=external
+    )
     if decision.outcome != "allow" or subject is None:
         return ServiceResult(decision)
     if not _can_be_offboarded(session, subject):
@@ -528,6 +703,41 @@ def offboard(
             "handover_required",
             f"Cần bàn giao trước khi cho nghỉ: {'; '.join(blockers)}.",
         )
+    # Somebody never given an account has nothing over there.
+    if (
+        external is not None
+        and account is not None
+        and account.status != AccountStatus.NOT_PROVISIONED.value
+    ):
+        return ServiceResult(
+            decision,
+            pending=PendingChange(
+                ExternalOperationKind.OFFBOARD,
+                employee.id,
+                account.id,
+                ctx,
+                decision,
+                params={"remove": _held_group_codes(session, account)},
+            ),
+        )
+    return _apply_offboard(session, ctx, clock, decision, subject)
+
+
+def record_offboard(
+    session: Session, ctx: ActionContext, clock: Clock, decision: Decision, employee_id: int
+) -> ServiceResult:
+    """Write down a leaver whose account the external system has disabled and emptied."""
+    return _apply_offboard(session, ctx, clock, decision, _relock(session, employee_id))
+
+
+def _apply_offboard(
+    session: Session,
+    ctx: ActionContext,
+    clock: Clock,
+    decision: Decision,
+    subject: _Subject,
+) -> ServiceResult:
+    employee, account = subject.employee, subject.account
     employee.employment_status = EmploymentStatus.TERMINATED.value
     employee.end_date = employee.end_date or clock.now().astimezone(VIETNAM_TIME).date()
     removed: list[str] = []
@@ -541,7 +751,9 @@ def offboard(
     session.flush()
     _verify_offboarded(session, employee.id)
     details = {"removed_groups": removed, "devices_deactivated": deactivated}
-    return _finish(session, ctx, clock, action, decision, subject, ticket, details)
+    return _finish(
+        session, ctx, clock, ActionType.OFFBOARD_EMPLOYEE, decision, subject, ticket, details
+    )
 
 
 def _is_hr(ctx: ActionContext) -> bool:

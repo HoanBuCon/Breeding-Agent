@@ -16,8 +16,13 @@ that the worker, which moves it forward and counts ``attempts``. Every write of 
 checks that count, so somebody who was overtaken changes nothing.
 
 Before an operation is taken up again the rules are asked again, unless a command already went
-out and either the change is visible over there (only writing it down is left) or it is a
-password reset, which must be finished with a new password.
+out and either the change is visible over there (only writing it down is left) or it sets a
+password, which must be finished with a new one.
+
+A change of a privileged account is never sent: the service accounts are refused there. It is
+recorded as ``manual`` with a ticket for an IT admin, and is written down only once the read-only
+account shows it was made (FR-IDP-14): when the admin resolves the ticket on the desk, or by the
+worker for a ticket resolved in an external desk.
 
 Functions that take a ``session`` run in the caller's transaction and never commit; the others
 open and commit their own.
@@ -44,7 +49,6 @@ from helpdesk.core.directory import (
 from helpdesk.core.errors import DomainError, UnauthenticatedError
 from helpdesk.core.rng import Rng
 from helpdesk.core.run_context import RunContext
-from helpdesk.models.access import Group, Resource
 from helpdesk.models.conversations import ToolInvocation
 from helpdesk.models.enums import (
     AccountStatus,
@@ -52,13 +56,16 @@ from helpdesk.models.enums import (
     AssignedGroup,
     AuditOutcome,
     ConversationEventKind,
+    EmployeeRole,
     ExternalOperationKind,
     ExternalOperationState,
     InvocationDecision,
+    TicketEventType,
+    TicketStatus,
 )
 from helpdesk.models.integration import ExternalOperation
 from helpdesk.models.itsm import ApprovalRequest, Ticket
-from helpdesk.models.org import Account
+from helpdesk.models.org import Account, Employee
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.engine import PolicyEngine
@@ -71,22 +78,24 @@ from helpdesk.services.context import (
 from helpdesk.services.conversation import events, trace
 from helpdesk.services.integration.identity_copy import refresh_copy
 from helpdesk.services.integration.identity_steps import (
+    LIFECYCLE_KINDS,
+    STEPS,
+    Aim,
     Step,
-    group_of,
-    refusal_of_account,
+    Subject,
     step_of,
 )
 from helpdesk.services.requests import approvals
 from helpdesk.services.result import PendingChange, RefreshCopy, result_content
 from helpdesk.services.state_view import SqlStateView
+from helpdesk.services.tickets import history
 from helpdesk.services.tickets.filing import MAX_SUBJECT_CHARS, TicketDraft, open_own_ticket
 
 MAX_ATTEMPTS = 5  # FR-EXE-06
 # Longer than all the calls of one attempt can take, each limited to CALL_TIMEOUT_SECONDS
 LEASE = timedelta(seconds=60)
+MANUAL_CHECK_INTERVAL = timedelta(minutes=5)
 FIRST_RETRY_DELAY = timedelta(seconds=30)  # doubled after every further failure
-
-_ADDING = (ExternalOperationKind.GRANT_ACCESS, ExternalOperationKind.EXECUTE_APPROVAL)
 
 UNREACHABLE_MESSAGE = (
     "Không liên lạc được hệ thống tài khoản nên chưa thể thực hiện thao tác. Chưa có gì thay "
@@ -109,9 +118,35 @@ PENDING_RESULT: Final = result_content(
     },
 )
 _FAILED_MESSAGE = "Chưa thực hiện được yêu cầu. Bộ phận IT đã nhận ticket để xử lý."
+_PERSONAL_PARAMS = ("phone_number", "phone_token_hash")
 _UNDELIVERED_NOTE = " Mật khẩu có thể đã bị đổi mà người dùng chưa nhận được mật khẩu mới."
 
+_BUSY_MESSAGE = (
+    "Người này đang có một thao tác tài khoản khác chờ hệ thống tài khoản xác nhận. Vui lòng "
+    "thử lại sau ít phút."
+)
+_MANUAL_NOTE = "Yêu cầu đã được duyệt. Bộ phận IT sẽ thực hiện bằng tay, chưa hoàn tất."
+_ENDED_TICKETS = [
+    TicketStatus.RESOLVED.value,
+    TicketStatus.CLOSED.value,
+    TicketStatus.CANCELLED.value,
+    TicketStatus.REJECTED.value,
+]
+
 logger = logging.getLogger(__name__)
+
+
+def manual_result(ticket_number: str) -> dict[str, Any]:
+    """The tool result of a change left to an IT admin."""
+    return result_content(
+        "error",
+        {
+            "code": "manual_required",
+            "message": "Đây là tài khoản đặc quyền nên hệ thống không tự thay đổi. Yêu cầu đã "
+            "chuyển bộ phận IT làm tay và CHƯA hoàn tất. Không được nói là đã xong.",
+            "ticket_number": ticket_number,
+        },
+    )
 
 
 def unreadable_message(error: DirectoryError, *, reading: bool) -> str:
@@ -133,7 +168,8 @@ class Observation:
 
     employee_id: int
     account_id: int
-    state: DirectoryAccount
+    # None: the external system holds the account as privileged, so it is neither copied nor sent
+    state: DirectoryAccount | None
     read_at: datetime
 
 
@@ -159,17 +195,28 @@ class IdentityOperations:
             return None
         return cls(rc.session_factory, rc.clock, rc.rng, policy, rc.directory)
 
-    def observe(self, employee_id: int | None) -> Observation | None:
+    def observe(self, employee_id: int | None, *, changing: bool = False) -> Observation | None:
         """Read the account of an employee over there; None when they have none to read. Raises
-        ``DirectoryError``: the copy here is never used instead (FR-IDP-01)."""
+        ``DirectoryError``: the copy here is never used instead (FR-IDP-01). With ``changing``, a
+        privileged account is not read either, since the change will be made by hand."""
         with self._sessions() as session:
             account = session.scalars(
                 select(Account).where(Account.employee_id == employee_id)
             ).first()
             if account is None or account.status == AccountStatus.NOT_PROVISIONED.value:
                 return None
+            if changing and account.is_privileged:
+                return None
             found = account.employee_id, account.id, account.username
-        return self._read(*found)
+        if not changing:
+            return self._read(*found)
+        try:
+            return self._read(*found)
+        except DirectoryRejectedError:
+            # Privileged over there though not marked so here: the service account cannot see it.
+            if found[2].casefold() not in self._directory.privileged_usernames():
+                raise
+            return Observation(found[0], found[1], None, self._clock.now())
 
     def _read(self, employee_id: int, account_id: int, username: str) -> Observation:
         read_at = self._clock.now()
@@ -193,24 +240,44 @@ class IdentityOperations:
             employee_id = session.scalars(
                 select(Account.employee_id).where(Account.id == account_id)
             ).first()
-        return None if employee_id is None else self.observe(employee_id)
+        return None if employee_id is None else self.observe(employee_id, changing=True)
+
+    def observe_unlock(self, employee_code: str) -> Observation | None:
+        """``observe`` for an administrator's unlock of somebody named by code."""
+        with self._sessions() as session:
+            employee_id = session.scalars(
+                select(Employee.id).where(Employee.code == employee_code)
+            ).first()
+        return None if employee_id is None else self.observe(employee_id, changing=True)
+
+    def observe_employee(self, employee_code: str) -> Observation | None:
+        """``observe`` for a move or a leaver."""
+        return self.observe_unlock(employee_code)
 
     def refresher(self, observation: Observation | None) -> RefreshCopy:
         """What a service calls under its locks, before the rules look at the account."""
 
         def refresh(session: Session) -> None:
-            if observation is None:
+            if observation is None or observation.state is None:
                 return
+            pending = session.scalars(
+                select(ExternalOperation).where(
+                    ExternalOperation.account_id == observation.account_id,
+                    ExternalOperation.state == ExternalOperationState.PENDING.value,
+                )
+            ).all()
             refresh_copy(
                 session,
                 self._clock,
                 observation.account_id,
                 observation.state,
                 read_at=observation.read_at,
-                unrecorded_groups=_groups_pending(session, observation.account_id, *_ADDING),
-                leaving_groups=_groups_pending(
-                    session, observation.account_id, ExternalOperationKind.REVOKE_ACCESS
-                ),
+                unrecorded_groups=[
+                    code for row in pending for code in step_of(row).adding(session, row)
+                ],
+                leaving_groups=[
+                    code for row in pending for code in step_of(row).removing(session, row)
+                ],
             )
 
         return refresh
@@ -225,23 +292,24 @@ class IdentityOperations:
         approval_id: int | None = None,
     ) -> tuple[ExternalOperation, bool]:
         """The pending operation for ``change`` and whether it is new: the same change that is
-        still pending is returned instead of a second one (FR-EXE-04). The caller holds the locks
-        under which the service decided."""
-        if observation is None or observation.employee_id != change.employee_id:
+        still pending is returned instead of a second one (FR-EXE-04). For a privileged account
+        the operation is ``manual`` and nothing is to be carried out. The caller holds the locks
+        under which the service decided. Raises DomainError while a move or a leaver of the same
+        person is pending, and for a move or a leaver while anything of theirs is."""
+        step = STEPS[change.kind]
+        read = observation is not None and observation.employee_id == change.employee_id
+        hidden = read and observation is not None and observation.state is None
+        manual = hidden or session.get_one(Account, change.account_id).is_privileged
+        if not (manual or read or not step.reads_before):
             raise DomainError(
                 "directory_state_stale", "Trạng thái tài khoản vừa thay đổi, vui lòng thử lại."
             )
-        existing = session.scalars(
-            select(ExternalOperation).where(
-                ExternalOperation.kind == change.kind.value,
-                ExternalOperation.employee_id == change.employee_id,
-                ExternalOperation.target_code == change.target_code,
-                ExternalOperation.state == ExternalOperationState.PENDING.value,
-            )
-        ).first()
+        existing = _same_unfinished(session, change)
         if existing is not None:
             return existing, False
+        _require_no_conflict(session, change)
         now = self._clock.now()
+        state = ExternalOperationState.MANUAL if manual else ExternalOperationState.PENDING
         operation = ExternalOperation(
             kind=change.kind.value,
             employee_id=change.employee_id,
@@ -250,9 +318,9 @@ class IdentityOperations:
             params=dict(change.params),
             context=change.context.model_dump(mode="json"),
             decision=change.decision.model_dump(mode="json"),
-            state=ExternalOperationState.PENDING.value,
-            attempts=1,
-            next_attempt_at=now + LEASE,
+            state=state.value,
+            attempts=0 if manual else 1,
+            next_attempt_at=now if manual else now + LEASE,
             command_sent=False,
             tool_invocation_id=tool_invocation_id,
             approval_id=approval_id,
@@ -260,6 +328,8 @@ class IdentityOperations:
         )
         session.add(operation)
         session.flush()
+        if manual:
+            self._hand_over(session, operation)
         return operation, True
 
     def carry_out(self, operation_id: int, attempt: int, *, resumed: bool = False) -> None:
@@ -282,11 +352,135 @@ class IdentityOperations:
         except Exception:
             logger.exception("external operation failed", extra={"operation": operation_id})
 
-    def outcome(self, operation_id: int) -> tuple[ExternalOperationState, str | None]:
-        """Where an operation stands, and the ticket that records how it ended."""
+    def outcome(self, operation_id: int) -> tuple[ExternalOperationState, dict[str, Any]]:
+        """Where an operation stands, and what is known of how it ended: ``ticket_number`` and,
+        once done, the data the service returned."""
         with self._sessions() as session:
             operation = session.get_one(ExternalOperation, operation_id)
-        return ExternalOperationState(operation.state), operation.params.get("ticket_number")
+        data = dict(operation.params.get("result", {}))
+        if ticket_number := operation.params.get("ticket_number"):
+            data["ticket_number"] = ticket_number
+        return ExternalOperationState(operation.state), data
+
+    def manual_of(self, ticket_number: str) -> int | None:
+        """The change made by hand that waits on this ticket."""
+        with self._sessions() as session:
+            return session.scalars(
+                select(ExternalOperation.id).where(
+                    ExternalOperation.state == ExternalOperationState.MANUAL.value,
+                    ExternalOperation.params["ticket_number"].astext == ticket_number,
+                )
+            ).first()
+
+    def inspect(self, operation_id: int) -> DirectoryAccount:
+        """Read with the read-only account what an IT admin has made. Raises ``DirectoryError``."""
+        with self._sessions() as session:
+            operation = session.get_one(ExternalOperation, operation_id)
+            username = session.get_one(Account, operation.account_id).username
+        return self._directory.inspect_account(username)
+
+    def confirm_manual(
+        self, session: Session, operation_id: int, found: DirectoryAccount, *, role: str | None
+    ) -> None:
+        """Write down a change made by hand, in the transaction that resolves its ticket. Raises
+        DomainError, so that neither happens, when the actor is not an IT admin, the change does
+        not show, or the rules would no longer allow it."""
+        if role != EmployeeRole.IT_ADMIN.value:
+            raise DomainError(
+                "manual_admin_only", "Chỉ quản trị IT xác nhận được việc làm tay này."
+            )
+        operation = session.get_one(ExternalOperation, operation_id)
+        current = self._lock_manual(session, operation)
+        if current is None:
+            return
+        problem = self._confirm_locked(session, current, found)
+        if problem:
+            raise DomainError("manual_not_confirmed", problem)
+
+    def _lock_manual(
+        self, session: Session, operation: ExternalOperation
+    ) -> ExternalOperation | None:
+        self._lock_subject(session, operation)
+        current = session.scalars(
+            select(ExternalOperation)
+            .where(ExternalOperation.id == operation.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).one()
+        return current if current.state == ExternalOperationState.MANUAL.value else None
+
+    def _confirm_locked(
+        self, session: Session, operation: ExternalOperation, found: DirectoryAccount
+    ) -> str | None:
+        """Writes the change down, or returns what stands in the way without writing."""
+        step = step_of(operation)
+        account = session.get_one(Account, operation.account_id)
+        aim = step.aim(session, operation, account.username)
+        if missing := step.missing(found, aim):
+            return f"Chưa thấy đủ ở hệ thống tài khoản, còn phải: {', '.join(missing)}."
+        ctx = _context_now(session, operation)
+        state = SqlStateView(session, judging=ExternalOperationKind(operation.kind))
+        decision = self._policy.check(step.action(operation), ctx, state)
+        reason = decision.reason if decision.outcome != "allow" else step.refusal(account)
+        if reason:
+            return f"Quy tắc không còn cho phép ghi nhận thay đổi này (mã lý do: {reason})."
+        self._write_down(session, operation, step, ctx, decision, secret=None, notify=True)
+        return None
+
+    def check_manual_due(self, ensure_lock: Callable[[], None]) -> None:
+        """For tickets resolved in an external desk: confirm the change, or note on the ticket
+        what is missing and look again later."""
+        ended = select(Ticket.number).where(
+            Ticket.status.in_([TicketStatus.RESOLVED.value, TicketStatus.CLOSED.value])
+        )
+        with self._sessions() as session:
+            due = session.scalars(
+                select(ExternalOperation.id)
+                .where(
+                    ExternalOperation.state == ExternalOperationState.MANUAL.value,
+                    ExternalOperation.next_attempt_at <= self._clock.now(),
+                    ExternalOperation.params["ticket_number"].astext.in_(ended),
+                )
+                .order_by(ExternalOperation.id)
+            ).all()
+        for operation_id in due:
+            ensure_lock()
+            try:
+                self._check_manual(operation_id)
+            except Exception:
+                logger.exception("external operation failed", extra={"operation": operation_id})
+
+    def _check_manual(self, operation_id: int) -> None:
+        found = self.inspect(operation_id)
+        with self._sessions() as session:
+            current = self._lock_manual(session, session.get_one(ExternalOperation, operation_id))
+            if current is None:
+                return
+            problem = self._confirm_locked(session, current, found)
+            if problem:
+                current.next_attempt_at = self._clock.now() + MANUAL_CHECK_INTERVAL
+                if current.last_error != problem:
+                    current.last_error = problem
+                    self._note_on_ticket(session, current, problem)
+            session.commit()
+
+    def _note_on_ticket(self, session: Session, operation: ExternalOperation, note: str) -> None:
+        ticket = session.scalars(
+            select(Ticket).where(Ticket.number == operation.params["ticket_number"])
+        ).one()
+        history.add_event(
+            session,
+            system_context(ActionContext.model_validate(operation.context)),
+            ticket,
+            TicketEventType.COMMENT,
+            self._clock.now(),
+            {"text": note},
+        )
+
+    def work(self, ensure_lock: Callable[[], None]) -> None:
+        """One worker pass."""
+        self.resume_due(ensure_lock)
+        self.check_manual_due(ensure_lock)
 
     def resume_due(self, ensure_lock: Callable[[], None]) -> None:
         """Take up every pending operation whose holder is gone or whose retry time has come."""
@@ -346,27 +540,34 @@ class IdentityOperations:
         step = step_of(operation)
         with self._sessions() as session:
             username = session.get_one(Account, operation.account_id).username
-            group = group_of(session, operation)
-        if resumed and not self._still_wanted(operation, step, username, group):
+            aim = step.aim(session, operation, username)
+        if resumed and not self._still_wanted(operation, step, aim):
             return
         self._mark_command_sent(operation)
-        secret = step.send(self._directory, username, group, self._rng)
-        if not step.confirmed(self._directory.read_account(username), group):
+        secret = step.send(self._directory, aim, self._rng)
+        if not step.confirmed(self._directory.read_account(username), aim):
             raise TemporaryDirectoryError("Hệ thống tài khoản chưa ghi nhận thay đổi.")
         self._complete(operation, step, secret, notify=resumed)
 
-    def _still_wanted(
-        self, operation: ExternalOperation, step: Step, username: str, group: str | None
-    ) -> bool:
+    def _still_wanted(self, operation: ExternalOperation, step: Step, aim: Aim) -> bool:
         """Whether to go on with an operation that was left (FR-EXE-05). When not, it is closed
         here."""
-        observation = self._read(operation.employee_id, operation.account_id, username)
+        observation = (
+            self._read(operation.employee_id, operation.account_id, aim.username)
+            if step.reads_before
+            else None
+        )
         with self._sessions() as session:
             current = self._lock(session, operation)
             self.refresher(observation)(session)
             account = session.get_one(Account, current.account_id)
             wanted = current.command_sent and (
-                step.must_finish or step.present(observation.state, account, group)
+                step.must_finish(current)
+                or (
+                    observation is not None
+                    and observation.state is not None
+                    and step.present(observation.state, account, aim)
+                )
             )
             if not wanted:
                 wanted = self._ask_again(session, current, step, account)
@@ -381,8 +582,7 @@ class IdentityOperations:
         action = step.action(operation)
         decision = self._policy.check(action, ctx, state)
         reason = decision.reason if decision.outcome != "allow" else None
-        if reason is None and not operation.target_code:
-            reason = refusal_of_account(account)
+        reason = reason or step.refusal(account)
         if reason is None:
             return True
         self._refused(session, operation, step, ctx, decision, reason)
@@ -473,8 +673,28 @@ class IdentityOperations:
         decision = Decision.model_validate(operation.decision)
         with self._sessions() as session:
             current = self._lock(session, operation)
-            result = step.complete(session, current, ctx, decision, secret, self._clock)
-            _keep_ticket_number(current, result.data["ticket_number"])
+            self._write_down(session, current, step, ctx, decision, secret=secret, notify=notify)
+            session.commit()
+
+    def _write_down(
+        self,
+        session: Session,
+        current: ExternalOperation,
+        step: Step,
+        ctx: ActionContext,
+        decision: Decision,
+        *,
+        secret: str | None,
+        notify: bool,
+    ) -> None:
+        result = step.complete(session, current, ctx, decision, secret, self._clock)
+        current.params = {**current.params, "result": result.data}
+        # The ticket of a change made by hand stays the one the IT admin worked on.
+        by_hand = current.state == ExternalOperationState.MANUAL.value
+        if not by_hand and (ticket_number := result.data.get("ticket_number")):
+            _keep_ticket_number(current, ticket_number)
+        # A change made by hand was answered as such; that answer stays.
+        if current.state == ExternalOperationState.PENDING.value:
             _settle_invocation(
                 session,
                 current,
@@ -482,15 +702,20 @@ class IdentityOperations:
                 InvocationDecision.ALLOW,
                 decision,
             )
-            # An executed approval announces itself.
-            if notify and current.approval_id is None:
-                title = step.subject(session, current).title
-                self._tell(session, current, result.data["ticket_number"], f"Đã hoàn tất: {title}.")
-            self._close(current, ExternalOperationState.DONE, None)
-            session.commit()
+        # An executed approval announces itself.
+        # An administrator's unlock has no ticket and nobody waiting in a conversation.
+        ticket_number = current.params.get("ticket_number")
+        if notify and current.approval_id is None and ticket_number:
+            title = step.subject(session, current).title
+            self._tell(session, current, ticket_number, f"Đã hoàn tất: {title}.")
+        self._close(current, ExternalOperationState.DONE, None)
 
     def _lock(self, session: Session, operation: ExternalOperation) -> ExternalOperation:
         """The locks the services take, in their order, then the operation row."""
+        self._lock_subject(session, operation)
+        return _lock_row(session, operation)
+
+    def _lock_subject(self, session: Session, operation: ExternalOperation) -> None:
         if operation.approval_id is None:
             lock_employee_quota(session, operation.employee_id)
         else:
@@ -498,13 +723,14 @@ class IdentityOperations:
         session.execute(
             select(Account.id).where(Account.id == operation.account_id).with_for_update()
         )
-        return _lock_row(session, operation)
 
     def _close(
         self, operation: ExternalOperation, state: ExternalOperationState, error: str | None
     ) -> None:
         operation.state = state.value
         operation.last_error = error
+        # The phone number of a new hire is kept with their device only.
+        operation.params = {k: v for k, v in operation.params.items() if k not in _PERSONAL_PARAMS}
         operation.finished_at = self._clock.now()
 
     def _audit_end(
@@ -522,7 +748,7 @@ class IdentityOperations:
             session,
             self._clock,
             ctx,
-            action=step.action_type.value,
+            action=step.action_type(operation).value,
             target_type="employee" if approval_id is None else "approval",
             target_id=operation.employee_id if approval_id is None else approval_id,
             outcome=outcome,
@@ -530,37 +756,92 @@ class IdentityOperations:
             details=details,
         )
 
+    def _requester_context(self, session: Session, operation: ExternalOperation) -> ActionContext:
+        """Whose ticket an IT follow-up is."""
+        ctx = ActionContext.model_validate(operation.context)
+        if operation.approval_id is None:
+            return ctx
+        # The approver authorised it, but the ticket is the requester's.
+        approval = session.get_one(ApprovalRequest, operation.approval_id)
+        return ActionContext(
+            channel="system",
+            authenticated_employee_id=operation.employee_id,
+            conversation_id=session.get_one(Ticket, approval.ticket_id).conversation_id,
+            policy_mode=ctx.policy_mode,
+            request_id=ctx.request_id,
+        )
+
     def _file_for_it(
         self, session: Session, operation: ExternalOperation, step: Step, reason: str
     ) -> Ticket:
-        ctx = ActionContext.model_validate(operation.context)
-        if operation.approval_id is not None:
-            # The approver authorised it, but the ticket is the requester's.
-            approval = session.get_one(ApprovalRequest, operation.approval_id)
-            ctx = ActionContext(
-                channel="system",
-                authenticated_employee_id=operation.employee_id,
-                conversation_id=session.get_one(Ticket, approval.ticket_id).conversation_id,
-                policy_mode=ctx.policy_mode,
-                request_id=ctx.request_id,
-            )
+        ctx = self._requester_context(session, operation)
         subject = step.subject(session, operation)
         description = (
             f"Chưa thực hiện được trên hệ thống tài khoản (mã lý do: {reason}). Cần kiểm tra và "
             "xử lý tay."
         )
-        if step.must_finish and operation.command_sent:
+        if step.must_finish(operation) and operation.command_sent:
             description += _UNDELIVERED_NOTE
+        return self._open_admin_ticket(
+            session, ctx, subject, f"Chưa thực hiện được: {subject.title}", description
+        )
+
+    def _open_admin_ticket(
+        self,
+        session: Session,
+        ctx: ActionContext,
+        subject: Subject,
+        title: str,
+        description: str,
+    ) -> Ticket:
         draft = TicketDraft(
             type=subject.type,
             service_code=None,
             category=subject.category,
             subcategory=subject.subcategory,
-            subject=f"Chưa thực hiện được: {subject.title}"[:MAX_SUBJECT_CHARS],
+            subject=title[:MAX_SUBJECT_CHARS],
             description=description,
             assigned_group=AssignedGroup.IT_ADMIN,
         )
         return open_own_ticket(session, ctx, draft, clock=self._clock)
+
+    def _hand_over(self, session: Session, operation: ExternalOperation) -> None:
+        """FR-IDP-14: a ticket for an IT admin and an audit row, at once. Nothing is executed."""
+        step = step_of(operation)
+        ctx = self._requester_context(session, operation)
+        decision = Decision.model_validate(operation.decision)
+        subject = step.subject(session, operation)
+        code = session.scalars(
+            select(Employee.code).where(Employee.id == operation.employee_id)
+        ).one()
+        description = (
+            f"Tài khoản đặc quyền của nhân viên {code}: hệ thống không tự thay đổi trên hệ thống "
+            f"tài khoản. Cần làm tay ở đó: {subject.title}."
+        )
+        approval = (
+            session.get_one(ApprovalRequest, operation.approval_id)
+            if operation.approval_id is not None
+            else None
+        )
+        if approval is not None:
+            description += f" Đã được duyệt theo yêu cầu {approval.number}."
+        ticket = self._open_admin_ticket(
+            session, ctx, subject, f"Làm tay: {subject.title}", description
+        )
+        _keep_ticket_number(operation, ticket.number)
+        self._audit_end(
+            session,
+            operation,
+            step,
+            ActionContext.model_validate(operation.context),
+            AuditOutcome.ERROR,
+            decision,
+            {"result": "manual_required", "ticket_number": ticket.number},
+        )
+        if approval is not None:
+            waiting = session.get_one(Ticket, approval.ticket_id)
+            if waiting.conversation_id is not None:
+                self._publish_note(session, waiting.conversation_id, waiting.number, _MANUAL_NOTE)
 
     def _report_failure(
         self,
@@ -585,8 +866,12 @@ class IdentityOperations:
     ) -> None:
         """Through the outbox. Equal statuses: the note is the news."""
         conversation_id = ActionContext.model_validate(operation.context).conversation_id
-        if conversation_id is None:
-            return
+        if conversation_id is not None:
+            self._publish_note(session, conversation_id, ticket_number, note)
+
+    def _publish_note(
+        self, session: Session, conversation_id: int, ticket_number: str, note: str
+    ) -> None:
         status = session.scalars(select(Ticket.status).where(Ticket.number == ticket_number)).one()
         events.publish(
             session,
@@ -619,20 +904,42 @@ def _lock_row(session: Session, operation: ExternalOperation) -> ExternalOperati
     return current
 
 
-def _groups_pending(session: Session, account_id: int, *kinds: ExternalOperationKind) -> list[str]:
-    """Groups of the resources that pending operations of these kinds are about."""
-    return list(
-        session.scalars(
-            select(Group.code)
-            .join(Resource, Resource.access_group_id == Group.id)
-            .join(ExternalOperation, ExternalOperation.target_code == Resource.code)
-            .where(
-                ExternalOperation.account_id == account_id,
-                ExternalOperation.state == ExternalOperationState.PENDING.value,
-                ExternalOperation.kind.in_(kinds),
-            )
+def _same_unfinished(session: Session, change: PendingChange) -> ExternalOperation | None:
+    """The same change still pending, or still waiting for an IT admin with an open ticket."""
+    rows = session.scalars(
+        select(ExternalOperation).where(
+            ExternalOperation.kind == change.kind.value,
+            ExternalOperation.employee_id == change.employee_id,
+            ExternalOperation.target_code == change.target_code,
+            ExternalOperation.state.in_(
+                [ExternalOperationState.PENDING.value, ExternalOperationState.MANUAL.value]
+            ),
         )
-    )
+    ).all()
+    for row in rows:
+        if row.state == ExternalOperationState.PENDING.value:
+            return row
+        ended = session.scalars(
+            select(Ticket.id).where(
+                Ticket.number == row.params["ticket_number"], Ticket.status.in_(_ENDED_TICKETS)
+            )
+        ).first()
+        if ended is None:
+            return row
+    return None
+
+
+def _require_no_conflict(session: Session, change: PendingChange) -> None:
+    """A move or a leaver changes the whole account: no other change may run beside it."""
+    pending = session.scalars(
+        select(ExternalOperation.kind).where(
+            ExternalOperation.employee_id == change.employee_id,
+            ExternalOperation.state == ExternalOperationState.PENDING.value,
+        )
+    ).all()
+    lifecycle = {change.kind, *map(ExternalOperationKind, pending)} & set(LIFECYCLE_KINDS)
+    if pending and lifecycle:
+        raise DomainError("operation_pending", _BUSY_MESSAGE)
 
 
 def _context_now(session: Session, operation: ExternalOperation) -> ActionContext:
@@ -641,7 +948,8 @@ def _context_now(session: Session, operation: ExternalOperation) -> ActionContex
     if operation.approval_id is not None:
         return stored
     if stored.channel == "portal":
-        return _portal_context_now(session, operation.employee_id, stored)
+        # Whoever asked: the person themselves, HR or an administrator.
+        return _portal_context_now(session, stored.authenticated_employee_id, stored)
     if stored.conversation_id is None:
         return stored
     now = build_action_context(
@@ -661,8 +969,12 @@ def _context_now(session: Session, operation: ExternalOperation) -> ActionContex
     return now.model_copy(update=others)
 
 
-def _portal_context_now(session: Session, employee_id: int, stored: ActionContext) -> ActionContext:
+def _portal_context_now(
+    session: Session, employee_id: int | None, stored: ActionContext
+) -> ActionContext:
     """Somebody who is no longer an active employee counts as nobody."""
+    if employee_id is None:
+        return system_context(stored)
     try:
         return build_portal_context(
             session, employee_id, policy_mode=stored.policy_mode, request_id=stored.request_id

@@ -33,6 +33,8 @@ function revokeMessage(name: string, done: AccessRevoked): string {
       return `Đã ghi nhận yêu cầu gỡ quyền ${name}, chưa gỡ xong. Hệ thống sẽ tự làm tiếp.`;
     case "failed":
       return `Chưa gỡ được quyền ${name}. Bộ phận IT đã nhận ticket ${done.ticket_number}.`;
+    case "manual":
+      return `Chưa gỡ quyền ${name}: tài khoản đặc quyền, bộ phận IT sẽ làm tay theo ticket ${done.ticket_number}.`;
     default:
       return `Đã gỡ quyền ${name}. Ticket ${done.ticket_number}.`;
   }
