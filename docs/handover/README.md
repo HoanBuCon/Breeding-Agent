@@ -50,3 +50,4 @@ Quy ước:
 | [HO-039](HO-039-thuc-thi-hai-buoc.md) | Thực thi hai bước cho hệ thống tài khoản bên ngoài: thao tác chờ, worker làm tiếp, chưa nối Keycloak | 2026-12-24 | M6 | Xong phần khung |
 | [HO-040](HO-040-adapter-keycloak.md) | Adapter Keycloak cho mở khóa, mật khẩu, quyền; tự gỡ quyền hai bước; `verify-keycloak-permissions` | 2026-12-24 | M6 | Xong một phần |
 | [HO-041](HO-041-keycloak-vong-doi-chuyen-doi.md) | Keycloak: vòng đời nhân viên, mở khóa trên cổng IT, việc làm tay có xác nhận, `switch-identity` | 2026-12-24 | M6 | Xong một phần |
+| [HO-042](HO-042-keycloak-oidc-doi-soat.md) | Keycloak: đăng nhập cổng bằng OIDC, phiên theo Keycloak, đối soát quyền (FR-IDP-08..12) | 2026-12-24 | M6 | Xong một phần |
