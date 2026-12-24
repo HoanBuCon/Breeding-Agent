@@ -27,11 +27,11 @@ Một tính năng = một mục trong ROADMAP hoặc một nhóm FR/BR/tool/tran
 Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, khóa API, nội dung research notes; chỉ ghi điều đã kiểm chứng, phần chưa kiểm chứng phải ghi rõ.
 
 ## Bất biến kiến trúc (không được phá)
-- Chỉ `services/` ghi CSDL. Router API và tool của agent gọi services, không tự ghi.
+- Ở Core chỉ `services/` ghi CSDL; router API và tool của agent gọi services, không tự ghi. Bảng của Agent 67 (tin nhắn, lời gọi LLM, tài liệu, checkpoint) chỉ gói `agent67` ghi. Không bên nào đọc hay ghi bảng của bên kia (ADR-022, `docs/design/SERVICE_SPLIT.md`).
 - Mọi service thay đổi dữ liệu nhận `ActionContext`, gọi `PolicyEngine.check()` trước khi ghi, ghi `audit_log` trong cùng transaction.
 - Tool của agent **không** nhận tham số danh tính người yêu cầu; danh tính lấy từ `ActionContext` do server dựng.
 - OTP và mật khẩu không bao giờ đi qua LLM, không nằm trong `messages`, log hay audit.
-- Mọi hàm truy xuất tài liệu nhận tập tài liệu được phép từ `acl.allowed_document_ids(ctx)` làm tham số bắt buộc; lọc trước khi xếp hạng; reranker ngoài chỉ nhận đoạn đã lọc (BR-19).
+- Mọi hàm truy xuất tài liệu nhận tập tài liệu được phép từ `acl.allowed_document_ids(session, scope)` (`agent67/knowledge/acl.py`; `DocumentScope` do Core quyết định) làm tham số bắt buộc; lọc trước khi xếp hạng; reranker ngoài chỉ nhận đoạn đã lọc (BR-19).
 - `now()` và số ngẫu nhiên chỉ lấy qua `Clock` / `Rng` (để test và đánh giá tái lập được).
 - Tên model, base_url, giá token đọc từ cấu hình — không hardcode.
 - **Mở rộng được** (ADR-018): graph, gateway, engine và harness không rẽ nhánh theo mã dịch vụ hay tên nghiệp vụ; thêm nghiệp vụ theo các bước ở ARCHITECTURE §9. Không dựng lớp trừu tượng trước khi có trường hợp dùng thứ hai.
@@ -47,7 +47,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
   - Node gọi LLM qua `ChatProvider` của dự án (SDK `openai`), không qua lớp chat model của LangChain.
 
   - `doc_qa` biên dịch với `checkpointer=False`, nếu không nguyên văn tài liệu vào bảng checkpoint.
-  - Mọi `invoke`/`stream`/resume của graph chính: `durability="sync"` (subgraph `doc_qa`: `"exit"`), `recursion_limit` tường minh, `context=RunContext`; `config["configurable"]` chỉ chứa `thread_id`.
+  - Mọi `invoke`/`stream`/resume của graph chính: `durability="sync"` (subgraph `doc_qa`: `"exit"`), `recursion_limit` tường minh, `context=GraphContext` (subgraph `doc_qa`: `AgentRunContext`); `config["configurable"]` chỉ chứa `thread_id`.
   - `RetryPolicy` luôn có `retry_on` lọc theo `LLMError.retryable`.
   - Trước khi gọi graph, kiểm `get_state(cfg).interrupts`: gửi input mới vào thread đang chờ OTP sẽ âm thầm hủy bước chờ.
 - **Service**: bị luật từ chối thì trả về `ServiceResult`, không raise (raise sẽ mất dòng audit); lỗi nghiệp vụ thì raise `DomainError`. Mẫu: `services/identity/accounts.py`. Module mới đặt vào nhóm có sẵn trong `services/`; nhóm chỉ dùng nhóm ở lớp dưới (ARCHITECTURE mục 3, `lint-imports` kiểm).
