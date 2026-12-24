@@ -33,15 +33,15 @@ from helpdesk.services.identity.secret_filter import redact_secrets
 
 logger = logging.getLogger(__name__)
 
-EMPTY_MESSAGE_REPLY = "Bạn chưa nhập nội dung. Bạn cần mình giúp gì?"
+EMPTY_MESSAGE_REPLY = "Bạn chưa nhập nội dung. Bạn cần tôi giúp gì?"
 NO_PENDING_VERIFICATION_REPLY = "Hiện không có yêu cầu xác minh nào đang chờ mã."
 WRONG_CODE_REPLY = "Mã chưa đúng. Bạn còn {attempts_left} lần thử."
 REQUESTED_WITH_TICKET = (
-    "Mình đã chuyển yêu cầu của bạn cho kỹ thuật viên IT. "
+    "Tôi đã chuyển yêu cầu của bạn cho kỹ thuật viên IT. "
     "Số ticket của bạn là {ticket_number}. Kỹ thuật viên sẽ liên hệ lại với bạn."
 )
 REQUESTED_WITHOUT_TICKET = (
-    "Mình chưa tạo được ticket. Bạn vui lòng liên hệ trực tiếp bộ phận IT để được hỗ trợ."
+    "Tôi chưa tạo được ticket. Bạn vui lòng liên hệ trực tiếp bộ phận IT để được hỗ trợ."
 )
 
 _PORTAL = "portal"

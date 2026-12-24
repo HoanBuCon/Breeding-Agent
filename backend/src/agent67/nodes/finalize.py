@@ -15,8 +15,7 @@ from helpdesk.contract.enums import MessageRole
 from helpdesk.core.db import database_text
 
 EMPTY_ANSWER = (
-    "Xin lỗi, mình chưa có câu trả lời phù hợp. "
-    "Bạn có thể nói rõ hơn hoặc nhờ kỹ thuật viên hỗ trợ."
+    "Xin lỗi, tôi chưa có câu trả lời phù hợp. Bạn có thể nói rõ hơn hoặc nhờ kỹ thuật viên hỗ trợ."
 )
 _CITATION_FEEDBACK = (
     "Các trích dẫn sau không thuộc nguồn đã truy xuất trong hội thoại này: {refs}. "

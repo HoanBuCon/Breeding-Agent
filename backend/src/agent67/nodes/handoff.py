@@ -11,11 +11,11 @@ from agent67.state import AgentState
 from helpdesk.contract.handoff import BUDGET_EXCEEDED
 
 HANDOFF_WITH_TICKET = (
-    "Mình chưa xử lý trọn vẹn được yêu cầu này nên đã chuyển cho kỹ thuật viên IT. "
+    "Tôi chưa xử lý trọn vẹn được yêu cầu này nên đã chuyển cho kỹ thuật viên IT. "
     "Số ticket của bạn là {ticket_number}. Kỹ thuật viên sẽ liên hệ lại với bạn."
 )
 HANDOFF_WITHOUT_TICKET = (
-    "Mình chưa xử lý trọn vẹn được yêu cầu này. Bạn vui lòng liên hệ trực tiếp bộ phận IT "
+    "Tôi chưa xử lý trọn vẹn được yêu cầu này. Bạn vui lòng liên hệ trực tiếp bộ phận IT "
     "để được hỗ trợ."
 )
 
