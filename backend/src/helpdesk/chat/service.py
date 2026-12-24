@@ -118,6 +118,8 @@ class ChatService:
             if admit is not None:
                 admit()
             thread_id = self._thread_id(conversation_id)
+            # Asked first: a message the assistant cannot take must not be stored or use up a turn.
+            self.agent.awaits_code(thread_id)
             message_id, shown = self._store_user_message(conversation_id, text)
             code_is_live = self._code_is_live(conversation_id)
             with self._turn(conversation_id, thread_id, message_id) as turn:

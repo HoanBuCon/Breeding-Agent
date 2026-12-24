@@ -17,6 +17,7 @@ from helpdesk.chat.agent_http import HttpAgentClient
 from helpdesk.contract.agent_client import DocumentScope, Turn
 from helpdesk.contract.errors import ServiceUnavailableError, TurnRejectedError
 from helpdesk.core.db import LockTimeoutError
+from helpdesk.models.conversations import RequesterMessage
 from helpdesk.models.itsm import Ticket
 from helpdesk.wire import client, protocol
 
@@ -171,6 +172,21 @@ def test_an_agent_that_cannot_be_understood_is_reported_as_unavailable(broken):
 
     with pytest.raises(ServiceUnavailableError):
         agent.send_message(turn, "xin chào", code_is_live=False, on_event=print)
+
+
+def test_a_message_the_agent_cannot_take_is_not_stored_or_counted(
+    open_form, conversation, core_session
+):
+    boundary = open_form("http", [])
+    http = httpx.Client(
+        transport=httpx.MockTransport(_refused_connection), base_url="http://agent67"
+    )
+    boundary.chat.agent = HttpAgentClient(client.ServiceClient(http), lambda: "same")
+
+    with pytest.raises(ServiceUnavailableError):
+        boundary.chat.send_message(conversation.id, "xin chào")
+
+    assert core_session.scalar(select(func.count()).select_from(RequesterMessage)) == 0
 
 
 def test_an_answer_with_unusual_line_breaks_arrives_whole(open_form, conversation):
