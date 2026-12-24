@@ -31,8 +31,11 @@ from helpdesk.policy.decision import Decision
 from helpdesk.services.identity import accounts
 from helpdesk.services.identity.verification import active_device
 from helpdesk.services.people import employee_lifecycle
-from helpdesk.services.requests import access, approvals
+from helpdesk.services.requests import access, access_expiry, approvals
 from helpdesk.services.result import ServiceResult
+
+# In ``params`` of a removal the system started: when the access ran out (FR-ACCESS-05)
+EXPIRED_AT = "expired_at"
 
 
 @dataclass(frozen=True)
@@ -421,12 +424,17 @@ class _OwnAccess(Step):
 
 
 class _RevokeAccess(_OwnAccess):
-    def action_type(self, operation: ExternalOperation) -> ActionType:  # noqa: ARG002
+    """Asked for by its holder, or by the system once its time ran out (``EXPIRED_AT``). One kind,
+    so that the two never run beside each other."""
+
+    def action_type(self, operation: ExternalOperation) -> ActionType:
+        if EXPIRED_AT in operation.params:
+            return ActionType.EXPIRE_ACCESS
         return ActionType.REVOKE_ACCESS
 
     def action(self, operation: ExternalOperation) -> Action:
         return Action(
-            type=ActionType.REVOKE_ACCESS,
+            type=self.action_type(operation),
             resource_code=operation.target_code,
             target_employee_id=operation.employee_id,
         )
@@ -445,22 +453,26 @@ class _RevokeAccess(_OwnAccess):
         return [] if self.confirmed(found, aim) else [f"gỡ khỏi nhóm {aim.group}"]
 
     def complete(self, session, operation, ctx, decision, secret, clock) -> ServiceResult:  # noqa: ARG002
-        return access.record_revoke(
-            session,
-            ctx,
-            clock,
-            decision,
-            _resource(session, operation.target_code),
-            session.get_one(Account, operation.account_id),
-        )
+        resource = _resource(session, operation.target_code)
+        account = session.get_one(Account, operation.account_id)
+        if expired_at := operation.params.get(EXPIRED_AT):
+            return access_expiry.record_expiry(
+                session, ctx, clock, decision, resource, account, expired_at
+            )
+        return access.record_revoke(session, ctx, clock, decision, resource, account)
 
     def subject(self, session: Session, operation: ExternalOperation) -> Subject:
         resource = _resource(session, operation.target_code)
+        title = f"Gỡ quyền truy cập {resource.name}"
+        if EXPIRED_AT in operation.params:
+            # Nobody asked for it, so the ticket has no requester to tell whose access it is.
+            holder = session.get_one(Employee, operation.employee_id)
+            title = f"Gỡ quyền hết hạn của {holder.code}: {resource.name}"
         return Subject(
             TicketType.ACCESS_REQUEST,
             TicketCategory.ACCESS,
             resource.type,
-            f"Gỡ quyền truy cập {resource.name}",
+            title,
         )
 
 

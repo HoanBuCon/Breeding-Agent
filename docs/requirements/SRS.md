@@ -211,7 +211,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-ACCESS-02 | Tìm tài nguyên theo tên gần đúng; nhiều kết quả → agent hỏi lại | UR-A3 | P0 |
 | FR-ACCESS-03 | Xem danh sách quyền của chính mình | UR-A3 | P1 |
 | FR-ACCESS-04 | Tự thu hồi quyền (SV-05), hiện chỉ trên cổng; nhóm mặc định của phòng và toàn công ty không tự gỡ được | — | P2 |
-| FR-ACCESS-05 | Quyền cấp qua phê duyệt tài nguyên nhạy cảm có hạn 90 ngày (`sensitivity = sensitive`): tác vụ hệ thống gỡ khi hết hạn và ghi audit. Với `IDENTITY_PROVIDER=keycloak` hiện chỉ báo cáo, quản trị gỡ tay | — | P2 |
+| FR-ACCESS-05 | Quyền cấp qua phê duyệt tài nguyên nhạy cảm có hạn 90 ngày (`sensitivity = sensitive`): tác vụ hệ thống gỡ khi hết hạn và ghi audit. Với `IDENTITY_PROVIDER=keycloak` thì worker gỡ, 10 phút một lần | — | P2 |
 
 #### FR-APR — Phê duyệt
 | Mã | Yêu cầu | Truy vết | Ưu tiên |

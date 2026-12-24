@@ -77,6 +77,8 @@ Trong shell Linux, thay dòng tạo `.env` bằng `cp -n .env.example .env`.
 
 Đặt API sau reverse proxy thì khai báo địa chỉ của proxy trong `API_TRUSTED_PROXIES` (danh sách JSON gồm IP hoặc mạng, ví dụ `["127.0.0.1"]`), giữ `--no-proxy-headers` ở lệnh uvicorn, và để proxy nối địa chỉ client (không kèm cổng) vào `X-Forwarded-For`. Hạn mức theo nguồn khi đó tính theo địa chỉ client. Không khai báo thì mọi yêu cầu có header này bị tính chung một nguồn, và log có một dòng cảnh báo.
 
+Bản Docker Compose (mục 9): mọi kết nối từ máy chủ vào `core` mang địa chỉ gateway của mạng Docker, nên người dùng qua một proxy chạy trên máy chủ sẽ chung một hạn mức cho tới khi khai báo gateway đó. Xem địa chỉ bằng `docker network inspect helpdesk-agent_default`, rồi đặt vào `API_TRUSTED_PROXIES`.
+
 Muốn xem thử mà chưa có khóa: để `LLM_API_KEY` rỗng. Lúc khởi động log có một dòng cảnh báo `LLM_API_KEY is empty`. Các trang của nhân viên và của IT, nhật ký và điện thoại mô phỏng vẫn dùng được; trò chuyện không được trợ lý trả lời: hệ thống xin lỗi và tạo ticket chuyển kỹ thuật viên, giống khi không gọi được LLM, và không gọi mạng. Các lệnh đánh giá (`helpdesk-eval`) cần gọi LLM thì vẫn dừng ngay với lỗi `LLM API key is empty`.
 
 ## 5. Phát triển giao diện
@@ -155,6 +157,7 @@ Khi chạy ở chế độ này:
 - Lần đăng nhập đầu gắn tài khoản Keycloak với nhân viên theo `employeeCode`; sau đó phải khớp cả mã lẫn `sub`. Tên đăng nhập ở Keycloak phải trùng tên đăng nhập ở đây (không phân biệt hoa thường), vì thao tác tài khoản đi theo tên đăng nhập. Quản trị xóa rồi tạo lại tài khoản ở Keycloak thì chạy `uv run helpdesk-admin unlink-identity <mã nhân viên>` để lần đăng nhập sau gắn lại.
 - Vô hiệu hóa, ngắt phiên hoặc đổi mật khẩu ở Keycloak làm phiên cổng hết trong tối đa 5 phút. Keycloak không trả lời quá 5 phút thì phiên cũng hết.
 - Khởi động lại API thì mọi người đăng nhập lại.
+- Worker gỡ quyền nhạy cảm đã hết hạn trên Keycloak, 10 phút một lần. Không gỡ được thì có một ticket cho nhóm IT_ADMIN.
 - Worker đối soát mỗi 10 phút. Ai có nhóm quyền ở Keycloak mà ở đây không có căn cứ được ghi một dòng nhật ký kiểm toán `integration.access_unexplained` (trang Nhật ký, chỉ `it_admin`); hết thì ghi `integration.access_explained`. Hệ thống không tự gỡ gì. Người có vai trò quản trị Keycloak, kể cả qua nhóm, mà không thuộc `privileged` cũng được báo theo cách này. Thiếu quyền `view-clients` thì `integration-check` và việc đối soát báo lỗi.
 
 Cả hai chiều đều từ chối khi còn thao tác tài khoản đang chờ worker, hoặc việc làm tay mà ticket chưa bị hủy hay từ chối.

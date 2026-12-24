@@ -19,9 +19,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..023: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.50** (2026-12-24).
+Trạng thái chung: **v0.5.51** (2026-12-24).
 
 ## Nhật ký thay đổi
+
+### v0.5.51 — 2026-12-24
+- Worker tự gỡ quyền nhạy cảm hết hạn trên Keycloak (FR-ACCESS-05), BR-03 giữ nguyên. Kiểm lại các thay đổi của v0.5.50 với GLPI, Keycloak thật và container `core`; INSTALL ghi cách khai báo gateway của Docker. Cập nhật SRS, HO-045.
 
 ### v0.5.50 — 2026-12-24
 - Xử lý các vấn đề tồn sau v0.4.0: địa chỉ nguồn sau proxy, đổi thiết bị nhận OTP, quyền nhạy cảm hết hạn, đóng yêu cầu của người nghỉ việc, lời gọi con của trace, ngân sách token theo hội thoại, hoàn thiện GLPI và Keycloak, giao diện. Cập nhật SRS 0.5.9, INTEGRATION_SRS, ERD, ARCHITECTURE, AGENT_AND_POLICY, ADR-017, UI_DESIGN 1.5, INSTALL; thêm ADR-023. Bàn giao HO-045.

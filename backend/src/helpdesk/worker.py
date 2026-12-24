@@ -20,6 +20,7 @@ from helpdesk.core.rng import Rng, SystemRng
 from helpdesk.integrations.glpi import GlpiTicketSink
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.integration.cycle import JOB_NAME, sync_tickets
+from helpdesk.services.integration.external_expiry import remove_expired_access
 from helpdesk.services.integration.identity_operations import IdentityOperations
 from helpdesk.services.integration.reconcile import reconcile
 
@@ -27,6 +28,8 @@ CYCLE_SECONDS = 30.0
 IDENTITY_JOB_NAME = "identity_operations"
 RECONCILE_JOB_NAME = "access_reconciliation"
 RECONCILE_INTERVAL = timedelta(minutes=10)  # FR-IDP-12
+EXPIRY_JOB_NAME = "access_expiry"
+EXPIRY_INTERVAL = timedelta(minutes=10)  # FR-ACCESS-05
 
 logger = logging.getLogger(__name__)
 
@@ -62,30 +65,45 @@ def configured_jobs(
     the adapter of an external account system, whose unfinished operations are taken up."""
     jobs = []
     if directory is not None:
-        identity = IdentityOperations(
-            session_factory, clock, rng or SystemRng(), PolicyEngine(clock), directory
-        )
+        policy = PolicyEngine(clock)
+        identity = IdentityOperations(session_factory, clock, rng or SystemRng(), policy, directory)
+
+        def expire(ensure_lock: Callable[[], None]) -> None:
+            remove_expired_access(
+                session_factory,
+                clock,
+                identity,
+                policy,
+                ensure_lock,
+                policy_mode=settings.policy_mode,
+            )
+
+        def find_unexplained(ensure_lock: Callable[[], None]) -> None:
+            reconcile(session_factory, clock, directory, ensure_lock)
+
         jobs.append(WorkerJob(IDENTITY_JOB_NAME, identity.work))
-        jobs.append(_reconcile_job(session_factory, clock, directory))
+        jobs.append(_periodic(EXPIRY_JOB_NAME, expire, EXPIRY_INTERVAL, clock))
+        jobs.append(_periodic(RECONCILE_JOB_NAME, find_unexplained, RECONCILE_INTERVAL, clock))
     if settings.ticket_desk is TicketDesk.GLPI:
         jobs.append(_ticket_sync_job(settings, session_factory, clock))
     return jobs
 
 
-def _reconcile_job(
-    session_factory: sessionmaker[Session], clock: Clock, directory: DirectoryAdapter
+def _periodic(
+    name: str, job: Callable[[Callable[[], None]], None], interval: timedelta, clock: Clock
 ) -> WorkerJob:
-    """On the first cycle of a worker, then every ``RECONCILE_INTERVAL``."""
+    """On the first cycle of a worker, then every ``interval``; a failure is tried again on the
+    next cycle."""
     due: datetime | None = None
 
     def run(ensure_lock: Callable[[], None]) -> None:
         nonlocal due
         if due is not None and clock.now() < due:
             return
-        reconcile(session_factory, clock, directory, ensure_lock)
-        due = clock.now() + RECONCILE_INTERVAL
+        job(ensure_lock)
+        due = clock.now() + interval
 
-    return WorkerJob(RECONCILE_JOB_NAME, run)
+    return WorkerJob(name, run)
 
 
 def _ticket_sync_job(
