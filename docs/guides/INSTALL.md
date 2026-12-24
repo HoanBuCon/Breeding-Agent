@@ -67,6 +67,7 @@ Trong shell Linux, thay dòng tạo `.env` bằng `cp -n .env.example .env`.
 | `LLM_API_KEY` | Khóa thật của nhà cung cấp theo `LLM_BASE_URL`, cần để trợ lý trả lời. Để rỗng thì ứng dụng vẫn chạy (xem dưới bảng) |
 | `LLM_BASE_URL`, `LLM_MODEL` | Mặc định DeepSeek; đổi được sang API tương thích OpenAI |
 | `LLM_DAILY_BUDGET_USD` | Trần chi phí mỗi ngày |
+| `LLM_CONVERSATION_TOKEN_BUDGET` | Số token vào tối đa của một hội thoại (mặc định 600000). Hết thì lượt mới được chuyển cho kỹ thuật viên; 0 là không cho gọi model |
 | `DB_ADMIN_PASSWORD`, `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD` | Đổi khỏi giá trị mẫu **trước khi** tạo container lần đầu |
 | `APP_SECRET_KEY` | Đổi thành chuỗi ngẫu nhiên: `uv run --no-project python -c "import secrets; print(secrets.token_hex(32))"` |
 | `DB_PORT`, `DB_NAME` | Đổi khi cổng 15432 bận hoặc muốn database riêng |

@@ -14,6 +14,7 @@ from helpdesk.services.tickets import filing
 _REASON_WORDS = {
     handoff.REASON_LLM_ERROR: "hệ thống AI gặp lỗi",
     handoff.REASON_LLM_BUDGET: "đã hết ngân sách gọi hệ thống AI",
+    handoff.REASON_CONVERSATION_BUDGET: "hội thoại đã đạt ngân sách xử lý",
     handoff.REASON_RECURSION: "agent xử lý quá số bước cho phép",
     handoff.REASON_INTERRUPTED: "lượt xử lý trước bị gián đoạn",
     handoff.REASON_USER_REQUESTED: "người dùng yêu cầu gặp nhân viên IT",

@@ -1,13 +1,17 @@
 """A chat turn end to end: lock, secret filter, OTP waits, and recovery from a dying turn."""
 
+import uuid
+from dataclasses import replace
+
 import pytest
+from company_rows import add_conversation
 from graph_support import Counter, make_chat, otp_tool, stored_messages, tool
 from sqlalchemy import select
 
 from agent67 import runtime as runtime_module
 from agent67.llm.fake import text_reply, tool_call_reply
-from agent67.llm.provider import LLMError
-from agent67.runtime import APOLOGY
+from agent67.llm.provider import LLMError, Usage
+from agent67.runtime import APOLOGY, CONVERSATION_FULL_WITH_TICKET
 from helpdesk.contract.enums import MessageRole
 from helpdesk.core.db import LockTimeoutError, conversation_lock
 from helpdesk.gateway.core_client import InProcessCoreClient
@@ -167,6 +171,44 @@ def test_a_spent_daily_budget_ends_the_turn_politely_without_calling_the_model(
     assert result.reply.startswith(APOLOGY)
     assert fake.calls == []
     assert len(tickets_of(owner_session)) == 1
+
+
+def with_token_budget(rc, tokens: int):
+    settings = rc.settings.model_copy(update={"llm_conversation_token_budget": tokens})
+    return replace(rc, settings=settings)
+
+
+def test_a_conversation_over_its_token_budget_is_handed_over_without_calling_the_model(
+    rc, conversation, owner_session, world
+):
+    spent = Usage(prompt_tokens=80)
+    chat, fake = make_chat(
+        with_token_budget(rc, 100),
+        [
+            tool_call_reply(("echo", {}), usage=spent),
+            text_reply("xong", usage=spent),
+            text_reply("hội thoại khác"),
+        ],
+        [tool("echo", Counter())],
+    )
+    other = add_conversation(owner_session, uuid.uuid4().hex)
+
+    # The budget runs out in the middle of this turn, which is left to finish.
+    first = chat.send_message(conversation.id, "một")
+    refused = chat.send_message(conversation.id, "hai")
+    again = chat.send_message(conversation.id, "ba")
+    elsewhere = chat.send_message(other.id, "xin chào")
+
+    assert first.reply == "xong"
+    (ticket,) = tickets_of(owner_session)
+    expected = CONVERSATION_FULL_WITH_TICKET.format(ticket_number=ticket.number)
+    assert refused.reply == again.reply == expected
+    assert elsewhere.reply == "hội thoại khác"
+    assert len(fake.calls) == 3
+    assert [m.content for m in stored_messages(owner_session, conversation)][-2:] == [
+        "ba",
+        expected,
+    ]
 
 
 def test_a_runaway_turn_is_stopped_by_the_recursion_limit_and_repaired(

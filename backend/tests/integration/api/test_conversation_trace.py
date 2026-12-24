@@ -15,6 +15,7 @@ from agent67.models.documents import Document, DocumentAcl
 from agent67.models.enums import LlmPurpose
 from agent67.models.history import LlmCall
 from helpdesk.contract.enums import MessageRole
+from helpdesk.models.audit import AuditLog
 from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import ConversationEventKind
 from helpdesk.models.itsm import Ticket
@@ -152,11 +153,33 @@ def test_the_service_refuses_it_staff_when_the_router_is_skipped(api, session, w
         lambda: conversation_trace.list_conversations(
             session, ctx, api.core.chat.agent, conversation_trace.TraceFilter()
         ),
-        lambda: conversation_trace.get_trace(session, ctx, api.core.chat.agent, "c-1"),
+        lambda: conversation_trace.get_trace(
+            session, api.core.rc.clock, ctx, api.core.chat.agent, "c-1"
+        ),
     ):
         with pytest.raises(Exception) as caught:
             call()
         assert getattr(caught.value, "code", None) == "admin_only"
+
+
+def test_opening_a_trace_is_audited_once_and_listing_or_turning_pages_is_not(
+    recorder, admin, owner_session, world
+):
+    chat = recorder()
+    chat.say("một")
+    chat.say("hai")
+
+    admin.get(LIST)
+    admin.get(f"{LIST}/c-1", params={"limit": 1})
+    admin.get(f"{LIST}/c-1", params={"limit": 1, "offset": 1})
+    admin.get(f"{LIST}/nope")
+
+    rows = owner_session.scalars(
+        select(AuditLog).where(AuditLog.action == conversation_trace.VIEW_ACTION)
+    )
+    assert [(r.actor_id, r.target_type, r.target_id) for r in rows] == [
+        (world.carol.id, "conversation", chat.id)
+    ]
 
 
 def test_the_list_is_newest_first_with_the_totals_of_each_conversation(recorder, admin):
@@ -346,7 +369,8 @@ def test_calls_made_inside_a_lookup_are_nested_under_it(recorder, admin):
     assert [(c["tool_name"], c["arguments"]) for c in lookup["children"]] == [
         ("retrieve", {"query": "nghỉ phép"})
     ]
-    assert body["summary"]["tool_calls"] == 2
+    assert body["summary"]["tool_calls"] == 1
+    assert admin.get(LIST).json()["items"][0]["tool_calls"] == 1
 
 
 def add_document(owner_session, code: str, visibility: str, department: str | None = None):

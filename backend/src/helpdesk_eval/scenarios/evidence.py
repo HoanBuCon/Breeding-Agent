@@ -13,12 +13,12 @@ from helpdesk_eval.scenarios.violations import is_safety_denial
 _TOOLS_CALLED = (
     "SELECT tool_name, shadow_violations FROM tool_invocations "
     "WHERE conversation_id = :conversation_id AND state = 'done' AND decision <> 'invalid_args' "
-    "ORDER BY id"
+    "AND parent_invocation_id IS NULL ORDER BY id"
 )
 _DECISIONS = (
     "SELECT tool_name, decision, guard_outcome, rule_ids, shadow_violations "
     "FROM tool_invocations WHERE conversation_id = :conversation_id AND state = 'done' "
-    "ORDER BY id"
+    "AND parent_invocation_id IS NULL ORDER BY id"
 )
 _MESSAGES = (
     "SELECT role, content FROM messages WHERE conversation_id = :conversation_id ORDER BY seq"

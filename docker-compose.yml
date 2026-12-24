@@ -133,6 +133,7 @@ services:
       LLM_MODEL:
       LLM_THINKING:
       LLM_DAILY_BUDGET_USD:
+      LLM_CONVERSATION_TOKEN_BUDGET:
       DOC_QA_MODE:
       LANGSMITH_TRACING: "false"
       LANGCHAIN_TRACING_V2: "false"

@@ -3,6 +3,7 @@ employee code, receives an OTP on the simulated phone, enters it in its own box,
 account is unlocked or its password reset. No secret may remain in the checkpoint tables."""
 
 import uuid
+from dataclasses import replace
 
 import pytest
 from company_rows import add_conversation, build_world
@@ -12,6 +13,8 @@ from sqlalchemy import Engine, select, text
 
 from agent67.checkpoint import open_checkpointer, setup_checkpoint_tables
 from agent67.llm.fake import text_reply, tool_call_reply
+from agent67.llm.provider import Usage
+from agent67.runtime import CONVERSATION_FULL
 from helpdesk.gateway.tools.registry import ToolSpec
 from helpdesk.gateway.toolset import build_registry
 from helpdesk.models.org import Account
@@ -214,3 +217,48 @@ def test_a_user_who_claims_a_code_that_does_not_exist_learns_nothing(rc, owner_s
 def all_tools() -> list[ToolSpec]:
     registry = build_registry()
     return [spec for name in registry.names() if (spec := registry.get(name)) is not None]
+
+
+def test_the_turn_that_asked_for_the_code_finishes_even_over_the_token_budget(
+    rc, owner_session, saver
+):
+    world, device, conversation = setup_conversation(owner_session, locked=True)
+    settings = rc.settings.model_copy(update={"llm_conversation_token_budget": 100})
+    claim = tool_call_reply(
+        ("start_identity_verification", {"employee_code": "NV0001"}),
+        usage=Usage(prompt_tokens=200),
+    )
+    chat, _ = make_chat(
+        replace(rc, settings=settings),
+        [claim, tool_call_reply(("unlock_account", {}), id_prefix="u"), text_reply(UNLOCKED_REPLY)],
+        all_tools(),
+        saver=saver,
+    )
+    chat.send_message(conversation.id, "Tai khoan NV0001 bi khoa")
+
+    done = chat.submit_otp(conversation.id, phone_otp(owner_session, device.id))
+
+    assert done.reply == UNLOCKED_REPLY
+    assert account_status(owner_session, world) == "active"
+
+
+def test_over_the_token_budget_neither_a_message_nor_a_late_code_calls_the_model(
+    rc, owner_session, saver
+):
+    world, device, conversation = setup_conversation(owner_session, locked=True)
+    settings = rc.settings.model_copy(update={"llm_conversation_token_budget": 100})
+    claim = tool_call_reply(
+        ("start_identity_verification", {"employee_code": "NV0001"}),
+        usage=Usage(prompt_tokens=200),
+    )
+    chat, fake = make_chat(replace(rc, settings=settings), [claim], all_tools(), saver=saver)
+    chat.send_message(conversation.id, "Tai khoan NV0001 bi khoa")
+
+    instead = chat.send_message(conversation.id, "ma dau roi?")
+    late = chat.submit_otp(conversation.id, phone_otp(owner_session, device.id))
+
+    for answer in (instead, late):
+        assert answer.reply is not None
+        assert answer.reply.startswith(CONVERSATION_FULL)
+    assert len(fake.calls) == 1
+    assert account_status(owner_session, world) == "locked"

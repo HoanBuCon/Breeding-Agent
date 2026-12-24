@@ -139,6 +139,7 @@ const HANDOFF_REASON_LABEL: LabelTable = {
   budget_exceeded: "Trợ lý vượt giới hạn số bước xử lý",
   llm_error: "Hệ thống AI gặp lỗi",
   llm_budget: "Đã hết ngân sách gọi hệ thống AI",
+  conversation_budget: "Hội thoại đã đạt ngân sách xử lý",
   recursion_limit: "Trợ lý xử lý quá số bước cho phép",
   interrupted: "Lượt xử lý trước bị gián đoạn",
   user_requested: "Người dùng yêu cầu gặp nhân viên IT",

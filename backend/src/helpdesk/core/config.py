@@ -127,6 +127,9 @@ class AgentSettings(BaseSettings):
     llm_model: str = "deepseek-flash"
     llm_thinking: bool = False
     llm_daily_budget_usd: float = Field(default=1.0, ge=0)
+    # Input tokens one conversation may use, checked before a turn starts (ADR-017 item 10);
+    # like the daily budget, 0 allows no model call at all.
+    llm_conversation_token_budget: int = Field(default=600_000, ge=0)
     llm_prices_path: Path = _REPO_ROOT / "config" / "llm_prices.json"
 
     knowledge_dir: Path = _REPO_ROOT / "knowledge"
