@@ -173,6 +173,13 @@ def test_an_agent_that_cannot_be_understood_is_reported_as_unavailable(broken):
         agent.send_message(turn, "xin chào", code_is_live=False, on_event=print)
 
 
+def test_an_answer_with_unusual_line_breaks_arrives_whole(open_form, conversation):
+    answer = "Bước một\u2028Bước hai\x85Bước ba"
+    boundary = open_form("http", [text_reply(answer)])
+
+    assert boundary.chat.send_message(conversation.id, "xin chào").reply == answer
+
+
 def test_an_agent_with_the_data_of_another_database_is_not_used(
     open_form, conversation, two_databases
 ):

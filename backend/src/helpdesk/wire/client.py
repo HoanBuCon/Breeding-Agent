@@ -59,7 +59,7 @@ class ServiceClient:
         """A call that answers nothing."""
         self._send("POST", path, body)
 
-    def lines(self, path: str, body: object) -> Iterator[str]:
+    def lines(self, path: str, body: object) -> Iterator[bytes]:
         """The lines of a streamed answer, as they arrive."""
         url = protocol.PREFIX + path
         try:
@@ -67,7 +67,7 @@ class ServiceClient:
                 if response.status_code != 200:
                     response.read()
                     self._refuse(response, path)
-                yield from response.iter_lines()
+                yield from _split_lines(response.iter_bytes())
         except (httpx.HTTPError, httpx.InvalidURL) as error:
             self._report(path, type(error).__name__)
             raise unavailable() from None
@@ -96,6 +96,17 @@ class ServiceClient:
 
     def _report(self, path: str, what: str) -> None:
         logger.warning("call to the other service failed", extra={"path": path, "failure": what})
+
+
+def _split_lines(chunks: Iterator[bytes]) -> Iterator[bytes]:
+    """Lines end at a newline byte only. ``iter_lines`` also breaks at characters such as U+2028,
+    which an answer may contain."""
+    rest = b""
+    for chunk in chunks:
+        *complete, rest = (rest + chunk).split(b"\n")
+        yield from complete
+    if rest:
+        yield rest
 
 
 def _detail(response: httpx.Response) -> str | None:
