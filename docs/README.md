@@ -22,6 +22,9 @@ Trạng thái chung: **v0.5.46** (2026-12-24).
 
 ## Nhật ký thay đổi
 
+### v0.5.47 — 2026-12-24
+- Nhân viên IT đăng nhập GLPI bằng Keycloak qua plugin samlSSO, chỉ cấu hình (FR-INT-15 đạt); `svc-readonly` thêm quyền `view-clients` để đối soát vai trò quản trị, chủ dự án duyệt; UC-01..03 chạy thật với LLM và Keycloak. Cập nhật INTEGRATION_SRS, INSTALL, TECH_STACK, INTEGRATION, HO-042. Bàn giao HO-043.
+
 ### v0.5.46 — 2026-12-24
 - Chế độ Keycloak: cổng web chạy được, đăng nhập bằng OIDC Authorization Code + PKCE, phiên hết hiệu lực trong tối đa 5 phút (FR-IDP-08..11); worker đối soát quyền, chỉ báo (FR-IDP-12); migration 0008; thêm PyJWT. Cập nhật ERD, ARCHITECTURE, INSTALL, TECH_STACK, INTEGRATION. Bàn giao HO-042.
 

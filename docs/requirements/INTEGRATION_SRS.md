@@ -310,7 +310,7 @@ Prompt, tool và cấu hình mặc định không đổi, nên số liệu tập
 | Quyền của `svc-lifecycle` | **Đạt** (2026-12-24) | Vòng đời nhân viên làm bằng tay ở Keycloak, chỉ đối soát |
 | Tài khoản chỉ đọc `svc-readonly` (FR-IDP-09, 12, 14) | Thử đạt với vai trò `view-users` và `view-clients`, mọi lệnh ghi đều bị từ chối. **Chủ dự án duyệt 2026-12-24**, ghi ở mục 4.3 | IT_ADMIN tự xác nhận đã làm, ghi audit |
 | Đăng nhập OIDC với cổng, giới hạn 5 phút của phiên | Đã nối cổng và chạy thật (HO-042). Cờ "Forgot password" không đọc được bằng tài khoản dịch vụ nên kiểm bằng tay theo INSTALL | Rút ngắn phiên của cổng |
-| samlSSO với GLPI 12.0.3 và Keycloak 26.8.4 | 3c | Đăng nhập riêng ở GLPI |
+| samlSSO với GLPI 12.0.3 và Keycloak 26.8.4 | **Đạt** với bản 1.4.0 (2026-12-24, HO-043) | Đăng nhập riêng ở GLPI |
 | Cơ chế tự đóng ticket của GLPI có đụng cơ chế của Core không | Đã xem ở giai đoạn 2: bản cài mới để "không bao giờ". Nếu bật, ticket đã giải quyết sẽ sang `closed` ở Core và mất hạn mở lại | Tắt phía GLPI bằng cấu hình |
 | Bốn service cùng chạy trên máy 16 GB khi bật `hybrid_rerank` | Đầu giai đoạn 4 | Demo với `bm25` hoặc không bật GLPI |
 | Chạy Keycloak ngoài chế độ `start-dev` (HTTPS, CSDL riêng) | Trước khi dùng thật | Chỉ được ghi là "bản demo" |

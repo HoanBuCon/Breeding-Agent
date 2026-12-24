@@ -158,6 +158,17 @@ Cả hai chiều đều từ chối khi còn thao tác tài khoản đang chờ 
 
 Việc làm tay cho người đặc quyền: thao tác cấp, gỡ quyền đã duyệt và mở khóa trên cổng IT tạo một ticket cho IT_ADMIN. Làm ở Keycloak xong, IT_ADMIN chuyển ticket sang đã giải quyết; hệ thống đọc lại bằng tài khoản chỉ đọc và chỉ chấp nhận khi thấy đúng, nếu không thì báo còn thiếu gì. Khi ticket được đóng ở hệ thống ticket ngoài, worker làm việc đọc lại này và ghi phần còn thiếu vào lịch sử ticket ở đây.
 
+### Đăng nhập GLPI bằng Keycloak (tùy chọn)
+
+Dùng plugin cộng đồng samlSSO, đã thử bản **1.4.0** với GLPI 12.0.3 và Keycloak 26.8.4. Không dùng bản `rc` hay `bugfix`. Không cài thì nhân viên IT dùng tài khoản riêng của GLPI.
+
+1. Tải `samlsso.zip` từ trang phát hành của plugin (`DonutsNL/samlsso`), so SHA-256 với mã ghi trên trang đó (bản 1.4.0: `ebed3929773c877c22644bdac367fbe9caba2ce6eba1a5f21c449c0dc416ea15`), giải nén vào thư mục `marketplace` của GLPI, cài và bật.
+2. Trong GLPI, đặt **URL of the application** đúng địa chỉ trên trình duyệt.
+3. Trong Keycloak, tạo client SAML: Client ID là địa chỉ đó kèm dấu `/` cuối; redirect URI và ACS là `<địa chỉ GLPI>/plugins/samlsso/front/acs/1`; ký cả tài liệu và assertion; Name ID là `username` và bật Force; thêm mapper email với tên `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress` (thiếu thì plugin từ chối mọi người).
+4. Trong plugin: điền entity ID, địa chỉ SSO và chứng chỉ của realm; bật Strict, bắt buộc ký tài liệu và assertion, kiểm XML và kiểm địa chỉ đích; **tắt** tự tạo người dùng (JIT), đồng bộ khi đăng nhập và SCIM.
+5. Trong GLPI, tắt tác vụ tự động `updateGeoIP` của plugin nếu không muốn máy chủ tự tải dữ liệu vị trí IP từ `download.db-ip.com`.
+6. Tạo tài khoản GLPI cho từng nhân viên IT với kiểu xác thực **External**, tên đăng nhập trùng Keycloak, và gán profile. Tài khoản có mật khẩu nội bộ của GLPI (kể cả tài khoản dịch vụ của hệ thống này) không vào được bằng SAML; hãy giữ ít nhất một quản trị nội bộ làm đường lùi.
+
 ## 9. Sự cố thường gặp
 
 | Hiện tượng | Nguyên nhân và cách xử lý |

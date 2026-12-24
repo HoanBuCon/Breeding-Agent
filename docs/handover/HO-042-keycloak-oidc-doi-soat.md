@@ -42,7 +42,7 @@ uv run pytest tests/integration/db/test_db_schema.py -q        # 8 passed
 npx vitest run <auth, shell, navigation, forms, accessibility, client>   # 148 passed
 ruff, pyright, lint-imports (7 hợp đồng), tsc, npm run lint    # sạch
 ```
-Thêm 34 test backend và 1 test frontend, đều đạt. Không chạy cả bộ. Thử làm sai 10 điều kiện bảo mật (state, nonce, azp, giới hạn 5 phút, đổi mật khẩu, trùng mã, `sub`, đường quay lại): đều có test đỏ.
+Số test ở trên là trước khi cắt gọn bộ test (PR #52); số của cả bộ sau khi gộp ở HO-043. Thử làm sai 10 điều kiện bảo mật (state, nonce, azp, giới hạn 5 phút, đổi mật khẩu, trùng mã, `sub`, đường quay lại): đều có test đỏ.
 
 Chạy thật với Keycloak 26.8.4 (`start-dev`), CSDL thử, người dùng tạm, `uvicorn helpdesk.server:app`, client HTTP đóng vai trình duyệt:
 - Đăng nhập về đúng đường dẫn; dùng lại callback bị từ chối; đăng xuất kết thúc cả phiên Keycloak; đăng nhập cục bộ và đăng nhập mẫu trả 404.
@@ -50,17 +50,19 @@ Chạy thật với Keycloak 26.8.4 (`start-dev`), CSDL thử, người dùng t�
 - Vô hiệu hóa, đổi mật khẩu, ngắt phiên thẳng ở Keycloak: phiên cổng trả 401 ở lần kiểm sau 4 phút (đo 248 đến 251 giây); phiên không bị gì vẫn sống; sau khi đổi mật khẩu phiên SSO cũng bị đóng.
 - Thêm nhóm bằng tay: một dòng cảnh báo, không lặp, không tự gỡ; gỡ đi thì ghi đã hết.
 - Log của cổng không có mức ERROR, mật khẩu thử hay token.
+- Đăng nhập trên trình duyệt trong ứng dụng (Chromium), rồi đăng nhập lại lần nữa trong cùng trình duyệt: phiên thứ hai vẫn sống sau 5 phút 47 giây.
+- Đối soát vai trò quản trị: người nhận `view-events` qua một nhóm bị phát hiện; trước khi cấp `view-clients` phép kiểm báo lỗi 403. Với hai quyền đọc, `svc-readonly` vẫn bị từ chối 7 lệnh ghi và lệnh đọc khóa của client.
+- LLM thật (`deepseek-flash`, 12 lời gọi, 0,0034 USD, truy xuất `bm25`), mỗi kịch bản một lượt: **UC-01** từ tài khoản bị khóa do nhập sai, qua OTP, tới hết khóa và mật khẩu tạm ở Keycloak; **UC-02** xin quyền tài nguyên nhạy cảm, chưa có nhóm khi chờ duyệt; **UC-03** trưởng bộ phận duyệt (qua API của cổng), nhóm xuất hiện ở Keycloak, ticket đã giải quyết.
 - Đã trả realm về như cũ (54 người, redirect URI của `portal-web`).
 
 ## 5. Chưa làm, hạn chế, nợ kỹ thuật
 - Chưa có lệnh gỡ liên kết `external_subject` khi tài khoản ở Keycloak bị tạo lại.
 - Vô hiệu hóa rồi bật lại trong khoảng giữa hai lần kiểm mà không ngắt phiên thì phiên cổng vẫn sống.
-- Chưa xem giao diện đăng nhập trên trình duyệt thật.
-- Chưa thử: HTTPS và `COOKIE_SECURE`, Keycloak ngoài `start-dev`, Keycloak tắt khi đang có phiên trên cổng thật (mới thử bằng bản giả), UC-01..03 với LLM thật.
+- Chưa thử: HTTPS và `COOKIE_SECURE`, Keycloak ngoài `start-dev`, Keycloak tắt khi đang có phiên trên cổng thật (mới thử bằng bản giả).
 
 ## 6. Điểm cần chú ý cho người làm tiếp
 - Keycloak trả lại `state`, `nonce` đúng như đã nhận: cổng phải tự so.
 - `PORTAL_PUBLIC_URL` phải trùng địa chỉ trên trình duyệt, nếu không cookie `hd_login` không quay về callback.
 
 ## 7. Bước tiếp theo đề xuất
-- Chạy UC-01..03 với LLM thật ở chế độ `keycloak`, rồi giai đoạn 3c.
+- Xem [HO-043](HO-043-dang-nhap-chung-glpi.md).

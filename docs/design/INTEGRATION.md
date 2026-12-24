@@ -83,7 +83,7 @@ K1 cộng chiều về, theo INTEGRATION_SRS mục 3.
 ## 8. Tình trạng từng hệ thống
 | Hệ thống | Kiểu | Đã làm | Chưa làm |
 |---|---|---|---|
-| GLPI 12.0.3 | K1 và chiều về | Adapter, worker, `switch-desk`; chạy thật với dữ liệu giả lập (HO-038 mục 4) | Đăng nhập chung qua samlSSO; tải lớn |
-| Keycloak 26.8.4 | Thực thi danh tính, đăng nhập | Adapter, ba tài khoản dịch vụ, vòng đời, `switch-identity`, đăng nhập OIDC, đối soát; chạy thật với dữ liệu giả lập (HO-040 đến HO-042) | HTTPS và chế độ chạy thật; đăng nhập chung với GLPI; tải lớn |
+| GLPI 12.0.3 | K1 và chiều về | Adapter, worker, `switch-desk`; chạy thật với dữ liệu giả lập (HO-038 mục 4); đăng nhập chung qua samlSSO (HO-043) | Tải lớn |
+| Keycloak 26.8.4 | Thực thi danh tính, đăng nhập | Adapter, ba tài khoản dịch vụ, vòng đời, `switch-identity`, đăng nhập OIDC, đối soát; chạy thật với dữ liệu giả lập (HO-040 đến HO-042) | HTTPS và chế độ chạy thật; tải lớn |
 
 Hệ thống khác chưa được thử bằng API thật.

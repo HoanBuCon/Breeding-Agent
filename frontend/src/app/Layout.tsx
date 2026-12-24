@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
+import type { User } from "@/api/types";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { HomeLink } from "@/components/BrandMark";
 import { BottomNav, Sidebar } from "@/app/Sidebar";
@@ -33,11 +34,14 @@ function readCollapsed(): boolean {
   }
 }
 
-function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean }) {
+interface AccountMenuProps {
+  onLogout: () => void;
+  loggingOut: boolean;
+}
+
+function AccountMenu(props: AccountMenuProps) {
   const session = useMe();
-  const { external } = useSignInMethod();
   const me = session.data;
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   if (session.isPending) return null;
   if (!me) {
@@ -48,6 +52,12 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
       </Button>
     );
   }
+  return <SignedInMenu me={me} {...props} />;
+}
+
+function SignedInMenu({ me, onLogout, loggingOut }: AccountMenuProps & { me: User }) {
+  const { external } = useSignInMethod();
+  const navigate = useNavigate();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
