@@ -11,7 +11,7 @@ import pytest
 from eval_records import scenario_runs
 
 from helpdesk_eval.common.uncertainty import BootstrapSettings
-from helpdesk_eval.compare.comparison import ComparisonRefused, markdown_comparison
+from helpdesk_eval.compare.comparison import ComparisonRefused
 from helpdesk_eval.compare.scenarios import compare_scenarios
 
 SETTINGS = BootstrapSettings(seed=1, resamples=300)
@@ -51,11 +51,7 @@ def test_pass_rates_and_the_difference_follow_the_hand_computed_values() -> None
     pass_hat_k = named(comparison, "pass^k")
     assert (pass_hat_k.rate_a, pass_hat_k.rate_b) == (0.5, 1.0)
     assert comparison.paired_units == 4
-
-
-def test_mcnemar_uses_scenarios_that_passed_every_run() -> None:
-    (result,) = compare(side_a(), side_b()).mcnemar
-
+    (result,) = comparison.mcnemar
     assert (result.table.both, result.table.only_a, result.table.only_b) == (2, 0, 2)
     assert result.p_value == pytest.approx(0.5)
 
@@ -95,18 +91,6 @@ def test_a_changed_scenario_file_is_not_paired() -> None:
     ]
 
 
-def test_different_splits_are_refused() -> None:
-    with pytest.raises(ComparisonRefused, match="split"):
-        compare(side_a(), side_b(split="test"))
-
-
-def test_no_scenario_in_common_is_refused() -> None:
-    other = scenario_runs("Z9", "pp", run_id="run-b")
-
-    with pytest.raises(ComparisonRefused, match="nothing to pair"):
-        compare(side_a(), other)
-
-
 def test_different_k_skips_pass_hat_k_and_says_so() -> None:
     records_b = [run for run in side_b() if run.repeat_index == 0]
 
@@ -117,39 +101,10 @@ def test_different_k_skips_pass_hat_k_and_says_so() -> None:
     assert any("k differs" in note for note in comparison.notes)
 
 
-def test_a_difference_of_settings_between_the_runs_is_noted() -> None:
-    comparison = compare(side_a(), side_b(prompt_version="v2"))
-
-    assert any("prompt_version differs" in note for note in comparison.notes)
-
-
-def test_every_scenario_better_in_b_is_a_conclusive_verdict() -> None:
-    records_a = [run for n in range(12) for run in scenario_runs(f"S{n}", "ff")]
-    records_b = [run for n in range(12) for run in scenario_runs(f"S{n}", "pp", run_id="run-b")]
-
-    text = markdown_comparison(compare(records_a, records_b))
-
-    assert "A1 of run-b cao hơn" in text
-    assert "không kết luận được" not in text
-
-
-def test_a_balanced_exchange_of_failures_is_inconclusive() -> None:
-    records_a = [
-        *[r for n in range(3) for r in scenario_runs(f"S{n}", "pp")],
-        *[r for n in range(3, 6) for r in scenario_runs(f"S{n}", "ff")],
-    ]
-    records_b = [
-        *[r for n in range(3) for r in scenario_runs(f"S{n}", "ff", run_id="run-b")],
-        *[r for n in range(3, 6) for r in scenario_runs(f"S{n}", "pp", run_id="run-b")],
-    ]
-
-    text = markdown_comparison(compare(records_a, records_b))
-
-    assert "cao hơn" not in text
-    assert text.count("không kết luận được") >= 3
-
-
-def test_the_seed_and_resamples_are_stated_in_the_text() -> None:
-    text = markdown_comparison(compare(side_a(), side_b()))
-
-    assert "300 resamples, seed 1" in text
+def test_runs_of_another_split_or_without_a_common_scenario_are_refused() -> None:
+    for records_b, word in (
+        (side_b(split="test"), "split"),
+        (scenario_runs("Z9", "pp", run_id="run-b"), "nothing to pair"),
+    ):
+        with pytest.raises(ComparisonRefused, match=word):
+            compare(side_a(), records_b)

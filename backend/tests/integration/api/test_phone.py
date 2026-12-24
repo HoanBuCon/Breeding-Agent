@@ -73,13 +73,6 @@ def test_an_unknown_token_and_a_deactivated_device_look_the_same(api, world, rc,
     assert gone.json() == unknown.json()
 
 
-def test_there_is_no_page_that_lists_the_devices(api):
-    browser = api.browser()
-
-    assert browser.get("/phone").status_code in (404, 405)
-    assert browser.get("/phone/").status_code in (404, 405)
-
-
 def test_the_phone_does_not_exist_outside_demo_mode(rc, world, owner_session):
     token = add_phone(
         owner_session, world.alice, secret=secret_of(rc), registered_at=rc.clock.now()

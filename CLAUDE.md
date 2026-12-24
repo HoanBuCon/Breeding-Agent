@@ -80,6 +80,7 @@ Tài liệu bàn giao nằm trong repo public: không ghi thông tin cá nhân, 
 - Python 3.12, quản lý bằng `uv`; định dạng/lint `ruff`; kiểm tra kiểu `pyright`; test `pytest`.
 - CSDL: PostgreSQL 17 + pgvector chạy bằng `docker compose up -d db` (ADR-015); SQLAlchemy 2 + psycopg 3; đổi schema thì sửa model **và** thêm migration Alembic trong `backend/src/helpdesk/models/migrations/versions/`, có test so hai cách dựng (ERD §4). Test cần CSDL dùng cùng image Docker, không thay bằng SQLite.
 - Agent: LangGraph (Graph API) + `langgraph-checkpoint-postgres`. **Cấm** thêm `langchain`, `langchain-openai`, `langchain-community`, `langchain-deepseek`; `langchain-core` chỉ dùng kiểu message. Test graph bằng `FakeProvider` + checkpointer trong bộ nhớ.
+- Kiểm thử (chủ dự án duyệt 2026-12-24): mỗi hành vi chỉ kiểm ở một tầng, tầng thấp nhất thể hiện được nó; không viết test cho thư viện, công cụ phụ, câu chữ hay chi tiết cài đặt; bảng tham số chỉ giữ 2 đến 5 trường hợp đại diện. Khi đang làm chỉ chạy test liên quan, chạy cả bộ một lần trước khi mở PR.
 - Mỗi quy tắc BR-xx có test cho phép và test chặn. Test không được gọi LLM thật (dùng `FakeProvider`); test gọi API thật đánh dấu `@pytest.mark.llm`.
 - Frontend: React + Vite + TypeScript + Tailwind + shadcn/ui; kiểu API sinh từ OpenAPI, không viết tay.
 - Giao diện và nội dung hội thoại bằng tiếng Việt; tên biến, bảng, cột, log bằng tiếng Anh.

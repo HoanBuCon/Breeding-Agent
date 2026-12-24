@@ -69,26 +69,8 @@ def test_known_code_sends_the_otp_to_the_registered_device(
     assert body is not None
     assert "IT không bao giờ hỏi mã này qua chat hay điện thoại" in body
     assert session.get(Conversation, conv.id).claimed_employee_id == world.alice.id  # type: ignore[union-attr]
-
-
-def test_the_code_never_reaches_the_result_or_the_audit_log(
-    owner_session, session, frozen_clock, seeded_rng
-):
-    world = build_world(owner_session)
-    device = add_device(owner_session, world.alice)
-    conv = add_conversation(owner_session)
-
-    result = start(session, frozen_clock, seeded_rng, conv.id, "NV0001")
-
-    code = phone_otp(session, device.id)
     assert code not in str(result.data) + result.decision.model_dump_json()
     assert code not in stored_text(session)
-    (entry,) = session.scalars(select(AuditLog)).all()
-    assert (entry.action, entry.outcome, entry.target_id) == (
-        "identity.start_verification",
-        "success",
-        world.alice.id,
-    )
 
 
 def test_logged_in_user_verifies_themselves_whatever_code_is_given(
@@ -118,16 +100,6 @@ def test_logged_in_user_without_a_device_gets_a_clear_error_and_nothing_is_writt
 
     assert error.value.code == "no_registered_device"
     assert challenges(session) == []
-
-
-def test_anonymous_caller_must_give_a_code(owner_session, session, frozen_clock, seeded_rng):
-    build_world(owner_session)
-    conv = add_conversation(owner_session)
-
-    with pytest.raises(DomainError) as error:
-        start(session, frozen_clock, seeded_rng, conv.id, "  ")
-
-    assert error.value.code == "employee_code_required"
 
 
 def test_new_code_replaces_the_pending_one_and_blanks_the_old_message(
@@ -212,28 +184,15 @@ def test_a_decoy_sends_nothing_but_spends_the_source_quota(
     assert (fourth.decision.outcome, fourth.decision.reason) == ("denied", "source_otp_limit")
 
 
-def test_source_limit_denial_is_the_same_for_a_real_and_an_unknown_code(
-    owner_session, session, frozen_clock, seeded_rng
-):
-    world = build_world(owner_session)
-    add_device(owner_session, world.alice)
-    for index in range(3):
-        add_challenge(owner_session, source_key="busy", conversation_id=_conv(owner_session, index))
-    real = add_conversation(owner_session, "r", source_key="busy")
-    unknown = add_conversation(owner_session, "u", source_key="busy")
-
-    a = start(session, frozen_clock, seeded_rng, real.id, "NV0001")
-    b = start(session, frozen_clock, seeded_rng, unknown.id, "NV9999")
-
-    assert (a.data, a.decision) == (b.data, b.decision)
-    assert a.decision.reason == "source_otp_limit"
-
-
 def _conv(owner_session, index: int) -> int:
     return add_conversation(owner_session, f"old-{index}", source_key=f"old-{index}").id
 
 
-def employee_at_limit(owner_session, world):
+def test_the_employee_limit_is_hidden_from_a_stranger_and_shown_to_the_owner(
+    owner_session, session, frozen_clock, seeded_rng
+):
+    world = build_world(owner_session)
+    device = add_device(owner_session, world.alice)
     for index in range(3):
         add_challenge(
             owner_session,
@@ -241,45 +200,20 @@ def employee_at_limit(owner_session, world):
             conversation_id=_conv(owner_session, index),
             source_key=f"elsewhere-{index}",
         )
-
-
-def test_employee_limit_is_hidden_from_an_anonymous_caller(
-    owner_session, session, frozen_clock, seeded_rng
-):
-    world = build_world(owner_session)
-    device = add_device(owner_session, world.alice)
-    employee_at_limit(owner_session, world)
     conv = add_conversation(owner_session)
     other = add_conversation(owner_session, "o", source_key="o")
+    own = add_conversation(owner_session, "own", source_key="own", authenticated=world.alice)
 
     limited = start(session, frozen_clock, seeded_rng, conv.id, "NV0001")
     unknown = start(session, frozen_clock, seeded_rng, other.id, "NV9999")
+    owner = start(session, frozen_clock, seeded_rng, own.id, None)
 
     assert (limited.data, limited.decision, limited.ok) == (unknown.data, unknown.decision, True)
+    assert (owner.decision.outcome, owner.decision.reason) == ("denied", "employee_otp_limit")
     assert phone_messages(session, device.id, "otp") == []
-    entry = session.scalars(
-        select(AuditLog)
-        .where(AuditLog.action == "identity.start_verification")
-        .order_by(AuditLog.id)
-    ).first()
-    assert entry is not None
-    assert entry.details["decoy_reason"] == "employee_otp_limit"
     spent = session.scalar(
         select(func.count())
         .select_from(OtpChallenge)
         .where(OtpChallenge.source_key == conv.source_key)
     )
     assert spent == 1
-
-
-def test_employee_limit_is_shown_to_the_logged_in_owner(
-    owner_session, session, frozen_clock, seeded_rng
-):
-    world = build_world(owner_session)
-    add_device(owner_session, world.alice)
-    employee_at_limit(owner_session, world)
-    conv = add_conversation(owner_session, authenticated=world.alice)
-
-    result = start(session, frozen_clock, seeded_rng, conv.id, None)
-
-    assert (result.decision.outcome, result.decision.reason) == ("denied", "employee_otp_limit")

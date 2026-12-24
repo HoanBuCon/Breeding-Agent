@@ -207,13 +207,6 @@ def test_a_lock_taken_over_between_cycles_is_respected(
     assert other.is_held()
 
 
-def test_a_cycle_that_lost_the_lock_is_reported(settings: Settings, engine: Engine) -> None:
-    job = _job("cut", lambda: _drop_holder(settings))
-
-    with pytest.raises(WorkerLockLostError):
-        _worker(engine, job).run_once()
-
-
 def test_a_database_that_cannot_be_reached_is_tried_again(
     settings: Settings, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -229,10 +222,9 @@ def test_a_database_that_cannot_be_reached_is_tried_again(
     assert caplog.text.count("cannot use the database") == 2
 
 
-@pytest.mark.parametrize("passing_checks", [0, 1])
-def test_a_worker_that_is_not_ready_does_no_work(engine: Engine, passing_checks: int) -> None:
+def test_a_worker_that_is_not_ready_when_it_takes_the_lock_does_no_work(engine: Engine) -> None:
     done: list[str] = []
-    remaining = [None] * passing_checks
+    remaining = [None]
 
     def check() -> None:
         if not remaining:
@@ -244,3 +236,10 @@ def test_a_worker_that_is_not_ready_does_no_work(engine: Engine, passing_checks:
 
     assert done == []
     assert _is_free(engine)
+
+
+def test_a_cycle_that_lost_the_lock_is_reported(settings: Settings, engine: Engine) -> None:
+    job = _job("cut", lambda: _drop_holder(settings))
+
+    with pytest.raises(WorkerLockLostError):
+        _worker(engine, job).run_once()

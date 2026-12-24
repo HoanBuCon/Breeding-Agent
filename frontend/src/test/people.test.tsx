@@ -54,13 +54,6 @@ const posts = (calls: { method: string; path: string; body: unknown }[]) =>
   calls.filter((call) => call.method === "POST");
 
 describe("navigation", () => {
-  it("offers the people page only to HR and department heads", async () => {
-    mockBackend({ "GET /api/auth/me": () => hr, "GET /api/people": () => ({ items: [], total: 0 }) });
-    renderApp("/people");
-    const nav = await screen.findByRole("navigation", { name: "Chính" });
-    expect(await within(nav).findByRole("link", { name: "Nhân sự" })).toHaveAttribute("aria-current", "page");
-  });
-
   it("does not offer it to anybody else, and the page says it is off limits", async () => {
     mockBackend({
       "GET /api/auth/me": () => employee,
@@ -128,26 +121,6 @@ describe("people operations", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posts(calls)[0]).toMatchObject({ path: "/api/people/NV0001/transfer", body: { department_code: "NS" } });
   });
-
-  it("keeps the dialog open with the reason when the server refuses", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => hr,
-      "GET /api/people": () => ({
-        items: [{ ...alice, actions: ["onboard"], employment_status: "pre_hire", has_device: false }],
-        total: 1,
-      }),
-      "POST /api/people/NV0001/onboard": () => apiError(409, "no_registered_device", "Hồ sơ chưa có thiết bị."),
-    });
-    const user = userEvent.setup();
-    renderApp("/people");
-
-    await user.click(await screen.findByRole("button", { name: "Tiếp nhận NV0001" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByRole("textbox", { name: "Số điện thoại nhận mật khẩu tạm" }), "0912345678");
-    await user.click(within(dialog).getByRole("button", { name: "Tiếp nhận" }));
-
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Hồ sơ chưa có thiết bị.");
-  });
 });
 
 describe("onboarding", () => {
@@ -187,34 +160,9 @@ describe("onboarding", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(posts(calls)[0]).toMatchObject({ body: { phone_number: "0912 345 678" } });
   });
-
-  it("asks nothing when a device is already registered", async () => {
-    const { calls, user, dialog } = await openDialog({ ...newHire, has_device: true });
-
-    expect(within(dialog).queryByRole("textbox")).toBeNull();
-    await user.click(within(dialog).getByRole("button", { name: "Tiếp nhận" }));
-
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(posts(calls)[0]?.body).toBeUndefined();
-  });
 });
 
 describe("my access", () => {
-  it("is reached from the account menu", async () => {
-    mockBackend({
-      "GET /api/auth/me": () => employee,
-      "GET /api/access/mine": () => [],
-      "GET /api/tickets": () => ({ items: [], total: 0 }),
-    });
-    const user = userEvent.setup();
-    renderApp("/tickets");
-
-    await user.click(await screen.findByRole("button", { name: `Tài khoản ${employee.full_name}` }));
-    await user.click(await screen.findByRole("menuitem", { name: "Quyền của tôi" }));
-
-    expect(await screen.findByRole("heading", { name: "Quyền của tôi" })).toBeInTheDocument();
-  });
-
   it("gives up one resource after confirmation and leaves default groups alone", async () => {
     let mine = [access, defaultGroup];
     const { calls } = mockBackend({

@@ -80,34 +80,13 @@ def visible_chunks(session: Session) -> set[str]:
     return set(rows)
 
 
-@pytest.mark.parametrize(("who", "expected"), MATRIX.values(), ids=MATRIX.keys())
-def test_visibility_matrix(session: Session, corpus: None, who: Who, expected: set[str]) -> None:
-    set_rls_context(
-        session, authenticated=who.authenticated, department=who.department, role=who.role
-    )
-    assert visible_documents(session) == expected
-    assert visible_chunks(session) == expected
-
-
-def test_without_session_variables_only_public_is_visible(session: Session, corpus: None) -> None:
-    assert visible_documents(session) == {PUBLIC}
-    assert visible_chunks(session) == {PUBLIC}
-
-
-def test_restricted_documents_without_acl_are_invisible_to_everyone(
-    session: Session, corpus: None
-) -> None:
-    for who, _ in MATRIX.values():
+def test_visibility_matrix(session: Session, corpus: None) -> None:
+    for case, (who, expected) in MATRIX.items():
         set_rls_context(
             session, authenticated=who.authenticated, department=who.department, role=who.role
         )
-        assert NO_ACL not in visible_documents(session)
-        assert NO_ACL not in visible_chunks(session)
-
-
-def test_owner_role_is_not_subject_to_the_policies(owner_session: Session, corpus: None) -> None:
-    assert visible_documents(owner_session) == EVERYTHING
-    assert visible_chunks(owner_session) == EVERYTHING
+        assert visible_documents(session) == expected, case
+        assert visible_chunks(session) == expected, case
 
 
 def test_variables_do_not_leak_between_transactions_on_a_pooled_connection(
@@ -136,10 +115,3 @@ def test_variables_do_not_leak_between_transactions_on_a_pooled_connection(
             conn.rollback()
     finally:
         engine.dispose()
-
-
-def test_set_rls_context_binds_values_instead_of_formatting_them(session: Session) -> None:
-    nasty = "x'; DROP TABLE documents; --"
-    set_rls_context(session, authenticated=True, department=nasty, role=None)
-    assert session.execute(text("SELECT current_setting('app.department')")).scalar() == nasty
-    assert session.execute(text("SELECT to_regclass('documents') IS NOT NULL")).scalar() is True

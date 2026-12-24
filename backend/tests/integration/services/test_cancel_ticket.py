@@ -83,52 +83,37 @@ def ask_access(session, clock, aw, conversation):
     return approval, ticket
 
 
-@pytest.mark.parametrize("path", [(), (TicketStatus.TRIAGED,)])
-def test_a_ticket_nobody_works_on_is_cancelled(aw, session, frozen_clock, path):
-    ticket = ticket_in(session, frozen_clock, aw.alice, *path)
+def test_a_ticket_nobody_works_on_is_cancelled(aw, session, frozen_clock):
+    ticket = ticket_in(session, frozen_clock, aw.alice, TicketStatus.TRIAGED)
 
     result = cancel(session, frozen_clock, aw.alice, ticket.number)
 
     assert result.data["status"] == "cancelled"
     (row,) = session.scalars(select(AuditLog).where(AuditLog.action == "ticket.cancel"))
     assert (row.outcome, row.actor_id, row.ticket_id) == ("success", aw.alice.id, ticket.id)
+    changed = [e for e in events_of(session, ticket) if e.event_type == "status_changed"]
+    assert (changed[-1].payload["to"], changed[-1].actor_id) == ("cancelled", aw.alice.id)
 
 
-_WORKED_ON = [
-    (TicketStatus.TRIAGED, TicketStatus.IN_PROGRESS),
-    (TicketStatus.TRIAGED, TicketStatus.IN_PROGRESS, TicketStatus.PENDING_USER),
-    (TicketStatus.TRIAGED, TicketStatus.IN_PROGRESS, TicketStatus.RESOLVED),
-    (TicketStatus.CANCELLED,),
-]
-
-
-@pytest.mark.parametrize("path", _WORKED_ON)
-def test_other_states_refuse_and_say_what_to_do(aw, session, frozen_clock, path):
-    ticket = ticket_in(session, frozen_clock, aw.alice, *path)
-    before = ticket.status
+def test_a_ticket_being_worked_on_is_refused_and_says_what_to_do(aw, session, frozen_clock):
+    ticket = ticket_in(
+        session, frozen_clock, aw.alice, TicketStatus.TRIAGED, TicketStatus.IN_PROGRESS
+    )
 
     with pytest.raises(DomainError) as error:
         cancel(session, frozen_clock, aw.alice, ticket.number)
 
     assert error.value.code == "ticket_not_cancellable"
-    assert error.value.message == ticket_lifecycle.CANCEL_REFUSALS[TicketStatus(before)]
+    assert error.value.message == ticket_lifecycle.CANCEL_REFUSALS[TicketStatus.IN_PROGRESS]
     session.expire_all()
-    assert ticket.status == before
+    assert ticket.status == "in_progress"
 
 
-@pytest.mark.parametrize("who", ["bob", "nobody"])
-def test_someone_elses_ticket_is_not_found(aw, session, frozen_clock, who):
+def test_someone_elses_ticket_is_not_found(aw, session, frozen_clock):
     ticket = ticket_in(session, frozen_clock, aw.alice)
-    ctx = portal_ctx(aw.bob) if who == "bob" else ActionContext(channel="portal")
 
     with pytest.raises(NotFoundError):
-        ticket_lifecycle.cancel_ticket(
-            session,
-            ctx,
-            ticket.number,
-            policy=PolicyEngine(frozen_clock),
-            clock=frozen_clock,
-        )
+        cancel(session, frozen_clock, aw.bob, ticket.number)
 
     session.expire_all()
     assert ticket.status == "new"
@@ -174,41 +159,6 @@ def test_cancelling_a_catalog_ticket_cancels_its_request(
     assert (request.status, ticket_of(session, request).status) == ("cancelled", "cancelled")
     assert all(row.status != "pending" for row in approvals_of(session))
     assert_requests_in_sync(session)
-
-
-def test_a_reopened_delivered_item_cancels_only_the_ticket(owner_session, session, frozen_clock):
-    world = build_catalog_world(owner_session)
-    conversation = conversation_for(owner_session, world.alice)
-    catalog.request_item(
-        session,
-        agent_login_ctx(world.alice, conversation),
-        item_code="SW-FREE",
-        justification=WHY,
-        policy=PolicyEngine(frozen_clock),
-        clock=frozen_clock,
-    )
-    (request,) = catalog_requests_of(session)
-    catalog.complete_request(
-        session,
-        portal_ctx(world.carol),
-        request.id,
-        policy=PolicyEngine(frozen_clock),
-        clock=frozen_clock,
-    )
-    number = ticket_of(session, request).number
-    ticket_lifecycle.reopen_ticket(
-        session,
-        portal_ctx(world.alice),
-        number,
-        "Chưa cài được.",
-        policy=PolicyEngine(frozen_clock),
-        clock=frozen_clock,
-    )
-
-    cancel(session, frozen_clock, world.alice, number)
-
-    (request,) = catalog_requests_of(session)
-    assert (request.status, ticket_of(session, request).status) == ("fulfilled", "cancelled")
 
 
 @pytest.mark.parametrize(
@@ -283,16 +233,6 @@ def test_a_cancel_racing_the_approver_waits_without_deadlock(
     assert outcome == "ticket_not_cancellable"
     owner_session.expire_all()
     assert all_tickets(owner_session)[0].status == "resolved"
-
-
-def test_the_history_shows_the_cancellation(aw, session, frozen_clock):
-    ticket = ticket_in(session, frozen_clock, aw.alice)
-
-    cancel(session, frozen_clock, aw.alice, ticket.number)
-
-    changed = [e for e in events_of(session, ticket) if e.event_type == "status_changed"]
-    assert changed[-1].payload["to"] == "cancelled"
-    assert changed[-1].actor_id == aw.alice.id
 
 
 def test_marking_a_catalog_ticket_as_duplicate_ends_its_request(

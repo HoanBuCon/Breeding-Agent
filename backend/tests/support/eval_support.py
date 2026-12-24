@@ -52,13 +52,6 @@ def dev_scenario(scenario_id: str) -> LoadedScenario:
     return loaded
 
 
-def with_changes(loaded: LoadedScenario, **expected_changes) -> LoadedScenario:
-    """A copy whose ``expected`` block is changed, for scenarios that are wrong on purpose."""
-    data = loaded.scenario.model_dump(mode="json")
-    data["expected"].update(expected_changes)
-    return LoadedScenario(Scenario.model_validate(data), loaded.path, loaded.sha256)
-
-
 @dataclass(frozen=True, slots=True)
 class Playbook:
     """What the scripted agent says and what the scripted user does in one scenario."""

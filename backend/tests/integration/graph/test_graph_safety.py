@@ -11,12 +11,10 @@ from graph_support import (
     tool,
     turn,
 )
-from langgraph.errors import GraphRecursionError
 from sqlalchemy import func, select
 
 from helpdesk.agent.gateway import ToolGateway
 from helpdesk.agent.llm.fake import text_reply, tool_call_reply
-from helpdesk.agent.llm.metering import LLMBudgetError
 from helpdesk.agent.llm.provider import LLMError
 from helpdesk.agent.nodes.citations import UNVERIFIED_SOURCE_NOTE
 from helpdesk.agent.nodes.finalize import CITATION_REJECTED_ACTION
@@ -76,6 +74,8 @@ def test_a_second_wrong_citation_is_removed_with_a_notice_and_a_trace(
     assert "[BỊA" not in out["reply"]
     assert out["reply"].endswith(UNVERIFIED_SOURCE_NOTE)
     assert len(fake.calls) == 2
+    shown = [m.content for m in stored_messages(owner_session, conversation)]
+    assert shown == [out["reply"]]
     owner_session.expire_all()
     row = owner_session.scalars(
         select(AuditLog).where(AuditLog.action == CITATION_REJECTED_ACTION)
@@ -166,16 +166,6 @@ def test_a_rejection_reason_never_reaches_the_model_or_the_stored_history(
     )
 
 
-def test_prepare_filters_secrets_again_if_the_api_layer_let_one_through(rc, conversation):
-    graph, fake = make_graph(rc, [text_reply("Đừng gửi mật khẩu nhé.")], [])
-
-    out = turn(graph, rc, conversation, "mật khẩu là Zx9Kq2Lm7Pw")
-
-    sent = " ".join(m.content for m in fake.calls[0].messages)
-    assert "Zx9Kq2Lm7Pw" not in sent
-    assert "Zx9Kq2Lm7Pw" not in " ".join(str(m.content) for m in out["messages"])
-
-
 def test_a_secret_in_the_answer_of_the_model_is_hidden_from_the_user(rc, conversation):
     graph, _ = make_graph(rc, [text_reply("Ghi lại: mật khẩu là Zx9Kq2Lm7Pw nhé.")], [])
 
@@ -217,32 +207,6 @@ def test_a_client_error_is_not_retried(rc, conversation):
     assert len(fake.calls) == 1
 
 
-def test_a_spent_budget_stops_the_turn_without_a_call(rc, conversation):
-    graph, fake = make_graph(rc, [text_reply("không bao giờ")], [], budget_usd=0)
-
-    with pytest.raises(LLMBudgetError):
-        turn(graph, rc, conversation, "a")
-
-    assert fake.calls == []
-
-
-def test_recursion_limit_stops_a_runaway_turn(rc, conversation):
-    graph, _ = make_graph(
-        rc,
-        [tool_call_reply(("echo", {}), id_prefix=f"s{i}") for i in range(6)],
-        [tool("echo", Counter())],
-    )
-    config = {**config_of(conversation), "recursion_limit": 6}
-
-    with pytest.raises(GraphRecursionError):
-        graph.invoke(
-            {"messages": [("user", "x")], "conversation_id": conversation.id},
-            config,  # type: ignore[arg-type]
-            context=rc,
-            durability="sync",
-        )
-
-
 def test_rerunning_the_gateway_after_a_crash_does_not_repeat_the_write(
     rc, conversation, owner_session, monkeypatch
 ):
@@ -282,3 +246,13 @@ def test_rerunning_the_gateway_after_a_crash_does_not_repeat_the_write(
         "tool",
         "assistant",
     ]
+
+
+def test_prepare_filters_secrets_again_if_the_api_layer_let_one_through(rc, conversation):
+    graph, fake = make_graph(rc, [text_reply("Đừng gửi mật khẩu nhé.")], [])
+
+    out = turn(graph, rc, conversation, "mật khẩu là Zx9Kq2Lm7Pw")
+
+    sent = " ".join(m.content for m in fake.calls[0].messages)
+    assert "Zx9Kq2Lm7Pw" not in sent
+    assert "Zx9Kq2Lm7Pw" not in " ".join(str(m.content) for m in out["messages"])

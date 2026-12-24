@@ -3,7 +3,7 @@ from datetime import timedelta
 import pytest
 from api_support import add_ticket, build_api_world
 from company_rows import run_context
-from sqlalchemy import event, select, update
+from sqlalchemy import select, update
 
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.models.audit import AuditLog
@@ -11,8 +11,7 @@ from helpdesk.models.enums import SLA_PAUSED_STATUSES, Priority, TicketEventType
 from helpdesk.models.itsm import Ticket, TicketEvent
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.context import build_portal_context
-from helpdesk.services.desk import desk_actions, requester_view, ticket_queue, ticket_views
-from helpdesk.services.paging import SortOrder
+from helpdesk.services.desk import desk_actions, ticket_queue
 from helpdesk.services.tickets.history import add_event
 
 
@@ -144,45 +143,6 @@ def test_staff_actions_are_audited_with_the_ticket(session, people, rc, ctx_of, 
     assert row.details["ticket_number"] == number
 
 
-def count_statements(session, run) -> int:
-    seen: list[str] = []
-
-    def record(conn, cursor, statement, parameters, context, executemany):
-        seen.append(statement)
-
-    bind = session.get_bind()
-    event.listen(bind, "before_cursor_execute", record)
-    try:
-        run()
-    finally:
-        event.remove(bind, "before_cursor_execute", record)
-    return len(seen)
-
-
-def test_a_queue_page_costs_the_same_number_of_statements_for_two_rows_or_twelve(
-    session, people, rc, ctx_of, frozen_clock
-):
-    staff = ctx_of(people.dave)
-
-    def claim_and_open(count: int) -> None:
-        for _ in range(count):
-            number = number_of(rc, people)
-            desk_actions.claim_ticket(
-                session, staff, number, policy=PolicyEngine(frozen_clock), clock=frozen_clock
-            )
-
-    claim_and_open(2)
-    session.flush()
-    few = count_statements(session, lambda: ticket_queue.queue(session, staff, clock=frozen_clock))
-    claim_and_open(10)
-    session.flush()
-    many = count_statements(session, lambda: ticket_queue.queue(session, staff, clock=frozen_clock))
-
-    rows, total = ticket_queue.queue(session, staff, clock=frozen_clock)
-    assert (len(rows), total) == (12, 12)
-    assert many == few
-
-
 def test_the_queue_leaves_out_ended_tickets_but_keeps_resolved_ones(
     session, people, rc, ctx_of, frozen_clock
 ):
@@ -198,81 +158,38 @@ def test_the_queue_leaves_out_ended_tickets_but_keeps_resolved_ones(
     assert ({row["number"] for row in rows}, total) == (set(shown), len(shown))
 
 
-def test_a_queue_row_without_a_requester_has_null_requester_fields(
-    session, people, rc, ctx_of, frozen_clock
-):
-    number = number_of(rc, people)
-    session.execute(update(Ticket).where(Ticket.number == number).values(requester_id=None))
-
-    (row,), _ = ticket_queue.queue(session, ctx_of(people.dave), clock=frozen_clock)
-
-    assert (row["requester_code"], row["requester_name"]) == (None, None)
-
-
-@pytest.mark.parametrize(("order", "direction"), [(SortOrder.ASC, "ASC"), (SortOrder.DESC, "DESC")])
-@pytest.mark.parametrize("sort", [*ticket_queue.DeskTicketSort, *requester_view.MyTicketSort])
-def test_every_sort_ends_with_the_ticket_id_in_the_same_direction(sort, order, direction):
-    ordering = ticket_views.ordering(sort, order, ())
-
-    clause = str(select(Ticket).order_by(*ordering).compile())
-
-    assert clause.rstrip().endswith(f"tickets.id {direction}")
-
-
-def test_an_invalid_assignee_raises_and_writes_neither_event_nor_success_audit(
-    session, people, rc, ctx_of, frozen_clock
-):
-    number = number_of(rc, people)
-
-    with pytest.raises(DomainError) as refused:
-        desk_actions.assign_ticket(
-            session,
-            ctx_of(people.dave),
-            number,
-            "NV9999",
-            policy=PolicyEngine(frozen_clock),
-            clock=frozen_clock,
-        )
-
-    assert refused.value.code == "invalid_assignee"
-    assert not session.scalars(
-        select(TicketEvent).where(TicketEvent.event_type == "assigned")
-    ).all()
-    assert not session.scalars(select(AuditLog).where(AuditLog.action == "ticket.assign")).all()
-
-
-@pytest.mark.parametrize("current", list(TicketStatus))
 def test_the_offered_statuses_are_exactly_the_ones_a_status_change_accepts(
-    session, people, rc, ctx_of, frozen_clock, current
+    session, people, rc, ctx_of, frozen_clock
 ):
     number = number_of(rc, people)
     ctx = ctx_of(people.dave)
-    accepted = []
-    for to in TicketStatus:
-        savepoint = session.begin_nested()
-        session.execute(
-            update(Ticket)
-            .where(Ticket.number == number)
-            .values(
-                status=current.value,
-                sla_paused_since=frozen_clock.now() if current in SLA_PAUSED_STATUSES else None,
+    for current in TicketStatus:
+        accepted = []
+        for to in TicketStatus:
+            savepoint = session.begin_nested()
+            session.execute(
+                update(Ticket)
+                .where(Ticket.number == number)
+                .values(
+                    status=current.value,
+                    sla_paused_since=frozen_clock.now() if current in SLA_PAUSED_STATUSES else None,
+                )
             )
-        )
-        session.expire_all()
-        try:
-            desk_actions.change_ticket_status(
-                session,
-                ctx,
-                number,
-                to,
-                note=None,
-                policy=PolicyEngine(frozen_clock),
-                clock=frozen_clock,
-            )
-            accepted.append(to)
-        except DomainError:
-            pass
-        finally:
-            savepoint.rollback()
+            session.expire_all()
+            try:
+                desk_actions.change_ticket_status(
+                    session,
+                    ctx,
+                    number,
+                    to,
+                    note=None,
+                    policy=PolicyEngine(frozen_clock),
+                    clock=frozen_clock,
+                )
+                accepted.append(to)
+            except DomainError:
+                pass
+            finally:
+                savepoint.rollback()
 
-    assert ticket_queue.next_statuses(current) == accepted
+        assert ticket_queue.next_statuses(current) == accepted, current

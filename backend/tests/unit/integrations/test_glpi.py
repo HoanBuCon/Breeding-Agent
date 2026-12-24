@@ -2,7 +2,6 @@
 
 import json
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import parse_qs
 
@@ -21,7 +20,7 @@ from helpdesk.core.integrations import (
     TemporarySinkError,
     UnreachableSinkError,
 )
-from helpdesk.integrations.glpi import MAX_COMMENT_CHARS, GlpiTicketSink
+from helpdesk.integrations.glpi import GlpiTicketSink
 from helpdesk.models.enums import Priority, RequesterVerification, TicketStatus
 
 API = "/api.php/v2.3"
@@ -186,30 +185,6 @@ def test_a_token_is_kept_and_renewed_once_when_refused() -> None:
     assert server.tokens == 3
 
 
-@pytest.mark.parametrize(
-    ("answer", "expected"),
-    [
-        (httpx.ConnectError("refused"), UnreachableSinkError),
-        (httpx.ReadTimeout("slow"), TemporarySinkError),
-        (httpx.Response(500), TemporarySinkError),
-        (httpx.Response(503), UnreachableSinkError),
-        (httpx.Response(429), UnreachableSinkError),
-        (httpx.Response(302, headers={"Location": "http://elsewhere/"}), UnreachableSinkError),
-        (httpx.Response(403, json={"status": "ERROR_RIGHT_MISSING"}), SinkDataError),
-        (httpx.Response(200, text="<html>"), SinkDataError),
-        (httpx.Response(200, json=[{"external_id": "INC-000001"}]), SinkDataError),
-    ],
-)
-def test_failures_are_told_apart(answer: Any, expected: type[Exception]) -> None:
-    server = Server(_on(TICKETS, answer))
-
-    with pytest.raises(expected) as raised:
-        server.sink().find_by_reference("INC-000001")
-
-    assert type(raised.value) is expected
-    assert all(secret not in str(raised.value) for secret in SECRETS)
-
-
 def test_a_refused_login_blames_no_ticket_and_names_no_secret() -> None:
     refused = httpx.Response(400, json={"error": "invalid_grant", "error_description": "x"})
     server = Server(_on("/api.php/token", refused, "POST"))
@@ -253,26 +228,6 @@ def _user(**changes: Any) -> dict[str, Any]:
     }
 
 
-@pytest.mark.parametrize(
-    ("users", "person_id"),
-    [
-        ([_user()], "8"),
-        ([_user(registration_number="NV0001")], "8"),
-        ([_user(registration_number="NV0099")], None),
-        ([_user(is_active=False)], None),
-        ([_user(is_deleted=True)], None),
-        ([_user(), _user(id=9)], None),
-        ([_user(username="annv2")], None),
-    ],
-)
-def test_a_person_is_matched_only_when_it_is_certainly_them(
-    users: list[dict[str, Any]], person_id: str | None
-) -> None:
-    server = Server(_on(f"{API}/Administration/User", httpx.Response(200, json=users)))
-
-    assert server.sink().find_person(AN) == person_id
-
-
 def test_nobody_is_searched_for_without_a_plain_username() -> None:
     server = Server()
     sink = server.sink()
@@ -280,17 +235,6 @@ def test_nobody_is_searched_for_without_a_plain_username() -> None:
     assert sink.find_person(Requester("NV0001", "An", None)) is None
     assert sink.find_person(Requester("NV0001", "An", 'a" or username=="b')) is None
     assert server.requests == []
-
-
-def test_writes_send_the_names_glpi_knows() -> None:
-    created = httpx.Response(201, json={"id": 12})
-    server = Server(_on(TICKETS, created, "POST"))
-    sink = server.sink()
-
-    assert sink.create(sink.render(_ticket()).fields) == "12"
-
-    body = json.loads(server.requests[-1].content)
-    assert set(body) == {"external_id", "name", "content", "type", "priority", "status"}
 
 
 def test_a_note_is_private_and_found_again_by_its_exact_marker() -> None:
@@ -327,31 +271,6 @@ def test_the_checks_only_read_and_say_what_they_cannot_tell() -> None:
     assert CheckOutcome.FAILED not in outcomes.values()
     assert outcomes["phiên bản GLPI"] is CheckOutcome.UNVERIFIED
     assert outcomes["thao tác ghi"] is CheckOutcome.UNVERIFIED
-
-
-@pytest.mark.parametrize(
-    ("answer", "failing"),
-    [
-        (_on("/api.php", httpx.ConnectError("x")), "kết nối GLPI"),
-        (_on("/api.php/token", httpx.Response(400), "POST"), "xác thực GLPI"),
-        (_on(f"{API}/Administration/User", httpx.Response(403)), "đọc người dùng"),
-        (
-            _on(
-                f"{API}/Session",
-                httpx.Response(
-                    200, json={"active_profile": {"rights": {**ALL_RIGHTS, "ticket": 1030}}}
-                ),
-            ),
-            "quyền đổi mức ưu tiên",
-        ),
-    ],
-)
-def test_the_checks_name_what_is_wrong(answer: Handler, failing: str) -> None:
-    outcomes = _outcomes(Server(answer))
-
-    assert [item for item, outcome in outcomes.items() if outcome is CheckOutcome.FAILED] == [
-        failing
-    ]
 
 
 def _timeline(followups: list[dict[str, Any]], solutions: list[dict[str, Any]]) -> Server:
@@ -394,13 +313,6 @@ def test_only_public_comments_and_solutions_come_back_as_plain_text() -> None:
     assert [(c.id, c.author_name) for c in found] == [("1", "tech"), ("solution:2", "tech")]
     assert found[0].text == "Chào bạn\n\n<img src=x> & hết"
     assert found[0].own_mark is None
-
-
-def test_a_long_comment_is_cut_and_says_so() -> None:
-    (found,) = _timeline([_comment(1, "ă" * 5000)], []).sink().public_comments("5")
-
-    assert len(found.text) == MAX_COMMENT_CHARS
-    assert found.text.endswith("[đã cắt bớt]")
 
 
 def test_a_mark_is_believed_only_on_what_the_service_account_wrote() -> None:
@@ -471,15 +383,6 @@ def test_more_tickets_than_a_page_in_one_second_are_all_read() -> None:
     assert len(Server(answer).sink().changes_since(None).tickets) == 230
 
 
-def test_the_time_asked_from_always_names_its_zone() -> None:
-    server = Server()
-    moment = datetime(2026, 12, 23, 23, 0, tzinfo=timezone(timedelta(hours=7)))
-
-    server.sink().changes_since(moment)
-
-    assert server.requests[-1].url.params["filter"] == "date_mod=ge=2026-12-23T16:00:00+00:00"
-
-
 def test_values_of_the_other_side_are_read_in_our_terms() -> None:
     sink = Server().sink()
 
@@ -508,3 +411,53 @@ def test_an_account_is_read_only_when_it_can_be_used() -> None:
     assert sink.account_of("5") is None
     assert sink.account_of("9") is None
     assert sink.web_url("5") == "http://glpi.test/front/ticket.form.php?id=5"
+
+
+def test_failures_are_told_apart() -> None:
+    cases: list[tuple[Any, type[Exception]]] = [
+        (httpx.ConnectError("refused"), UnreachableSinkError),
+        (httpx.ReadTimeout("slow"), TemporarySinkError),
+        (httpx.Response(500), TemporarySinkError),
+        (httpx.Response(503), UnreachableSinkError),
+        (httpx.Response(429), UnreachableSinkError),
+        (httpx.Response(302, headers={"Location": "http://elsewhere/"}), UnreachableSinkError),
+        (httpx.Response(403, json={"status": "ERROR_RIGHT_MISSING"}), SinkDataError),
+        (httpx.Response(200, text="<html>"), SinkDataError),
+        (httpx.Response(200, json=[{"external_id": "INC-000001"}]), SinkDataError),
+    ]
+    for answer, expected in cases:
+        server = Server(_on(TICKETS, answer))
+        with pytest.raises(expected) as raised:
+            server.sink().find_by_reference("INC-000001")
+        assert type(raised.value) is expected
+        assert all(secret not in str(raised.value) for secret in SECRETS)
+
+
+def test_a_person_is_matched_only_when_it_is_certainly_them() -> None:
+    cases: list[tuple[list[dict[str, Any]], str | None]] = [
+        ([_user()], "8"),
+        ([_user(registration_number="NV0001")], "8"),
+        ([_user(registration_number="NV0099")], None),
+        ([_user(is_active=False)], None),
+        ([_user(is_deleted=True)], None),
+        ([_user(), _user(id=9)], None),
+        ([_user(username="annv2")], None),
+    ]
+    for users, person_id in cases:
+        answer = httpx.Response(200, json=users)
+        server = Server(_on(f"{API}/Administration/User", answer))
+        assert server.sink().find_person(AN) == person_id, users
+
+
+def test_the_checks_name_what_is_wrong() -> None:
+    weak = {"active_profile": {"rights": {**ALL_RIGHTS, "ticket": 1030}}}
+    cases = [
+        (_on("/api.php", httpx.ConnectError("x")), "kết nối GLPI"),
+        (_on("/api.php/token", httpx.Response(400), "POST"), "xác thực GLPI"),
+        (_on(f"{API}/Administration/User", httpx.Response(403)), "đọc người dùng"),
+        (_on(f"{API}/Session", httpx.Response(200, json=weak)), "quyền đổi mức ưu tiên"),
+    ]
+    for answer, failing in cases:
+        outcomes = _outcomes(Server(answer))
+        failed = [item for item, o in outcomes.items() if o is CheckOutcome.FAILED]
+        assert failed == [failing]

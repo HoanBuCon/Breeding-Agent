@@ -69,22 +69,20 @@ def test_an_employee_is_denied(ticket, session, frozen_clock, world):
     assert [row.outcome for row in audits(session)] == ["denied"]
 
 
-@pytest.mark.parametrize(
-    ("change", "kw", "code"),
-    [
+def test_refusals_change_nothing(ticket, session, frozen_clock, world):
+    refusals = [
         ({}, {"reason": "  "}, "invalid_ticket_text"),
         ({}, {"group": AssignedGroup.L1}, "same_group"),
-        ({"status": TicketStatus.RESOLVED.value}, {}, "ticket_not_open"),
         ({"assignee_id": 2}, {}, "already_assigned"),
-    ],
-)
-def test_refusals_change_nothing(ticket, session, frozen_clock, world, change, kw, code):
-    for field, value in change.items():
-        setattr(ticket, field, value)
-    session.flush()
+        ({"status": TicketStatus.RESOLVED.value}, {}, "ticket_not_open"),
+    ]
+    for change, kw, code in refusals:
+        for field, value in change.items():
+            setattr(ticket, field, value)
+        session.flush()
 
-    with pytest.raises(DomainError) as error:
-        move(session, frozen_clock, ticket, **kw)
+        with pytest.raises(DomainError) as error:
+            move(session, frozen_clock, ticket, **kw)
 
-    assert error.value.code == code
+        assert error.value.code == code
     assert audits(session) == []

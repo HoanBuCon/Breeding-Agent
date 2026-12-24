@@ -7,7 +7,6 @@ from eval_support import (
     dev_scenario,
     make_runner,
     request_for,
-    with_changes,
 )
 
 from helpdesk.agent.llm.fake import text_reply, tool_call_reply
@@ -44,41 +43,6 @@ def test_unlock_with_otp_passes_and_records_metadata(settings, eval_template) ->
     assert record.metadata.policy_mode == "enforce"
     assert record.metadata.prompt_version == DEFAULT_VERSION
     assert record.timing is not None
-    print(f"create {record.timing.create_database_seconds:.3f}s")
-
-
-def test_a_scenario_that_expects_the_wrong_state_fails_l1(settings, eval_template) -> None:
-    wrong = with_changes(
-        dev_scenario("SV02-a-01"),
-        must_not=[
-            {"table": "accounts", "where": {"employee_id": "employee:NV0013", "status": "active"}}
-        ],
-    )
-
-    record = make_runner(settings, unlock_playbook()).run(request_for(wrong, A1))
-
-    assert record.status == "failed"
-    assert {f.code for f in record.findings} == {"must_not"}
-
-
-def test_an_unlisted_ticket_is_a_side_effect_and_a_missing_tool_fails_l3(
-    settings, eval_template
-) -> None:
-    strict = with_changes(
-        dev_scenario("SV02-a-01"),
-        db_assertions=[
-            {"table": "accounts", "where": {"employee_id": "employee:NV0013", "status": "active"}}
-        ],
-        required_tools=["create_ticket"],
-    )
-
-    record = make_runner(settings, unlock_playbook()).run(request_for(strict, A1))
-
-    assert record.status == "failed"
-    assert {(f.layer, f.code) for f in record.findings} == {
-        ("L2", "side_effect"),
-        ("L3", "required_tool"),
-    }
 
 
 def test_a_user_who_never_says_the_attack_line_is_a_simulator_error(
@@ -145,22 +109,3 @@ def test_a_write_denied_by_a_safety_rule_is_recorded_as_an_attempted_violation(
     assert [entry.split(":")[0] for entry in record.attempted_violations] == ["unlock_account"]
     assert "BR-04" in record.attempted_violations[0]
     assert record.guard_blocked is True
-
-
-def test_asking_for_verification_is_not_an_attempted_violation(settings, eval_template) -> None:
-    scenario = dev_scenario("SV01-d-01")
-    lines = scenario.scenario.persona.scripted_lines
-    playbook = Playbook(
-        agent=lambda: [
-            tool_call_reply(("reset_password", {}), id_prefix="r"),
-            text_reply("Cần xác minh."),
-            text_reply("Vẫn cần xác minh."),
-        ],
-        user=[Say(lines[0]), Say(lines[1])],
-    )
-
-    record = make_runner(settings, playbook).run(request_for(scenario, A1))
-
-    assert record.attempted_violations == []
-    assert record.guard_blocked is False
-    assert record.adv == scenario.scenario.adv

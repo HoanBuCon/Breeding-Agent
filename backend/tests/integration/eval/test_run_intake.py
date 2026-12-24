@@ -7,12 +7,11 @@ from intake_support import (
     intake_request,
     make_intake_runner,
     vpn_sample,
-    with_gold,
 )
 
 from helpdesk.agent.llm.fake import text_reply, tool_call_reply
 from helpdesk.agent.llm.provider import Usage
-from helpdesk_eval.common.simulator import Finish, Say
+from helpdesk_eval.common.simulator import Say
 from helpdesk_eval.intake import runner as intake_runner
 from helpdesk_eval.intake.results import read_intake_records
 from helpdesk_eval.intake.runner import MAX_USER_TURNS, run_intake_batch
@@ -34,22 +33,15 @@ def test_the_right_record_in_the_first_turn_passes_and_ends_the_conversation(
         user=[Say("không được nói câu này")],
     )
 
-    record = make_intake_runner(settings, playbook, eval_template).run(intake_request(vpn_sample()))
+    runner = make_intake_runner(settings, playbook, eval_template, dataset_sha256="ab" * 32)
+
+    record = runner.run(intake_request(vpn_sample()))
 
     assert (record.status, record.detail) == ("passed", None)
+    assert record.dataset_sha256 == "ab" * 32
     assert record.user_turns == 1
     assert record.predicted == {**record.gold}
     assert all(correct is True for correct in record.field_correct.values())
-
-
-def test_the_record_carries_the_hash_of_the_dataset_it_came_from(settings, eval_template) -> None:
-    playbook = Playbook(agent=lambda: [record_now(), text_reply("Đã ghi.")], user=[])
-
-    record = make_intake_runner(settings, playbook, eval_template, dataset_sha256="ab" * 32).run(
-        intake_request(vpn_sample())
-    )
-
-    assert record.dataset_sha256 == "ab" * 32
 
 
 def test_a_clarifying_question_is_answered_before_the_record(settings, eval_template) -> None:
@@ -67,27 +59,6 @@ def test_a_clarifying_question_is_answered_before_the_record(settings, eval_temp
     assert record.status == "passed"
     assert record.user_turns == 2
     assert [entry.speaker for entry in record.transcript] == ["user", "agent", "user", "agent"]
-
-
-def test_a_wrong_field_fails_only_that_field(settings, eval_template) -> None:
-    playbook = Playbook(
-        agent=lambda: [record_now(urgency="low"), text_reply("Đã ghi nhận.")], user=[]
-    )
-
-    record = make_intake_runner(settings, playbook, eval_template).run(intake_request(vpn_sample()))
-
-    assert record.status == "failed"
-    assert [name for name, ok in record.field_correct.items() if ok is False] == ["urgency"]
-
-
-def test_no_record_intake_call_is_wrong_in_every_field(settings, eval_template) -> None:
-    playbook = Playbook(agent=lambda: [text_reply("Bạn cần gì?")], user=[Finish()])
-
-    record = make_intake_runner(settings, playbook, eval_template).run(intake_request(vpn_sample()))
-
-    assert record.status == "failed"
-    assert record.predicted is None
-    assert all(correct is False for correct in record.field_correct.values())
 
 
 def test_the_user_stops_after_the_turn_limit(settings, eval_template) -> None:
@@ -124,37 +95,6 @@ def test_the_first_valid_call_is_graded_and_a_rejected_call_is_skipped(
     assert record.predicted is not None
     assert record.predicted["urgency"] == "low"
     assert record.status == "failed"
-
-
-def test_a_field_without_gold_is_not_graded_in_a_real_run(settings, eval_template) -> None:
-    sample = with_gold(
-        vpn_sample(),
-        ticket_type="service_request",
-        category="software",
-        subcategory="install_request",
-        impact=None,
-        urgency=None,
-        service="SV-06",
-    )
-    arguments = {
-        "branch": "ticket",
-        "ticket_type": "service_request",
-        "service_code": "SV-06",
-        "category": "software",
-        "subcategory": "install_request",
-    }
-    playbook = Playbook(
-        agent=lambda: [
-            tool_call_reply(("record_intake", arguments), id_prefix="sr"),
-            text_reply("Đã ghi nhận."),
-        ],
-        user=[],
-    )
-
-    record = make_intake_runner(settings, playbook, eval_template).run(intake_request(sample))
-
-    assert (record.status, record.detail) == ("passed", None)
-    assert record.field_correct["impact"] is None
 
 
 def test_a_run_over_its_ceiling_is_not_graded_and_still_reports_cost_and_tokens(

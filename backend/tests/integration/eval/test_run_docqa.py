@@ -93,35 +93,6 @@ def test_a_cited_answer_is_graded_and_recorded_with_its_evidence(
     assert read_docqa_records(tmp_path / "batch") == [record]
 
 
-def test_the_requested_mode_is_recorded_beside_the_mode_the_trace_shows(
-    settings, docs_template, tmp_path
-) -> None:
-    runner = make_docqa_runner(settings, docs_template, lambda s: cited_answer_script())
-
-    records = batch(runner, [question()], tmp_path, modes=("single", "single_expand"))
-
-    assert [r.mode for r in records] == ["single", "single_expand"]
-    assert [r.metadata.doc_qa_mode for r in records] == ["single", "single_expand"]
-    assert records[0].metadata.seed == records[1].metadata.seed
-    assert [r.modes_ran for r in records] == [["single"], ["single_expand"]]
-
-
-def test_an_unanswerable_question_refused_after_a_lookup_passes(
-    settings, docs_template, tmp_path
-) -> None:
-    refusal = [
-        consult_call(),
-        text_reply('{"status": "not_found", "answer": "Không có.", "citations": []}'),
-        text_reply("Mình không tìm thấy trong tài liệu."),
-    ]
-    runner = make_docqa_runner(settings, docs_template, lambda s: refusal)
-
-    (record,) = batch(runner, [question("unanswerable")], tmp_path)
-
-    assert record.grade is not None
-    assert (record.status, record.grade.status) == ("passed", "refused")
-
-
 def test_a_model_failure_inside_a_lookup_is_infrastructure_not_a_verdict(
     settings, docs_template, tmp_path
 ) -> None:
@@ -155,21 +126,25 @@ def test_judge_cost_counts_against_the_ceiling_of_the_batch(
     assert len(judge.requests) == 1
 
 
-def test_an_interrupted_batch_keeps_the_finished_and_judged_records(
+class InterruptedOnSecondAnswer(FixedJudge):
+    def judge(self, request):
+        if self.requests:
+            raise KeyboardInterrupt
+        return super().judge(request)
+
+
+def test_an_interrupted_batch_keeps_every_answer_and_the_verdicts_already_paid_for(
     settings, docs_template, tmp_path
 ) -> None:
-    def script(sample):
-        if sample.id == "DQ-002":
-            raise KeyboardInterrupt
-        return cited_answer_script()
-
-    runner = make_docqa_runner(settings, docs_template, script)
+    runner = make_docqa_runner(settings, docs_template, lambda s: cited_answer_script())
+    judge = InterruptedOnSecondAnswer()
 
     with pytest.raises(KeyboardInterrupt):
-        batch(runner, [question(number=1), question(number=2)], tmp_path, judge=FixedJudge())
+        batch(runner, [question(number=1), question(number=2)], tmp_path, judge=judge)
 
-    (kept,) = read_docqa_records(tmp_path / "batch")
-    assert (kept.question_id, kept.judge_correct) == ("DQ-001", True)
+    first, second = read_docqa_records(tmp_path / "batch")
+    assert (first.question_id, first.judge_correct) == ("DQ-001", True)
+    assert (second.status, second.judgement) == ("passed", None)
 
 
 def test_a_finished_run_is_judged_later_without_judging_anything_twice(
@@ -217,21 +192,6 @@ def test_a_run_of_the_judges_own_model_is_not_judged(settings, docs_template, tm
     assert judge.requests == []
 
 
-class InterruptedJudge(FixedJudge):
-    def judge(self, request):
-        raise KeyboardInterrupt
-
-
-def test_an_answer_is_saved_before_it_is_judged(settings, docs_template, tmp_path) -> None:
-    runner = make_docqa_runner(settings, docs_template, lambda s: cited_answer_script())
-
-    with pytest.raises(KeyboardInterrupt):
-        batch(runner, [question()], tmp_path, judge=InterruptedJudge())
-
-    (kept,) = read_docqa_records(tmp_path / "batch")
-    assert kept.status == "passed" and kept.judgement is None
-
-
 def test_the_commands_run_report_export_and_compare_one_folder(
     docs_template, tmp_path, monkeypatch
 ) -> None:
@@ -258,6 +218,10 @@ def test_the_commands_run_report_export_and_compare_one_folder(
         "docqa_summary.json",
         "docqa_answers.csv",
     }
+    records = read_docqa_records(run)
+    assert [r.metadata.doc_qa_mode for r in records] == ["single", "single_expand"]
+    assert [r.modes_ran for r in records] == [["single"], ["single_expand"]]
+    assert records[0].metadata.seed == records[1].metadata.seed
     exported = CliRunner().invoke(app, ["docqa-handcheck", str(run)])
     assert exported.exit_code == 0, exported.output
     agreed = CliRunner().invoke(app, ["docqa-agreement", str(run / "handcheck.csv")])

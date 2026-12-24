@@ -12,32 +12,6 @@ describe("login form", () => {
     return mockBackend({ "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"), ...extra });
   }
 
-  it("checks a field when it loses focus and links the message to it", async () => {
-    loginBackend();
-    const user = userEvent.setup();
-    renderApp("/login");
-    const username = await screen.findByLabelText("Tên đăng nhập");
-    await user.click(username);
-    await user.tab();
-    expect(username).toHaveAttribute("aria-invalid", "true");
-    expect(username).toHaveAccessibleDescription("Hãy nhập tên đăng nhập.");
-    expect(screen.getByLabelText("Mật khẩu")).not.toHaveAttribute("aria-invalid", "true");
-  });
-
-  it.each([
-    ["link", "Chat với IT"],
-    ["button", "Đăng nhập"],
-  ])("does not push a %s away under a click on it", async (role, name) => {
-    loginBackend();
-    const user = userEvent.setup();
-    renderApp("/login");
-    const username = await screen.findByLabelText("Tên đăng nhập");
-    await user.click(username);
-    await user.pointer({ keys: "[MouseLeft>]", target: screen.getByRole(role, { name }) });
-    expect(username).not.toHaveFocus();
-    expect(username).not.toHaveAttribute("aria-invalid", "true");
-  });
-
   it("does not call the server with empty fields and focuses the first invalid one", async () => {
     const backend = loginBackend();
     const user = userEvent.setup();
@@ -47,30 +21,6 @@ describe("login form", () => {
     expect(screen.getByLabelText("Tên đăng nhập")).toHaveFocus();
     expect(screen.getByLabelText("Mật khẩu")).toHaveAccessibleDescription("Hãy nhập mật khẩu.");
     expect(posts(backend, "/auth/login")).toHaveLength(0);
-  });
-
-  it("focuses the password when only it is missing, and clears the message once it is typed", async () => {
-    loginBackend();
-    const user = userEvent.setup();
-    renderApp("/login");
-    await user.type(await screen.findByLabelText("Tên đăng nhập"), "nv0001");
-    await user.click(screen.getByRole("button", { name: "Đăng nhập" }));
-    const password = screen.getByLabelText("Mật khẩu");
-    expect(password).toHaveFocus();
-    await user.type(password, "x");
-    expect(password).not.toHaveAttribute("aria-invalid", "true");
-  });
-
-  it("uses the right autocomplete values and allows pasting a password", async () => {
-    loginBackend();
-    const user = userEvent.setup();
-    renderApp("/login");
-    expect(await screen.findByLabelText("Tên đăng nhập")).toHaveAttribute("autocomplete", "username");
-    const password = screen.getByLabelText("Mật khẩu");
-    expect(password).toHaveAttribute("autocomplete", "current-password");
-    await user.click(password);
-    await user.paste("dán-được");
-    expect(password).toHaveValue("dán-được");
   });
 
   it("shows a refusal of the server at the top of the form, above the fields", async () => {
@@ -140,19 +90,6 @@ describe("change password form", () => {
     expect(screen.getByLabelText("Mật khẩu mới")).toHaveFocus();
   });
 
-  it("puts a wrong current password under its own field and empties it", async () => {
-    changeBackend(() => apiError(403, "wrong_current_password", "Mật khẩu hiện tại chưa đúng."));
-    const user = userEvent.setup();
-    renderApp("/change-password");
-    await fill(user, "sai-mat-khau-1", "matkhaumoi123", "matkhaumoi123");
-    await user.click(screen.getByRole("button", { name: "Đổi mật khẩu" }));
-    await waitFor(() =>
-      expect(screen.getByLabelText("Mật khẩu hiện tại")).toHaveAccessibleDescription("Mật khẩu hiện tại chưa đúng."),
-    );
-    expect(screen.getByLabelText("Mật khẩu hiện tại")).toHaveValue("");
-    expect(screen.getByLabelText("Mật khẩu hiện tại")).toHaveFocus();
-  });
-
   it("confirms a success in a toast that outlives the page change", async () => {
     changeBackend();
     const user = userEvent.setup();
@@ -202,44 +139,6 @@ describe("rejecting an approval", () => {
     expect(await within(region).findByText("Đã ghi quyết định phê duyệt.")).toBeInTheDocument();
   });
 
-  it("sends nothing when the dialog is cancelled, and returns focus to the button", async () => {
-    const backend = approvalBackend();
-    const user = userEvent.setup();
-    renderApp("/approvals/APR-000045");
-    const dialog = await openDialog(user, "lý do");
-    await user.click(within(dialog).getByRole("button", { name: "Hủy" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "Từ chối yêu cầu" })).toHaveFocus();
-    expect(posts(backend, "/decision")).toHaveLength(0);
-  });
-
-  it("tells the approver before typing who reads the reason, and keeps that help with the error", async () => {
-    approvalBackend();
-    const user = userEvent.setup();
-    renderApp("/approvals/APR-000045");
-    const field = await screen.findByLabelText(/Ghi chú quyết định/);
-    expect(field).toHaveAccessibleDescription(
-      /Người yêu cầu sẽ đọc được lý do từ chối\. Ghi chú khi phê duyệt không được gửi cho người yêu cầu\./,
-    );
-    await user.click(screen.getByRole("button", { name: "Từ chối yêu cầu" }));
-    expect(field).toHaveAccessibleDescription(/Người yêu cầu sẽ đọc được lý do từ chối.*Hãy nhập lý do từ chối\./);
-  });
-
-  it("limits the note to what the server accepts", async () => {
-    approvalBackend();
-    renderApp("/approvals/APR-000045");
-    expect(await screen.findByLabelText(/Ghi chú quyết định/)).toHaveAttribute("maxlength", "500");
-  });
-
-  it("does not open without a reason", async () => {
-    const user = userEvent.setup();
-    approvalBackend();
-    renderApp("/approvals/APR-000045");
-    await user.click(await screen.findByRole("button", { name: "Từ chối yêu cầu" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByLabelText(/Ghi chú quyết định/)).toHaveAccessibleDescription(/Hãy nhập lý do từ chối\./);
-  });
-
   it("sends once however often the confirmation is pressed, and Escape does not close it meanwhile", async () => {
     let release: (value: Response) => void = () => undefined;
     const backend = approvalBackend();
@@ -273,31 +172,5 @@ describe("rejecting an approval", () => {
       ),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  it("shows the server's refusal of the reason at the field after the dialog closes", async () => {
-    approvalBackend(() => apiError(422, "invalid_rejection_reason", "Cần ghi lý do khi từ chối yêu cầu."));
-    const user = userEvent.setup();
-    renderApp("/approvals/APR-000045");
-    const dialog = await openDialog(user, "x");
-    await user.click(within(dialog).getByRole("button", { name: "Từ chối yêu cầu" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByLabelText(/Ghi chú quyết định/)).toHaveAccessibleDescription(
-      /Cần ghi lý do khi từ chối yêu cầu\./,
-    );
-  });
-
-  it("approves at once, with no confirmation", async () => {
-    const backend = approvalBackend(() => ({
-      approval_number: "APR-000045",
-      approval_status: "executed",
-      ticket_number: "INC-000123",
-      ticket_status: "resolved",
-    }));
-    const user = userEvent.setup();
-    renderApp("/approvals/APR-000045");
-    await user.click(await screen.findByRole("button", { name: "Phê duyệt yêu cầu" }));
-    await waitFor(() => expect(posts(backend, "/decision")).toHaveLength(1));
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

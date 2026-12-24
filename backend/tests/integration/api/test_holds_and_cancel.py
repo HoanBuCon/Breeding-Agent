@@ -68,24 +68,15 @@ def test_an_it_agent_neither_lists_nor_releases_and_the_attempt_is_audited(
     assert agent.get(LIST).status_code == 403
     assert agent.post(RELEASE, NOTE).status_code == 403
 
-    owner_session.expire_all()
-    (row,) = owner_session.scalars(
-        select(AuditLog).where(AuditLog.action == "account.release_security_hold")
-    )
-    assert (row.outcome, row.actor_id) == ("denied", world.dave.id)
-
-
-def test_an_employee_and_a_visitor_are_refused(api, world, owner_session):
-    hold(owner_session, world)
-
     assert api.browser_of(world.bob).post(RELEASE, NOTE).status_code == 403
     assert api.browser().post(RELEASE, NOTE).status_code == 401
-
-
-def test_a_release_without_a_note_is_rejected(api, world, owner_session):
-    hold(owner_session, world)
-
-    assert api.browser_of(world.carol).post(RELEASE, {}).status_code == 422
+    owner_session.expire_all()
+    (row, *_) = owner_session.scalars(
+        select(AuditLog)
+        .where(AuditLog.action == "account.release_security_hold")
+        .order_by(AuditLog.id)
+    )
+    assert (row.outcome, row.actor_id) == ("denied", world.dave.id)
 
 
 def test_the_client_is_told_whether_the_ticket_can_be_cancelled(api, rc, world):

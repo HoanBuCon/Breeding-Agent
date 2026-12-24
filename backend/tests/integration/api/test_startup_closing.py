@@ -102,28 +102,18 @@ def test_the_admin_command_closes_due_tickets_of_the_given_database(
     assert status_of(owner_session, number) == "closed"
 
 
-@pytest.mark.parametrize(
-    ("problem", "shown"),
-    [("unrouted", "no eligible approver: APR-1"), ("skipped", "skipped (see the log): APR-1")],
-)
 def test_the_admin_command_fails_when_an_approval_needs_attention(
-    test_database: str, monkeypatch: pytest.MonkeyPatch, problem: str, shown: str
+    test_database: str, monkeypatch: pytest.MonkeyPatch
 ):
     keys = ("closed", "resolved", "overdue", "expired", "reassigned", "unrouted", "skipped")
-    report = {key: ["APR-1"] if key == problem else [] for key in keys}
+    report = {key: ["APR-1"] if key == "unrouted" else [] for key in keys}
     monkeypatch.setattr("helpdesk.cli.run_ticket_lifecycle", lambda *_: report)
     monkeypatch.setenv("DB_NAME", test_database)
 
     result = CliRunner().invoke(cli_app, ["close-resolved-tickets", "--database", test_database])
 
     assert result.exit_code == 1
-    assert shown in result.output
-
-
-def test_the_admin_command_refuses_a_database_that_is_not_managed():
-    result = CliRunner().invoke(cli_app, ["close-resolved-tickets", "--database", "postgres"])
-
-    assert result.exit_code == 2
+    assert "no eligible approver: APR-1" in result.output
 
 
 def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(

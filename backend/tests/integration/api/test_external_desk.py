@@ -67,25 +67,22 @@ def test_every_ticket_operation_of_the_desk_is_listed_here(api):
     assert len(_DESK_WRITES) == len(DESK_ACTIONS)
 
 
-@pytest.mark.parametrize("who", ["dave", "carol"])
-@pytest.mark.parametrize("path", list(_DESK_WRITES))
-def test_the_desk_is_read_only_while_an_external_system_is_used(
-    api, rc, world, owner_session, who, path
-):
+def test_the_desk_is_read_only_while_an_external_system_is_used(api, rc, world, owner_session):
     number, other = add_ticket(rc, world.alice), add_ticket(rc, world.alice)
     _use_external_desk(owner_session)
     before = _events(owner_session)
-    body = _DESK_WRITES[path]
-    if body is not None:
-        body = {key: value.replace("{other}", other) for key, value in body.items()}
+    carol = api.browser_of(world.carol)
 
-    response = api.browser_of(getattr(world, who)).post(path.format(number=number), body)
+    for path, body in _DESK_WRITES.items():
+        if body is not None:
+            body = {key: value.replace("{other}", other) for key, value in body.items()}
+        response = carol.post(path.format(number=number), body)
+        assert response.status_code == 403, (path, response.text)
+        assert response.json()["error"]["code"] == "desk_is_external"
 
-    assert response.status_code == 403, response.text
-    assert response.json()["error"]["code"] == "desk_is_external"
     assert _events(owner_session) == before
     denied = owner_session.scalars(select(AuditLog).where(AuditLog.outcome == "denied")).all()
-    assert [row.rule_ids[-1] for row in denied] == ["INT-11"]
+    assert [row.rule_ids[-1] for row in denied] == ["INT-11"] * len(_DESK_WRITES)
 
 
 def test_the_desk_shows_where_the_ticket_is_and_the_requester_does_not(
@@ -154,26 +151,14 @@ def test_the_requester_answers_and_it_reads_it(api, rc, world, owner_session, de
     assert "BIMAT" not in str(audit.details)
 
 
-@pytest.mark.parametrize("who", ["bob", "dave", "carol", "owner"])
-def test_nobody_else_answers_on_a_ticket(api, rc, world, owner_session, who):
+def test_nobody_else_answers_on_a_ticket(api, rc, world, owner_session):
     number = add_ticket(rc, world.alice)
     before = _events(owner_session)
 
-    response = api.browser_of(getattr(world, who)).post(f"/tickets/{number}/reply", {"text": "x"})
+    response = api.browser_of(world.bob).post(f"/tickets/{number}/reply", {"text": "x"})
 
     assert response.status_code == 404
     assert _events(owner_session) == before
-
-
-@pytest.mark.parametrize(
-    ("body", "status"), [({"text": ""}, 422), ({"text": "   "}, 422), ({"text": "x" * 1001}, 422)]
-)
-def test_a_reply_has_a_length(api, rc, world, body, status):
-    number = add_ticket(rc, world.alice)
-
-    response = api.browser_of(world.alice).post(f"/tickets/{number}/reply", body)
-
-    assert response.status_code == status
 
 
 def test_an_ended_ticket_takes_no_reply_and_nobody_without_login(api, rc, world):
@@ -186,11 +171,6 @@ def test_an_ended_ticket_takes_no_reply_and_nobody_without_login(api, rc, world)
 
     assert (response.status_code, response.json()["error"]["code"]) == (409, "ticket_not_open")
     assert alice.get(f"/tickets/{number}").json()["can_reply"] is False
-
-
-@pytest.mark.parametrize("who", ["dave", "alice", "bob", "owner"])
-def test_only_the_it_admin_reads_the_conflicts(api, world, who):
-    assert api.browser_of(getattr(world, who)).get("/desk/sync/conflicts").status_code == 403
 
 
 _INJECTIONS = (

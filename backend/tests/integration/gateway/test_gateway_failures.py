@@ -2,7 +2,6 @@
 
 import logging
 
-import pytest
 from company_rows import add_conversation, add_message, build_world, invocations
 from gw_dummies import Runs, crash, domain_failure, dummy, write_audit
 from sqlalchemy import func, select
@@ -89,36 +88,6 @@ def test_domain_error_keeps_the_trace_row_but_not_the_service_writes(owner_sessi
     (row,) = invocations(owner_session)
     assert (row.state, row.decision, row.natural_key) == ("done", "error", None)
     assert row.result is not None and row.result["data"]["code"] == "dummy_failure"
-
-
-def test_keyboard_interrupt_is_not_swallowed_and_nothing_is_committed(owner_session, rc):
-    def interrupt(env, args):
-        write_audit(env)
-        raise KeyboardInterrupt
-
-    gateway = make(rc, dummy("stop", Runs(), access="write", behaviour=interrupt))
-    build_world(owner_session)
-    conv = add_conversation(owner_session)
-    msg = add_message(owner_session, conv.id)
-
-    with pytest.raises(KeyboardInterrupt):
-        gateway.execute_batch(
-            conv.id, msg.id, [ToolCall("c1", "stop", "{}")], writes_left=1, request_id="r"
-        )
-
-    assert audit_count(owner_session) == 0
-    assert invocations(owner_session) == []
-
-
-def test_unknown_conversation_gets_an_error_and_no_rows(owner_session, gateway):
-    build_world(owner_session)
-
-    result = gateway.execute_batch(
-        999, 1, [ToolCall("c1", "unlock_account", "{}")], writes_left=1, request_id="r"
-    ).results[0]
-
-    assert result.content["data"]["code"] == "conversation_not_found"
-    assert invocations(owner_session) == []
 
 
 def test_closed_conversation_cannot_act(owner_session, gateway):

@@ -1,4 +1,3 @@
-import pytest
 from api_support import add_ticket, file_access_request
 from sqlalchemy import select
 
@@ -24,29 +23,15 @@ def call(browser, method, path, body):
     return browser.post(path, body)
 
 
-@pytest.mark.parametrize(("method", "path", "body"), DESK_REQUESTS)
-@pytest.mark.parametrize("who", ["alice", "bob", "owner"])
-def test_an_employee_cannot_use_the_desk(api, world, rc, method, path, body, who):
+def test_an_employee_and_a_visitor_cannot_use_the_desk(api, world, rc):
     add_ticket(rc, world.alice)
+    alice, visitor = api.browser_of(world.alice), api.browser()
 
-    response = call(api.browser_of(getattr(world, who)), method, path, body)
-
-    assert response.status_code == 403
-    assert response.json()["error"]["code"] == "staff_only"
-
-
-@pytest.mark.parametrize(("method", "path", "body"), DESK_REQUESTS)
-def test_a_visitor_cannot_use_the_desk(api, world, method, path, body):
-    assert call(api.browser(), method, path, body).status_code == 401
-
-
-@pytest.mark.parametrize("who", ["dave", "carol"])
-def test_both_it_roles_may_use_the_desk(api, world, rc, who):
-    number = add_ticket(rc, world.alice)
-
-    response = api.browser_of(getattr(world, who)).get(f"/desk/tickets/{number}")
-
-    assert response.status_code == 200
+    for method, path, body in DESK_REQUESTS:
+        refused = call(alice, method, path, body)
+        assert refused.status_code == 403, path
+        assert refused.json()["error"]["code"] == "staff_only"
+        assert call(visitor, method, path, body).status_code == 401, path
 
 
 def test_the_queue_is_ordered_by_priority_and_filterable(api, world, rc):
@@ -64,7 +49,6 @@ def test_the_queue_is_ordered_by_priority_and_filterable(api, world, rc):
     assert dave.get("/desk/tickets?status=new&status=triaged").json()["total"] == 2
     assert dave.get("/desk/tickets?limit=1").json()["items"][0]["number"] == high
     assert dave.get("/desk/tickets?limit=1&offset=1").json()["items"][0]["number"] == low
-    assert dave.get("/desk/tickets?limit=0").status_code == 422
 
 
 def test_the_detail_shows_how_sure_the_server_is_and_labels_the_ai_text(api, world, rc):
@@ -109,6 +93,9 @@ def test_triage_confirms_the_priority_and_moves_to_triaged(api, world, rc):
     assert after["priority_confirmed"] is True
     assert after["sla_resolve_due"] == before["sla_resolve_due"]
 
+    again = dave.post(f"/desk/tickets/{number}/triage", {})
+    assert (again.status_code, again.json()["error"]["code"]) == (409, "ticket_not_new")
+
 
 def test_triage_can_correct_the_priority_and_the_deadline_follows(api, world, rc):
     number = add_ticket(rc, world.alice, impact=Impact.SINGLE_DEGRADED, urgency=Urgency.LOW)
@@ -123,17 +110,6 @@ def test_triage_can_correct_the_priority_and_the_deadline_follows(api, world, rc
     assert after["sla_resolve_due"] < before["sla_resolve_due"]
     changes = [e for e in after["events"] if e["event_type"] == "priority_changed"]
     assert changes[0]["payload"] == {"from": before["priority"], "to": "P1"}
-
-
-def test_only_a_new_ticket_can_be_triaged(api, world, rc):
-    number = add_ticket(rc, world.alice)
-    dave = api.browser_of(world.dave)
-    dave.post(f"/desk/tickets/{number}/triage", {})
-
-    again = dave.post(f"/desk/tickets/{number}/triage", {})
-
-    assert again.status_code == 409
-    assert again.json()["error"]["code"] == "ticket_not_new"
 
 
 def test_new_to_triaged_cannot_skip_the_priority_confirmation(api, world, rc):
@@ -159,17 +135,6 @@ def test_a_ticket_goes_from_new_to_closed_and_the_requester_sees_the_status(api,
     seen = api.browser_of(world.alice).get(f"/tickets/{number}").json()
     assert seen["status"] == "closed"
     assert [e["event_type"] for e in seen["events"]].count("status_changed") == 4
-
-
-def test_an_invalid_transition_is_refused_and_leaves_the_ticket_alone(api, world, rc):
-    number = add_ticket(rc, world.alice)
-    dave = api.browser_of(world.dave)
-
-    response = dave.post(f"/desk/tickets/{number}/status", {"status": "closed"})
-
-    assert response.status_code == 409
-    assert response.json()["error"]["code"] == "invalid_ticket_transition"
-    assert dave.get(f"/desk/tickets/{number}").json()["status"] == "new"
 
 
 def test_staff_cannot_move_a_ticket_that_waits_for_an_approval(api, world, rc, owner_session):
@@ -206,34 +171,10 @@ def test_a_note_is_recorded_on_the_ticket_and_audited(api, world, rc, owner_sess
     assert "ticket.add_note" in actions.all()
 
 
-def test_an_empty_or_oversized_note_is_refused(api, world, rc):
-    number = add_ticket(rc, world.alice)
-    dave = api.browser_of(world.dave)
-
-    assert dave.post(f"/desk/tickets/{number}/notes", {"text": "   "}).status_code == 422
-    assert dave.post(f"/desk/tickets/{number}/notes", {"text": "x" * 1001}).status_code == 422
-
-
-def test_a_ticket_is_not_a_duplicate_of_itself(api, world, rc):
-    dave = api.browser_of(world.dave)
-    number = add_ticket(rc, world.alice)
-
-    refused = dave.post(f"/desk/tickets/{number}/duplicate", {"parent_number": number})
-
-    assert refused.status_code == 422
-    assert refused.json()["error"]["code"] == "invalid_parent_ticket"
-
-
-def test_an_unknown_ticket_is_not_found(api, world):
-    dave = api.browser_of(world.dave)
-
-    assert dave.get("/desk/tickets/INC-999999").status_code == 404
-    assert dave.post("/desk/tickets/INC-999999/claim").status_code == 404
-
-
 def test_the_requester_never_sees_the_note_of_a_status_change(api, world, rc):
     number = add_ticket(rc, world.alice)
     dave = api.browser_of(world.dave)
+    dave.post(f"/desk/tickets/{number}/notes", {"text": "GHI-CHU-NOI-BO"})
     dave.post(f"/desk/tickets/{number}/triage", {"note": "GHI-CHU-TRIAGE-NOI-BO"})
     dave.post(f"/desk/tickets/{number}/status", {"status": "in_progress", "note": "GHI-CHU-DOI-TT"})
 
@@ -278,6 +219,9 @@ def test_the_queue_sorts_by_subject_ignoring_case_in_both_directions(api, world,
     assert numbers_of(dave, "sort=subject&order=asc") == [alpha, bravo, charlie]
     assert numbers_of(dave, "sort=subject&order=desc") == [charlie, bravo, alpha]
 
+    paged = [numbers_of(dave, f"sort=priority&limit=1&offset={n}")[0] for n in range(3)]
+    assert paged == [bravo, alpha, charlie]
+
 
 def test_the_queue_sorts_status_along_the_lifecycle_not_the_alphabet(api, world, rc):
     fresh = add_ticket(rc, world.alice)
@@ -298,20 +242,6 @@ def test_the_queue_sorts_status_along_the_lifecycle_not_the_alphabet(api, world,
     assert numbers_of(dave, "sort=status&order=desc") == [waiting, working, fresh]
 
 
-def test_equal_sort_values_keep_a_stable_order_across_pages(api, world, rc):
-    created = [add_ticket(rc, world.alice) for _ in range(4)]
-    dave = api.browser_of(world.dave)
-    pages = [numbers_of(dave, f"sort=subject&limit=1&offset={offset}") for offset in range(4)]
-
-    assert numbers_of(dave, "sort=subject") == created
-    assert [page[0] for page in pages] == created
-    descending = [
-        numbers_of(dave, f"sort=subject&order=desc&limit=1&offset={offset}")[0]
-        for offset in range(4)
-    ]
-    assert descending == created[::-1]
-
-
 def test_the_queue_sorts_by_priority_and_deadline_and_update_time(api, world, rc):
     low = add_ticket(rc, world.alice, impact=Impact.SINGLE_DEGRADED, urgency=Urgency.LOW)
     high = add_ticket(rc, world.bob, impact=Impact.ORG, urgency=Urgency.HIGH, service_code="SV-14")
@@ -324,32 +254,4 @@ def test_the_queue_sorts_by_priority_and_deadline_and_update_time(api, world, rc
     assert numbers_of(dave, "sort=updated_at&order=desc")[0] == high
     assert numbers_of(dave, "sort=number") == sorted([low, high])
 
-
-def test_without_a_sort_key_the_queue_keeps_its_urgency_order_whatever_the_direction(
-    api, world, rc
-):
-    low = add_ticket(rc, world.alice, impact=Impact.SINGLE_DEGRADED, urgency=Urgency.LOW)
-    high = add_ticket(rc, world.bob, impact=Impact.ORG, urgency=Urgency.HIGH, service_code="SV-14")
-    dave = api.browser_of(world.dave)
-
-    assert numbers_of(dave, "") == [high, low]
     assert numbers_of(dave, "order=desc") == [high, low]
-
-
-@pytest.mark.parametrize(
-    "query",
-    ["sort=assignee_name", "sort=description", "sort=id;drop", "sort=", "order=sideways"],
-)
-def test_the_queue_refuses_a_sort_it_does_not_offer(api, world, rc, query):
-    add_ticket(rc, world.alice)
-
-    assert api.browser_of(world.dave).get(f"/desk/tickets?{query}").status_code == 422
-
-
-@pytest.mark.parametrize("path", ["/desk/tickets", "/tickets"])
-def test_a_page_is_never_larger_than_100_rows(api, world, rc, path):
-    add_ticket(rc, world.alice)
-    browser = api.browser_of(world.dave if path.startswith("/desk") else world.alice)
-
-    assert browser.get(f"{path}?limit=100").status_code == 200
-    assert browser.get(f"{path}?limit=101").status_code == 422

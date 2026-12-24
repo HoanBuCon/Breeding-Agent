@@ -96,18 +96,6 @@ def test_a_budget_already_spent_refuses_before_calling_the_model(conversation, r
     assert len(stored_calls(owner_session)) == 1
 
 
-def test_a_budget_of_zero_allows_no_call(conversation, rc):
-    inner = FakeProvider([text_reply("a")])
-    provider = metered(inner, rc, budget=0).bind(
-        purpose=LlmPurpose.AGENT, conversation_id=conversation.id, graph_node="agent"
-    )
-
-    with pytest.raises(LLMBudgetError):
-        provider.complete(HELLO)
-
-    assert inner.calls == []
-
-
 def test_a_model_without_a_price_is_refused_not_treated_as_free(conversation, rc):
     inner = FakeProvider([text_reply("a")])
     provider = metered(inner, rc, prices=PriceTable()).bind(

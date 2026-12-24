@@ -14,12 +14,6 @@ from policy_fakes import (
 
 from helpdesk.policy.rules.base import RuleInput
 from helpdesk.policy.rules.br_02_otp_limits import (
-    CONVERSATION_CODES_LIMIT,
-    EMPLOYEE_CODES_PER_WINDOW,
-    OWNER_FAILURES_LOCK,
-    SOURCE_CODES_PER_WINDOW,
-    SOURCE_FAILURES_PER_WINDOW,
-    WINDOW,
     OtpLimitsRule,
 )
 
@@ -28,22 +22,6 @@ HOUR = timedelta(hours=1)
 
 def run(action, ctx, state):
     return OtpLimitsRule().evaluate(RuleInput(action, ctx, state, clock()))
-
-
-def test_constants():
-    assert (CONVERSATION_CODES_LIMIT, SOURCE_CODES_PER_WINDOW, SOURCE_FAILURES_PER_WINDOW) == (
-        2,
-        3,
-        5,
-    )
-    assert (3, 5, timedelta(hours=24)) == (EMPLOYEE_CODES_PER_WINDOW, OWNER_FAILURES_LOCK, WINDOW)
-
-
-def test_fresh_requester_is_allowed():
-    d = run(start_verification(), make_ctx(), make_state())
-    assert d is not None
-    assert d.outcome == "allow"
-    assert d.rule_ids == ("BR-02",)
 
 
 @pytest.mark.parametrize(("count", "outcome"), [(1, "allow"), (2, "denied"), (3, "denied")])
@@ -90,14 +68,6 @@ def test_employee_bombing_limit(count, outcome):
         assert d.reason == "employee_otp_limit"
 
 
-def test_employee_limit_does_not_hit_other_employee():
-    s = make_state()
-    s.employee_otps[ALICE] = events_ago(HOUR, HOUR, HOUR)
-    d = run(start_verification(BOB), make_ctx(), s)
-    assert d is not None
-    assert d.outcome == "allow"
-
-
 def test_window_is_24h_and_since_is_passed():
     s = make_state()
     # Two inside, one just outside the window: not enough to deny.
@@ -136,21 +106,6 @@ def test_owner_lock_ignored_for_anonymous_requester():
     assert d.outcome == "allow"  # the lock must not let a stranger lock the owner out
 
 
-def test_unknown_employee_still_hits_source_limits():
-    s = make_state()
-    s.source_otps["src-1"] = events_ago(HOUR, HOUR, HOUR)
-    d = run(start_verification(None), make_ctx(), s)
-    assert d is not None
-    assert d.outcome == "denied"
-    assert d.reason == "source_otp_limit"
-
-
-def test_unknown_employee_within_limits_is_allowed():
-    d = run(start_verification(None), make_ctx(), make_state())
-    assert d is not None
-    assert d.outcome == "allow"
-
-
 @pytest.mark.parametrize("source_key", ["", "   "])
 def test_empty_source_key_is_denied(source_key):
     d = run(start_verification(), make_ctx(source_key=source_key), make_state())
@@ -184,9 +139,3 @@ def test_hint_never_reveals_whether_employee_exists():
     hints.add(d.user_hint)
     assert len(hints) == 1
     assert "nhân viên" not in hints.pop().lower()
-
-
-def test_conversation_missing_is_denied():
-    d = run(start_verification(), make_ctx(conversation_id=None), make_state())
-    assert d is not None
-    assert (d.outcome, d.reason) == ("denied", "conversation_unknown")

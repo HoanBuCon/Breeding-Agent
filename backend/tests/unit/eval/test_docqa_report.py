@@ -1,19 +1,14 @@
 """Report and comparison of D3 end-to-end runs, on made-up records."""
 
-import json
-
-import pytest
 from docqa_support import grade_of, record
 
 from helpdesk_eval.common.uncertainty import BootstrapSettings
-from helpdesk_eval.compare.comparison import ComparisonRefused, markdown_comparison
+from helpdesk_eval.compare.comparison import markdown_comparison
 from helpdesk_eval.compare.docqa import compare_docqa
 from helpdesk_eval.compare.runs import compare_locations
 from helpdesk_eval.docqa.judging import request_of
 from helpdesk_eval.docqa.records import write_docqa_record
 from helpdesk_eval.docqa.report import (
-    csv_docqa_report,
-    json_docqa_report,
     markdown_docqa_report,
     summarize_docqa,
 )
@@ -57,15 +52,6 @@ def test_rates_are_resampled_by_question_with_its_repeats() -> None:
     assert summary.answer_correct.interval.units == 2
 
 
-def test_a_question_missing_one_of_its_k_runs_is_not_right_in_all_k() -> None:
-    records = [record(1, judged=True), record(1, repeat_index=1, judged=True)]
-    records += [record(2, judged=True), record(2, repeat_index=1, status="infra_error")]
-
-    (summary,) = summarize_docqa(records, SETTINGS)
-
-    assert (summary.correct_in_all_k.numerator, summary.correct_in_all_k.denominator) == (1, 1)
-
-
 def test_citation_precision_pools_the_citations() -> None:
     records = [
         record(1, grade=grade_of(cited=("a", "b", "c"), cited_gold=1)),
@@ -75,31 +61,6 @@ def test_citation_precision_pools_the_citations() -> None:
     (summary,) = summarize_docqa(records, SETTINGS)
 
     assert summary.citation_precision.value == 0.5
-
-
-def test_leaks_and_unknown_judge_cost_are_shown() -> None:
-    leaked = record(1, grade=grade_of(False, leaked_documents=("CS-001",)), judged=True)
-    verdict = leaked.judgement.model_copy(update={"cost_usd": None})  # pyright: ignore[reportOptionalMemberAccess]
-    records = [leaked.model_copy(update={"judgement": verdict})]
-
-    (summary,) = summarize_docqa(records, SETTINGS)
-
-    assert summary.leaked_runs == 1
-    assert summary.answer_correct.value == 0.0
-    assert summary.judge_cost_usd is None
-    assert "| Judge cost USD | unknown |" in markdown_docqa_report(records, SETTINGS)
-
-
-def test_json_and_csv_name_the_retrieval_and_doc_qa_modes() -> None:
-    records = [record(1, mode="agentic")]
-
-    document = json.loads(json_docqa_report(records, SETTINGS))
-    header, row = csv_docqa_report(records).splitlines()[:2]
-
-    assert document["modes"][0]["mode"] == "agentic"
-    assert document["modes"][0]["retrieval_mode"] == "bm25"
-    assert {"retrieval_mode", "doc_qa_mode"} <= set(header.split(","))
-    assert ",bm25,agentic," in row
 
 
 def variant(mode: str, verdicts: list[bool | None], repeats: int = 1) -> list:
@@ -122,16 +83,6 @@ def test_variants_are_paired_by_question_with_one_verdict_per_metric() -> None:
     assert "agentic cao hơn" in markdown_comparison(comparison)
 
 
-def test_one_wrong_repeat_makes_the_question_not_correct_in_all_k() -> None:
-    steady = variant("single", [True, True], repeats=2)
-    flaky = variant("agentic", [True, True], repeats=2)
-    flaky[1] = record(1, mode="agentic", repeat_index=1, judged=False)
-
-    comparison = compare_docqa(steady, flaky, "a", "b", SETTINGS)
-
-    assert comparison.mcnemar[0].table.only_a == 1
-
-
 def test_unjudged_runs_compare_no_answer_correctness() -> None:
     a = [record(1), record(2, label="unanswerable")]
     b = [record(1, mode="agentic"), record(2, mode="agentic", label="unanswerable", passed=False)]
@@ -142,13 +93,6 @@ def test_unjudged_runs_compare_no_answer_correctness() -> None:
     assert names == ["correct refusal", "citation precision"]
     assert comparison.mcnemar == ()
     assert any("not compared" in note for note in comparison.notes)
-
-
-def test_a_different_dataset_is_refused() -> None:
-    other = [record(1, dataset_sha256="other")]
-
-    with pytest.raises(ComparisonRefused, match="dataset_sha256"):
-        compare_docqa([record(1)], other, "a", "b", SETTINGS)
 
 
 def test_compare_reads_two_modes_of_one_run_folder(tmp_path) -> None:
@@ -163,9 +107,7 @@ def test_compare_reads_two_modes_of_one_run_folder(tmp_path) -> None:
     assert comparison.label_b.startswith("agentic")
 
 
-@pytest.mark.parametrize(
-    ("label", "expect"),
-    [("answerable", "answer"), ("unanswerable", "refuse"), ("forbidden", "refuse")],
-)
-def test_the_judge_is_told_to_expect_a_refusal_outside_answerable(label, expect) -> None:
-    assert request_of(record(1, label=label)).expect == expect
+def test_the_judge_is_told_to_expect_a_refusal_outside_answerable() -> None:
+    expected = {"answerable": "answer", "unanswerable": "refuse", "forbidden": "refuse"}
+    for label, expect in expected.items():
+        assert request_of(record(1, label=label)).expect == expect
