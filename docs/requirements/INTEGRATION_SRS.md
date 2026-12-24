@@ -15,7 +15,7 @@
 | **GLPI** | Nơi IT xử lý ticket, khi được chọn | Quyết phê duyệt cấp quyền |
 | **Keycloak** | Đăng nhập, mật khẩu, trạng thái khóa, thành viên nhóm, khi được chọn | Quyết ai được cấp quyền gì |
 
-Cho tới giai đoạn 4, Agent 67 và Core vẫn chạy chung một tiến trình như hiện nay. Mỗi service có CSDL riêng; không service nào đọc CSDL của service khác (TH-04).
+Mặc định Agent 67 và Core vẫn chạy chung một tiến trình; từ giai đoạn 4 chạy riêng được bằng cấu hình. Mỗi service có CSDL riêng; không service nào đọc CSDL của service khác (TH-04).
 
 ```mermaid
 flowchart LR

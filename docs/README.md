@@ -9,6 +9,7 @@
 | [design/UI_DESIGN.md](design/UI_DESIGN.md) | Chuẩn giao diện web của dự án |
 | [design/MEGA_PROMPT_UI_ENTERPRISE.md](design/MEGA_PROMPT_UI_ENTERPRISE.md) | Prompt thiết kế UI doanh nghiệp chống AI-slop, dùng lại cho dự án khác |
 | [design/TECH_STACK.md](design/TECH_STACK.md) | Công nghệ, phiên bản, vai trò, trạng thái (đang dùng / dự kiến / tùy chọn) |
+| [design/SERVICE_SPLIT.md](design/SERVICE_SPLIT.md) | Tách Agent 67 khỏi Core: ranh giới, bảng thuộc bên nào, luồng một lượt, bản HTTP, hai CSDL |
 | [design/INTEGRATION.md](design/INTEGRATION.md) | Tích hợp hệ thống thực tế: quy ước bắt buộc, chỗ sửa khi có lỗi, các bước và danh sách phải thử |
 | [design/ERD.md](design/ERD.md) | Mô hình dữ liệu và từ điển dữ liệu |
 | [design/AGENT_AND_POLICY.md](design/AGENT_AND_POLICY.md) | Agent, Tool Gateway, Rule Checker, danh mục tool, lớp LLM provider |
@@ -21,6 +22,9 @@
 Trạng thái chung: **v0.5.46** (2026-12-24).
 
 ## Nhật ký thay đổi
+
+### v0.5.48 — 2026-12-24
+- Tách Agent 67 thành service (giai đoạn 4, FR-SVC-01..10): gói `agent67` và `contract`, hai nhóm bảng, bản HTTP có mã lượt và khóa dịch vụ, hai CSDL, Docker Compose; mặc định vẫn một tiến trình. Migration 0009, 0010 của Core; a001, a002 của Agent 67. Thêm SERVICE_SPLIT; cập nhật ARCHITECTURE, AGENT_AND_POLICY, ERD, WORKFLOWS, TECH_STACK, INSTALL, INTEGRATION_SRS, ADR-022. Bàn giao HO-044.
 
 ### v0.5.47 — 2026-12-24
 - Nhân viên IT đăng nhập GLPI bằng Keycloak qua plugin samlSSO, chỉ cấu hình (FR-INT-15 đạt); `svc-readonly` thêm quyền `view-clients` để đối soát vai trò quản trị, chủ dự án duyệt; UC-01..03 chạy thật với LLM và Keycloak. Cập nhật INTEGRATION_SRS, INSTALL, TECH_STACK, INTEGRATION, HO-042. Bàn giao HO-043.
