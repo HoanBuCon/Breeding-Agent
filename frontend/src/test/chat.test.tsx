@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { conversation, messagePage } from "./fixtures";
-import { controlledStream, employee, type Handler, mockBackend, NEVER_ENDING, renderApp } from "./harness";
+import { apiError, controlledStream, employee, type Handler, mockBackend, NEVER_ENDING, renderApp } from "./harness";
 
 afterEach(() => vi.restoreAllMocks());
 beforeEach(() => window.localStorage.clear());
@@ -34,6 +34,18 @@ function chatBackend(extra: Record<string, Handler> = {}) {
     ...extra,
   });
 }
+
+describe("the sign-in hint in a visitor's chat", () => {
+  it.each([
+    ["a visitor", () => apiError(401, "unauthorized", "Chưa đăng nhập"), 1],
+    ["a signed-in employee", () => employee, 0],
+  ])("for %s", async (_who, me, shown) => {
+    mockBackend(chatHandlers(me));
+    renderApp("/chat/c1");
+    await screen.findByRole("textbox", { name: "Tin nhắn" });
+    expect(screen.queryAllByText(/trợ lý tra được thêm tài liệu nội bộ/)).toHaveLength(shown);
+  });
+});
 
 describe("chat", () => {
   it("shows the OTP box when the turn asks for it, and sends the code to /otp only", async () => {

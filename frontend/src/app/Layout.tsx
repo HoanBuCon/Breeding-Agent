@@ -23,6 +23,7 @@ import { useMe, useSignInMethod } from "@/features/auth/session";
 import { pageTitle } from "@/lib/pageTitle";
 import { ROUTES } from "@/lib/routes";
 import { COMPACT_QUERY, NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
+import { cn } from "@/lib/utils";
 
 const SIDEBAR_STORAGE_KEY = "sidebar-collapsed";
 
@@ -109,6 +110,7 @@ export function Layout() {
     },
   });
 
+  const [searchOpen, setSearchOpen] = useState(false);
   const toggleSidebar = () => {
     const next = !collapsed;
     if (compact) {
@@ -129,8 +131,9 @@ export function Layout() {
   const showSidebar = !narrow && !visitorOnLogin;
   const showBottomNav = narrow && !visitorOnLogin;
   const searches = me.data?.is_it_staff === true;
-  // The search box starts on the page margin, so on a phone it takes the place of the mark; home is on the bottom bar.
-  const showHomeLink = !showSidebar && !(searches && showBottomNav);
+  // On a phone the open search box takes the whole header; the rest comes back when it closes.
+  const searchTakesHeader = searches && narrow && searchOpen;
+  const showHomeLink = !showSidebar && !searchTakesHeader;
 
   return (
     <TooltipProvider>
@@ -146,11 +149,13 @@ export function Layout() {
           <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-2 border-b border-border bg-background px-(--page-gutter)">
             {/* Pulled back by its own padding, so the mark sits on the page margin. */}
             {showHomeLink && <HomeLink className="-mx-1" />}
-            {searches ? <HeaderSearch /> : null}
-            <div className="ml-auto flex items-center gap-1">
-              <ThemeToggle />
-              <AccountMenu onLogout={() => logout.mutate()} loggingOut={logout.isPending} />
-            </div>
+            {searches ? <HeaderSearch narrow={narrow} open={searchOpen} onOpenChange={setSearchOpen} /> : null}
+            {!searchTakesHeader && (
+              <div className={cn("flex items-center gap-1", !(searches && narrow) && "ml-auto")}>
+                <ThemeToggle />
+                <AccountMenu onLogout={() => logout.mutate()} loggingOut={logout.isPending} />
+              </div>
+            )}
           </header>
           <div className="flex-1" data-bottom-nav={showBottomNav ? "" : undefined}>
             <main id="main-content" tabIndex={-1} className="outline-none">
