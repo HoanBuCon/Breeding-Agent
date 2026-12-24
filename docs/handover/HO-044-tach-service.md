@@ -24,7 +24,7 @@
 - `helpdesk-admin chat` và bộ đánh giá luôn chạy trong một tiến trình.
 
 ## 4. Cách chạy và kiểm chứng
-Test tự động: cả bộ backend 1716 đạt (không tính 11 test cần LLM hoặc model thật), chạy ngay trước sửa đổi cuối ở `ChatService.send_message`; sau sửa đổi đó chạy lại 105 test liên quan, đều đạt, cả bộ chạy ở CI. Prompt và danh sách tool giống từng byte. Thử làm sai mã lượt, khóa dịch vụ, một lượt mỗi hội thoại, mã dữ liệu, quyền `CONNECT`: test đều đỏ.
+Test tự động: cả bộ backend 1717 đạt trên bản cuối (không tính 11 test cần LLM hoặc model thật). Prompt và danh sách tool giống từng byte. Thử làm sai mã lượt, khóa dịch vụ, một lượt mỗi hội thoại, mã dữ liệu, quyền `CONNECT`: test đều đỏ.
 
 Chạy thật bằng Docker Compose trên Windows, LLM thật, `hybrid_rerank`, hai CSDL mới có dữ liệu mẫu:
 

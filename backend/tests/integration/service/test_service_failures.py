@@ -174,7 +174,7 @@ def test_an_agent_that_cannot_be_understood_is_reported_as_unavailable(broken):
         agent.send_message(turn, "xin chào", code_is_live=False, on_event=print)
 
 
-def test_a_message_the_agent_cannot_take_is_not_stored_or_counted(
+def test_trying_again_while_the_agent_is_down_keeps_the_message_once(
     open_form, conversation, core_session
 ):
     boundary = open_form("http", [])
@@ -183,10 +183,11 @@ def test_a_message_the_agent_cannot_take_is_not_stored_or_counted(
     )
     boundary.chat.agent = HttpAgentClient(client.ServiceClient(http), lambda: "same")
 
-    with pytest.raises(ServiceUnavailableError):
-        boundary.chat.send_message(conversation.id, "xin chào")
+    for _ in range(3):
+        with pytest.raises(ServiceUnavailableError):
+            boundary.chat.send_message(conversation.id, "xin chào")
 
-    assert core_session.scalar(select(func.count()).select_from(RequesterMessage)) == 0
+    assert core_session.scalar(select(func.count()).select_from(RequesterMessage)) == 1
 
 
 def test_an_answer_with_unusual_line_breaks_arrives_whole(open_form, conversation):

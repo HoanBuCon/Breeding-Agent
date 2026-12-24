@@ -87,7 +87,7 @@ Chi tiết khi hiện thực:
 - Hai phía của HTTP dùng chung `helpdesk.wire` (đường dẫn, thân yêu cầu, lỗi, khóa dịch vụ); nó chỉ biết `contract` và `core`. Bản client gọi Agent 67 là `helpdesk/chat/agent_http.py`, bản gọi Core là `agent67/core_http.py`. Hợp đồng OpenAPI: `docs/api/`.
 - Dòng giữ nhịp mỗi 5 giây; Core bỏ sau 30 giây im lặng; một lời gọi ngược của Agent 67 chờ tối đa 90 giây.
 - Agent 67 dựng đồ thị ở lượt đầu tiên, vì lúc đó mới hỏi Core danh sách tool; nhờ vậy nó khởi động được khi Core chưa chạy. `/internal/v1/health` không cần khóa.
-- Câu hỏi "đang chờ mã không" cũng nhận `conversation_busy` khi lượt trước còn chạy, để Core không dùng mất mã OTP. Core cũng hỏi câu này trước khi lưu một tin nhắn: tin bị từ chối không được lưu và không tính vào giới hạn lượt.
+- Câu hỏi "đang chờ mã không" cũng nhận `conversation_busy` khi lượt trước còn chạy, để Core không dùng mất mã OTP. Core cũng hỏi câu này trước khi lưu một tin nhắn: tin bị từ chối được giữ một lần để kỹ thuật viên đọc được lời gốc, gửi lại cùng câu thì không lưu thêm và không tính thêm lượt.
 - Mã dữ liệu nằm ở `integration_state.data_code` (Core) và bảng `data_mark` (Agent 67). Core so ở lời gọi đầu tiên và nhớ kết quả đạt.
 - Khi `AGENT_BASE_URL` có giá trị: `helpdesk-admin chat` từ chối chạy (lời gọi ngược sẽ tới tiến trình khác với tiến trình mở lượt); Core không kiểm model LLM.
 - Database mẫu cho đánh giá và các lượt đánh giá luôn dùng một CSDL.

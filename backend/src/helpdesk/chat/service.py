@@ -118,8 +118,13 @@ class ChatService:
             if admit is not None:
                 admit()
             thread_id = self._thread_id(conversation_id)
-            # Asked first: a message the assistant cannot take must not be stored or use up a turn.
-            self.agent.awaits_code(thread_id)
+            try:
+                self.agent.awaits_code(thread_id)
+            except (ServiceUnavailableError, LockTimeoutError):
+                # Kept for the technician the person may turn to, once: trying again must not
+                # use up the turns of the conversation.
+                self._store_user_message(conversation_id, text, unless_repeated=True)
+                raise
             message_id, shown = self._store_user_message(conversation_id, text)
             code_is_live = self._code_is_live(conversation_id)
             with self._turn(conversation_id, thread_id, message_id) as turn:
@@ -223,7 +228,9 @@ class ChatService:
                 raise DomainError("conversation_not_found", "Không tìm thấy hội thoại.")
             return conversation.public_id
 
-    def _store_user_message(self, conversation_id: int, text: str) -> tuple[int, str]:
+    def _store_user_message(
+        self, conversation_id: int, text: str, *, unless_repeated: bool = False
+    ) -> tuple[int, str]:
         """Core's copy of the message; returns its id and the text with secrets removed."""
         with self._rc.session_factory() as session:
             shown = redact_secrets(
@@ -233,9 +240,12 @@ class ChatService:
                 clock=self._rc.clock,
                 secret=self._rc.settings.app_secret_key.get_secret_value(),
             ).text
-            message = trace.add_requester_message(
-                session, self._rc.clock, conversation_id, database_text(shown)
-            )
+            content = database_text(shown)
+            message = trace.latest_requester_message(session, conversation_id)
+            if message is None or message.content != content or not unless_repeated:
+                message = trace.add_requester_message(
+                    session, self._rc.clock, conversation_id, content
+                )
             session.commit()
             return message.id, shown
 
