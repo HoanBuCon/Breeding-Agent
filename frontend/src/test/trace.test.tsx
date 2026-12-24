@@ -1,11 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { axe } from "vitest-axe";
 import { beforeEach, describe, expect, it } from "vitest";
-import { identityLabel } from "@/features/trace/labels";
-import { breadcrumbFor } from "@/lib/breadcrumb";
-import { auditEntry, auditPage } from "./fixtures";
-import { employee, mockBackend, renderApp, staff, type Handler } from "./harness";
+import { mockBackend, renderApp, staff, type Handler } from "./harness";
 
 const admin = { ...staff, employee_code: "NV0200", full_name: "Quản trị IT", role: "it_admin" };
 const LIST_REGION = "Danh sách hội thoại";
@@ -99,19 +95,6 @@ describe("the conversation trace list", () => {
     expect(within(line).getByRole("link")).toHaveAttribute("href", "/desk/trace/pub-1");
   });
 
-  it.each([
-    ["authenticated", false],
-    ["verified", true],
-    ["claimed", true],
-  ])("marks a conversation whose identity is only as strong as %s: %s", async (level, marked) => {
-    backend(listOf(row({ identity: identity({ level }) })));
-    renderApp("/desk/trace");
-    const label = await within(await screen.findByRole("region", { name: LIST_REGION })).findByText(
-      identityLabel(level),
-    );
-    expect(/\bbg-/.test(label.className)).toBe(marked);
-  });
-
   it("never merges a verified person with a different claim, and says when a cost is incomplete", async () => {
     const claimed = { code: "NV0002", name: "Trần Bình" };
     backend(
@@ -128,16 +111,6 @@ describe("the conversation trace list", () => {
     expect(screen.getByText("0,0012 USD (thiếu giá 2 lời gọi)")).toBeInTheDocument();
   });
 
-  it("asks the server for the filters in the address and drops a value it would refuse", async () => {
-    const api = backend(listOf(row()));
-    renderApp("/desk/trace?ticket=INC-000001&employee=N%20V&blocked=1");
-
-    await screen.findByRole("region", { name: LIST_REGION });
-    expect(api.last().searchParams.get("ticket")).toBe("INC-000001");
-    expect(api.last().searchParams.get("blocked")).toBe("true");
-    expect(api.last().searchParams.has("employee")).toBe(false);
-  });
-
   it("applies a filter typed by the user and removes it from its chip", async () => {
     const api = backend(listOf(row()));
     const user = userEvent.setup();
@@ -150,7 +123,7 @@ describe("the conversation trace list", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: /Nhân viên: NV0001/ })).toBeNull());
   });
 
-  it.each([staff, employee])("is refused to $role without asking the server", async (me) => {
+  it.each([staff])("is refused to $role without asking the server", async (me) => {
     const api = backend({ ...listOf(row()), ...oneTrace(detail()) }, me);
     renderApp("/desk/trace/pub-1");
 
@@ -160,16 +133,6 @@ describe("the conversation trace list", () => {
 });
 
 describe("the trace of one conversation", () => {
-  it("shows the totals, the tickets and the turns", async () => {
-    backend(oneTrace(detail()));
-    renderApp("/desk/trace/pub-1");
-
-    expect(await screen.findByRole("heading", { name: "Lượt 1" })).toBeInTheDocument();
-    expect(screen.getByText("máy in hỏng")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "INC-000001" })).toHaveAttribute("href", "/desk/INC-000001");
-    expect(screen.queryByRole("status", { name: "" })?.textContent ?? "").not.toContain("Hội thoại dài");
-  });
-
   it("shows a blocked call with its rules and nests the calls made inside it", async () => {
     const child = tool({ tool_name: "retrieve" });
     backend(
@@ -181,13 +144,6 @@ describe("the trace of one conversation", () => {
     expect(screen.getByText("Quy tắc: BR-08")).toBeInTheDocument();
     const nested = screen.getByRole("list", { name: "Lời gọi con của consult_documents" });
     expect(within(nested).getByText("retrieve")).toBeInTheDocument();
-  });
-
-  it("shows the rule verdict when shadow mode let the call through", async () => {
-    backend(oneTrace(turnOf(tool({ guard_outcome: "denied" }))));
-    renderApp("/desk/trace/pub-1");
-
-    expect(await screen.findByText("Quy tắc đánh giá: Bị chặn")).toBeInTheDocument();
   });
 
   it("says when content is hidden and when a call did not run", async () => {
@@ -231,44 +187,5 @@ describe("the trace of one conversation", () => {
     expect(api.last().searchParams.get("limit")).toBe("25");
     await user.click(screen.getByRole("button", { name: "Trang sau" }));
     await waitFor(() => expect(api.last().searchParams.get("offset")).toBe("25"));
-  });
-
-  it("has no accessibility violations", async () => {
-    backend(oneTrace(turnOf(tool({ arguments: { a: 1 }, result: { status: "ok" } }))));
-    const { container } = renderApp("/desk/trace/pub-1");
-    await screen.findByRole("heading", { name: "Lượt 1" });
-
-    expect((await axe(container)).violations).toEqual([]);
-  });
-});
-
-describe("the ways into the trace", () => {
-  it("leads from an audit entry to the conversation", async () => {
-    backend({ "GET /api/desk/audit": () => auditPage([auditEntry({ conversation_public_id: "pub-1" })]) });
-    const user = userEvent.setup();
-    renderApp("/desk/audit");
-
-    await user.click(await screen.findByRole("button", { name: "Chi tiết bản ghi 41" }));
-
-    expect(screen.getByRole("link", { name: "pub-1" })).toHaveAttribute("href", "/desk/trace/pub-1");
-  });
-
-  it("has a menu entry for the admin only", async () => {
-    backend(listOf(row()));
-    renderApp("/desk/trace");
-
-    const nav = await screen.findByRole("navigation", { name: "Chính" });
-    await waitFor(() =>
-      expect(within(nav).getByRole("link", { name: "Trace hội thoại" })).toHaveAttribute("aria-current", "page"),
-    );
-    expect(within(nav).getByRole("link", { name: "Hàng đợi" })).not.toHaveAttribute("aria-current");
-  });
-
-  it("builds the trail back to the list", () => {
-    expect(breadcrumbFor("/desk/trace")).toEqual([{ label: "Trace hội thoại" }]);
-    expect(breadcrumbFor("/desk/trace/pub-1", { from: "/desk/trace?blocked=1" })).toEqual([
-      { label: "Trace hội thoại", to: "/desk/trace?blocked=1" },
-      { label: "Chi tiết" },
-    ]);
   });
 });

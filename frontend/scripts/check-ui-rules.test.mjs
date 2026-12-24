@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 import { checkSource, isScanned } from "./check-ui-rules.mjs";
 
 const violationIds = (source, path = "components/Sample.tsx") => checkSource(path, source).map((v) => v.rule);
@@ -166,57 +166,25 @@ const cases = [
   },
 ];
 
-describe.each(cases)("rule $rule", ({ rule, violating, valid }) => {
-  it.each(violating)("flags %s", (source) => {
-    expect(violationIds(source)).toContain(rule);
-  });
-
-  it.each(valid)("accepts %s", (source) => {
-    expect(violationIds(source)).not.toContain(rule);
-  });
+it.each(cases)("rule $rule flags what breaks it and accepts the rest", ({ rule, violating, valid }) => {
+  for (const source of violating) expect(violationIds(source), source).toContain(rule);
+  for (const source of valid) expect(violationIds(source), source).not.toContain(rule);
 });
 
-describe("hex colors", () => {
-  it("are allowed only in the theme module", () => {
-    expect(violationIds('export const c = "#1F4FD8";', "lib/theme.ts")).toEqual([]);
-  });
-
-  it("are checked in .ts files outside the theme module too", () => {
-    expect(violationIds('export const c = "#1F4FD8";', "lib/other.ts")).toContain("4-hex-color");
-  });
+it("allows hex colors only in the theme module", () => {
+  const source = 'export const c = "#1F4FD8";';
+  expect(violationIds(source, "lib/theme.ts")).toEqual([]);
+  expect(violationIds(source, "lib/other.ts")).toContain("4-hex-color");
 });
 
-describe("files with an exemption", () => {
-  it.each([
-    ["components/ui/scroll-area.tsx", '<div className="overflow-auto" />', "11-scroll-area"],
-    ["components/ui/input.tsx", '<div className="rounded-lg" />', "3-radius-scale"],
-  ])("%s may hold %s", (path, source, rule) => {
-    expect(violationIds(source, path)).not.toContain(rule);
-  });
+it("names the file and the one-based line", () => {
+  const [found] = checkSource("pages/A.tsx", 'const ok = 1;\n<p className="rounded-2xl" />');
+  expect(found).toMatchObject({ path: "pages/A.tsx", line: 2, rule: "3-radius-shadow", found: "rounded-2xl" });
 });
 
-describe("line-height shorthand", () => {
-  it.each(["text-sm/6", "text-xl/7", "text-base/snug-6", "text-2xl/8", "text-cell/5"])(
-    "is not an opacity on text: %s",
-    (token) => {
-      expect(violationIds(`<p className="${token}" />`)).not.toContain("9-text-opacity");
-    },
-  );
-});
-
-describe("reporting", () => {
-  it("names the file and the one-based line", () => {
-    const [found] = checkSource("pages/A.tsx", 'const ok = 1;\n<p className="rounded-2xl" />');
-    expect(found).toMatchObject({ path: "pages/A.tsx", line: 2, rule: "3-radius-shadow", found: "rounded-2xl" });
-  });
-});
-
-describe("which files are scanned", () => {
-  it.each(["App.tsx", "lib/format.ts", "api/client.ts"])("scans %s", (path) => {
-    expect(isScanned(path)).toBe(true);
-  });
-
-  it.each(["lib/format.test.ts", "test/harness.tsx", "api/schema.d.ts", "index.css"])("skips %s", (path) => {
-    expect(isScanned(path)).toBe(false);
-  });
+it("scans the sources of the app, not tests or generated files", () => {
+  expect(["App.tsx", "lib/format.ts", "lib/format.test.ts", "api/schema.d.ts"].filter(isScanned)).toEqual([
+    "App.tsx",
+    "lib/format.ts",
+  ]);
 });

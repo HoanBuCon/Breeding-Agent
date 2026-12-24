@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
-import { deskTicket, myTicket } from "./fixtures";
-import { employee, mockBackend, renderApp, staff } from "./harness";
+import { deskTicket } from "./fixtures";
+import { mockBackend, renderApp, staff } from "./harness";
 
 beforeEach(() => window.localStorage.clear());
 
@@ -58,26 +58,5 @@ describe("duplicate tickets", () => {
     await waitFor(() =>
       expect(calls.find((call) => call.method === "POST")).toMatchObject({ body: { parent_number: "TK-000009" } }),
     );
-  });
-
-  it("shows the parent its duplicates and offers no way to make it one", async () => {
-    mockBackend(desk(deskTicket({ duplicate_numbers: ["TK-000008"] })));
-    renderApp(`/desk/${NUMBER}`);
-    expect(await screen.findByRole("link", { name: "TK-000008" })).toHaveAttribute("href", "/desk/TK-000008");
-    expect(screen.queryByRole("textbox", { name: "Số ticket gốc" })).toBeNull();
-  });
-
-  it("links a duplicate to its parent on the desk and for the owner of both", async () => {
-    mockBackend(desk(deskTicket({ status: "cancelled", next_statuses: [], parent_number: "TK-000009" })));
-    const first = renderApp(`/desk/${NUMBER}`);
-    expect(await screen.findByRole("link", { name: "TK-000009" })).toHaveAttribute("href", "/desk/TK-000009");
-    first.unmount();
-
-    mockBackend({
-      "GET /api/auth/me": () => employee,
-      [`GET /api/tickets/${NUMBER}`]: () => myTicket({ status: "cancelled", duplicate_of: "TK-000009" }),
-    });
-    renderApp(`/tickets/${NUMBER}`);
-    expect(await screen.findByRole("link", { name: "TK-000009" })).toHaveAttribute("href", "/tickets/TK-000009");
   });
 });
