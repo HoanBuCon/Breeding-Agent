@@ -63,6 +63,8 @@ class GrantedVia(StrEnum):
     APPROVAL = "approval"
     JML = "jml"
     PORTAL = "portal"
+    # Found in the external account system without a record of why it was granted.
+    DIRECTORY = "directory"
 
 
 class ResourceType(StrEnum):
@@ -279,6 +281,8 @@ class MessageRole(StrEnum):
 
 class InvocationState(StrEnum):
     STARTED = "started"
+    # Authorised, waiting for the change in an external system (FR-EXE-04).
+    WAITING = "waiting"
     DONE = "done"
 
 
@@ -289,6 +293,26 @@ class InvocationDecision(StrEnum):
     NEEDS_APPROVAL = "needs_approval"
     INVALID_ARGS = "invalid_args"
     ERROR = "error"
+
+
+class ExternalOperationKind(StrEnum):
+    UNLOCK_ACCOUNT = "unlock_account"
+    RESET_PASSWORD = "reset_password"  # noqa: S105 - an operation name
+    GRANT_ACCESS = "grant_access"
+    EXECUTE_APPROVAL = "execute_approval"
+    REVOKE_ACCESS = "revoke_access"
+    ONBOARD = "onboard"
+    TRANSFER = "transfer"
+    OFFBOARD = "offboard"
+    ADMIN_UNLOCK = "admin_unlock"
+
+
+class ExternalOperationState(StrEnum):
+    PENDING = "pending"
+    DONE = "done"
+    FAILED = "failed"
+    # Nothing is sent: an IT admin does it by hand (FR-IDP-14)
+    MANUAL = "manual"
 
 
 class ConversationEventKind(StrEnum):

@@ -188,4 +188,34 @@ describe("my access", () => {
     expect(screen.getByRole("region", { name: "Thông báo" })).toHaveTextContent("REQ-000009");
     expect(screen.getByText("Mặc định")).toBeInTheDocument();
   });
+
+  it.each([
+    ["pending", null, "chưa gỡ xong"],
+    ["failed", "REQ-000010", "Chưa gỡ được quyền Thư mục Báo giá. Bộ phận IT đã nhận ticket REQ-000010."],
+  ])("does not say a %s removal is done", async (status, ticket, message) => {
+    mockBackend({
+      "GET /api/auth/me": () => employee,
+      "GET /api/access/mine": () => [access],
+      "POST /api/access/KD-BAOGIA/revoke": () => ({ status, resource_code: "KD-BAOGIA", ticket_number: ticket }),
+    });
+    const user = userEvent.setup();
+    renderApp("/access");
+
+    await user.click(await screen.findByRole("button", { name: "Gỡ quyền KD-BAOGIA" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Gỡ quyền" }));
+
+    await waitFor(() => expect(screen.getByRole("region", { name: "Thông báo" })).toHaveTextContent(message));
+    expect(screen.getByRole("region", { name: "Thông báo" })).not.toHaveTextContent("Đã gỡ quyền");
+  });
+
+  it("offers no second removal while one is waiting", async () => {
+    mockBackend({
+      "GET /api/auth/me": () => employee,
+      "GET /api/access/mine": () => [{ ...access, removal_pending: true }],
+    });
+    renderApp("/access");
+
+    expect(await screen.findByText("Đang gỡ")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Gỡ quyền/ })).toBeNull();
+  });
 });

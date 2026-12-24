@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from helpdesk.core.clock import Clock, SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine, make_session_factory
+from helpdesk.core.directory import DirectoryAdapter
 from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.rng import Rng, SystemRng
 
@@ -20,6 +21,8 @@ class RunContext:
     clock: Clock
     rng: Rng
     retrieval_models: RetrievalModels = field(default_factory=RetrievalModels)
+    # None: accounts and groups are this database itself, changed in the same transaction.
+    directory: DirectoryAdapter | None = None
 
     def close(self) -> None:
         self.engine.dispose()
@@ -32,6 +35,7 @@ def build_run_context(
     rng: Rng | None = None,
     database: str | None = None,
     retrieval_models: RetrievalModels | None = None,
+    directory: DirectoryAdapter | None = None,
 ) -> RunContext:
     """Application-role context. ``database`` overrides ``settings.db_name`` (evaluation runs)."""
     settings = settings or Settings()  # pyright: ignore[reportCallIssue]
@@ -43,4 +47,5 @@ def build_run_context(
         clock=clock or SystemClock(),
         rng=rng or SystemRng(),
         retrieval_models=retrieval_models or RetrievalModels(),
+        directory=directory,
     )

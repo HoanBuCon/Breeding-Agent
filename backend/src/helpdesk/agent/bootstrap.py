@@ -22,9 +22,11 @@ from helpdesk.agent.llm.provider import (
 )
 from helpdesk.agent.runtime import AgentRuntime, build_runtime, metered_provider
 from helpdesk.agent.toolset import build_registry
-from helpdesk.core.config import Settings
+from helpdesk.core.config import IdentityProvider, Settings
+from helpdesk.core.directory import DirectoryAdapter
 from helpdesk.core.run_context import RunContext, build_run_context
 from helpdesk.models.enums import LlmPurpose
+from helpdesk.preflight import NotReadyError
 from helpdesk.services.knowledge.onnx_models import load_retrieval_models
 
 logger = logging.getLogger(__name__)
@@ -54,12 +56,25 @@ def _configured_provider(settings: Settings) -> ChatProvider:
 
 
 def build_configured_run_context(
-    settings: Settings | None = None, *, database: str | None = None
+    settings: Settings | None = None,
+    *,
+    database: str | None = None,
+    directory: DirectoryAdapter | None = None,
 ) -> RunContext:
-    """A run context with the retrieval models the settings ask for (loaded once, shared)."""
+    """A run context with the retrieval models the settings ask for (loaded once, shared).
+    ``directory`` must be given when the settings select an external account system."""
     settings = settings or Settings()  # pyright: ignore[reportCallIssue]
+    if settings.identity_provider is not IdentityProvider.SIMULATED and directory is None:
+        # Without the adapter, changes would be made on the copy in this database only.
+        raise NotReadyError(
+            f"IDENTITY_PROVIDER={settings.identity_provider}: tiến trình này không được dựng kèm "
+            "adapter. Chạy API bằng helpdesk.server:app."
+        )
     return build_run_context(
-        settings, database=database, retrieval_models=load_retrieval_models(settings)
+        settings,
+        database=database,
+        retrieval_models=load_retrieval_models(settings),
+        directory=directory,
     )
 
 

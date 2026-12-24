@@ -60,3 +60,24 @@ describe("session", () => {
     expect(screen.getByText("Người bị khóa")).toBeInTheDocument();
   });
 });
+
+describe("sign-in held by another system", () => {
+  it("offers only the company sign-in, keeps the way to the chat, and says why it failed", async () => {
+    mockBackend({
+      "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"),
+      "GET /api/health": () => ({ status: "ok", demo_mode: true, external_sign_in: true }),
+      "GET /api/auth/demo-accounts": () => [
+        { employee_code: "NV0001", username: "nv0001", role: "employee", purpose: "Người bị khóa", phone_token: "tok" },
+      ],
+    });
+    renderApp("/login?login_error=not_linked");
+
+    const signIn = await screen.findByRole("link", { name: "Đăng nhập bằng tài khoản công ty" });
+    expect(signIn).toHaveAttribute("href", "/api/auth/oidc/start?return_to=%2F");
+    expect(screen.getByRole("alert")).toHaveTextContent(/chưa gắn được/);
+    expect(screen.getByRole("link", { name: "Chat với IT" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Điện thoại mô phỏng" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Mật khẩu")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Dùng/ })).toBeNull();
+  });
+});

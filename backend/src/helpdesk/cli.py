@@ -2,6 +2,8 @@
 
 import io
 import sys
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Annotated
 
 import typer
@@ -15,7 +17,7 @@ from helpdesk.agent.checkpoint import setup_checkpoint_tables
 from helpdesk.agent.console import run_console
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
-from helpdesk.core.config import Settings, TicketDesk
+from helpdesk.core.config import IdentityProvider, Settings, TicketDesk
 from helpdesk.core.db import (
     WorkerLock,
     make_engine,
@@ -26,8 +28,13 @@ from helpdesk.core.errors import DomainError
 from helpdesk.core.integrations import CheckOutcome, CheckResult
 from helpdesk.core.logging import configure_logging
 from helpdesk.core.retrieval import RetrievalModels
+from helpdesk.core.rng import SystemRng
 from helpdesk.core.run_context import build_run_context
+from helpdesk.integrations import build_directory
 from helpdesk.integrations.glpi import GlpiTicketSink
+from helpdesk.integrations.keycloak import KeycloakDirectory
+from helpdesk.integrations.keycloak_client import KeycloakClient
+from helpdesk.integrations.keycloak_permissions import PermissionTargets, verify_permissions
 from helpdesk.jobs import run_ticket_lifecycle
 from helpdesk.models import schema
 from helpdesk.models.upgrade import upgrade_database
@@ -36,10 +43,12 @@ from helpdesk.preflight import (
     DATABASE_CHECKS,
     NotReadyError,
     check_schema_revision,
+    portal_problem,
     require_ready,
 )
 from helpdesk.seed import DEMO_PASSWORD, populate
 from helpdesk.seed.demo import demo_accounts
+from helpdesk.services.integration.identity_switch import IdentitySwitch, IdentitySwitchReport
 from helpdesk.services.integration.switch import DeskSwitch, SwitchReport
 from helpdesk.services.knowledge.ingest import (
     IngestReport,
@@ -54,6 +63,7 @@ from helpdesk.services.knowledge.onnx_models import (
     fetch_files,
     load_retrieval_models,
 )
+from helpdesk.services.requests.access import list_group_codes
 from helpdesk.worker import (
     Worker,
     WorkerBusyError,
@@ -259,7 +269,74 @@ def integration_check() -> None:
                 show(result)
         finally:
             sink.close()
+    if settings.identity_provider is IdentityProvider.KEYCLOAK:
+        directory = KeycloakDirectory(settings)
+        try:
+            for result in directory.diagnose():
+                show(result)
+        finally:
+            directory.close()
+    if problem := portal_problem(settings):
+        show(CheckResult("cổng web", CheckOutcome.WARNING, problem))
     if failed:
+        raise typer.Exit(code=1)
+
+
+@app.command("verify-keycloak-permissions")
+def verify_keycloak_permissions(
+    user: Annotated[str, typer.Option("--user", help="Username of a test user in agent67-managed")],
+    privileged_id: Annotated[
+        str, typer.Option("--privileged-id", help="Keycloak id of a test user in privileged")
+    ],
+    privileged_group: Annotated[
+        str,
+        typer.Option("--privileged-group", help="Business group the privileged user is already in"),
+    ],
+    managed_group_id: Annotated[
+        str | None, typer.Option(help="Keycloak id of the group agent67-managed")
+    ] = None,
+    privileged_group_id: Annotated[
+        str | None, typer.Option(help="Keycloak id of the group privileged")
+    ] = None,
+) -> None:
+    """Try what the recovery service account can and cannot do on the running Keycloak, that the
+    lifecycle account is refused privileged users, and that the read-only account sees them and
+    changes nothing. Changes no password and no membership; ends the sessions and lock counters
+    of the named test users. Run after installing and after every Keycloak upgrade; exits with 1
+    when a check fails."""
+    settings = _load_settings()
+    _use_utf8_console()
+    if settings.identity_provider is not IdentityProvider.KEYCLOAK:
+        typer.echo("Lệnh này cần IDENTITY_PROVIDER=keycloak", err=True)
+        raise typer.Exit(code=2)
+    engine = make_engine(settings)
+    clients = [
+        KeycloakClient(settings, account=account)
+        for account in ("recovery", "lifecycle", "readonly")
+    ]
+    try:
+        with make_session_factory(engine)() as session:
+            codes = list_group_codes(session)
+        targets = PermissionTargets(
+            user, privileged_id, privileged_group, managed_group_id, privileged_group_id
+        )
+        recovery, lifecycle, readonly = clients
+        results = verify_permissions(
+            recovery, targets, codes, lifecycle=lifecycle, readonly=readonly
+        )
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    finally:
+        for client in clients:
+            client.close()
+        engine.dispose()
+    for result in results:
+        detail = f": {result.detail}" if result.detail else ""
+        typer.echo(f"{_CHECK_LABELS[result.outcome]}{result.item}{detail}")
+    failures = sum(result.outcome is CheckOutcome.FAILED for result in results)
+    typer.echo(f"{len(results)} phép thử, {failures} phép hỏng")
+    if failures:
         raise typer.Exit(code=1)
 
 
@@ -272,7 +349,12 @@ def run_worker(
     _use_utf8_console()
     configure_logging()
     engine = make_engine(settings)
-    jobs = configured_jobs(settings, make_session_factory(engine), SystemClock())
+    jobs = configured_jobs(
+        settings,
+        make_session_factory(engine),
+        SystemClock(),
+        directory=build_directory(settings),
+    )
     worker = Worker(engine, jobs, check_ready=lambda: require_ready(engine, settings))
     try:
         if once:
@@ -317,10 +399,43 @@ def switch_desk(
     if missing := settings.missing_glpi_settings():
         typer.echo(f"Thiếu biến trong .env: {', '.join(missing)}", err=True)
         raise typer.Exit(code=2)
+    sink = GlpiTicketSink(settings)
+    try:
+        with _exclusive_use(settings, yes) as (engine, owner_engine, ensure_lock):
+            if to is TicketDesk.GLPI:
+                failed = [r for r in sink.diagnose() if r.outcome is CheckOutcome.FAILED]
+                if failed:
+                    problems = "; ".join(f"{r.item}: {r.detail}" for r in failed)
+                    raise DomainError("external_not_ready", f"GLPI chưa dùng được. {problems}")
+            report = DeskSwitch(
+                make_session_factory(engine),
+                make_session_factory(owner_engine),
+                SystemClock(),
+                sink,
+                PolicyEngine(SystemClock()),
+                ensure_lock,
+                policy_mode=settings.policy_mode,
+            ).run(to, include_closed=include_closed, accept_conflicts=accept_conflicts)
+    except DomainError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=1) from error
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    finally:
+        sink.close()
+    _show_switch(to, report)
+
+
+@contextmanager
+def _exclusive_use(
+    settings: Settings, yes: bool
+) -> Iterator[tuple[Engine, Engine, Callable[[], None]]]:
+    """What a switch of systems needs: the application and owner engines, the worker lock (and
+    the function that raises when it is lost), and no other application process."""
     engine = make_engine(settings)
     owner_engine = make_engine(settings, role="owner")
     lock = WorkerLock(engine)
-    sink = GlpiTicketSink(settings)
 
     def ensure_lock() -> None:
         if not lock.is_held():
@@ -343,32 +458,11 @@ def switch_desk(
             typer.confirm(
                 "Lệnh không tự biết chắc API đã dừng. API (và mọi worker) đã dừng hẳn?", abort=True
             )
-        if to is TicketDesk.GLPI:
-            failed = [r for r in sink.diagnose() if r.outcome is CheckOutcome.FAILED]
-            if failed:
-                problems = "; ".join(f"{r.item}: {r.detail}" for r in failed)
-                raise DomainError("external_not_ready", f"GLPI chưa dùng được. {problems}")
-        report = DeskSwitch(
-            make_session_factory(engine),
-            make_session_factory(owner_engine),
-            SystemClock(),
-            sink,
-            PolicyEngine(SystemClock()),
-            ensure_lock,
-            policy_mode=settings.policy_mode,
-        ).run(to, include_closed=include_closed, accept_conflicts=accept_conflicts)
-    except DomainError as error:
-        typer.echo(error.message, err=True)
-        raise typer.Exit(code=1) from error
-    except SQLAlchemyError as error:
-        typer.echo(_describe_database_error(error), err=True)
-        raise typer.Exit(code=1) from error
+        yield engine, owner_engine, ensure_lock
     finally:
         lock.release()
-        sink.close()
         engine.dispose()
         owner_engine.dispose()
-    _show_switch(to, report)
 
 
 def _show_switch(to: TicketDesk, report: SwitchReport) -> None:
@@ -384,6 +478,81 @@ def _show_switch(to: TicketDesk, report: SwitchReport) -> None:
         typer.echo(f"CSDL đang dùng TICKET_DESK={to}, không cần chuyển")
         return
     typer.echo(f"đã chuyển. Đặt TICKET_DESK={to} trong .env rồi khởi động API và worker")
+
+
+@app.command("switch-identity")
+def switch_identity(
+    to: Annotated[
+        IdentityProvider, typer.Option("--to", help="Where the accounts are kept from now on")
+    ],
+    demo_password: Annotated[
+        bool,
+        typer.Option(
+            "--demo-password",
+            help="Demo data only: everybody gets the shared demo password instead of a "
+            "temporary one",
+        ),
+    ] = False,
+    yes: Annotated[bool, typer.Option("--yes", help="The API is stopped; do not ask")] = False,
+) -> None:
+    """Move the accounts, loading or reading people and groups and comparing them first
+    (FR-IDP-13). The API and the worker must be stopped. Nothing is recorded when a person
+    differs. Everybody gets a new password."""
+    settings = _load_settings()
+    _use_utf8_console()
+    configure_logging()
+    if missing := settings.missing_keycloak_settings():
+        typer.echo(f"Thiếu biến trong .env: {', '.join(missing)}", err=True)
+        raise typer.Exit(code=2)
+    if demo_password and not settings.demo_mode:
+        typer.echo("--demo-password chỉ dùng được khi DEMO_MODE bật", err=True)
+        raise typer.Exit(code=2)
+    directory = KeycloakDirectory(settings)
+    try:
+        with _exclusive_use(settings, yes) as (engine, owner_engine, ensure_lock):
+            report = IdentitySwitch(
+                make_session_factory(engine),
+                make_session_factory(owner_engine),
+                SystemClock(),
+                SystemRng(),
+                directory,
+                PolicyEngine(SystemClock()),
+                ensure_lock,
+                policy_mode=settings.policy_mode,
+                demo_password=DEMO_PASSWORD if demo_password else None,
+            ).run(to)
+    except DomainError as error:
+        typer.echo(error.message, err=True)
+        raise typer.Exit(code=1) from error
+    except SQLAlchemyError as error:
+        typer.echo(_describe_database_error(error), err=True)
+        raise typer.Exit(code=1) from error
+    finally:
+        directory.close()
+    _show_identity_switch(to, report)
+
+
+def _show_identity_switch(to: IdentityProvider, report: IdentitySwitchReport) -> None:
+    if report.privileged:
+        typer.echo(
+            "tài khoản đặc quyền chỉ đối chiếu, mật khẩu do quản trị đặt tay ở hệ thống tài "
+            "khoản: " + ", ".join(report.privileged)
+        )
+    for difference in report.differences:
+        typer.echo(f"lệch {difference.who}: {difference.reason}", err=True)
+    if not report.changed:
+        if report.differences:
+            typer.echo("Chưa chuyển: nơi giữ tài khoản vẫn như cũ.", err=True)
+            raise typer.Exit(code=1)
+        typer.echo(f"CSDL đang dùng IDENTITY_PROVIDER={to}, không cần chuyển")
+        return
+    typer.echo(f"đã đối chiếu {report.compared} tài khoản")
+    if report.without_password:
+        typer.echo(
+            "chưa có thiết bị nhận mật khẩu nên chưa đăng nhập được: "
+            + ", ".join(report.without_password)
+        )
+    typer.echo(f"đã chuyển. Đặt IDENTITY_PROVIDER={to} trong .env rồi khởi động API và worker")
 
 
 @app.command("ingest-docs")
@@ -500,7 +669,8 @@ def chat(
 ) -> None:
     """Talk to the agent in the terminal. Calls the configured LLM, which costs money."""
     _use_utf8_console()
-    rc = build_configured_run_context(_load_settings())
+    settings = _load_settings()
+    rc = build_configured_run_context(settings, directory=build_directory(settings))
     try:
         try:
             require_ready(rc.engine, rc.settings)

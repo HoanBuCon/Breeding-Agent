@@ -57,6 +57,8 @@ flowchart LR
 ## 3. Phân tầng và quy tắc phụ thuộc
 
 ```
+ composition  │ server.py (điểm chạy cho uvicorn: dựng adapter theo cấu hình rồi trao cho ứng dụng)
+ ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  interfaces   │ api/ (FastAPI routers, SSE), cli.py        helpdesk_eval/ (CLI)     frontend/ (React SPA, tách riêng)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  agent        │ agent/ (LangGraph: graph, state, nodes/, doc_qa/; llm/; prompts/; tools/; gateway); jobs.py (việc nền); worker.py (tiến trình nền cho tích hợp)
@@ -71,7 +73,7 @@ flowchart LR
  domain       │ models/ (SQLAlchemy)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  infra        │ core/ (config, db session, clock, rng, errors, logging, interface hệ thống ngoài)
-              │ integrations/ (adapter từng hệ thống ngoài; chỉ dùng core, chỉ worker.py và cli.py được import)
+              │ integrations/ (adapter từng hệ thống ngoài; chỉ dùng core, chỉ server.py, worker.py và cli.py được import)
 ```
 
 Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
@@ -80,7 +82,7 @@ Quy tắc (kiểm tra bằng `import-linter`, chạy trong CI):
 3. Mọi service thay đổi dữ liệu nhận một `ActionContext` (ai, kênh nào, hội thoại nào, đã xác minh chưa) và gọi `policy.check()` trước khi ghi, rồi `audit.deny()` hoặc `audit.succeed()` trong **cùng transaction**. Phiên làm việc cho một hội thoại mở bằng `services/context.open_action_context`, hàm này đặt luôn biến RLS.
 4. `agent` chỉ chạm nghiệp vụ qua `ToolGateway`; tool là lớp mỏng gọi service.
 5. `eval` dùng agent và services như một client; không có đường tắt riêng.
-6. Trong `services/`, mỗi nhóm chỉ dùng nhóm ở lớp dưới nó; hai nhóm cùng lớp không gọi nhau. Từ trên xuống: `oversight`, `desk`, `people`, `integration`; `requests`, `identity`; `tickets`; `conversation`, `knowledge`; các module ở gốc. Thêm module hoặc nhóm mới mà chưa xếp lớp thì `lint-imports` báo lỗi.
+6. Trong `services/`, mỗi nhóm chỉ dùng nhóm ở lớp dưới nó; hai nhóm cùng lớp không gọi nhau. Từ trên xuống: `oversight`, `desk`, `integration`; `people`; `requests`, `identity`; `tickets`; `conversation`, `knowledge`; các module ở gốc. Thêm module hoặc nhóm mới mà chưa xếp lớp thì `lint-imports` báo lỗi.
 7. Trong `helpdesk_eval/`, ba bộ `scenarios` (D1), `intake` (D2), `docqa` (D3) không dùng lẫn nhau; phần chung ở `common/`, phần so sánh lần chạy ở `compare/`.
 8. Không giữ transaction khi gọi hệ thống ngoài. Sổ đồng bộ (`ticket_sync` và các bảng đi kèm) ghi không qua Rule Checker vì chỉ mô tả bản sao; thay đổi nhận về vào ticket thì qua đủ quy tắc và audit.
 
@@ -108,15 +110,16 @@ helpdesk-agent/
 │  │  │  ├─ desk/                 # hàng đợi và thao tác của IT, ticket phía người yêu cầu, vòng đời ticket
 │  │  │  ├─ people/               # danh bạ, tiếp nhận, chuyển phòng, nghỉ việc (SV-09..11, chỉ trên cổng)
 │  │  │  ├─ oversight/            # trang chỉ đọc của it_admin: nhật ký, trace hội thoại
-│  │  │  ├─ integration/          # đồng bộ ticket: đọc về, đẩy đi, xung đột, chuyển nơi xử lý
+│  │  │  ├─ integration/          # đồng bộ ticket (đọc về, đẩy đi, xung đột, chuyển nơi xử lý); thao tác tài khoản hai bước
 │  │  │  ├─ conversation/         # hội thoại, trace, outbox thông báo
 │  │  │  └─ knowledge/            # nạp tài liệu, phân quyền, truy xuất, trích dẫn
-│  │  ├─ integrations/            # adapter của từng hệ thống ngoài (GLPI)
+│  │  ├─ integrations/            # adapter của từng hệ thống ngoài (GLPI, Keycloak)
 │  │  ├─ seed/                    # dữ liệu giả: persona viết tay (fixtures/) và phần sinh bằng Faker
 │  │  ├─ agent/                   # graph, nodes/, doc_qa/ (hỏi đáp tài liệu), llm/, prompts/, tools/, gateway, runtime
 │  │  ├─ api/                     # ứng dụng FastAPI, cookie và CSRF, SSE, phục vụ giao diện đã build;
 │  │  │                           # routers/ và schemas/ chia theo nhóm endpoint
 │  │  ├─ jobs.py                  # việc nền kênh system: đóng ticket, cờ quá hạn, quét phê duyệt
+│  │  ├─ server.py                # điểm chạy của API: lắp adapter vào ứng dụng
 │  │  ├─ worker.py                # tiến trình nền cho tích hợp, mỗi CSDL chỉ một worker hoạt động
 │  │  ├─ preflight.py             # điều kiện của CSDL trước khi khởi động: schema, cặp hệ thống đang dùng
 │  │  └─ cli.py                   # lệnh helpdesk-admin
@@ -216,7 +219,7 @@ sequenceDiagram
 | Định danh | Mã nghiệp vụ dễ đọc (`NV0123`, `INC-000123`, `APR-000045`, `KB-012`) bên cạnh khóa chính số |
 | Log | Log cấu trúc JSON (stdlib logging + formatter), kèm `request_id`/`conversation_id`; bật khi API khởi động, gồm cả log của uvicorn. Mỗi yêu cầu một dòng theo mẫu route, không ghi đường dẫn thật và query (có thể chứa token điện thoại, từ khóa tìm); access log của uvicorn tắt vì lý do đó. CLI giữ log mặc định để người đọc |
 | Đồng thời | SQLAlchemy dạng sync (psycopg 3) chạy trong threadpool của FastAPI; **khóa theo hội thoại** bằng `pg_advisory_lock` mức session trên kết nối riêng, giữ suốt lượt graph / xác minh OTP + resume, nhả trong `finally`; hạn mức theo nhân viên khóa bằng `pg_advisory_xact_lock` trong transaction của service (ADR-017); eval chạy song song bằng **nhiều database** sao từ database mẫu |
-| Bảo mật web | Cookie phiên đăng nhập ký (HttpOnly, SameSite=Lax; gồm mã nhân viên và dấu mật khẩu, nên đổi hoặc đặt lại mật khẩu làm cookie cũ hết hiệu lực; đăng xuất chỉ xóa cookie vì phiên không lưu phía server); CSRF: mọi request đổi dữ liệu phải có header `X-Requested-With: helpdesk-web` và, nếu có `Origin`, phải thuộc danh sách cho phép (kiểm bằng dependency toàn ứng dụng `verify_csrf`); cookie hội thoại riêng cho hội thoại ẩn danh (token ngẫu nhiên, CSDL lưu hash); mọi request vào hội thoại kiểm chủ quyền (phiên = chủ hội thoại, hoặc cookie hội thoại); kiểm tra vai trò qua dependency của FastAPI; CORS chỉ cho dev server; markdown của agent render không ảnh ngoài, link theo allowlist; trang `/phone` mở bằng token riêng của từng thiết bị |
+| Bảo mật web | Cookie phiên đăng nhập ký (HttpOnly, SameSite=Lax; gồm mã nhân viên và dấu mật khẩu, nên đổi hoặc đặt lại mật khẩu làm cookie cũ hết hiệu lực; đăng xuất chỉ xóa cookie vì phiên không lưu phía server); CSRF: mọi request đổi dữ liệu phải có header `X-Requested-With: helpdesk-web` và, nếu có `Origin`, phải thuộc danh sách cho phép (kiểm bằng dependency toàn ứng dụng `verify_csrf`); cookie hội thoại riêng cho hội thoại ẩn danh (token ngẫu nhiên, CSDL lưu hash); mọi request vào hội thoại kiểm chủ quyền (phiên = chủ hội thoại, hoặc cookie hội thoại); kiểm tra vai trò qua dependency của FastAPI; CORS chỉ cho dev server; markdown của agent render không ảnh ngoài, link theo allowlist; trang `/phone` mở bằng token riêng của từng thiết bị. Khi `IDENTITY_PROVIDER=keycloak`: đăng nhập Authorization Code + PKCE, cookie phiên chỉ là mã ngẫu nhiên, refresh token giữ trong bộ nhớ của tiến trình API (một tiến trình; khởi động lại là mọi người đăng nhập lại), phiên được kiểm lại với Keycloak sau 4 phút và không dùng quá 5 phút nếu không kiểm được (FR-IDP-09) |
 | Streaming | Tiến trình của lượt chạy đi từ luồng xử lý request sang luồng SSE qua `api/hub.py` (trong một tiến trình, không lưu); sự kiện outbox đọc từ bảng, mang id làm `id:` của SSE và tiếp tục theo `Last-Event-ID`; người xem không đánh dấu đã giao. SSE **theo hội thoại** (`GET /conversations/{id}/events`), độc lập với request gây ra lượt chạy (cần cho lượt resume sau OTP và thông báo phê duyệt). Chỉ stream sự kiện tiến trình; câu trả lời cuối gửi nguyên khối sau `finalize` (ADR-017) |
 | Lọc bí mật | Ở tầng API **trước** `graph.invoke` (để checkpoint không bao giờ chứa OTP) và kiểm lại trong node `prepare`; đầu ra lọc ở `finalize` |
 | Chi phí LLM | Ngân sách token theo lượt (gồm cả `doc_qa`), trần USD theo ngày; giới hạn hội thoại ẩn danh theo nguồn |
@@ -232,7 +235,7 @@ sequenceDiagram
 | Chế độ | Cách chạy |
 |---|---|
 | CSDL | `docker compose up -d db` (PostgreSQL 17 + pgvector); `uv run helpdesk-admin reset-db` tạo schema, role, RLS, seed, nạp tài liệu; database mẫu cho eval tạo riêng bằng `helpdesk-admin create-template` |
-| Phát triển | `uv run uvicorn helpdesk.api.app:app --reload` + `npm run dev` (Vite proxy tới API) |
+| Phát triển | `uv run uvicorn helpdesk.server:app --reload` + `npm run dev` (Vite proxy tới API) |
 | Demo/nộp bài | `make demo` (`npm run build` rồi uvicorn): khi có `frontend/dist`, FastAPI phục vụ nó tại `/` (`api/web.py`), đường dẫn của router phía client trả `index.html`, `/api` và `/assets` thiếu vẫn là 404 JSON; `index.html` không cache, `assets/` cache một năm; kèm CSP chỉ cho nguồn cùng gốc (NFR-SEC-07; `style-src` cần `'unsafe-inline'` cho thư viện dialog). Kiểm có `dist` lúc khởi động. Cần Docker Desktop (cho PostgreSQL), Python, Node để build, và `.env`; `LLM_API_KEY` rỗng thì vẫn khởi động, mỗi lượt chat đi theo đường lỗi LLM (chuyển kỹ thuật viên) |
 | Tùy chọn | Thêm service ứng dụng vào `docker-compose.yml` để chạy cả hệ thống bằng một lệnh (P2) |
 | Nạp tài liệu | `uv run helpdesk-admin ingest-docs` (cũng chạy trong bước seed; chỉ tính lại embedding cho tài liệu đổi `content_hash`) |
@@ -273,7 +276,7 @@ Trạng thái tính đến 2026-12-23: **Có** = đã có trong code; **Dự ki�
 | Cách truy xuất | `RETRIEVAL_MODE` và interface embedder/reranker | Phân quyền tài liệu | Có: `bm25`, `hybrid`, `hybrid_rerank` (mặc định `bm25`) |
 | Kênh giao tiếp (Teams, Slack, email) | Module mới ngang hàng với `api/` và `cli.py`, gọi `agent/runtime.py` | Agent, services | Có: dòng lệnh và API web. Teams, Slack, email chưa làm |
 | Hệ thống ticket bên ngoài | Adapter theo `TicketSink` (`core/integrations.py`) trong `integrations/`, lắp ở `worker.py`. Quy ước: [INTEGRATION.md](INTEGRATION.md) | Rule Checker, agent, `services/integration` | Có: GLPI (HO-038) |
-| Hệ thống danh tính (Keycloak, AD) | Interface riêng, theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4, 5 | Rule Checker, agent | Dự kiến cho Keycloak; hệ thống khác ngoài phạm vi |
+| Hệ thống tài khoản bên ngoài (Keycloak; AD ngoài phạm vi) | Adapter theo `DirectoryAdapter` (`core/directory.py`) trong `integrations/`, lắp ở `server.py`, `worker.py`, `cli.py`; thực thi hai bước ở `services/integration/identity_operations.py` (ADR-021, [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4, 5) | Rule Checker, schema tool, prompt, graph | Keycloak: SV-01..11, mở khóa trên cổng IT, `switch-identity`, đăng nhập cổng bằng OIDC (`core/sign_in.py`, `api/external_sessions.py`) và đối soát quyền trong worker |
 | Kịch bản, bộ dữ liệu, cấu hình thí nghiệm | File trong `eval/` | Vòng chạy, bộ chấm | Có cho D1, D2, D3 |
 
 ### 9.2. Các bước thêm một nghiệp vụ

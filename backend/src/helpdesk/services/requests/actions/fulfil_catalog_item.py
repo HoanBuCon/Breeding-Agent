@@ -46,6 +46,9 @@ class FulfilCatalogItemAction:
             for item in (by_code.get(approval.action_params["item_code"]),)
         }
 
+    def external_target(self, approval: ApprovalRequest) -> None:  # noqa: ARG002
+        return None
+
     def execute(self, session: Session, approval: ApprovalRequest, clock: Clock) -> dict[str, Any]:
         """Raises DomainError when the item or the catalogue request is gone."""
         item = _find_item(session, approval)

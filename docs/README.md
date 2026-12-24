@@ -4,7 +4,7 @@
 |---|---|
 | [requirements/URD.md](requirements/URD.md) | Yêu cầu người dùng: bối cảnh, nhóm người dùng, nhu cầu, phạm vi |
 | [requirements/SRS.md](requirements/SRS.md) | Đặc tả yêu cầu phần mềm: dịch vụ SV-xx, quy tắc BR-xx, FR/NFR, ca sử dụng, truy vết |
-| [requirements/INTEGRATION_SRS.md](requirements/INTEGRATION_SRS.md) | Đặc tả tích hợp GLPI, Keycloak, tách service và kế hoạch từng bước (chưa có code) |
+| [requirements/INTEGRATION_SRS.md](requirements/INTEGRATION_SRS.md) | Đặc tả tích hợp GLPI, Keycloak, tách service và kế hoạch từng bước (tiến độ code theo các HO từ HO-037) |
 | [design/ARCHITECTURE.md](design/ARCHITECTURE.md) | Kiến trúc, phân tầng, cấu trúc thư mục, luồng chính, triển khai, đánh đổi |
 | [design/UI_DESIGN.md](design/UI_DESIGN.md) | Chuẩn giao diện web của dự án |
 | [design/MEGA_PROMPT_UI_ENTERPRISE.md](design/MEGA_PROMPT_UI_ENTERPRISE.md) | Prompt thiết kế UI doanh nghiệp chống AI-slop, dùng lại cho dự án khác |
@@ -18,9 +18,25 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..022: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.42** (2026-12-24).
+Trạng thái chung: **v0.5.46** (2026-12-24).
 
 ## Nhật ký thay đổi
+
+### v0.5.47 — 2026-12-24
+- Nhân viên IT đăng nhập GLPI bằng Keycloak qua plugin samlSSO, chỉ cấu hình (FR-INT-15 đạt); `svc-readonly` thêm quyền `view-clients` để đối soát vai trò quản trị, chủ dự án duyệt; UC-01..03 chạy thật với LLM và Keycloak. Cập nhật INTEGRATION_SRS, INSTALL, TECH_STACK, INTEGRATION, HO-042. Bàn giao HO-043.
+
+### v0.5.46 — 2026-12-24
+- Chế độ Keycloak: cổng web chạy được, đăng nhập bằng OIDC Authorization Code + PKCE, phiên hết hiệu lực trong tối đa 5 phút (FR-IDP-08..11); worker đối soát quyền, chỉ báo (FR-IDP-12); migration 0008; thêm PyJWT. Cập nhật ERD, ARCHITECTURE, INSTALL, TECH_STACK, INTEGRATION. Bàn giao HO-042.
+
+### v0.5.45 — 2026-12-24
+- Chế độ Keycloak: tiếp nhận, chuyển phòng, nghỉ việc và mở khóa trên cổng IT đi hai bước (FR-IDP-06, 07); thay đổi trên tài khoản đặc quyền thành việc làm tay, chỉ ghi hoàn thành khi tài khoản chỉ đọc `svc-readonly` thấy đúng (FR-IDP-14); lệnh `switch-identity` (FR-IDP-13); migration 0007. Đổi thứ tự lớp: `integration` đứng trên `people`. Cập nhật ERD, ARCHITECTURE, INSTALL. Bàn giao HO-041.
+
+### v0.5.44 — 2026-12-24
+- Adapter Keycloak cho SV-01..08 (mở khóa, đặt lại mật khẩu, cấp, gỡ, thực thi phê duyệt), mới chạy qua dòng lệnh và worker; tự gỡ quyền đi hai bước (migration 0006); agent đọc trạng thái mới từ hệ thống tài khoản; điểm chạy `helpdesk.server:app`; lệnh `verify-keycloak-permissions`. Cổng web chưa chạy ở chế độ `keycloak`. Cập nhật ARCHITECTURE, ERD, INSTALL, TECH_STACK, INTEGRATION.
+
+### v0.5.43 — 2026-12-24
+- Thực thi hai bước cho mở khóa, đặt lại mật khẩu, cấp quyền và thực thi phê duyệt cấp quyền (FR-EXE-01..07), mới chạy với bản giả của hệ thống danh tính: interface `DirectoryAdapter`, bảng `external_operations` (migration 0005), trạng thái `waiting` của `tool_invocations`, `granted_via=directory`. Cập nhật ERD, ADR-017, AGENT_AND_POLICY, FR-EXE-05. Bàn giao HO-039.
+- Đặc tả tích hợp mục 4, 11: sửa theo kết quả thử thật trên Keycloak 26.8.4 (quy tắc khóa mặc định đóng, ghép người bằng `sub`, vô hiệu hóa kèm ngắt phiên). Tài khoản chỉ đọc còn chờ duyệt.
 
 ### v0.5.42 — 2026-12-24
 - HO-038: đồng bộ ticket hai chiều với GLPI (FR-INT-01..14, FR-PLT-06): adapter, worker, trang tình trạng đồng bộ, trả lời trên ticket, cổng IT chỉ xem, `switch-desk`. Đặc tả tích hợp mục 6 thêm `--accept-conflicts`. Cập nhật ERD, ARCHITECTURE, INTEGRATION, INSTALL, USER_GUIDE.

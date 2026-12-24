@@ -59,7 +59,7 @@ demo-accounts: ## In tài khoản demo và mật khẩu chung (cần DEMO_MODE=t
 
 ##@ Chạy ứng dụng (mỗi lệnh một cửa sổ, Ctrl+C để dừng)
 api: ## API tại http://127.0.0.1:8000 (PORT=... để đổi cổng)
-	$(BACKEND) uvicorn helpdesk.api.app:app --host 127.0.0.1 --port $(PORT)
+	$(BACKEND) uvicorn helpdesk.server:app --host 127.0.0.1 --port $(PORT)
 
 web: ## Giao diện tại http://localhost:5173 (proxy /api sang 127.0.0.1:8000)
 	npm run dev --prefix frontend
@@ -71,7 +71,7 @@ build: ## Build giao diện vào frontend/dist (API sẽ phục vụ bản này 
 	npm run build --prefix frontend
 
 demo: build ## Build rồi chạy một tiến trình, giao diện và API tại http://127.0.0.1:8000
-	$(BACKEND) uvicorn helpdesk.api.app:app --host 127.0.0.1 --port $(PORT)
+	$(BACKEND) uvicorn helpdesk.server:app --host 127.0.0.1 --port $(PORT)
 
 ##@ Kiểm tra (không gọi LLM)
 check: check-backend check-web ## Toàn bộ các bước của CI (cần PostgreSQL đang chạy)

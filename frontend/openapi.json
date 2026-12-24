@@ -281,7 +281,7 @@
           "auth"
         ],
         "summary": "Logout",
-        "description": "Drops the cookie of this browser. The session is stateless, so a copied cookie stays valid\nuntil it expires or the password changes.",
+        "description": "Drops the cookie of this browser. A session of its own is stateless, so a copied cookie\nstays valid until it expires or the password changes; an external sign-in is ended over there\nand its cookie stops working.",
         "operationId": "auth_logout",
         "responses": {
           "204": {
@@ -2237,7 +2237,7 @@
           "approvals"
         ],
         "summary": "Decide",
-        "description": "Approve or reject, with an optional note. Someone who is not the approver gets 404.",
+        "description": "Approve or reject, with an optional note. Someone who is not the approver gets 404.\n\nWith accounts in an external system an approved access is carried out after the decision is\ncommitted; the answer then says ``approved`` when the system has not confirmed it yet.",
         "operationId": "approvals_decide",
         "parameters": [
           {
@@ -3242,7 +3242,7 @@
           "desk"
         ],
         "summary": "Change Status",
-        "description": "Move a ticket along its lifecycle, including resolving and closing it.",
+        "description": "Move a ticket along its lifecycle, including resolving and closing it.\n\nResolving the ticket of a change made by hand on the external account system is how the IT\nadmin says it is made: it is read back there first, and written down only if it shows.",
         "operationId": "desk_change_status",
         "parameters": [
           {
@@ -5273,6 +5273,7 @@
           "access"
         ],
         "summary": "Revoke",
+        "description": "With accounts in an external system the removal is carried out after it is recorded; the\nanswer says ``pending`` when the system has not confirmed it yet and ``manual`` when an IT\nadmin has to do it.",
         "operationId": "access_revoke",
         "parameters": [
           {
@@ -5934,21 +5935,39 @@
     "schemas": {
       "AccessRevokedOut": {
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "revoked",
+              "pending",
+              "failed",
+              "manual"
+            ],
+            "title": "Status"
+          },
           "resource_code": {
             "type": "string",
             "title": "Resource Code"
           },
           "ticket_number": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ticket Number"
           }
         },
         "type": "object",
         "required": [
-          "resource_code",
-          "ticket_number"
+          "status",
+          "resource_code"
         ],
-        "title": "AccessRevokedOut"
+        "title": "AccessRevokedOut",
+        "description": "``pending``: recorded, not done yet. ``failed``: an IT admin has the ticket. ``manual``:\nan IT admin has to do it by hand."
       },
       "AccountStatus": {
         "type": "string",
@@ -6659,6 +6678,18 @@
           },
           "ticket_status": {
             "$ref": "#/components/schemas/TicketStatus"
+          },
+          "manual_ticket_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manual Ticket Number",
+            "description": "The IT ticket when the approved change has to be made by hand"
           }
         },
         "type": "object",
@@ -7338,7 +7369,8 @@
           "self_service",
           "approval",
           "jml",
-          "portal"
+          "portal",
+          "directory"
         ],
         "title": "GrantedVia"
       },
@@ -7377,12 +7409,17 @@
           "demo_mode": {
             "type": "boolean",
             "title": "Demo Mode"
+          },
+          "external_sign_in": {
+            "type": "boolean",
+            "title": "External Sign In"
           }
         },
         "type": "object",
         "required": [
           "status",
-          "demo_mode"
+          "demo_mode",
+          "external_sign_in"
         ],
         "title": "Health"
       },
@@ -7657,6 +7694,11 @@
             "type": "boolean",
             "title": "Removable",
             "description": "False for department and company default groups"
+          },
+          "removal_pending": {
+            "type": "boolean",
+            "title": "Removal Pending",
+            "description": "The account system has yet to take it away"
           }
         },
         "type": "object",
@@ -7669,7 +7711,8 @@
           "sensitivity",
           "granted_via",
           "granted_at",
-          "removable"
+          "removable",
+          "removal_pending"
         ],
         "title": "MyAccessOut"
       },
@@ -7830,12 +7873,30 @@
       },
       "OffboardedOut": {
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "pending",
+              "failed",
+              "manual"
+            ],
+            "title": "Status",
+            "default": "done"
+          },
           "employee_code": {
             "type": "string",
             "title": "Employee Code"
           },
           "ticket_number": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ticket Number"
           },
           "removed_groups": {
@@ -7843,14 +7904,13 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Removed Groups"
+            "title": "Removed Groups",
+            "default": []
           }
         },
         "type": "object",
         "required": [
-          "employee_code",
-          "ticket_number",
-          "removed_groups"
+          "employee_code"
         ],
         "title": "OffboardedOut"
       },
@@ -7876,12 +7936,30 @@
       },
       "OnboardedOut": {
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "pending",
+              "failed",
+              "manual"
+            ],
+            "title": "Status",
+            "default": "done"
+          },
           "employee_code": {
             "type": "string",
             "title": "Employee Code"
           },
           "ticket_number": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ticket Number"
           },
           "added_groups": {
@@ -7889,20 +7967,25 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Added Groups"
+            "title": "Added Groups",
+            "default": []
           },
           "delivered_to": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Delivered To",
             "description": "Kind of device the temporary password went to"
           }
         },
         "type": "object",
         "required": [
-          "employee_code",
-          "ticket_number",
-          "added_groups",
-          "delivered_to"
+          "employee_code"
         ],
         "title": "OnboardedOut"
       },
@@ -9418,20 +9501,52 @@
       },
       "TransferredOut": {
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "pending",
+              "failed",
+              "manual"
+            ],
+            "title": "Status",
+            "default": "done"
+          },
           "employee_code": {
             "type": "string",
             "title": "Employee Code"
           },
           "ticket_number": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Ticket Number"
           },
           "from_department": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "From Department"
           },
           "to_department": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "To Department"
           },
           "removed_groups": {
@@ -9439,24 +9554,21 @@
               "type": "string"
             },
             "type": "array",
-            "title": "Removed Groups"
+            "title": "Removed Groups",
+            "default": []
           },
           "added_groups": {
             "items": {
               "type": "string"
             },
             "type": "array",
-            "title": "Added Groups"
+            "title": "Added Groups",
+            "default": []
           }
         },
         "type": "object",
         "required": [
-          "employee_code",
-          "ticket_number",
-          "from_department",
-          "to_department",
-          "removed_groups",
-          "added_groups"
+          "employee_code"
         ],
         "title": "TransferredOut"
       },
@@ -9549,18 +9661,48 @@
       },
       "UnlockedOut": {
         "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "pending",
+              "failed",
+              "manual"
+            ],
+            "title": "Status",
+            "default": "done"
+          },
           "employee_code": {
             "type": "string",
             "title": "Employee Code"
           },
           "account_status": {
-            "$ref": "#/components/schemas/AccountStatus"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountStatus"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only when ``status`` is ``done``"
+          },
+          "ticket_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Number",
+            "description": "The IT ticket of a change that failed or is made by hand"
           }
         },
         "type": "object",
         "required": [
-          "employee_code",
-          "account_status"
+          "employee_code"
         ],
         "title": "UnlockedOut"
       },

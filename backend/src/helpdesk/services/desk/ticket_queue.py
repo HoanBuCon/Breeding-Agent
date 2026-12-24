@@ -21,10 +21,11 @@ from helpdesk.models.enums import (
     AccountStatus,
     AssignedGroup,
     EmploymentStatus,
+    IdentityProvider,
     Priority,
     TicketStatus,
 )
-from helpdesk.models.integration import TicketSync
+from helpdesk.models.integration import IntegrationState, TicketSync
 from helpdesk.models.itsm import Ticket
 from helpdesk.models.org import Account, Employee
 from helpdesk.policy.context import ActionContext
@@ -182,7 +183,12 @@ def _external_side(session: Session, ticket: Ticket) -> tuple[str | None, str | 
 
 
 def assignable_staff(*conditions: ColumnElement[bool]) -> Select[Employee]:
-    """IT staff who can log in: employed, with an active account that has a password."""
+    """IT staff who can log in: employed, with an active account that has a password, which an
+    external account system keeps itself."""
+    kept_elsewhere = (
+        select(IntegrationState.identity_provider).scalar_subquery()
+        != IdentityProvider.SIMULATED.value
+    )
     return (
         select(Employee)
         .join(Account, Account.employee_id == Employee.id)
@@ -190,7 +196,7 @@ def assignable_staff(*conditions: ColumnElement[bool]) -> Select[Employee]:
             Employee.role.in_(STAFF_ROLES),
             Employee.employment_status == EmploymentStatus.ACTIVE.value,
             Account.status == AccountStatus.ACTIVE.value,
-            Account.password_hash.is_not(None),
+            or_(Account.password_hash.is_not(None), kept_elsewhere),
             *conditions,
         )
     )

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
+import type { User } from "@/api/types";
 import { HeaderSearch } from "@/components/HeaderSearch";
 import { HomeLink } from "@/components/BrandMark";
 import { BottomNav, Sidebar } from "@/app/Sidebar";
@@ -18,7 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useMe } from "@/features/auth/session";
+import { useMe, useSignInMethod } from "@/features/auth/session";
 import { pageTitle } from "@/lib/pageTitle";
 import { ROUTES } from "@/lib/routes";
 import { COMPACT_QUERY, NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
@@ -33,10 +34,14 @@ function readCollapsed(): boolean {
   }
 }
 
-function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOut: boolean }) {
+interface AccountMenuProps {
+  onLogout: () => void;
+  loggingOut: boolean;
+}
+
+function AccountMenu(props: AccountMenuProps) {
   const session = useMe();
   const me = session.data;
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   if (session.isPending) return null;
   if (!me) {
@@ -47,6 +52,12 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
       </Button>
     );
   }
+  return <SignedInMenu me={me} {...props} />;
+}
+
+function SignedInMenu({ me, onLogout, loggingOut }: AccountMenuProps & { me: User }) {
+  const { external } = useSignInMethod();
+  const navigate = useNavigate();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -64,9 +75,11 @@ function AccountMenu({ onLogout, loggingOut }: { onLogout: () => void; loggingOu
         <DropdownMenuItem onSelect={() => navigate(ROUTES.access)}>
           <ShieldCheck className="size-4" aria-hidden /> Quyền của tôi
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => navigate(ROUTES.changePassword)}>
-          <KeyRound className="size-4" aria-hidden /> Đổi mật khẩu
-        </DropdownMenuItem>
+        {!external && (
+          <DropdownMenuItem onSelect={() => navigate(ROUTES.changePassword)}>
+            <KeyRound className="size-4" aria-hidden /> Đổi mật khẩu
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem disabled={loggingOut} onSelect={onLogout}>
           <LogOut className="size-4" aria-hidden /> Đăng xuất
         </DropdownMenuItem>

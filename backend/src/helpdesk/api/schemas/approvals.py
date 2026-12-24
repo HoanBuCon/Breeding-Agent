@@ -83,3 +83,7 @@ class DecisionOut(BaseModel):
     approval_status: ApprovalStatus
     ticket_number: str
     ticket_status: TicketStatus
+    manual_ticket_number: str | None = Field(
+        default=None,
+        description="The IT ticket when the approved change has to be made by hand",
+    )

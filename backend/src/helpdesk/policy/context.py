@@ -81,6 +81,7 @@ class ActionType(StrEnum):
     REPLY_TO_TICKET = "ticket.reply"
     APPLY_EXTERNAL_CHANGE = "integration.apply_change"
     SWITCH_DESK = "integration.switch_desk"
+    SWITCH_IDENTITY = "integration.switch_identity"
 
 
 # What moves a ticket along, done by IT staff on the desk. The guards of the desk (who may, and

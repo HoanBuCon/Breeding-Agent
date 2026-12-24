@@ -48,6 +48,8 @@ def _search_resources(env: ToolEnv, args: SearchResourcesArgs) -> ToolOutcome:
 
 
 def _list_my_access(env: ToolEnv, _args: NoArgs) -> ToolOutcome:
+    if env.external:
+        env.external(env.session)  # FR-IDP-01: never answer from an old copy
     return ToolOutcome(status="ok", data={"access": access.list_my_access(env.session, env.ctx)})
 
 
@@ -59,9 +61,12 @@ def _request_access(env: ToolEnv, args: RequestAccessArgs) -> ToolOutcome:
         justification=args.justification,
         policy=env.policy,
         clock=env.clock,
+        external=env.external,
     )
     status = "ok" if result.ok else result.decision.outcome
-    return ToolOutcome(status=status, data=result.data, decision=result.decision)
+    return ToolOutcome(
+        status=status, data=result.data, decision=result.decision, pending=result.pending
+    )
 
 
 SEARCH_RESOURCES = ToolSpec(
@@ -92,6 +97,7 @@ REQUEST_ACCESS = ToolSpec(
     handler=_request_access,
     access="write",
     required_identity="login",
+    account_of=lambda ctx: ctx.effective_employee_id,
 )
 
 LIST_MY_ACCESS = ToolSpec(
@@ -104,6 +110,7 @@ LIST_MY_ACCESS = ToolSpec(
     handler=_list_my_access,
     access="read",
     required_identity="login",
+    account_of=lambda ctx: ctx.effective_employee_id,
 )
 
 ACCESS_TOOLS: tuple[ToolSpec, ...] = (SEARCH_RESOURCES, REQUEST_ACCESS, LIST_MY_ACCESS)

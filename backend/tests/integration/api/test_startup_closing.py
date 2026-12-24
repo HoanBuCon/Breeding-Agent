@@ -16,6 +16,7 @@ from helpdesk.api import app as api_app
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.deps import AppCore
 from helpdesk.cli import app as cli_app
+from helpdesk.core.config import IdentityProvider
 from helpdesk.models.itsm import Ticket
 
 pytestmark = pytest.mark.db
@@ -132,7 +133,7 @@ def test_the_production_lifespan_runs_the_ticket_lifecycle_once_at_startup(
     fake_rc = SimpleNamespace(
         clock=real.rc.clock,
         engine=object(),
-        settings=object(),
+        settings=SimpleNamespace(identity_provider=IdentityProvider.SIMULATED),
         close=lambda: closed_with.append(True),
     )
     monkeypatch.setattr(api_app, "check_configured_model", checked.append)

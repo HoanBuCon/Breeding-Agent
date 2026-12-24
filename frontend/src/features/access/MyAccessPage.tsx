@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
-import type { MyAccess } from "@/api/types";
+import type { AccessRevoked, MyAccess } from "@/api/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PageHeader, PageShell } from "@/components/PageShell";
 import { EmptyState, ErrorState, InlineError, TableSkeleton } from "@/components/States";
@@ -19,10 +19,25 @@ const SOURCE_LABEL: LabelTable = {
   approval: "Được phê duyệt",
   jml: "Nhân sự",
   portal: "IT cấp",
+  directory: "Có sẵn trên hệ thống tài khoản",
 };
 
 function nameOf(access: MyAccess): string {
   return access.resource_name ?? access.group_name;
+}
+
+/** Only a confirmed removal may say it is done. */
+function revokeMessage(name: string, done: AccessRevoked): string {
+  switch (done.status) {
+    case "pending":
+      return `Đã ghi nhận yêu cầu gỡ quyền ${name}, chưa gỡ xong. Hệ thống sẽ tự làm tiếp.`;
+    case "failed":
+      return `Chưa gỡ được quyền ${name}. Bộ phận IT đã nhận ticket ${done.ticket_number}.`;
+    case "manual":
+      return `Chưa gỡ quyền ${name}: tài khoản đặc quyền, bộ phận IT sẽ làm tay theo ticket ${done.ticket_number}.`;
+    default:
+      return `Đã gỡ quyền ${name}. Ticket ${done.ticket_number}.`;
+  }
 }
 
 function RevokeDialog({ access, code, onClose }: { access: MyAccess; code: string; onClose: () => void }) {
@@ -31,7 +46,7 @@ function RevokeDialog({ access, code, onClose }: { access: MyAccess; code: strin
   const revoke = useMutation({
     mutationFn: () => api.revokeAccess(code),
     onSuccess: (done) => {
-      toast.show({ message: `Đã gỡ quyền ${nameOf(access)}. Ticket ${done.ticket_number}.` });
+      toast.show({ message: revokeMessage(nameOf(access), done) });
       onClose();
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.myAccess }),
@@ -81,7 +96,9 @@ function AccessTable({ items, onRevoke }: { items: MyAccess[]; onRevoke: (access
             <TableCell className={WIDE_ONLY}>{labelFrom(SOURCE_LABEL, access.granted_via)}</TableCell>
             <TableCell className={`${WIDE_ONLY} tabular-nums`}>{formatDateTime(access.granted_at)}</TableCell>
             <TableCell>
-              {access.removable ? (
+              {access.removal_pending ? (
+                <span className="text-muted-foreground">Đang gỡ</span>
+              ) : access.removable ? (
                 <Button
                   variant="destructive"
                   size="row"

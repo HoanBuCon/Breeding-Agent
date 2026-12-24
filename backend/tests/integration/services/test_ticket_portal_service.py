@@ -8,7 +8,9 @@ from sqlalchemy import select, update
 from helpdesk.core.errors import DomainError, ForbiddenError, NotFoundError
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.enums import SLA_PAUSED_STATUSES, Priority, TicketEventType, TicketStatus
+from helpdesk.models.integration import IntegrationState
 from helpdesk.models.itsm import Ticket, TicketEvent
+from helpdesk.models.org import Account
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.context import build_portal_context
 from helpdesk.services.desk import desk_actions, ticket_queue
@@ -94,6 +96,21 @@ def test_the_desk_actions_are_refused_to_an_employee_and_the_refusal_is_audited(
         "ticket.triage",
     ]
     assert all(row.rule_ids == ["SEC-03"] for row in denied)
+
+
+@pytest.mark.parametrize("provider", ["simulated", "keycloak"])
+def test_a_colleague_without_a_password_here_gets_tickets_only_when_it_is_kept_elsewhere(
+    session, owner_session, people, ctx_of, provider
+):
+    owner_session.execute(
+        update(Account).where(Account.employee_id == people.dave.id).values(password_hash=None)
+    )
+    owner_session.execute(update(IntegrationState).values(identity_provider=provider))
+    owner_session.commit()
+
+    staff = ticket_queue.list_staff(session, ctx_of(people.dave))
+
+    assert (people.dave.code in [row["code"] for row in staff]) == (provider == "keycloak")
 
 
 def test_a_refusal_comes_before_not_found_so_staff_status_is_not_probed(

@@ -10,7 +10,8 @@ from psycopg import sql
 from sqlalchemy import Engine, text
 from typer.testing import CliRunner
 
-from helpdesk import cli
+from helpdesk import cli, server
+from helpdesk.agent.bootstrap import build_configured_run_context
 from helpdesk.api import app as api_app
 from helpdesk.api.config import ApiSettings
 from helpdesk.core import db_admin
@@ -18,6 +19,7 @@ from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine, make_session_factory
 from helpdesk.core.run_context import build_run_context
+from helpdesk.integrations.keycloak import KeycloakDirectory
 from helpdesk.models import schema
 from helpdesk.models.upgrade import head_revision
 from helpdesk.preflight import NotReadyError, require_ready
@@ -121,7 +123,7 @@ def test_a_mismatch_names_the_way_to_switch(
     assert "TICKET_DESK=glpi nhưng cấu hình là core" in message
     assert "IDENTITY_PROVIDER=keycloak nhưng cấu hình là simulated" in message
     assert "helpdesk-admin switch-desk --to core" in message
-    assert message.count("bản này chưa có lệnh đó") == 1
+    assert "helpdesk-admin switch-identity --to simulated" in message
     assert settings.db_app_password.get_secret_value() not in message
 
 
@@ -243,3 +245,100 @@ def test_run_worker_refuses_the_wrong_database(cli_database: str, owner: Engine)
 
     assert result.exit_code == 1
     assert "switch-identity" in result.output
+
+
+KEYCLOAK_ENVIRONMENT = {
+    "IDENTITY_PROVIDER": "keycloak",
+    "KEYCLOAK_BASE_URL": "http://127.0.0.1:1",
+    "KEYCLOAK_REALM": "lab",
+    "KEYCLOAK_RECOVERY_CLIENT_ID": "svc-recovery",
+    "KEYCLOAK_RECOVERY_CLIENT_SECRET": "canary-recovery-secret",
+    "KEYCLOAK_LIFECYCLE_CLIENT_ID": "svc-lifecycle",
+    "KEYCLOAK_LIFECYCLE_CLIENT_SECRET": "canary-lifecycle-secret",
+    "KEYCLOAK_READONLY_CLIENT_ID": "svc-readonly",
+    "KEYCLOAK_READONLY_CLIENT_SECRET": "canary-readonly-secret",
+}
+
+
+@pytest.fixture
+def on_keycloak(cli_database: str, owner: Engine, monkeypatch: pytest.MonkeyPatch) -> None:
+    _run(owner, BROKEN["identity"][0])
+    for name, value in KEYCLOAK_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+
+
+def test_a_process_without_an_adapter_is_not_built_for_keycloak(on_keycloak: None) -> None:
+    with pytest.raises(NotReadyError, match=r"helpdesk\.server"):
+        build_configured_run_context()
+
+
+def test_the_server_brings_the_adapter_and_still_stops_at_sign_in(
+    on_keycloak: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(api_app, "configure_logging", lambda: None)
+
+    async def start() -> None:
+        async with server.app.router.lifespan_context(server.app):
+            pass
+
+    with pytest.raises(NotReadyError, match="PORTAL_PUBLIC_URL"):
+        asyncio.run(start())
+
+
+def test_the_chat_is_given_the_adapter(on_keycloak: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    given: list[object] = []
+
+    @contextmanager
+    def runtime(rc):
+        given.append(rc.directory)
+        yield
+
+    monkeypatch.setattr(cli, "open_configured_runtime", runtime)
+    monkeypatch.setattr(cli, "run_console", lambda *_args, **_kwargs: None)
+
+    result = CliRunner().invoke(cli.app, ["chat"])
+
+    assert result.exit_code == 0, result.output
+    assert [type(directory) for directory in given] == [KeycloakDirectory]
+
+
+def test_the_worker_is_given_the_adapter(
+    on_keycloak: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    given: list[object] = []
+
+    def jobs(*_args, **kwargs):
+        given.append(kwargs["directory"])
+        return []
+
+    monkeypatch.setattr(cli, "configured_jobs", jobs)
+
+    result = CliRunner().invoke(cli.app, ["run-worker", "--once"])
+
+    assert result.exit_code == 0, result.output
+    assert [type(directory) for directory in given] == [KeycloakDirectory]
+
+
+def test_integration_check_asks_keycloak_and_warns_about_the_portal(on_keycloak: None) -> None:
+    result = CliRunner().invoke(cli.app, ["integration-check"])
+
+    assert result.exit_code == 1
+    assert "hỏng  Keycloak: đọc người dùng: " in result.output
+    assert "cổng web: IDENTITY_PROVIDER=keycloak" in result.output
+    assert "canary" not in result.output
+
+
+VERIFY = [
+    "verify-keycloak-permissions",
+    "--user=annv",
+    "--privileged-id=id-boss",
+    "--privileged-group=GRP-A",
+]
+
+
+def test_the_permission_check_fails_when_a_probe_fails(on_keycloak: None) -> None:
+    result = CliRunner().invoke(cli.app, VERIFY)
+
+    assert result.exit_code == 1
+    assert "hỏng  " in result.output
+    assert "canary" not in result.output

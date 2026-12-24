@@ -25,6 +25,8 @@ def test_a_run_ignores_the_selected_integrations() -> None:
         keycloak_recovery_client_secret="rs",
         keycloak_lifecycle_client_id="l",
         keycloak_lifecycle_client_secret="ls",
+        keycloak_readonly_client_id="o",
+        keycloak_readonly_client_secret="os",
     )
 
     run = run_settings(selected, "run_abc", agent_config("A1"), "harness", 1.0)

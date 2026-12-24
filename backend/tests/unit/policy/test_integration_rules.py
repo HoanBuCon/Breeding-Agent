@@ -34,7 +34,12 @@ def test_only_the_requester_replies_and_only_on_the_portal():
 
 
 def test_only_the_system_applies_external_changes_and_switches():
-    for action_type in (ActionType.APPLY_EXTERNAL_CHANGE, ActionType.SWITCH_DESK):
+    system_only = (
+        ActionType.APPLY_EXTERNAL_CHANGE,
+        ActionType.SWITCH_DESK,
+        ActionType.SWITCH_IDENTITY,
+    )
+    for action_type in system_only:
         assert check(action_type, channel="system").outcome == "allow"
         for channel in ("portal", "agent"):
             decision = check(action_type, channel=channel, actor_employee_id=ALICE, role="it_admin")

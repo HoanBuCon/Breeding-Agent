@@ -2,7 +2,7 @@
 
 > Phiên bản 1.1, 2026-12-23 (v1.1: hai ngoại lệ TH-08 đang chờ duyệt chi tiết, thêm Keycloak, thêm mục phải thử). Quy ước ở mục 2 và 3 **bắt buộc** với mọi việc liên quan đến tích hợp: khảo sát, thiết kế, viết code, sửa lỗi, review.
 > Nguồn: TH-01 đến TH-03 theo quyết định của chủ dự án (2026-12-23); TH-04 đến TH-11 cụ thể hóa từ bất biến kiến trúc, ADR-018 và lần thử API thật, chủ dự án duyệt qua PR của tài liệu này.
-> Trạng thái (2026-12-24): đã có adapter GLPI, đồng bộ hai chiều ([HO-038](../handover/HO-038-dong-bo-glpi.md)). Keycloak chưa có adapter.
+> Trạng thái (2026-12-24): đã có adapter GLPI, đồng bộ hai chiều ([HO-038](../handover/HO-038-dong-bo-glpi.md)). Keycloak có adapter cho mở khóa, đặt lại mật khẩu, đổi nhóm, vòng đời nhân viên, đăng nhập cổng bằng OIDC và đối soát ([HO-042](../handover/HO-042-keycloak-oidc-doi-soat.md)).
 
 ## 1. Phạm vi
 "Hệ thống ngoài" là phần mềm doanh nghiệp đã có sẵn mà Agent 67 nối vào: helpdesk hoặc ITSM (GLPI, Zammad, Jira Service Management...), kênh chat, thư mục người dùng, email. Nhà cung cấp LLM, embedding và reranker không thuộc tài liệu này (xem TECH_STACK).
@@ -83,7 +83,7 @@ K1 cộng chiều về, theo INTEGRATION_SRS mục 3.
 ## 8. Tình trạng từng hệ thống
 | Hệ thống | Kiểu | Đã làm | Chưa làm |
 |---|---|---|---|
-| GLPI 12.0.3 | K1 và chiều về | Adapter, worker, `switch-desk`; chạy thật với dữ liệu giả lập (HO-038 mục 4) | Đăng nhập chung qua samlSSO; tải lớn |
-| Keycloak 26.8.4 | Thực thi danh tính | Thử API thật: khóa, mật khẩu, nhóm, phân quyền, dừng giữa chừng (2026-12-23), khả thi | Adapter, đăng nhập OIDC, tài khoản dịch vụ cho vòng đời nhân viên |
+| GLPI 12.0.3 | K1 và chiều về | Adapter, worker, `switch-desk`; chạy thật với dữ liệu giả lập (HO-038 mục 4); đăng nhập chung qua samlSSO (HO-043) | Tải lớn |
+| Keycloak 26.8.4 | Thực thi danh tính, đăng nhập | Adapter, ba tài khoản dịch vụ, vòng đời, `switch-identity`, đăng nhập OIDC, đối soát; chạy thật với dữ liệu giả lập (HO-040 đến HO-042) | HTTPS và chế độ chạy thật; tải lớn |
 
 Hệ thống khác chưa được thử bằng API thật.

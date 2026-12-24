@@ -32,10 +32,12 @@
 | Faker, PyYAML | 40.69.0 (ghim cứng) / 6.0.4 | Dữ liệu mẫu tất định, fixture persona | Đang dùng | — |
 | FastAPI | 0.168.1 | REST, SSE theo hội thoại, sinh OpenAPI cho kiểu TypeScript | Đang dùng | 002 |
 | Starlette | 1.10.0 | Nền của FastAPI: cookie, CORS, `StreamingResponse` | Đang dùng (kèm FastAPI) | 002 |
-| uvicorn | 0.57.0 | Chạy ứng dụng ASGI: `uvicorn helpdesk.api.app:app` | Đang dùng | 002 |
+| uvicorn | 0.57.0 | Chạy ứng dụng ASGI: `uvicorn helpdesk.server:app` | Đang dùng | 002 |
 | python-docx, pypdf | 1.2.0 (MIT) / 6.21.4 (BSD-3) | Đọc Word (.docx) và PDF dạng văn bản khi nạp tài liệu (FR-DOC-02); python-docx kéo thêm lxml | Đang dùng | — |
 | itsdangerous | 2.2.0 | Ký cookie phiên và cookie hội thoại | Đang dùng | — |
-| httpx | 0.29 (nhóm dev) | Máy khách của `TestClient` trong test API | Đang dùng (dev) | — |
+| PyJWT (`pyjwt[crypto]`, kéo theo `cryptography` 51.0.1) | 2.15.1 | Kiểm chữ ký và claim của ID token khi đăng nhập cổng qua Keycloak; chỉ adapter dùng | Đang dùng | 021 |
+| Plugin GLPI samlSSO (cộng đồng, chỉ cài ở GLPI) | 1.4.0 | Nhân viên IT đăng nhập GLPI bằng Keycloak (tùy chọn) | Đã thử, không đi kèm repo | — |
+| httpx | 0.29 | HTTP client của adapter GLPI và Keycloak; test dùng `MockTransport` và `TestClient` | Đang dùng | — |
 
 ## 3. Agent và LLM
 

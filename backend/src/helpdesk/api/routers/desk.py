@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Request
 
 from helpdesk.api.deps import Admin, Core, Staff, portal_context, transaction
 from helpdesk.api.errors import denial_response
+from helpdesk.api.external_changes import carry_out_change, record_change
 from helpdesk.api.params import (
     DEFAULT_PAGE_SIZE,
     MAX_SEARCH_CHARS,
@@ -36,6 +37,7 @@ from helpdesk.api.schemas.tickets import TicketActionOut
 from helpdesk.models.enums import AssignedGroup, Priority, TicketStatus
 from helpdesk.services.desk import desk_actions, ticket_queue
 from helpdesk.services.identity import accounts
+from helpdesk.services.integration.identity_operations import IdentityOperations
 from helpdesk.services.paging import SortOrder
 
 router = APIRouter(prefix="/desk", tags=["desk"])
@@ -191,7 +193,15 @@ def triage(number: str, body: TriageRequest, request: Request, core: Core, user:
 def change_status(
     number: str, body: ChangeStatusRequest, request: Request, core: Core, user: Staff
 ):
-    """Move a ticket along its lifecycle, including resolving and closing it."""
+    """Move a ticket along its lifecycle, including resolving and closing it.
+
+    Resolving the ticket of a change made by hand on the external account system is how the IT
+    admin says it is made: it is read back there first, and written down only if it shows."""
+    external = IdentityOperations.of(core.rc, core.policy)
+    manual = None
+    if external and body.status in (TicketStatus.RESOLVED, TicketStatus.CLOSED):
+        manual = external.manual_of(number)
+    found = external.inspect(manual) if external and manual else None
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         result = desk_actions.change_ticket_status(
@@ -205,6 +215,8 @@ def change_status(
         )
         if not result.ok:
             return denial_response(result.decision)
+        if external and manual and found:
+            external.confirm_manual(session, manual, found, role=ctx.role)
         return TicketActionOut.model_validate(result.data)
 
 
@@ -261,6 +273,9 @@ def unlock_account(
 ):
     """Open a locked account (FR-ACC-03, FR-AUTH-02). Open to any IT role at this door so that the
     attempt of an ``it_agent`` reaches the rule (BR-04) and is audited as denied."""
+    external = IdentityOperations.of(core.rc, core.policy)
+    observation = external.observe_unlock(employee_code) if external else None
+    recorded = None
     with transaction(core) as session:
         ctx = portal_context(session, core, request, user)
         result = accounts.admin_unlock(
@@ -272,7 +287,18 @@ def unlock_account(
             policy=core.policy,
             clock=core.rc.clock,
             rng=core.rc.rng,
+            external=external.refresher(observation) if external else None,
         )
         if not result.ok:
             return denial_response(result.decision)
+        if external and result.pending:
+            recorded = record_change(session, external, result.pending, observation)
+    if not external or not recorded:
         return UnlockedOut.model_validate(result.data)
+    status, data = carry_out_change(external, recorded)
+    return UnlockedOut(
+        status=status,
+        employee_code=employee_code,
+        account_status=data.get("account_status"),
+        ticket_number=data.get("ticket_number"),
+    )

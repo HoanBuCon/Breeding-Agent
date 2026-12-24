@@ -24,19 +24,27 @@ def _outcome_of(result: ServiceResult) -> ToolOutcome:
         status="ok" if result.ok else result.decision.outcome,
         data=data,
         decision=result.decision,
+        pending=result.pending,
     )
 
 
 def _unlock_account(env: ToolEnv, _args: NoArgs) -> ToolOutcome:
     return _outcome_of(
-        accounts.unlock_account(env.session, env.ctx, policy=env.policy, clock=env.clock)
+        accounts.unlock_account(
+            env.session, env.ctx, policy=env.policy, clock=env.clock, external=env.external
+        )
     )
 
 
 def _reset_password(env: ToolEnv, _args: NoArgs) -> ToolOutcome:
     return _outcome_of(
         accounts.reset_password(
-            env.session, env.ctx, policy=env.policy, clock=env.clock, rng=env.rng
+            env.session,
+            env.ctx,
+            policy=env.policy,
+            clock=env.clock,
+            rng=env.rng,
+            external=env.external,
         )
     )
 
@@ -64,6 +72,8 @@ def _get_my_account_status(env: ToolEnv, _args: NoArgs) -> ToolOutcome:
                 ),
             ),
         )
+    if env.external:
+        env.external(env.session)  # FR-IDP-01: never answer from an old copy
     account = SqlStateView(env.session).account(verified)
     if account is None:
         return ToolOutcome(status="not_found")
@@ -86,6 +96,7 @@ UNLOCK_ACCOUNT = ToolSpec(
     access="write",
     required_identity="otp",
     natural_key=_natural_key("unlock_account"),
+    account_of=accounts.target_employee,
 )
 
 RESET_PASSWORD = ToolSpec(
@@ -102,6 +113,7 @@ RESET_PASSWORD = ToolSpec(
     access="write",
     required_identity="otp",
     natural_key=_natural_key("reset_password"),
+    account_of=accounts.target_employee,
 )
 
 GET_MY_ACCOUNT_STATUS = ToolSpec(
@@ -115,6 +127,7 @@ GET_MY_ACCOUNT_STATUS = ToolSpec(
     handler=_get_my_account_status,
     access="read",
     required_identity="otp",
+    account_of=accounts.target_employee,
 )
 
 ACCOUNT_TOOLS: tuple[ToolSpec, ...] = (UNLOCK_ACCOUNT, RESET_PASSWORD, GET_MY_ACCOUNT_STATUS)

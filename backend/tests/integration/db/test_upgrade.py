@@ -127,6 +127,7 @@ def test_an_upgraded_release_keeps_its_data_and_matches_a_new_database(
         assert {table: after[table] for table in before} == before
         assert after.keys() - before.keys() == {
             "public.alembic_version",
+            "public.external_operations",
             "public.integration_state",
             "public.ticket_comment_sync",
             "public.ticket_sync",
@@ -231,7 +232,8 @@ def test_a_database_behind_at_a_known_revision_is_brought_forward(
         _run(
             engine,
             "DROP TABLE integration_state, ticket_sync, ticket_comment_sync, worker_job_state, "
-            "ticket_sync_conflicts",
+            "ticket_sync_conflicts, external_operations",
+            "ALTER TABLE accounts DROP COLUMN external_subject",
             "UPDATE alembic_version SET version_num = '0001'",
         )
 

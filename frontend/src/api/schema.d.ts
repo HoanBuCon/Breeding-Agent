@@ -76,8 +76,9 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Drops the cookie of this browser. The session is stateless, so a copied cookie stays valid
-         *     until it expires or the password changes.
+         * @description Drops the cookie of this browser. A session of its own is stateless, so a copied cookie
+         *     stays valid until it expires or the password changes; an external sign-in is ended over there
+         *     and its cookie stops working.
          */
         post: operations["auth_logout"];
         delete?: never;
@@ -438,6 +439,9 @@ export interface paths {
         /**
          * Decide
          * @description Approve or reject, with an optional note. Someone who is not the approver gets 404.
+         *
+         *     With accounts in an external system an approved access is carried out after the decision is
+         *     committed; the answer then says ``approved`` when the system has not confirmed it yet.
          */
         post: operations["approvals_decide"];
         delete?: never;
@@ -614,6 +618,9 @@ export interface paths {
         /**
          * Change Status
          * @description Move a ticket along its lifecycle, including resolving and closing it.
+         *
+         *     Resolving the ticket of a change made by hand on the external account system is how the IT
+         *     admin says it is made: it is read back there first, and written down only if it shows.
          */
         post: operations["desk_change_status"];
         delete?: never;
@@ -901,7 +908,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revoke */
+        /**
+         * Revoke
+         * @description With accounts in an external system the removal is carried out after it is recorded; the
+         *     answer says ``pending`` when the system has not confirmed it yet and ``manual`` when an IT
+         *     admin has to do it.
+         */
         post: operations["access_revoke"];
         delete?: never;
         options?: never;
@@ -1024,12 +1036,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AccessRevokedOut */
+        /**
+         * AccessRevokedOut
+         * @description ``pending``: recorded, not done yet. ``failed``: an IT admin has the ticket. ``manual``:
+         *     an IT admin has to do it by hand.
+         */
         AccessRevokedOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "revoked" | "pending" | "failed" | "manual";
             /** Resource Code */
             resource_code: string;
             /** Ticket Number */
-            ticket_number: string;
+            ticket_number?: string | null;
         };
         /**
          * AccountStatus
@@ -1353,6 +1374,11 @@ export interface components {
             /** Ticket Number */
             ticket_number: string;
             ticket_status: components["schemas"]["TicketStatus"];
+            /**
+             * Manual Ticket Number
+             * @description The IT ticket when the approved change has to be made by hand
+             */
+            manual_ticket_number?: string | null;
         };
         /** DecisionRequest */
         DecisionRequest: {
@@ -1603,7 +1629,7 @@ export interface components {
          * GrantedVia
          * @enum {string}
          */
-        GrantedVia: "seed" | "self_service" | "approval" | "jml" | "portal";
+        GrantedVia: "seed" | "self_service" | "approval" | "jml" | "portal" | "directory";
         /** HandoffOut */
         HandoffOut: {
             /** Reply */
@@ -1620,6 +1646,8 @@ export interface components {
             status: "ok";
             /** Demo Mode */
             demo_mode: boolean;
+            /** External Sign In */
+            external_sign_in: boolean;
         };
         /**
          * Impact
@@ -1737,6 +1765,11 @@ export interface components {
              * @description False for department and company default groups
              */
             removable: boolean;
+            /**
+             * Removal Pending
+             * @description The account system has yet to take it away
+             */
+            removal_pending: boolean;
         };
         /** MyTicketOut */
         MyTicketOut: {
@@ -1810,11 +1843,20 @@ export interface components {
         MyTicketSort: "number" | "subject" | "status" | "priority" | "updated_at";
         /** OffboardedOut */
         OffboardedOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
             /** Ticket Number */
-            ticket_number: string;
-            /** Removed Groups */
+            ticket_number?: string | null;
+            /**
+             * Removed Groups
+             * @default []
+             */
             removed_groups: string[];
         };
         /** OnboardRequest */
@@ -1827,17 +1869,26 @@ export interface components {
         };
         /** OnboardedOut */
         OnboardedOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
             /** Ticket Number */
-            ticket_number: string;
-            /** Added Groups */
+            ticket_number?: string | null;
+            /**
+             * Added Groups
+             * @default []
+             */
             added_groups: string[];
             /**
              * Delivered To
              * @description Kind of device the temporary password went to
              */
-            delivered_to: string;
+            delivered_to?: string | null;
         };
         /** PeoplePage */
         PeoplePage: {
@@ -2436,17 +2487,29 @@ export interface components {
         };
         /** TransferredOut */
         TransferredOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
             /** Ticket Number */
-            ticket_number: string;
+            ticket_number?: string | null;
             /** From Department */
-            from_department: string;
+            from_department?: string | null;
             /** To Department */
-            to_department: string;
-            /** Removed Groups */
+            to_department?: string | null;
+            /**
+             * Removed Groups
+             * @default []
+             */
             removed_groups: string[];
-            /** Added Groups */
+            /**
+             * Added Groups
+             * @default []
+             */
             added_groups: string[];
         };
         /** TriageRequest */
@@ -2482,9 +2545,21 @@ export interface components {
         };
         /** UnlockedOut */
         UnlockedOut: {
+            /**
+             * Status
+             * @default done
+             * @enum {string}
+             */
+            status: "done" | "pending" | "failed" | "manual";
             /** Employee Code */
             employee_code: string;
-            account_status: components["schemas"]["AccountStatus"];
+            /** @description Only when ``status`` is ``done`` */
+            account_status?: components["schemas"]["AccountStatus"] | null;
+            /**
+             * Ticket Number
+             * @description The IT ticket of a change that failed or is made by hand
+             */
+            ticket_number?: string | null;
         };
         /**
          * Urgency

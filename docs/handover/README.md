@@ -47,3 +47,8 @@ Quy ước:
 | [HO-036](HO-036-khoa-dang-nhap-va-yeu-cau-cua-phong.md) | Mở sớm khóa đăng nhập, trưởng phòng theo dõi yêu cầu quyền của phòng, số phiên bản | 2026-12-23 | M6 | Xong |
 | [HO-037](HO-037-nen-tich-hop.md) | Nền tích hợp: Alembic và `upgrade-db`, chọn hệ thống bằng cấu hình, worker, `integration-check` | 2026-12-23 | M6 | Xong |
 | [HO-038](HO-038-dong-bo-glpi.md) | Đồng bộ ticket hai chiều với GLPI, trả lời trên ticket, cổng IT chỉ xem, `switch-desk` | 2026-12-24 | M6 | Xong |
+| [HO-039](HO-039-thuc-thi-hai-buoc.md) | Thực thi hai bước cho hệ thống tài khoản bên ngoài: thao tác chờ, worker làm tiếp, chưa nối Keycloak | 2026-12-24 | M6 | Xong phần khung |
+| [HO-040](HO-040-adapter-keycloak.md) | Adapter Keycloak cho mở khóa, mật khẩu, quyền; tự gỡ quyền hai bước; `verify-keycloak-permissions` | 2026-12-24 | M6 | Xong một phần |
+| [HO-041](HO-041-keycloak-vong-doi-chuyen-doi.md) | Keycloak: vòng đời nhân viên, mở khóa trên cổng IT, việc làm tay có xác nhận, `switch-identity` | 2026-12-24 | M6 | Xong một phần |
+| [HO-042](HO-042-keycloak-oidc-doi-soat.md) | Keycloak: đăng nhập cổng bằng OIDC, phiên theo Keycloak, đối soát quyền (FR-IDP-08..12) | 2026-12-24 | M6 | Xong một phần |
+| [HO-043](HO-043-dang-nhap-chung-glpi.md) | Đăng nhập chung GLPI bằng Keycloak qua plugin samlSSO (FR-INT-15); nghiệm thu giai đoạn 3 | 2026-12-24 | M6 | Xong |

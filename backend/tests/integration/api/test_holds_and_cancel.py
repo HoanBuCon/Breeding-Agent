@@ -30,7 +30,12 @@ def test_a_released_person_logs_in_and_a_session_from_before_the_lock_has_ended(
 
     released = admin.post(RELEASE, NOTE)
 
-    assert released.json() == {"employee_code": "NV0001", "account_status": "active"}
+    assert released.json() == {
+        "status": "done",
+        "employee_code": "NV0001",
+        "account_status": "active",
+        "ticket_number": None,
+    }
     assert api.browser().login(world.alice, PASSWORD).status_code == 200
     assert old_session.get("/tickets").status_code == 401
     assert admin.get(LIST).json() == {"items": [], "total": 0}
@@ -45,7 +50,12 @@ def test_after_a_reset_the_old_password_no_longer_works(api, rc, world, owner_se
 
     released = admin.post(RELEASE, {**NOTE, "reset_password": True})
 
-    assert released.json() == {"employee_code": "NV0001", "account_status": "active"}
+    assert released.json() == {
+        "status": "done",
+        "employee_code": "NV0001",
+        "account_status": "active",
+        "ticket_number": None,
+    }
     assert api.browser().login(world.alice, PASSWORD).status_code == 401
 
 

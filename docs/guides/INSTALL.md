@@ -53,7 +53,7 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up -d --wait db
 uv run --directory backend helpdesk-admin reset-db
 npm run build --prefix frontend
-uv run --directory backend uvicorn helpdesk.api.app:app --host 127.0.0.1 --port 8000
+uv run --directory backend uvicorn helpdesk.server:app --host 127.0.0.1 --port 8000
 ```
 
 Trong shell Linux, thay dòng tạo `.env` bằng `cp -n .env.example .env`.
@@ -104,7 +104,72 @@ Mặc định không cần phần này. Đã thử với GLPI 12.0.3; bản khá
 
 Quay về: dừng API và worker, `uv run helpdesk-admin switch-desk --to core`, đặt lại `TICKET_DESK=core`. Bình luận nội bộ ở GLPI không mang về. Không sửa `TICKET_DESK` bằng tay mà bỏ qua lệnh: ứng dụng sẽ không khởi động.
 
-## 8. Sự cố thường gặp
+## 8. Dùng Keycloak làm hệ thống tài khoản
+
+Mặc định không cần phần này. Đã thử với Keycloak 26.8.4 ở chế độ `start-dev` trên một máy; bản khác, HTTPS và chế độ chạy thật chưa thử.
+
+1. Trong Keycloak: tạo nhóm cấp cao nhất trùng mã nhóm ở đây, thuộc tính người dùng `employeeCode`, nhóm `agent67-managed`, nhóm `privileged` cho người đặc quyền và ba tài khoản dịch vụ với quyền theo [đặc tả](../requirements/INTEGRATION_SRS.md) mục 4.3. Chỉ tài khoản chỉ đọc (`svc-readonly`) được gán hai vai trò `view-users` và `view-clients` của `realm-management` (gán cho service account và thêm vào scope của client, vì Full scope allowed đã tắt); không tài khoản nào được gán `manage-users` hay `realm-admin`.
+2. Điền các biến `KEYCLOAK_*` trong `.env`, gồm cả ba cặp client.
+3. Trong `backend/`: `uv run helpdesk-admin integration-check` đọc thử bằng từng tài khoản.
+4. Kiểm quyền bằng một người dùng thử (trong `agent67-managed`) và một người đặc quyền thử:
+
+```
+uv run helpdesk-admin verify-keycloak-permissions --user <tên đăng nhập> --privileged-id <id trong Keycloak> --privileged-group <mã nhóm người đó đang ở>
+```
+
+Lệnh kiểm tài khoản khôi phục, việc tài khoản vòng đời không đọc được người đặc quyền, và việc tài khoản chỉ đọc thấy người đặc quyền nhưng mọi lệnh ghi bị từ chối. Nó chỉ gửi những yêu cầu mà nếu lỡ được chấp nhận cũng không đổi gì đáng kể, trừ việc ngắt phiên và xóa bộ đếm khóa của hai người thử. `--managed-group-id` và `--privileged-group-id` thêm hai phép thử tự đưa người vào nhóm. Mã thoát khác 0 khi có phép trượt.
+
+5. Chuyển tài khoản sang Keycloak: dừng API và worker, sao lưu CSDL, rồi chạy
+
+```
+uv run helpdesk-admin switch-identity --to keycloak
+```
+
+Lệnh tạo hoặc chỉnh người và nhóm ở Keycloak, đọc lại từng người và chỉ ghi chuyển khi khớp hết; chạy lại được. Tài khoản đặc quyền không được ghi: hãy tự tạo ở Keycloak (đúng nhóm, đúng trạng thái bật), lệnh đối chiếu chúng bằng tài khoản chỉ đọc và đặt mật khẩu của chúng là việc của quản trị. Mật khẩu không chuyển được: ai có thiết bị đã đăng ký nhận mật khẩu tạm, người còn lại được liệt kê (dữ liệu demo: `--demo-password` đặt mật khẩu demo chung, cần `DEMO_MODE`). Sau đó đặt `IDENTITY_PROVIDER=keycloak`.
+
+6. Quay lại: dừng API và worker, chạy `uv run helpdesk-admin switch-identity --to simulated`, đặt `IDENTITY_PROVIDER=simulated`. Trạng thái và nhóm được đọc từ Keycloak; người đã nghỉ việc mà còn bật hoặc còn nhóm ở đó làm lệnh dừng lại. Mọi người nhận mật khẩu mới ở đây, ai không có thiết bị thì chưa đăng nhập được.
+
+### Đăng nhập cổng web
+
+Tạo thêm một client cho cổng trong realm:
+
+- Client bí mật (Client authentication bật), chỉ bật **Standard flow**; tắt Direct access grants, Implicit flow, Service accounts và Full scope allowed.
+- PKCE bắt buộc `S256`.
+- Valid redirect URIs: đúng một địa chỉ, `<PORTAL_PUBLIC_URL>/api/auth/oidc/callback`.
+- Bỏ mọi optional client scope (không cấp `offline_access`).
+
+Cấu hình realm:
+
+- Tắt **Forgot password** và **User registration** (Realm settings, Login). Tài khoản dịch vụ không đọc được hai cờ này nên hệ thống **không tự kiểm**; phải kiểm bằng tay (FR-IDP-11).
+- User Profile: `employeeCode` chỉ `admin` được xem và sửa. Nếu người dùng sửa được mã của mình thì lần đăng nhập đầu có thể bị gắn nhầm.
+- Phiên SSO nghỉ nên từ 30 phút trở lên; không bật xoay vòng refresh token (chưa thử).
+
+Điền `KEYCLOAK_PORTAL_CLIENT_ID`, `KEYCLOAK_PORTAL_CLIENT_SECRET`, `PORTAL_PUBLIC_URL` trong `.env`. `PORTAL_PUBLIC_URL` là đúng địa chỉ gõ trên trình duyệt (`127.0.0.1` và `localhost` là hai địa chỉ khác nhau). `KEYCLOAK_BASE_URL` phải là địa chỉ mà cả trình duyệt và máy chủ cùng dùng, vì ID token ghi địa chỉ đó. Cổng chạy bằng `uvicorn helpdesk.server:app`, **một tiến trình**.
+
+Khi chạy ở chế độ này:
+
+- Cổng không còn form mật khẩu, đăng nhập nhanh hay trang đổi mật khẩu; Keycloak hỏi mật khẩu ở mỗi lần đăng nhập và tự bắt đổi mật khẩu tạm.
+- Lần đăng nhập đầu gắn tài khoản Keycloak với nhân viên theo `employeeCode`; sau đó phải khớp cả mã lẫn `sub`. Chưa có lệnh gỡ liên kết: nếu quản trị xóa rồi tạo lại tài khoản ở Keycloak thì người đó không đăng nhập được cho tới khi cột `accounts.external_subject` được xóa bằng tay.
+- Vô hiệu hóa, ngắt phiên hoặc đổi mật khẩu ở Keycloak làm phiên cổng hết trong tối đa 5 phút. Keycloak không trả lời quá 5 phút thì phiên cũng hết.
+- Khởi động lại API thì mọi người đăng nhập lại.
+- Worker đối soát mỗi 10 phút. Ai có nhóm quyền ở Keycloak mà ở đây không có căn cứ được ghi một dòng nhật ký kiểm toán `integration.access_unexplained` (trang Nhật ký, chỉ `it_admin`); hết thì ghi `integration.access_explained`. Hệ thống không tự gỡ gì. Người có vai trò quản trị Keycloak, kể cả qua nhóm, mà không thuộc `privileged` cũng được báo theo cách này. Thiếu quyền `view-clients` thì `integration-check` và việc đối soát báo lỗi.
+
+Cả hai chiều đều từ chối khi còn thao tác tài khoản đang chờ worker, hoặc việc làm tay mà ticket chưa bị hủy hay từ chối.
+
+Việc làm tay cho người đặc quyền: thao tác cấp, gỡ quyền đã duyệt và mở khóa trên cổng IT tạo một ticket cho IT_ADMIN. Làm ở Keycloak xong, IT_ADMIN chuyển ticket sang đã giải quyết; hệ thống đọc lại bằng tài khoản chỉ đọc và chỉ chấp nhận khi thấy đúng, nếu không thì báo còn thiếu gì. Khi ticket được đóng ở hệ thống ticket ngoài, worker làm việc đọc lại này và ghi phần còn thiếu vào lịch sử ticket ở đây.
+
+### Đăng nhập GLPI bằng Keycloak (tùy chọn)
+
+Dùng plugin cộng đồng samlSSO, đã thử bản **1.4.0** với GLPI 12.0.3 và Keycloak 26.8.4. Không dùng bản `rc` hay `bugfix`. Không cài thì nhân viên IT dùng tài khoản riêng của GLPI.
+
+1. Tải `samlsso.zip` từ trang phát hành của plugin (`DonutsNL/samlsso`), so SHA-256 với mã ghi trên trang đó (bản 1.4.0: `ebed3929773c877c22644bdac367fbe9caba2ce6eba1a5f21c449c0dc416ea15`), giải nén vào thư mục `marketplace` của GLPI, cài và bật.
+2. Trong GLPI, đặt **URL of the application** đúng địa chỉ trên trình duyệt.
+3. Trong Keycloak, tạo client SAML: Client ID là địa chỉ đó kèm dấu `/` cuối; redirect URI và ACS là `<địa chỉ GLPI>/plugins/samlsso/front/acs/1`; ký cả tài liệu và assertion; Name ID là `username` và bật Force; thêm mapper email với tên `http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress` (thiếu thì plugin từ chối mọi người).
+4. Trong plugin: điền entity ID, địa chỉ SSO và chứng chỉ của realm; bật Strict, bắt buộc ký tài liệu và assertion, kiểm XML và kiểm địa chỉ đích; **tắt** tự tạo người dùng (JIT), đồng bộ khi đăng nhập và SCIM.
+5. Trong GLPI, tắt tác vụ tự động `updateGeoIP` của plugin nếu không muốn máy chủ tự tải dữ liệu vị trí IP từ `download.db-ip.com`.
+6. Tạo tài khoản GLPI cho từng nhân viên IT với kiểu xác thực **External**, tên đăng nhập trùng Keycloak, và gán profile. Tài khoản có mật khẩu nội bộ của GLPI (kể cả tài khoản dịch vụ của hệ thống này) không vào được bằng SAML; hãy giữ ít nhất một quản trị nội bộ làm đường lùi.
+
+## 9. Sự cố thường gặp
 
 | Hiện tượng | Nguyên nhân và cách xử lý |
 |---|---|

@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS, Body
+from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS, Body, OperationStatus
 from helpdesk.models.enums import (
     AccountStatus,
     EmploymentStatus,
@@ -67,26 +67,30 @@ class TransferRequest(Body):
     department_code: str = Field(min_length=1, max_length=20, pattern=NO_CONTROL_CHARACTERS)
 
 
-class OnboardedOut(BaseModel):
+class JmlOut(BaseModel):
+    """Unless ``status`` is ``done``, nothing is written down yet and the lists are empty."""
+
+    status: OperationStatus = "done"
     employee_code: str
-    ticket_number: str
-    added_groups: list[str]
-    delivered_to: str = Field(description="Kind of device the temporary password went to")
+    ticket_number: str | None = None
 
 
-class TransferredOut(BaseModel):
-    employee_code: str
-    ticket_number: str
-    from_department: str
-    to_department: str
-    removed_groups: list[str]
-    added_groups: list[str]
+class OnboardedOut(JmlOut):
+    added_groups: list[str] = []
+    delivered_to: str | None = Field(
+        default=None, description="Kind of device the temporary password went to"
+    )
 
 
-class OffboardedOut(BaseModel):
-    employee_code: str
-    ticket_number: str
-    removed_groups: list[str]
+class TransferredOut(JmlOut):
+    from_department: str | None = None
+    to_department: str | None = None
+    removed_groups: list[str] = []
+    added_groups: list[str] = []
+
+
+class OffboardedOut(JmlOut):
+    removed_groups: list[str] = []
 
 
 class MyAccessOut(BaseModel):
@@ -99,8 +103,16 @@ class MyAccessOut(BaseModel):
     granted_via: GrantedVia
     granted_at: datetime
     removable: bool = Field(description="False for department and company default groups")
+    removal_pending: bool = Field(description="The account system has yet to take it away")
+
+
+RevokeStatus = Literal["revoked", "pending", "failed", "manual"]
 
 
 class AccessRevokedOut(BaseModel):
+    """``pending``: recorded, not done yet. ``failed``: an IT admin has the ticket. ``manual``:
+    an IT admin has to do it by hand."""
+
+    status: RevokeStatus
     resource_code: str
-    ticket_number: str
+    ticket_number: str | None = None

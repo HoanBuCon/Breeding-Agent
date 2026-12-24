@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from sqlalchemy import Connection, Engine, select
 
-from helpdesk.core.config import Settings
+from helpdesk.core.config import IdentityProvider, Settings
 from helpdesk.core.errors import DomainError
 from helpdesk.models.integration import IntegrationState
 from helpdesk.models.upgrade import current_revision, head_revision, is_known_revision
@@ -51,7 +51,8 @@ def check_integration_state(connection: Connection, settings: Settings) -> str |
             "IDENTITY_PROVIDER",
             state.identity_provider,
             settings.identity_provider,
-            "phải dùng lệnh switch-identity, bản này chưa có lệnh đó",
+            "phải dùng lệnh helpdesk-admin switch-identity --to "
+            f"{settings.identity_provider} (dừng API và worker trước)",
         ),
     )
     differences = [
@@ -63,11 +64,29 @@ def check_integration_state(connection: Connection, settings: Settings) -> str |
     return " ".join(differences) or None
 
 
+def portal_problem(settings: Settings) -> str | None:
+    """Why the web portal cannot run with these settings; the worker and the terminal chat can."""
+    if settings.identity_provider is IdentityProvider.SIMULATED:
+        return None
+    if problems := settings.portal_sign_in_problems():
+        return (
+            f"IDENTITY_PROVIDER={settings.identity_provider}: cổng web chưa cấu hình được đăng "
+            f"nhập qua hệ thống đó: {'; '.join(problems)}."
+        )
+    return None
+
+
 # In order: a later check may rely on what an earlier one established.
 DATABASE_CHECKS: tuple[tuple[str, Check], ...] = (
     ("schema", check_schema_revision),
     ("trạng thái tích hợp", check_integration_state),
 )
+
+
+def require_portal(settings: Settings) -> None:
+    """Raise ``NotReadyError`` when the web portal must not start."""
+    if problem := portal_problem(settings):
+        raise NotReadyError(problem)
 
 
 def require_ready(engine: Engine, settings: Settings) -> None:

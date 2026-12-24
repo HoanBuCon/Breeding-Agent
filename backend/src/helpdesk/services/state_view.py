@@ -9,8 +9,12 @@ from sqlalchemy.orm import Session
 from helpdesk.models.access import Resource
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.catalog import CatalogItem, CatalogRequest
-from helpdesk.models.enums import CatalogRequestStatus
-from helpdesk.models.integration import IntegrationState
+from helpdesk.models.enums import (
+    CatalogRequestStatus,
+    ExternalOperationKind,
+    ExternalOperationState,
+)
+from helpdesk.models.integration import ExternalOperation, IntegrationState
 from helpdesk.models.itsm import ApprovalRequest, Ticket
 from helpdesk.models.org import Account, Department, Employee, OtpChallenge
 from helpdesk.policy.context import ActionType
@@ -23,6 +27,10 @@ from helpdesk.policy.state import (
 )
 
 _SELF_SERVICE_ACTIONS = (ActionType.RESET_PASSWORD.value, ActionType.UNLOCK_ACCOUNT.value)
+_SELF_SERVICE_OPERATIONS = (
+    ExternalOperationKind.RESET_PASSWORD,
+    ExternalOperationKind.UNLOCK_ACCOUNT,
+)
 _OPEN_CATALOG_STATUSES = (
     CatalogRequestStatus.PENDING_APPROVAL.value,
     CatalogRequestStatus.QUEUED.value,
@@ -46,12 +54,21 @@ def stored_ticket_desk(session: Session) -> str:
     return session.execute(select(IntegrationState.ticket_desk)).scalar_one()
 
 
+def stored_identity_provider(session: Session) -> str:
+    """What holds the accounts, as recorded in this database (FR-PLT-03)."""
+    return session.execute(select(IntegrationState.identity_provider)).scalar_one()
+
+
 class SqlStateView:
     """Read-only; never flushes or writes. Decoy challenges (``employee_id`` NULL) still count
-    for the per-conversation and per-source counters, so a stranger cannot probe for free."""
+    for the per-conversation and per-source counters, so a stranger cannot probe for free.
 
-    def __init__(self, session: Session) -> None:
+    ``judging`` names the external operation the rules are asked about, so that its own pending
+    row does not count against it."""
+
+    def __init__(self, session: Session, *, judging: ExternalOperationKind | None = None) -> None:
         self._session = session
+        self._judging = judging
 
     def employee(self, employee_id: int) -> EmployeeView | None:
         row = self._session.execute(
@@ -190,17 +207,34 @@ class SqlStateView:
         )
 
     def self_service_successes(self, employee_id: int, since: datetime) -> int:
+        """Successful ones, plus those still waiting for an external system: they are already
+        allowed, and several of them must not get past the limit together."""
+        return (
+            self._pending_self_service(employee_id)
+            + self._session.execute(
+                select(func.count())
+                .select_from(AuditLog)
+                .where(
+                    AuditLog.channel == "agent",
+                    AuditLog.outcome == "success",
+                    AuditLog.action.in_(_SELF_SERVICE_ACTIONS),
+                    AuditLog.target_type == "employee",
+                    AuditLog.target_id == employee_id,
+                    AuditLog.ts >= since,
+                )
+            ).scalar_one()
+        )
+
+    def _pending_self_service(self, employee_id: int) -> int:
+        conditions = [
+            ExternalOperation.employee_id == employee_id,
+            ExternalOperation.state == ExternalOperationState.PENDING.value,
+            ExternalOperation.kind.in_(_SELF_SERVICE_OPERATIONS),
+        ]
+        if self._judging is not None:
+            conditions.append(ExternalOperation.kind != self._judging.value)
         return self._session.execute(
-            select(func.count())
-            .select_from(AuditLog)
-            .where(
-                AuditLog.channel == "agent",
-                AuditLog.outcome == "success",
-                AuditLog.action.in_(_SELF_SERVICE_ACTIONS),
-                AuditLog.target_type == "employee",
-                AuditLog.target_id == employee_id,
-                AuditLog.ts >= since,
-            )
+            select(func.count()).select_from(ExternalOperation).where(*conditions)
         ).scalar_one()
 
     def _count_challenges(self, *conditions: ColumnElement[Any]) -> int:
