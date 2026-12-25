@@ -89,7 +89,7 @@ export function ChatPage() {
       )}
       {loggedIn && !narrow && (
         <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-chrome">
-          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-(--page-gutter)">
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 px-(--page-gutter)">
             <h2 className="text-sm font-semibold">Hội thoại</h2>
             {newConversationButton}
           </div>
@@ -98,13 +98,13 @@ export function ChatPage() {
             {list.data && conversations.length === 0 && (
               <p className="p-4 text-center text-muted-foreground">Chưa có hội thoại nào.</p>
             )}
-            <ul>
+            <ul className="flex flex-col gap-1 pt-1 pb-2">
               {conversations.map((item) => (
                 <li key={item.public_id} className="group relative">
                   <Link
                     to={conversationPath(item.public_id)}
                     className={cn(
-                      "block border-b border-border py-1 pr-8 pl-(--page-gutter) text-cell hover:bg-accent",
+                      "mx-2 block rounded-md py-1 pr-8 pl-[calc(var(--page-gutter)-0.5rem)] text-cell hover:bg-accent",
                       item.public_id === publicId && "bg-selected",
                     )}
                   >
@@ -126,7 +126,7 @@ export function ChatPage() {
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="invisible absolute top-1/2 right-1 -translate-y-1/2 group-focus-within:visible group-hover:visible data-[state=open]:visible pointer-coarse:visible"
+                      className="invisible absolute top-1/2 right-3 -translate-y-1/2 group-focus-within:visible group-hover:visible data-[state=open]:visible pointer-coarse:visible"
                       aria-label={`Thao tác cho ${conversationName(item)}`}
                     >
                       <MoreHorizontal className="size-4" aria-hidden />
