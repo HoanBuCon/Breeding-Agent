@@ -9,7 +9,7 @@ from typing import Annotated
 import typer
 from pydantic import ValidationError
 from sqlalchemy import Engine
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from agent67.checkpoint import setup_checkpoint_tables
@@ -56,7 +56,7 @@ from helpdesk.integrations.keycloak import KeycloakDirectory
 from helpdesk.integrations.keycloak_client import KeycloakClient
 from helpdesk.integrations.keycloak_permissions import PermissionTargets, verify_permissions
 from helpdesk.jobs import run_ticket_lifecycle
-from helpdesk.models.schema import CORE_TABLES
+from helpdesk.models.schema import CORE_TABLES, read_data_code
 from helpdesk.models.upgrade import upgrade_database, upgrade_group
 from helpdesk.policy.context import ActionContext
 from helpdesk.policy.engine import PolicyEngine
@@ -251,11 +251,24 @@ def create_template(
     typer.echo(f"template database '{database}' created")
 
 
+def _is_finished(settings: Settings, database: str) -> bool:
+    """Whether the database was built to the end: its code is written last."""
+    if not db_admin.database_exists(settings, database):
+        return False
+    engine = make_engine(settings, role="owner", database=database)
+    try:
+        return read_data_code(engine) is not None
+    except ProgrammingError:  # stopped before the tables were there
+        return False
+    finally:
+        engine.dispose()
+
+
 @app.command("create-demo")
 def create_demo(
     yes: Annotated[bool, typer.Option("--yes", help="Do not ask for confirmation")] = False,
     if_missing: Annotated[
-        bool, typer.Option("--if-missing", help="Do nothing when the database exists")
+        bool, typer.Option("--if-missing", help="Keep a database that is already there")
     ] = False,
 ) -> None:
     """Build ``helpdesk_demo``, a database to try the system by hand: the sample people and
@@ -263,11 +276,11 @@ def create_demo(
     database = db_admin.DEMO_DATABASE
     settings = _load_settings().model_copy(update={"agent_db_name": "", "db_name": database})
     _require_database_passwords(settings, "admin", "owner", "app")
-    exists = db_admin.database_exists(settings, database)
-    if exists and if_missing:
+    finished = _is_finished(settings, database)
+    if finished and if_missing:
         typer.echo(f"database '{database}' already exists, kept as it is")
         return
-    if exists:
+    if finished:
         _confirm("Drop and recreate", database, yes)
     base = _populate_hook(settings, database, empty=False)
 

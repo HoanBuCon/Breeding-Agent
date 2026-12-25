@@ -22,6 +22,8 @@ Khi `DEMO_MODE=true`, trang đăng nhập liệt kê các nhân vật mẫu kèm
 make demo-accounts
 ```
 
+Muốn có sẵn ticket và phê duyệt để thử, chạy `make try` (database riêng, xem [INSTALL](INSTALL.md) mục 2). Ở dữ liệu ban đầu: NV0010 và NV0015 mỗi người có một yêu cầu chờ duyệt; NV0005 và NV0006 thấy hàng đợi, có một ticket quá hạn; NV0025 có ticket mở lại được; NV0030 có ticket đang chờ mình trả lời.
+
 Một số nhân vật hay dùng:
 
 | Mã | Tên đăng nhập | Vai trò | Dùng cho |
@@ -49,6 +51,8 @@ Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Mở t
 Xem trạng thái, hạn và lịch sử. Lý do từ chối phê duyệt hiện ở trang ticket. Ticket đã giải quyết được mở lại trong 3 ngày làm việc, sau đó tự đóng.
 
 **Trả lời IT:** khi ticket còn mở, viết ở ô **Trả lời** trên trang ticket. Nếu IT đang chờ bạn, ticket tự quay lại cho IT. Không ghi mật khẩu hay mã OTP. Trợ lý AI không đọc phần trao đổi này.
+
+Trong khung chat, bạn cũng có thể nói thêm thông tin về ticket vừa tạo (số phòng, giờ rảnh...) để trợ lý ghi nguyên văn vào ticket. Chưa đăng nhập thì chỉ làm được với ticket tạo trong chính hội thoại đó.
 
 **Hủy ticket:** khi ticket còn ở trạng thái Mới, Đã phân loại hoặc Chờ phê duyệt, mở ticket, bấm **Hủy ticket** và xác nhận. Yêu cầu phê duyệt đang chờ và yêu cầu phần mềm, thiết bị đi kèm cũng bị hủy. Không hoàn tác được. Khi IT đã nhận xử lý thì không còn nút này; hãy nhắn trong khung chat.
 

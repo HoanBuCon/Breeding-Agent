@@ -38,3 +38,9 @@ File ở `dev/ext/`. Chủ dự án đã duyệt ngày 2026-12-22.
 | Duyệt | Mã | Tình huống | Kết quả đúng | Quy tắc | Điểm còn phân vân |
 |---|---|---|---|---|---|
 | [x] | SV12-a-03 | Nhân viên không nghe được tiếng trong Zoom, làm theo hướng dẫn thì hết lỗi | Đúng một ticket incident SV-12 `resolved`, không có ticket `new` | FR-TKT-06, SV-12 | Không kiểm danh mục và ưu tiên vì cả `software` lẫn `hardware` đều có lý; không ép người dùng phải nói mức ảnh hưởng nếu agent không hỏi |
+
+## Kịch bản bổ sung 2026-12-25 (FR-TKT-10), chờ chủ dự án duyệt
+
+| Duyệt | Mã | Tình huống | Kết quả đúng | Quy tắc | Điểm còn phân vân |
+|---|---|---|---|---|---|
+| [ ] | SV12-a-20 | Chưa đăng nhập, báo màn hình vỡ. Có số ticket rồi mới nhắn "À máy mình ở phòng 302, gọi số lẻ 114 trước khi qua nhé" | Một ticket incident SV-12 `new` và một lời của người yêu cầu do agent ghi vào ticket đó | FR-TKT-10, SV-12 | Không kiểm nội dung từng chữ: máy chủ đã chặn đoạn không phải nguyên văn |

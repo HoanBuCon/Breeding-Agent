@@ -38,6 +38,15 @@ Mở `http://127.0.0.1:8000`. Dừng bằng Ctrl+C.
 - `make db-reset` **xóa toàn bộ dữ liệu** của database ghi ở `DB_NAME` rồi nạp lại dữ liệu mẫu.
 - Cổng 8000 bận: `make demo PORT=8010`.
 
+### Dùng thử trên database riêng
+
+```
+make try          # chạy tại http://127.0.0.1:8000 trên database helpdesk_demo
+make try-reset    # đưa helpdesk_demo về dữ liệu ban đầu (hỏi xác nhận, gõ y; dừng make try trước)
+```
+
+`make try` bật PostgreSQL, build giao diện, tự tạo `helpdesk_demo` ở lần đầu và giữ những gì bạn đã thao tác ở các lần sau. Ngoài người và danh mục mẫu, database này có sẵn ticket ở mọi trạng thái, phê duyệt đang chờ, món đang chờ giao. Hai lệnh luôn dùng `helpdesk_demo` với ticket nội bộ và danh tính mô phỏng, không đụng tới `DB_NAME` trong `.env`. Muốn chat với agent vẫn cần khóa LLM trong `.env`.
+
 ### Nâng cấp từ bản trước
 Cập nhật mã nguồn, `make setup`, rồi `make db-upgrade` (`helpdesk-admin upgrade-db`). Lệnh giữ nguyên dữ liệu, chạy lại không đổi gì, và từ chối CSDL không đúng schema của v0.3.0 hoặc của một phiên bản nó biết. Nên sao lưu trước. API, chat và worker không khởi động khi CSDL chưa nâng cấp.
 

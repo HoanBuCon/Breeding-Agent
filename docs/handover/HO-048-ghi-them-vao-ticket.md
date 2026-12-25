@@ -1,0 +1,35 @@
+# HO-048 — Agent ghi thêm lời người dùng vào ticket; database dùng thử; logo mới
+
+> Ngày: 2026-12-25 · Nhánh: `feat/ticket-add-info` · Mốc ROADMAP: M6 · Trạng thái: **Xong một phần** (xem mục 5)
+
+## 1. Mục tiêu và truy vết
+- Người dùng hay nói thêm thông tin sau khi ticket đã tạo. Trước đây agent không ghi được vào ticket (HO-047 chỉ dạy agent không nói sai). Nay agent ghi được, nguyên văn.
+- Database `helpdesk_demo` có sẵn công việc để tự tay thử toàn hệ thống, tách khỏi `DB_NAME`.
+- Truy vết: FR-TKT-10, FR-INT-08, INT-08, UR-A6, tool `add_to_ticket`, bảng `ticket_events`.
+
+## 2. Đã làm
+| Thành phần | File / module chính | Ghi chú |
+|---|---|---|
+| Tool `add_to_ticket` | `helpdesk/gateway/tools/tickets.py` | `ticket_number`, `quote` tối đa 1.000 ký tự |
+| Quy tắc INT-08 | `helpdesk/policy/rules/int_08_ticket_reply.py` | Kênh agent: ticket của chính hội thoại, hoặc của người đã đăng nhập. OTP không mở được ticket cũ |
+| Ghi vào ticket | `helpdesk/services/desk/ticket_reply.py`, `pass_on_to_ticket` | Đối chiếu nguyên văn với tin nhắn của đúng hội thoại, chống ghi trùng, chung hạn mức 20 lời mỗi giờ |
+| Prompt v7 | `agent67/prompts/system.v7.md` | Chỉ khác v6 ở mục "Lời hứa" |
+| Dữ liệu dùng thử | `helpdesk/seed/activity.py` | Chạy qua các dịch vụ thật với đồng hồ lùi về quá khứ, nên quy tắc, SLA và nhật ký kiểm toán đều đúng |
+| Lệnh | `helpdesk-admin create-demo`, `make try`, `make try-reset` | Biến môi trường trong Makefile thắng `.env` |
+| Logo | `frontend/src/assets/agent-67.gif`, `agent-67-still.png` | Người bật giảm chuyển động thấy ảnh tĩnh |
+
+## 3. Quyết định trong lúc làm
+- Chỉ ghi nguyên văn: agent không diễn đạt lại, nên IT đọc đúng lời người dùng và sự kiện vẫn là `requester_reply` như khi họ tự trả lời trên cổng. Không phải sửa adapter GLPI.
+- Ghi thêm không đổi ưu tiên.
+- Database dùng thử không có hội thoại mẫu: câu trả lời của agent không được dựng giả.
+- `create-demo --if-missing` coi database chưa có mã dữ liệu (bước ghi cuối cùng) là dựng dở và dựng lại. Trường hợp này đã gặp thật khi PostgreSQL khởi động lại giữa chừng lúc máy hết RAM.
+
+## 4. Cách chạy và kiểm chứng
+KIEM_CHUNG
+
+## 5. Chưa làm, hạn chế
+CON_LAI
+
+## 6. Điểm cần chú ý cho người làm tiếp
+- Đổi trạng thái ticket hoặc quy tắc phê duyệt có thể làm `seed/activity.py` dừng với `demo_data_refused`; `tests/integration/seed/test_demo_activity.py` sẽ đỏ.
+- Hạn SLA tính theo lúc tạo database: sau vài ngày, nhiều ticket mẫu thành quá hạn. Chạy `make try-reset`.
