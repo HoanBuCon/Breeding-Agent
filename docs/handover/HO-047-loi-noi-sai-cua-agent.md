@@ -32,6 +32,7 @@ Bản đầu của bộ lọc bỏ qua mọi từ thường ngắn. Review phát
 - Hai dòng cuối do một AI khác đọc 138 hội thoại trộn ngẫu nhiên, không biết phiên bản; chỉ tính lỗi có mức chắc chắn cao hoặc vừa.
 - Bản v6 đầu tiên (D2 62/75, D1 66/68) đã giảm lỗi còn 4/69 (3 lượt mức cao hoặc vừa) nhưng bảo người bị khóa tài khoản lên cổng để trả lời hoặc theo dõi ticket ở 4 lượt. Đã sửa; lượt đo sau không còn lượt nào.
 - Không kết luận v6 phân loại tốt hơn v5: hai bản v6 chỉ khác vài câu về ticket mà D2 lệch 5 mẫu, tức chủ yếu là dao động giữa các lượt đo.
+- Bộ test backend trên bản cuối: 1770 đạt, 9 bỏ qua (thiếu model trong cache). `ruff`, `pyright`, `lint-imports` sạch.
 - Bộ lọc được thu hẹp sau lần đo, không đo lại với LLM. Làm sai từng điều kiện mới của bộ lọc thì test đều đỏ.
 
 ## 5. Hạn chế
