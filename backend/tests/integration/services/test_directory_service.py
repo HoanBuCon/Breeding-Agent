@@ -47,7 +47,7 @@ def test_lookup_returns_only_public_facts(aw, session):
         "full_name": "Lê Quốc Cường",
         "department": "Kinh doanh",
         "title": "Nhân viên kinh doanh",
-        "email": "nv0203@abc.local",
+        "email": "nv0203@endfield.local",
     }
 
 

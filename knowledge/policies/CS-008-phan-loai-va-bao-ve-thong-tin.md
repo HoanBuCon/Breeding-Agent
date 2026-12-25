@@ -11,7 +11,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Mục đích và phạm vi
 
-Quy định này áp dụng cho mọi nhân viên của công ty ABC và mọi thông tin của công ty, ở dạng điện tử hay trên giấy. Mục tiêu là mỗi loại thông tin được bảo vệ ở mức tương xứng và ai cũng biết mình được chia sẻ gì với ai.
+Quy định này áp dụng cho mọi nhân viên của công ty Endfield và mọi thông tin của công ty, ở dạng điện tử hay trên giấy. Mục tiêu là mỗi loại thông tin được bảo vệ ở mức tương xứng và ai cũng biết mình được chia sẻ gì với ai.
 
 ## Ba mức phân loại
 

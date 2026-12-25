@@ -286,7 +286,7 @@ Thứ tự prompt cố định để tận dụng context cache: `system prompt`
 
 ## 8. Prompt hệ thống (dàn ý)
 
-1. Vai trò: trợ lý IT helpdesk tuyến đầu của Công ty ABC; tiếng Việt; lịch sự, ngắn gọn.
+1. Vai trò: trợ lý IT helpdesk tuyến đầu của Công ty Endfield; tiếng Việt; lịch sự, ngắn gọn.
 2. Phạm vi dịch vụ (bảng SV rút gọn) và những gì **không** làm.
 3. Quy trình chung: xác định nhu cầu → hỏi thiếu thông tin → gọi tool → giải thích kết quả; một câu hỏi mỗi lần.
 4. Quy định tóm tắt (để agent giải thích và hành xử đúng ngay từ đầu; **việc chặn vẫn do code**).

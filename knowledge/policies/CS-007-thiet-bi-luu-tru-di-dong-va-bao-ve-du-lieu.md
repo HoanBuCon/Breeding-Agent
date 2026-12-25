@@ -11,7 +11,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Mục đích và phạm vi
 
-Quy định này áp dụng cho mọi nhân viên và mọi máy tính do công ty ABC cấp. Mục tiêu là ngăn rò rỉ dữ liệu và mã độc qua thiết bị lưu trữ di động, đồng thời chỉ ra nơi lưu và cách chuyển tệp được phép.
+Quy định này áp dụng cho mọi nhân viên và mọi máy tính do công ty Endfield cấp. Mục tiêu là ngăn rò rỉ dữ liệu và mã độc qua thiết bị lưu trữ di động, đồng thời chỉ ra nơi lưu và cách chuyển tệp được phép.
 
 ## Thiết bị bị cấm
 

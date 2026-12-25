@@ -27,7 +27,7 @@ Trả lời nhanh bốn câu hỏi, vì câu trả lời quyết định bước
 1. Thử một trình duyệt khác, hoặc mở cửa sổ ẩn danh. Nếu trình duyệt khác vào được, lỗi nằm ở tiện ích mở rộng hoặc bộ nhớ đệm của trình duyệt cũ; xem thêm KB-008.
 2. Gõ địa chỉ trang bằng tay thay vì bấm vào liên kết, để tránh nhầm do liên kết cũ.
 3. Tắt Wi-Fi, chờ vài giây rồi bật lại. Với dây mạng, rút ra cắm lại và nhìn đèn ở đầu cắm.
-4. Nếu bạn đang ở ABC-Guest, kiểm tra xem có trang đăng nhập hoặc xác nhận điều khoản hiện ra không và hoàn tất trang đó. ABC-Guest chỉ có Internet, không vào được hệ thống nội bộ.
+4. Nếu bạn đang ở Endfield-Guest, kiểm tra xem có trang đăng nhập hoặc xác nhận điều khoản hiện ra không và hoàn tất trang đó. Endfield-Guest chỉ có Internet, không vào được hệ thống nội bộ.
 5. Khởi động lại máy tính.
 
 ## Ghi chú bảo trì mạng văn phòng

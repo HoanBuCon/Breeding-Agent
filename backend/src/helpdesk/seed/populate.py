@@ -27,7 +27,7 @@ DEMO_PASSWORD = "Demo@2026-helpdesk"  # noqa: S105
 # A fixed salt makes the hash reproducible, which is acceptable only because the password is public.
 _DEMO_SALT = b"helpdesk-demo-salt"
 DEFAULT_SEED = 20260105
-EMAIL_DOMAIN = "abc.local"
+EMAIL_DOMAIN = "endfield.local"
 
 _ACTIVE_DEVICE_AGE_DAYS = 30
 _OLD_DEVICE_MAX_AGE_DAYS = 400

@@ -17,13 +17,13 @@ Quy trình dành cho nhân viên phòng Kế toán khi xử lý đề nghị tha
 
 ## Tiếp nhận đề nghị
 
-1. Phòng đề nghị gửi phiếu đề nghị thanh toán kèm chứng từ tới hộp thư chung ketoan@abc.local. Hồ sơ gồm hợp đồng hoặc đơn đặt hàng, hóa đơn, biên bản nghiệm thu hoặc xác nhận đã nhận hàng.
+1. Phòng đề nghị gửi phiếu đề nghị thanh toán kèm chứng từ tới hộp thư chung ketoan@endfield.local. Hồ sơ gồm hợp đồng hoặc đơn đặt hàng, hóa đơn, biên bản nghiệm thu hoặc xác nhận đã nhận hàng.
 2. Kế toán thanh toán kiểm tra tính đầy đủ và khớp giữa các chứng từ. Hồ sơ thiếu được trả lại cho phòng đề nghị trong vòng 1 ngày làm việc kèm danh sách thiếu.
 3. Hồ sơ hợp lệ được ghi sổ và lưu bản số vào Thư mục Chứng từ Kế toán.
 
 ## Thẩm quyền duyệt chi
 
-Hạn mức dưới đây là quy định của công ty ABC:
+Hạn mức dưới đây là quy định của công ty Endfield:
 
 | Giá trị mỗi khoản chi | Người duyệt |
 |---|---|
@@ -58,7 +58,7 @@ Chi phí nhỏ lẻ hoàn ứng cho nhân viên cần hóa đơn hợp lệ, đ�
 
 ## Truy cập hộp thư và thư mục kế toán
 
-Hộp thư ketoan@abc.local và Thư mục Chứng từ Kế toán là tài nguyên của phòng Kế toán. Nhân viên phòng khác cần quyền phải được trưởng phòng Kế toán duyệt. Thông tin tài khoản nhà cung cấp không gửi qua chat hay thư cá nhân.
+Hộp thư ketoan@endfield.local và Thư mục Chứng từ Kế toán là tài nguyên của phòng Kế toán. Nhân viên phòng khác cần quyền phải được trưởng phòng Kế toán duyệt. Thông tin tài khoản nhà cung cấp không gửi qua chat hay thư cá nhân.
 
 ## Lưu trữ
 

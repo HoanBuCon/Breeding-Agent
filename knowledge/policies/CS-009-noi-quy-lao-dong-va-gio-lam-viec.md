@@ -11,7 +11,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Mục đích và phạm vi
 
-Nội quy này áp dụng cho mọi người lao động của công ty ABC, kể cả nhân viên thử việc. Mục tiêu là giữ trật tự làm việc, bảo vệ tài sản và thông tin của công ty, và bảo đảm quyền lợi công bằng cho mọi người. Quy định riêng của từng lĩnh vực, như mật khẩu, email, phần mềm, nằm ở các quy định chuyên đề và được nhắc ở các mục dưới.
+Nội quy này áp dụng cho mọi người lao động của công ty Endfield, kể cả nhân viên thử việc. Mục tiêu là giữ trật tự làm việc, bảo vệ tài sản và thông tin của công ty, và bảo đảm quyền lợi công bằng cho mọi người. Quy định riêng của từng lĩnh vực, như mật khẩu, email, phần mềm, nằm ở các quy định chuyên đề và được nhắc ở các mục dưới.
 
 ## Giờ làm việc
 

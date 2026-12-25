@@ -1,4 +1,4 @@
-# 6 phòng ban (ERD 2.1). Toàn bộ dữ liệu là giả lập; công ty "ABC" không tồn tại.
+# 6 phòng ban (ERD 2.1). Toàn bộ dữ liệu là giả lập; công ty "Endfield" không tồn tại.
 #
 # head        mã nhân viên trưởng phòng (departments.head_employee_id). Quyền duyệt (BR-08) suy ra từ đây.
 # baseline    nhóm quyền tài nguyên mà MỌI nhân viên của phòng có sẵn (ngoài nhóm mặc định của phòng

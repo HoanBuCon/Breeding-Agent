@@ -11,7 +11,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Khi nào dùng hướng dẫn này
 
-Dùng khi bạn cần đọc hoặc gửi thư bằng một hộp thư chung của công ty mà chưa có quyền. Hộp thư chung hiện có là hotro@abc.local của bộ phận hỗ trợ IT và ketoan@abc.local của phòng Kế toán, nơi nhận chứng từ và đề nghị thanh toán. Nguyên tắc chung về cấp quyền nằm ở CS-002, quy định dùng email nằm ở CS-005.
+Dùng khi bạn cần đọc hoặc gửi thư bằng một hộp thư chung của công ty mà chưa có quyền. Hộp thư chung hiện có là hotro@endfield.local của bộ phận hỗ trợ IT và ketoan@endfield.local của phòng Kế toán, nơi nhận chứng từ và đề nghị thanh toán. Nguyên tắc chung về cấp quyền nằm ở CS-002, quy định dùng email nằm ở CS-005.
 
 ## Vì sao hộp thư chung luôn cần duyệt
 
@@ -29,7 +29,7 @@ Thời gian ticket chờ duyệt không tính vào thời hạn xử lý của I
 
 ## Ai duyệt
 
-Người duyệt chính là chủ sở hữu hộp thư: trưởng phòng IT với hotro@abc.local, trưởng phòng Kế toán với ketoan@abc.local. Người duyệt không được là chính người xin và phải đang hoạt động. Nếu chủ sở hữu chính là người xin, yêu cầu chuyển cho quản lý trực tiếp của người xin, rồi tới Giám đốc; nếu người xin là Giám đốc thì trưởng phòng IT duyệt (CS-002).
+Người duyệt chính là chủ sở hữu hộp thư: trưởng phòng IT với hotro@endfield.local, trưởng phòng Kế toán với ketoan@endfield.local. Người duyệt không được là chính người xin và phải đang hoạt động. Nếu chủ sở hữu chính là người xin, yêu cầu chuyển cho quản lý trực tiếp của người xin, rồi tới Giám đốc; nếu người xin là Giám đốc thì trưởng phòng IT duyệt (CS-002).
 
 ## Sau khi được cấp quyền
 

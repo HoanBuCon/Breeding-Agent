@@ -6,7 +6,7 @@ from fake_keycloak import MANAGED, FakeKeycloak, keycloak_settings
 from helpdesk.core.directory import DirectoryRejectedError, NewDirectoryAccount
 from helpdesk.integrations.keycloak import KeycloakDirectory
 
-NEW = NewDirectoryAccount("binhtv", "NV0900", "Trần Văn Bình", "binhtv@abc.local")
+NEW = NewDirectoryAccount("binhtv", "NV0900", "Trần Văn Bình", "binhtv@endfield.local")
 
 
 @pytest.fixture
@@ -47,8 +47,8 @@ def test_creating_again_changes_nothing(directory: KeycloakDirectory, server: Fa
 @pytest.mark.parametrize(
     "taken",
     [
-        NewDirectoryAccount("annv", "NV0900", "A B", "a@abc.local"),
-        NewDirectoryAccount("other", "NV0001", "A B", "o@abc.local"),
+        NewDirectoryAccount("annv", "NV0900", "A B", "a@endfield.local"),
+        NewDirectoryAccount("other", "NV0001", "A B", "o@endfield.local"),
     ],
     ids=["username", "employee-code"],
 )

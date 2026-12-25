@@ -11,11 +11,11 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Mục đích và phạm vi
 
-Quy định này áp dụng cho mọi nhân viên của công ty ABC khi dùng hộp thư công ty, hộp thư chung và Outlook trên máy hoặc trên web. Mục tiêu là bảo vệ thông tin của công ty, giữ trao đổi công việc ở một nơi kiểm soát được, và giúp nhân viên nhận biết thư lừa đảo.
+Quy định này áp dụng cho mọi nhân viên của công ty Endfield khi dùng hộp thư công ty, hộp thư chung và Outlook trên máy hoặc trên web. Mục tiêu là bảo vệ thông tin của công ty, giữ trao đổi công việc ở một nơi kiểm soát được, và giúp nhân viên nhận biết thư lừa đảo.
 
 ## Hộp thư công ty
 
-- Mỗi nhân viên có một hộp thư công ty, địa chỉ dạng tên.họ ở miền abc.local. Hộp thư dùng cho công việc.
+- Mỗi nhân viên có một hộp thư công ty, địa chỉ dạng tên.họ ở miền endfield.local. Hộp thư dùng cho công việc.
 - Không dùng email cá nhân để trao đổi tài liệu công việc hoặc dữ liệu của khách hàng.
 - Không đặt quy tắc tự động chuyển tiếp thư công ty ra hộp thư cá nhân hoặc dịch vụ bên ngoài.
 - Không dùng hộp thư công ty để đăng ký dịch vụ cá nhân, mạng xã hội, hay nhận quảng cáo.
@@ -23,7 +23,7 @@ Quy định này áp dụng cho mọi nhân viên của công ty ABC khi dùng h
 
 ## Hộp thư chung
 
-Hộp thư chung như hotro@abc.local và ketoan@abc.local dùng cho cả một nhóm. Quyền vào hộp thư chung luôn cần chủ sở hữu duyệt, kể cả khi độ nhạy bình thường (CS-002). Người được cấp quyền chịu trách nhiệm về thư mình gửi nhân danh hộp thư chung. Không chia sẻ mật khẩu cá nhân để người khác đọc hộp thư chung; hãy xin quyền cho họ qua quy trình.
+Hộp thư chung như hotro@endfield.local và ketoan@endfield.local dùng cho cả một nhóm. Quyền vào hộp thư chung luôn cần chủ sở hữu duyệt, kể cả khi độ nhạy bình thường (CS-002). Người được cấp quyền chịu trách nhiệm về thư mình gửi nhân danh hộp thư chung. Không chia sẻ mật khẩu cá nhân để người khác đọc hộp thư chung; hãy xin quyền cho họ qua quy trình.
 
 ## Tệp đính kèm và thông tin nhạy cảm
 

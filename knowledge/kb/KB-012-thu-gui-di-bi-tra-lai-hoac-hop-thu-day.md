@@ -25,7 +25,7 @@ Thông báo trả lại (thường có tiêu đề bắt đầu bằng "Undelive
 | Bị từ chối vì nghi là thư rác | Nội dung hoặc tệp đính kèm bị bộ lọc cho là đáng ngờ | Bỏ tệp nén có mật khẩu, bớt liên kết; không cố gửi lại nhiều lần |
 | Không kết nối được máy chủ người nhận | Lỗi tạm thời hoặc lỗi bên ngoài | Chờ rồi gửi lại; nếu nhiều người cùng bị, báo IT |
 
-Địa chỉ trong danh bạ công ty có dạng tên.họ ở miền nội bộ abc.local. Với thư gửi ra ngoài, nhờ người nhận xác nhận đúng địa chỉ qua kênh khác.
+Địa chỉ trong danh bạ công ty có dạng tên.họ ở miền nội bộ endfield.local. Với thư gửi ra ngoài, nhờ người nhận xác nhận đúng địa chỉ qua kênh khác.
 
 ## Khi thư kẹt trong Hộp thư đi
 
@@ -43,7 +43,7 @@ Hộp thư đầy sẽ từ chối thư đến và có thể chặn bạn gửi 
 3. Lưu tài liệu quan trọng vào thư mục chung của phòng, không để lâu trong thư. Không chép thư sang USB hoặc ổ lưu trữ di động, vì các thiết bị này bị cấm (CS-007).
 4. Chờ vài phút để hệ thống cập nhật dung lượng, rồi thử gửi lại.
 
-Nếu bạn dùng hộp thư chung như hotro@abc.local hoặc ketoan@abc.local, dung lượng là của chung cả nhóm. Báo chủ sở hữu hộp thư dọn dẹp.
+Nếu bạn dùng hộp thư chung như hotro@endfield.local hoặc ketoan@endfield.local, dung lượng là của chung cả nhóm. Báo chủ sở hữu hộp thư dọn dẹp.
 
 ## Điều không nên làm
 

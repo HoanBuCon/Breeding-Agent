@@ -11,7 +11,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Mục đích và phạm vi
 
-Quy định này áp dụng cho mọi nhân viên của công ty ABC và mọi tài khoản công ty. Mục tiêu là bảo đảm chỉ chủ tài khoản mới đặt lại được mật khẩu hay mở khóa tài khoản của mình, đồng thời để nhân viên tự xử lý được các việc thông thường mà không phải chờ kỹ thuật viên.
+Quy định này áp dụng cho mọi nhân viên của công ty Endfield và mọi tài khoản công ty. Mục tiêu là bảo đảm chỉ chủ tài khoản mới đặt lại được mật khẩu hay mở khóa tài khoản của mình, đồng thời để nhân viên tự xử lý được các việc thông thường mà không phải chờ kỹ thuật viên.
 
 ## Mật khẩu tài khoản công ty
 
