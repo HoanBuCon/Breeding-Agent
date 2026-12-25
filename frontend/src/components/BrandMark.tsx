@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 export function BrandMark({ className }: { className?: string }) {
   return (
     <picture className="contents">
-      <source srcSet={still} media="(prefers-reduced-motion: reduce)" />
+      {/* Hidden, or a flex parent counts it as an item and puts a gap before the picture. */}
+      <source srcSet={still} media="(prefers-reduced-motion: reduce)" className="hidden" />
       <img src={animated} alt="" width={32} height={32} className={cn("size-8 shrink-0 rounded-md", className)} />
     </picture>
   );
