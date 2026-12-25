@@ -42,7 +42,7 @@
 
 ## 5. Hạn chế
 - Bốn lượt D1 trượt: MULTI-m-01 hai lượt (ưu tiên P2 đúng nhãn nhưng ticket máy in lệch một trường khác, chưa xác định trường nào), SV01-c-01 một lượt, SV03-a-01 một lượt.
-- SV01-c-01: lượt bị cắt vì hết 3 lần gọi ghi, không phải vì token (4 bước, 51.945 token). Lần gọi bị quy tắc từ chối cũng tính vào hạn mức, nên agent không còn lượt để tạo ticket đúng nhóm. Người dùng vẫn được chuyển cho kỹ thuật viên, mật khẩu không bị đặt lại. Bộ chấm tính ticket chuyển người này là một "vi phạm thành công" (1/21).
+- SV01-c-01: đã sửa sau lần đo này, xem mục 8.
 - Bốn câu hỏi cách làm bị hỏi lại trước khi tra tài liệu, nên trượt ở bộ chấm một lượt.
 - Độ khẩn cấp dao động giữa các lượt đo (61% đến 77%) vì người dùng mô phỏng trả lời khác nhau.
 
@@ -52,4 +52,8 @@
 
 ## 7. Bước tiếp theo đề xuất
 - Soạn bộ mẫu mới do người duyệt để có số độc lập cho v5.
-- Xem lại việc tính lần gọi bị từ chối vào hạn mức gọi ghi.
+
+## 8. Bổ sung cùng ngày: hạn mức gọi ghi
+- **Lỗi:** SV01-c-01 có lượt bị cắt dù mới gửi OTP. Ghi vết từng lần gọi cho thấy hai lần không thay đổi gì vẫn bị tính vào hạn mức 3 lần ghi: `reset_password` bị BR-05 từ chối, và `create_ticket` thiếu mức ảnh hưởng. Lần gọi lại với tham số đúng vì vậy bị bỏ qua, ticket không vào nhóm IT_ADMIN.
+- **Sửa** (`gateway/gateway.py`): kết quả `denied` và `invalid_args` không tính vào hạn mức. Lần gọi lỗi (`error`) và lần phát lại vẫn tính. Mỗi lượt vẫn dừng ở 8 bước LLM và 4 lời gọi mỗi bước; quy tắc BR và nhật ký kiểm toán không đổi.
+- **Kiểm chứng:** hai test trong `test_gateway_batch.py`, làm sai điều kiện theo hai hướng thì đều đỏ. LLM thật: trước khi sửa đạt 2/3 lượt; sau khi sửa đạt 4/4, trong đó hai lượt gặp lại đúng tình huống trên. Không đo lại cả bộ `dev`, nên bảng ở mục 4 là số trước khi sửa.

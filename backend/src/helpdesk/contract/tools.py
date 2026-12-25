@@ -55,7 +55,7 @@ class ToolResult:
 @dataclass(frozen=True, slots=True)
 class BatchResult:
     results: tuple[ToolResult, ...]  # one per call, in call order
-    writes_used: int  # executed write calls; replays and failures count too
+    writes_used: int  # write calls run and not refused; replays and failures count too
     ui_action: str | None  # first ui_action requested by a result, for example "otp_input"
     doc_calls_used: int = 0  # document lookups that ran
     prompt_tokens: int = 0  # sum over the results

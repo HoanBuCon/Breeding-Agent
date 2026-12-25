@@ -24,6 +24,7 @@ Trạng thái chung: **v0.5.52** (2026-12-25).
 ## Nhật ký thay đổi
 
 ### v0.5.52 — 2026-12-25
+- Lần gọi tool ghi bị từ chối hoặc sai tham số không tính vào hạn mức 3 lần mỗi lượt (FR-AGT-09); sửa mức token cũ trong ADR-004. HO-046 mục 8.
 - Prompt v5, tóm tắt của agent cho người duyệt quyền, giới hạn token mỗi lượt từ 60k lên 100k (FR-AGT-09). Cập nhật SRS, ADR-017, AGENT_AND_POLICY, EVALUATION_RESULTS; thêm HO-046.
 
 ### v0.5.51 — 2026-12-24

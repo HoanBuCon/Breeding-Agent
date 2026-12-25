@@ -92,6 +92,9 @@ _ID_CONFLICT = "Mã lời gọi công cụ bị dùng lại cho lời gọi khá
 _LOGIN_HINT = "Bạn cần đăng nhập để dùng chức năng này."
 _VERIFY_HINT = "Bạn cần xác minh danh tính bằng mã OTP trước khi dùng chức năng này."
 _GUARD_OUTCOMES: tuple[Outcome, ...] = ("denied", "needs_verification", "needs_approval")
+# A write answered with one of these changed nothing, so it costs no write allowance: the model
+# still has to be able to correct its arguments or open a ticket (FR-AGT-09).
+_REFUSED_STATUSES = frozenset({"denied", "invalid_args"})
 
 
 def _stored_call_id(message_id: int, call: ToolCall) -> str:
@@ -449,7 +452,7 @@ class ToolGateway:
                 lookup_tokens[call.id] = lookup.prompt_tokens
                 result = replace(result, prompt_tokens=lookup.prompt_tokens)
             results.append(result)
-            writes_used += is_write
+            writes_used += is_write and result.status not in _REFUSED_STATUSES
             doc_calls_used += is_document_lookup
             ui_action = ui_action or result.ui_action
         return BatchResult(
