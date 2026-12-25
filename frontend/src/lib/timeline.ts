@@ -10,7 +10,7 @@ import {
 
 const ACTOR_LABEL: Readonly<Record<TicketEvent["actor_type"], string>> = {
   system: "Hệ thống",
-  agent: "Trợ lý AI",
+  agent: "Agent 67",
   staff: "IT",
   employee: "Người yêu cầu",
 };

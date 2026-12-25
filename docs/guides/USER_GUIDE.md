@@ -50,7 +50,7 @@ Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Mở t
 
 Xem trạng thái, hạn và lịch sử. Lý do từ chối phê duyệt hiện ở trang ticket. Ticket đã giải quyết được mở lại trong 3 ngày làm việc, sau đó tự đóng.
 
-**Trả lời IT:** khi ticket còn mở, viết ở ô **Trả lời** trên trang ticket. Nếu IT đang chờ bạn, ticket tự quay lại cho IT. Không ghi mật khẩu hay mã OTP. Trợ lý AI không đọc phần trao đổi này.
+**Trả lời IT:** khi ticket còn mở, viết ở ô **Trả lời** trên trang ticket. Nếu IT đang chờ bạn, ticket tự quay lại cho IT. Không ghi mật khẩu hay mã OTP. Agent 67 không đọc phần trao đổi này.
 
 Trong khung chat, bạn cũng có thể nói thêm thông tin về ticket vừa tạo (số phòng, giờ rảnh...) để trợ lý ghi nguyên văn vào ticket. Chưa đăng nhập thì chỉ làm được với ticket tạo trong chính hội thoại đó.
 
@@ -58,7 +58,7 @@ Trong khung chat, bạn cũng có thể nói thêm thông tin về ticket vừa 
 
 ## 6. Phê duyệt
 
-Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt yêu cầu** hoặc **Từ chối yêu cầu** (từ chối phải nêu lý do). Mục **Lời người yêu cầu trong hội thoại** là tin nhắn gốc; phần lý do và mô tả do trợ lý AI ghi lại.
+Người duyệt vào **Phê duyệt**, mở yêu cầu, rồi **Phê duyệt yêu cầu** hoặc **Từ chối yêu cầu** (từ chối phải nêu lý do). Mục **Lời người yêu cầu trong hội thoại** là tin nhắn gốc; phần lý do và mô tả do Agent 67 ghi lại.
 
 Tin nhắn dẫn tới một ticket hoặc yêu cầu phê duyệt được hiện cho IT và cho người duyệt yêu cầu đó.
 
@@ -85,7 +85,7 @@ Chỉ `it_admin`. Lọc theo thời gian, hành động và kết quả; **Thêm
 
 Chỉ `it_admin`. Trang **Tài khoản bị khóa** liệt kê hai loại, phân biệt ở cột **Lý do khóa**.
 
-**Khóa vì bảo mật** (`security_hold`): trợ lý AI không mở được. Xác minh đúng người trước (gặp trực tiếp, gọi số đã đăng ký...), bấm **Mở khóa**, ghi **Cách đã xác minh danh tính** (bắt buộc) rồi xác nhận. Ô **Đặt lại mật khẩu** bật sẵn: mật khẩu cũ hết hiệu lực, mật khẩu tạm gửi tới thiết bị đã đăng ký. Bỏ chọn thì người dùng đăng nhập bằng mật khẩu hiện tại (ai biết mật khẩu này cũng đăng nhập được trước họ). Người chưa đăng ký thiết bị chỉ mở khóa được, không đặt lại được. Cả hai cách đều buộc đổi mật khẩu ở lần đăng nhập kế tiếp và đóng các phiên đăng nhập cũ. Nội dung đã ghi nằm trong nhật ký kiểm toán, không ghi mật khẩu hay mã OTP vào đó.
+**Khóa vì bảo mật** (`security_hold`): Agent 67 không mở được. Xác minh đúng người trước (gặp trực tiếp, gọi số đã đăng ký...), bấm **Mở khóa**, ghi **Cách đã xác minh danh tính** (bắt buộc) rồi xác nhận. Ô **Đặt lại mật khẩu** bật sẵn: mật khẩu cũ hết hiệu lực, mật khẩu tạm gửi tới thiết bị đã đăng ký. Bỏ chọn thì người dùng đăng nhập bằng mật khẩu hiện tại (ai biết mật khẩu này cũng đăng nhập được trước họ). Người chưa đăng ký thiết bị chỉ mở khóa được, không đặt lại được. Cả hai cách đều buộc đổi mật khẩu ở lần đăng nhập kế tiếp và đóng các phiên đăng nhập cũ. Nội dung đã ghi nằm trong nhật ký kiểm toán, không ghi mật khẩu hay mã OTP vào đó.
 
 **Khóa do nhập sai mật khẩu:** tự mở vào giờ ghi trong bảng. Mở sớm cũng theo các bước trên, nhưng ô **Đặt lại mật khẩu** không bật sẵn; không chọn thì người dùng giữ mật khẩu và các phiên đang có.
 

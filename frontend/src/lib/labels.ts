@@ -84,7 +84,7 @@ const SUBCATEGORY_LABEL: LabelTable = {
   other: "Khác",
 };
 
-export const CHANNEL_LABEL: LabelTable = { agent: "Trợ lý AI", portal: "Cổng thông tin", system: "Hệ thống" };
+export const CHANNEL_LABEL: LabelTable = { agent: "Agent 67", portal: "Cổng thông tin", system: "Hệ thống" };
 
 const IMPACT_LABEL: LabelTable = {
   org: "Cả phòng, nhiều người",

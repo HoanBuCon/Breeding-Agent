@@ -191,7 +191,7 @@ export function ApprovalPage() {
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <RequesterMessages messages={approval.requester_messages} />
         <div>
-          <FieldHeading>Lý do của người xin (trợ lý AI ghi lại)</FieldHeading>
+          <FieldHeading>Lý do của người xin (Agent 67 ghi lại)</FieldHeading>
           <blockquote className="whitespace-pre-wrap break-words">{approval.justification}</blockquote>
         </div>
       </div>

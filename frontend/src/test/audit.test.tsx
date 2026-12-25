@@ -35,7 +35,7 @@ describe("the audit log page", () => {
     expect(within(row).getByText("Giao ticket")).toBeInTheDocument();
     expect(within(row).getByText("Bị từ chối")).toBeInTheDocument();
     expect(within(row).getByText("BR-08, SEC-03")).toBeInTheDocument();
-    expect(within(row).getByText("Trợ lý AI cho Nhân viên IT (NV0100)")).toBeInTheDocument();
+    expect(within(row).getByText("Agent 67 cho Nhân viên IT (NV0100)")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: "INC-000123" })).toHaveAttribute("href", "/desk/INC-000123");
     expect(within(row).getByText("16/12/2026 15:00")).toBeInTheDocument();
   });

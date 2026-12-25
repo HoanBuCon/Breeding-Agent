@@ -78,7 +78,7 @@ function MessageEntry({ item }: { item: TraceMessageItem }) {
   return (
     <ItemFrame
       icon={<Icon className="size-4 shrink-0" aria-hidden />}
-      title={<span className="font-semibold">{fromUser ? "Người dùng" : "Trợ lý AI"}</span>}
+      title={<span className="font-semibold">{fromUser ? "Người dùng" : "Agent 67"}</span>}
       at={item.at}
     >
       {item.withheld ? <Hidden /> : <p className="whitespace-pre-wrap break-words">{item.content}</p>}

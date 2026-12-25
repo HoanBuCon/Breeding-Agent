@@ -146,12 +146,12 @@ Thứ tự cố định ở mọi trang: tiêu đề và hành động của tra
 - **PHẢI** ở 1366×768, hành động chính và thông tin ra quyết định nằm trong màn hình đầu.
 - Panel phải 352 px, nền `chrome`, các mục ngăn bằng đường kẻ: bước tiếp theo (phân loại hoặc đổi trạng thái), người xử lý, thuộc tính, rồi thao tác hiếm gập lại (`details`: chuyển nhóm, đánh dấu trùng). Phê duyệt: quyết định ở đầu panel.
 - Ghi chú nội bộ là một dòng gọn ngay dưới lịch sử mà nó ghi vào, không chen giữa mô tả và lịch sử.
-- Tóm tắt do trợ lý AI viết trong lịch sử phải ghi "Tóm tắt do AI tạo, chưa kiểm chứng".
+- Tóm tắt do Agent 67 viết trong lịch sử phải ghi "Tóm tắt do AI tạo, chưa kiểm chứng".
 - Dưới 1024 px: một cột, thứ tự nội dung, panel, lịch sử. Trang phê duyệt có nút **Đến phần quyết định** ở tiêu đề.
 
 ### 5.3 Chat
 
-Ba vùng liền nhau: điều hướng, danh sách hội thoại (nền `chrome`), bản ghi hội thoại có dòng tiêu đề (câu mở đầu và giờ bắt đầu) với cột đọc tối đa 736 px ở giữa. Tin của người dùng là khối xám bên phải; tin của trợ lý là văn bản không khung, có tên "Trợ lý AI"; sự kiện hệ thống là một dòng có icon. Ô soạn là một khung gồm vùng nhập và hàng nút bên dưới ("Gặp kỹ thuật viên" trái, "Gửi" phải), câu nhắc không gửi mật khẩu luôn hiện. Khách có thêm một dòng cố định mời đăng nhập rồi mở hội thoại mới để tra thêm tài liệu nội bộ; dòng này không đổi theo nội dung hội thoại. Giữ: `role="log"`, chỉ tự cuộn khi đang ở cuối, nhãn bước cụ thể khi chờ, ô OTP tách khỏi ô chat, cùng tông nền với ô soạn, ô nhập là màu nền trang.
+Ba vùng liền nhau: điều hướng, danh sách hội thoại (nền `chrome`), bản ghi hội thoại có dòng tiêu đề (câu mở đầu và giờ bắt đầu) với cột đọc tối đa 736 px ở giữa. Tin của người dùng là khối xám bên phải; tin của trợ lý là văn bản không khung, có tên "Agent 67"; sự kiện hệ thống là một dòng có icon. Ô soạn là một khung gồm vùng nhập và hàng nút bên dưới ("Gặp kỹ thuật viên" trái, "Gửi" phải), câu nhắc không gửi mật khẩu luôn hiện. Khách có thêm một dòng cố định mời đăng nhập rồi mở hội thoại mới để tra thêm tài liệu nội bộ; dòng này không đổi theo nội dung hội thoại. Giữ: `role="log"`, chỉ tự cuộn khi đang ở cuối, nhãn bước cụ thể khi chờ, ô OTP tách khỏi ô chat, cùng tông nền với ô soạn, ô nhập là màu nền trang.
 
 ### 5.4 Form ngắn
 

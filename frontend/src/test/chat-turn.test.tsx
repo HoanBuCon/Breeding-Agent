@@ -285,7 +285,7 @@ describe("talking to a technician", () => {
     const answers = () =>
       // Each bubble starts with the name of the speaker.
       [...document.querySelectorAll('[data-message="assistant"]')].filter(
-        (bubble) => bubble.textContent?.trim() === `Trợ lý AI${answer}`,
+        (bubble) => bubble.textContent?.trim() === `Agent 67${answer}`,
       );
     await press();
     expect(await screen.findByRole("link", { name: "Xem ticket INQ-000001" })).toBeInTheDocument();

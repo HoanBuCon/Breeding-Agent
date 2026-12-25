@@ -61,7 +61,7 @@ export function OtpBox({ pending, error, rejected, onSubmit }: OtpBoxProps) {
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Mã này không được gửi cho trợ lý AI và không lưu trong cuộc trò chuyện.
+        Mã này không được gửi cho Agent 67 và không lưu trong cuộc trò chuyện.
       </p>
       <InlineError error={error} />
     </form>
