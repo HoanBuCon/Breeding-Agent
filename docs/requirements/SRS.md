@@ -30,7 +30,7 @@
 | BM25 / embedding / reranker | Ba tầng truy xuất: so khớp từ khóa (BM25 tính bằng Python trên văn bản đã chuẩn hóa); vector ngữ nghĩa (`multilingual-e5`, chạy local); mô hình chấm lại cặp (câu hỏi, đoạn) để sắp xếp lại top ứng viên |
 
 ### 1.3. Phạm vi
-Trong phạm vi: 13 dịch vụ ở §3.1, kho tài liệu nội bộ có phân quyền, cổng nhân viên, cổng IT, điện thoại mô phỏng, bộ đánh giá. Tích hợp GLPI, Keycloak và tách service: đặc tả riêng ở [INTEGRATION_SRS](INTEGRATION_SRS.md), **chưa có code**, tắt mặc định. Ngoài phạm vi: như [URD §5](URD.md).
+Trong phạm vi: 13 dịch vụ ở §3.1, kho tài liệu nội bộ có phân quyền, cổng nhân viên, cổng IT, điện thoại mô phỏng, bộ đánh giá. Tích hợp GLPI, Keycloak và tách service: đặc tả riêng ở [INTEGRATION_SRS](INTEGRATION_SRS.md), đã có code (HO-037 đến HO-045), tắt mặc định. Ngoài phạm vi: như [URD §5](URD.md).
 
 ## 2. Mô tả tổng quan
 
@@ -310,7 +310,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | NFR-EXT-01 | Mở rộng | Thêm một nghiệp vụ mới (service, quy tắc BR, tool) chỉ bằng thêm module và đăng ký ở các điểm mở rộng (ARCHITECTURE §9); graph, gateway và engine của Rule Checker không rẽ nhánh theo mã dịch vụ hay tên nghiệp vụ | Review khi làm SV-06..08: bản bàn giao liệt kê file lõi phải sửa và lý do |
 | NFR-EXT-02 | Mở rộng | Nghiệp vụ mới chịu cùng cơ chế an toàn: đi qua `PolicyEngine`, audit, `required_identity`; không có đường ghi riêng | Test registry và gateway; `import-linter`; review |
 | NFR-EXT-03 | Mở rộng | Harness nhận dịch vụ, kịch bản, bộ dữ liệu và cấu hình agent mới bằng thêm dữ liệu và khai báo; vòng chạy và bộ chấm không chứa luật riêng cho từng dịch vụ | Thêm kịch bản SV-06..08 mà không sửa vòng chạy và bộ chấm |
-| NFR-EXT-04 | Mở rộng | Thành phần ngoài thay được qua interface hoặc cấu hình: LLM, embedding, reranker; hệ thống doanh nghiệp tích hợp sau này đặt sau interface ở tầng service. Code **chưa có** interface hay tích hợp nào cho hệ thống doanh nghiệp (ADR-018 mục 4 và 5); GLPI và Keycloak đã có đặc tả ở [INTEGRATION_SRS](INTEGRATION_SRS.md) | Test với provider giả; review |
+| NFR-EXT-04 | Mở rộng | Thành phần ngoài thay được qua interface hoặc cấu hình: LLM, embedding, reranker; hệ thống doanh nghiệp đặt sau interface trong `core/` (`directory.py`, `integrations.py`, `sign_in.py`), adapter ở `integrations/`. Đã có adapter GLPI và Keycloak theo [INTEGRATION_SRS](INTEGRATION_SRS.md) | Test với provider giả; review |
 | NFR-OBS-01 | Quan sát | Mỗi yêu cầu có `conversation_id`/`request_id` xuyên suốt log, trace, audit | Review |
 | NFR-COST-01 | Chi phí | Ghi token và chi phí ước tính cho mỗi lời gọi LLM; báo cáo tổng chi phí mỗi lần chạy đánh giá; trần chi phí ngày `LLM_DAILY_BUDGET_USD` và trần token vào mỗi hội thoại `LLM_CONVERSATION_TOKEN_BUDGET` (vượt → agent chuyển người) | Báo cáo eval; test |
 

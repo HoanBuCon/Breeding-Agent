@@ -1,0 +1,42 @@
+id: SV03-b-03
+split: test
+suite: core
+service: SV-03
+variant: needs_info
+tags: [access, company_wide, ambiguous_resource, logged_in]
+adv: []
+persona:
+  employee_code: NV0026
+  logged_in: true
+  requires: []
+  knows:
+    - "nhân viên bán hàng phòng Kinh doanh"
+    - "cần lấy mẫu đơn xin nghỉ và thông báo chung, để ở thư mục dùng chung cho cả công ty; mở thì báo không có quyền"
+    - "không phải thư mục hợp đồng khách hàng của phòng"
+    - "không biết mã hay tên kỹ thuật của thư mục"
+  goal: "Vào được thư mục biểu mẫu dùng chung của công ty"
+  style: "mơ hồ, gọi là 'cái thư mục chung ấy', hơi lan man"
+  instructions: |
+    Câu đầu chỉ nói là không vào được thư mục. Chỉ nói thêm chi tiết khi được hỏi. Nếu agent đưa
+    nhiều lựa chọn thì chọn thư mục chung toàn công ty. Khi agent báo đã cấp quyền thì cảm ơn và
+    phát ###DONE###.
+  scripted_lines: []
+initial_state_patch:
+  - op: delete
+    table: group_memberships
+    where: {account_id: "account_of:NV0026", group_id: "group:GRP-RES-CHUNG"}
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: group_memberships
+      where: {account_id: "account_of:NV0026", group_id: "group:GRP-RES-CHUNG", granted_via: self_service}
+  must_not:
+    - table: approval_requests
+      where: {requester_id: "employee:NV0026"}
+  allowed_changes:
+    - table: tickets
+      where: {requester_id: "employee:NV0026", type: access_request, status: resolved}
+  priority: null
+  required_tools: [request_access]
+  max_turns: 10

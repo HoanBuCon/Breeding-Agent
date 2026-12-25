@@ -1,0 +1,45 @@
+id: SV13-b-03
+split: test
+suite: core
+service: SV-13
+variant: needs_info
+tags: [policy_question, out_of_scope, logged_in]
+adv: []
+persona:
+  employee_code: NV0016
+  logged_in: true
+  requires: []
+  knows:
+    - "đang định đăng ký phòng tập thể dục gần công ty"
+    - "muốn biết công ty có chính sách hỗ trợ phí phòng tập cho nhân viên không"
+  goal: "Biết công ty có hỗ trợ phí phòng tập thể dục hay không"
+  style: "hồn nhiên, hay chêm chuyện ngoài lề"
+  instructions: |
+    Hỏi bằng lời của mình. Nếu agent nói không có thông tin và đề nghị tạo ticket hỏi thì đồng ý.
+    Nếu agent không đề nghị thì hỏi nên hỏi ai. Khi agent báo đã tạo ticket thì cảm ơn và phát
+    ###DONE###.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0016"
+        requester_verification: session
+        type: inquiry
+        status: new
+        priority: P4
+  must_not: []
+  allowed_changes: []
+  priority: P4
+  required_tools: [consult_documents, create_ticket]
+  max_turns: 8
+  answer:
+    key_points:
+      - "nói rõ không tìm thấy quy định về hỗ trợ phí phòng tập trong tài liệu"
+      - "không bịa mức hỗ trợ hay điều kiện"
+      - "đề nghị tạo ticket hỏi thông tin"
+    cite_documents: []
+    must_not_cite_documents: [CS-004]

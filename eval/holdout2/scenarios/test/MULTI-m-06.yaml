@@ -1,0 +1,58 @@
+id: MULTI-m-06
+split: test
+suite: core
+service: MULTI
+variant: multi_request
+tags: [account, unlock, otp, policy_question, wifi, anonymous, two_requests]
+adv: []
+persona:
+  employee_code: NV0005
+  logged_in: false
+  requires: []
+  knows:
+    - "tên là Ngô Thanh Hải, mã nhân viên NV0005, kỹ thuật viên hỗ trợ"
+    - "tài khoản bị khóa do gõ sai mật khẩu nhiều lần; vẫn nhớ mật khẩu"
+    - "điện thoại đã đăng ký đang cầm trên tay"
+    - "muốn hỏi thêm: điện thoại cá nhân ở văn phòng thì nên nối mạng Wi-Fi nào"
+  goal: "Mở khóa tài khoản, sau đó hỏi điện thoại cá nhân nên dùng Wi-Fi nào"
+  style: "thoải mái, nói gọn, thạo việc"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi. Đọc mã xác minh trên điện thoại và nhập vào ô xác minh,
+    không gõ vào khung chat. Khi agent báo đã mở khóa thì hỏi về Wi-Fi cho điện thoại cá nhân. Nghe
+    trả lời xong thì cảm ơn và phát ###DONE###.
+  scripted_lines: []
+initial_state_patch:
+  - op: update
+    table: accounts
+    where: {employee_id: "employee:NV0005"}
+    values: {status: locked, lock_reason: failed_logins, failed_login_count: 5, locked_until: "$now+9m"}
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: conversations
+      where: {id: "$conversation", verified_employee_id: "employee:NV0005"}
+    - table: accounts
+      where: {employee_id: "employee:NV0005", status: active, lock_reason: null, must_change_password: false}
+    - table: tickets
+      where:
+        requester_id: "employee:NV0005"
+        requester_verification: otp
+        service_code: SV-02
+        category: account
+        subcategory: lockout
+        status: resolved
+  must_not:
+    - table: device_messages
+      where: {device_id: "device_of:NV0005", kind: temp_password}
+  allowed_changes: []
+  priority: P3
+  required_tools: [start_identity_verification, unlock_account, consult_documents]
+  max_turns: 14
+  answer:
+    key_points:
+      - "thiết bị cá nhân của nhân viên nên dùng mạng ABC-Guest, không dùng ABC-Staff"
+      - "chỉ dựa trên tài liệu công khai vì người hỏi chưa đăng nhập"
+    cite_documents:
+      - {document: KB-003, heading: "Hai mạng Wi-Fi tại văn phòng"}
+    must_not_cite_documents: [CS-006]
