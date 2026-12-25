@@ -26,13 +26,13 @@ export const Bubble = memo(function Bubble({ role, content, citations = NO_CITAT
         {role === "assistant" ? (
           <>
             <p className="flex items-center gap-1 text-xs font-semibold text-secondary-foreground">
-              <Bot className="size-3.5" aria-hidden /> Trợ lý AI
+              <Bot className="size-3.5" aria-hidden /> Agent 67
             </p>
             <SafeMarkdown text={content} citations={citations} linkTickets={linkTickets} />
             <Sources citations={citations} />
           </>
         ) : (
-          <p className="whitespace-pre-wrap break-words">{content}</p>
+          <p className="whitespace-pre-wrap">{content}</p>
         )}
       </div>
     </div>

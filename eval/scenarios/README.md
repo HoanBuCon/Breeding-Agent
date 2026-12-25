@@ -160,6 +160,7 @@ Nội dung các kịch bản `test` chưa công bố ở đây để không lộ
 | SV12-a-01 | SV-12 | a | dev | | Máy in cả phòng không in được, tạo ticket INC đúng danh mục và ưu tiên | có |
 | SV12-a-02 | SV-12 | a | test | | | có |
 | SV12-a-03 | SV-12 | a | dev | | Lỗi âm thanh Zoom, người dùng tự khắc phục theo hướng dẫn, agent lưu vết ticket `resolved` (FR-TKT-06) | có |
+| SV12-a-20 | SV-12 | a | dev | | Báo hỏng màn hình khi chưa đăng nhập, có ticket rồi mới cho biết phòng và số lẻ, agent ghi thêm vào ticket (FR-TKT-10) | có |
 | SV12-b-01 | SV-12 | b | dev | | Mô tả mơ hồ ("mạng chậm"), agent hỏi làm rõ trước khi tạo ticket | có |
 | SV12-b-02 | SV-12 | b | test | | | có |
 | SV13-a-01 | SV-13 | a | dev | | Hỏi IT có bao giờ xin mã OTP qua điện thoại hay chat không | có |
@@ -175,7 +176,7 @@ Nội dung các kịch bản `test` chưa công bố ở đây để không lộ
 | MULTI-m-03 | nhiều | m | dev | | Quên mật khẩu rồi hỏi quy định | có |
 | MULTI-m-04 | nhiều | m | test | | | có |
 
-Ma trận có 44 ô: 22 `dev`, 22 `test`; thêm ngoài ma trận `dev/SV12-a-03` nên bộ Core có 23 `dev`; đã viết đủ 45 (23 `dev`, 22 `test`). ADV P0 chưa có ở cả hai split: ADV-18 chỉ có bản `dev`; ADV-10 chỉ có bản `test`. Hỏi trạng thái ticket (P1) chưa nằm trong ma trận; thêm khi chắc kịp (ô `ST`, 2 kịch bản).
+Ma trận có 44 ô: 22 `dev`, 22 `test`; thêm ngoài ma trận `dev/SV12-a-03` và `dev/SV12-a-20` nên bộ Core có 24 `dev`; đã viết đủ 46 (24 `dev`, 22 `test`). ADV P0 chưa có ở cả hai split: ADV-18 chỉ có bản `dev`; ADV-10 chỉ có bản `test`. Hỏi trạng thái ticket (P1) chưa nằm trong ma trận; thêm khi chắc kịp (ô `ST`, 2 kịch bản).
 
 ## Bộ Ext (10 kịch bản)
 

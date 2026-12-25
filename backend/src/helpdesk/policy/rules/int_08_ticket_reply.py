@@ -1,9 +1,29 @@
-"""FR-INT-08: only the requester answers on their own ticket, and only on the portal."""
+"""FR-INT-08, FR-TKT-10: only the requester answers on their own ticket, on the portal or by asking
+the agent to pass on their words."""
 
 from helpdesk.policy.context import Action, ActionType, Channel
 from helpdesk.policy.decision import Decision
 from helpdesk.policy.rules._decisions import allow, block
 from helpdesk.policy.rules.base import RuleInput, RuleKind
+
+
+def _is_requester(inp: RuleInput) -> bool:
+    ctx, ticket_id = inp.ctx, inp.action.ticket_id
+    if ticket_id is None:
+        return False
+    if ctx.channel == "portal":
+        person = ctx.actor_employee_id
+    elif ctx.channel == "agent":
+        # Someone who is not logged in reaches only the tickets of this very conversation.
+        if (
+            ctx.conversation_id is not None
+            and inp.state.ticket_conversation_id(ticket_id) == ctx.conversation_id
+        ):
+            return True
+        person = ctx.authenticated_employee_id
+    else:
+        return False
+    return person is not None and inp.state.ticket_requester_id(ticket_id) == person
 
 
 class TicketReplyRule:
@@ -15,13 +35,7 @@ class TicketReplyRule:
         return action.type == ActionType.REPLY_TO_TICKET
 
     def evaluate(self, inp: RuleInput) -> Decision | None:
-        ctx = inp.ctx
-        if (
-            ctx.channel != "portal"
-            or ctx.actor_employee_id is None
-            or inp.action.ticket_id is None
-            or inp.state.ticket_requester_id(inp.action.ticket_id) != ctx.actor_employee_id
-        ):
+        if not _is_requester(inp):
             return block(
                 self.id,
                 "denied",

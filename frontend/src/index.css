@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/google-sans-flex/rond.css";
 
 :root {
   --header-height: 2.75rem;
@@ -121,6 +121,11 @@
   }
 }
 
+/* The sidebar holds what the header would: there is no header beside it. */
+:root:has([data-sidebar]) {
+  --header-height: 0px;
+}
+
 [data-bottom-nav] {
   --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--bottom-nav-height));
 }
@@ -191,7 +196,7 @@
 }
 
 @theme inline {
-  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Google Sans Flex Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -254,8 +259,12 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  /* Slightly rounded stroke ends: softer, without the look of a toy. */
+  font-variation-settings: "ROND" 40;
   font-size: 0.875rem;
   line-height: 1.25rem;
+  /* People paste links and codes without a space; a word longer than its box breaks everywhere, also in a flex row. */
+  overflow-wrap: anywhere;
 }
 
 /* A field or button brought into view by the keyboard stops above the phone's bottom bar. */
@@ -266,6 +275,11 @@ html:has([data-bottom-nav]) {
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+
+/* A menu moves the focus with the pointer: the filled row says where it is, a line would be drawn on hover. */
+[role^="menuitem"]:focus-visible {
+  outline: none;
 }
 
 /* On a filled select the line sits on its edge, so controls side by side do not collide. */
@@ -285,7 +299,7 @@ select:focus-visible {
 }
 
 @media (prefers-contrast: more), (forced-colors: active) {
-  :is(input:not([type="checkbox"]), textarea):focus-visible {
+  :is(input:not([type="checkbox"]), textarea, [role^="menuitem"]):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -1px;
   }

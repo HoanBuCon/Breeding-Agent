@@ -74,6 +74,24 @@ def test_escalation_without_a_ticket_opens_a_flagged_inquiry_once(
     assert ticket.number.startswith("INQ-")
 
 
+@pytest.mark.parametrize(("verified", "group"), [(True, "IT_ADMIN"), (False, "L1")])
+def test_a_handoff_of_a_protected_account_goes_to_it_admin_once_verified(
+    owner_session, session, frozen_clock, world, verified, group
+):
+    world.alice_account.is_privileged = True
+    owner_session.commit()
+    conversation = conversation_of(owner_session, "c-1")
+    if verified:
+        ctx = verified_ctx(world.alice.id, conversation.id)
+    else:
+        ctx = agent_ctx(conversation.id, claimed_employee_id=world.alice.id)
+
+    escalate(session, frozen_clock, ctx)
+
+    (ticket,) = all_tickets(session)
+    assert ticket.assigned_group == group
+
+
 def test_a_finished_ticket_is_not_escalated_a_new_one_is_opened(
     owner_session, session, frozen_clock, world
 ):

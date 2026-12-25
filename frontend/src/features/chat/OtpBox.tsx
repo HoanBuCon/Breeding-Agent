@@ -1,7 +1,8 @@
+import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { COMPOSER_COMPANION, Input } from "@/components/ui/input";
 
 interface OtpBoxProps {
   pending: boolean;
@@ -27,12 +28,9 @@ export function OtpBox({ pending, error, rejected, onSubmit }: OtpBoxProps) {
     onSubmit(trimmed);
   };
   return (
-    <form
-      onSubmit={submit}
-      className="flex flex-col gap-2 rounded-md bg-warning-subtle px-3 py-2"
-      aria-label="Nhập mã OTP"
-    >
-      <label htmlFor="otp-code" className="block font-medium">
+    <form onSubmit={submit} className={COMPOSER_COMPANION} aria-label="Nhập mã OTP">
+      <label htmlFor="otp-code" className="flex items-center gap-2 font-medium">
+        <ShieldCheck className="size-4 shrink-0" aria-hidden />
         Nhập mã xác minh (OTP) đã gửi tới điện thoại của bạn
       </label>
       <div className="flex gap-2">
@@ -49,7 +47,7 @@ export function OtpBox({ pending, error, rejected, onSubmit }: OtpBoxProps) {
           className="max-w-48"
           autoFocus
         />
-        <Button type="submit" loading={pending} disabled={code.trim() === ""}>
+        <Button type="submit" loading={pending} disabled={code.trim() === ""} className="disabled:bg-secondary">
           Xác minh
         </Button>
       </div>
@@ -59,7 +57,7 @@ export function OtpBox({ pending, error, rejected, onSubmit }: OtpBoxProps) {
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Mã này không được gửi cho trợ lý AI và không lưu trong cuộc trò chuyện.
+        Mã này không được gửi cho Agent 67 và không lưu trong cuộc trò chuyện.
       </p>
       <InlineError error={error} />
     </form>

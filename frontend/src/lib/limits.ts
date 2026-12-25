@@ -1,6 +1,7 @@
 /** What the server accepts. `limits.test.ts` compares these with openapi.json, so a change there fails here. */
 
 export const MESSAGE_MAX_CHARS = 4000;
+export const CONVERSATION_TITLE_MAX_CHARS = 80;
 export const NOTE_MAX_CHARS = 1000;
 export const DECISION_NOTE_MAX_CHARS = 500;
 export const REOPEN_REASON_MAX_CHARS = 300;

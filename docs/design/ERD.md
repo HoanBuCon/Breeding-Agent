@@ -59,7 +59,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | code | TEXT UNIQUE | `NV0001`… |
-| full_name, email | TEXT | Email nội bộ giả `@abc.local` |
+| full_name, email | TEXT | Email nội bộ giả `@endfield.local` |
 | department_id | FK | |
 | title | TEXT | Chức danh |
 | role | TEXT | `employee` \| `dept_head` \| `hr` \| `executive` \| `it_agent` \| `it_admin` — chỉ quyết định **quyền chức năng** trên cổng. **Quyền duyệt không lấy từ `role`**: trưởng phòng = `departments.head_employee_id`, Giám đốc = trưởng phòng `BGD` (vì vậy trưởng phòng Nhân sự có `role=hr` vẫn duyệt được, trưởng phòng IT có `role=it_admin` vẫn là người duyệt BR-08) |
@@ -224,7 +224,7 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | ticket_id | FK | |
 | actor_type | TEXT | `agent` \| `employee` \| `staff` \| `system` |
 | actor_id | FK NULL | |
-| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được; `cancelled_catalog_request_id` khi tự giải quyết làm hủy yêu cầu danh mục, người yêu cầu không đọc), `assigned` (payload `assignee_id`, `assignee_code`, `assignee_name`, hoặc `from_group`, `to_group`, `reason` khi chuyển nhóm; chỉ IT thấy; sự kiện trước 2026-12-20 chỉ có `assignee_id`), `escalated`, `priority_changed`, `comment`, `approval_requested` (payload `approval_number`; khi đổi người duyệt thêm `previous_approver_id`, `approver_id` chỉ IT thấy và `public_note`), `approval_decided` (payload `approval_number`, `outcome`, `rejection_reason` khi bị từ chối: người yêu cầu đọc được), `sla_paused`, `sla_resumed`, `sla_breached`, `linked` (payload `parent_number` hoặc `duplicate_number`, chỉ IT thấy; thông báo cho ticket con có `public_note` người yêu cầu đọc được và `parent_outcome`), `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`), `external_comment` (bình luận công khai hoặc lời giải viết ở hệ thống ticket bên ngoài; payload `text`, `author`, `written_at`), `requester_reply` (người yêu cầu trả lời trên ticket, FR-INT-08; payload `text`). Sự kiện nhận về từ bên ngoài có `source = external_desk` trong payload. Nội dung bình luận không vào ngữ cảnh LLM (FR-INT-09) |
+| event_type | TEXT | `created`, `status_changed` (payload `from`, `to`, `note` của IT, `public_note` của hệ thống: người yêu cầu đọc được; `cancelled_catalog_request_id` khi tự giải quyết làm hủy yêu cầu danh mục, người yêu cầu không đọc), `assigned` (payload `assignee_id`, `assignee_code`, `assignee_name`, hoặc `from_group`, `to_group`, `reason` khi chuyển nhóm; chỉ IT thấy; sự kiện trước 2026-12-20 chỉ có `assignee_id`), `escalated`, `priority_changed`, `comment`, `approval_requested` (payload `approval_number`; khi đổi người duyệt thêm `previous_approver_id`, `approver_id` chỉ IT thấy và `public_note`), `approval_decided` (payload `approval_number`, `outcome`, `rejection_reason` khi bị từ chối: người yêu cầu đọc được), `sla_paused`, `sla_resumed`, `sla_breached`, `linked` (payload `parent_number` hoặc `duplicate_number`, chỉ IT thấy; thông báo cho ticket con có `public_note` người yêu cầu đọc được và `parent_outcome`), `reopened` (payload `reason` khi người yêu cầu mở lại), `cancelled`, `auto_closed` (payload `resolved_at`, `deadline`, `after_working_days`), `external_comment` (bình luận công khai hoặc lời giải viết ở hệ thống ticket bên ngoài; payload `text`, `author`, `written_at`), `requester_reply` (người yêu cầu trả lời trên ticket, FR-INT-08; payload `text`, thêm `summary` do agent viết khi ghi từ chat, chỉ IT thấy). Sự kiện nhận về từ bên ngoài có `source = external_desk` trong payload. Nội dung bình luận không vào ngữ cảnh LLM (FR-INT-09) |
 | payload | JSON | |
 | created_at | DATETIME | |
 
@@ -294,6 +294,8 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | status | TEXT | `active` \| `closed` \| `handed_off` |
 | agent_config | TEXT | Ví dụ `A1` — phục vụ đánh giá |
 | started_at, ended_at | DATETIME | |
+| title | TEXT NULL | Tên người dùng đặt (tối đa 80 ký tự, đã lọc bí mật); NULL thì danh sách hiện câu mở đầu |
+| pinned_at | DATETIME NULL | Lúc ghim; hội thoại ghim đứng đầu danh sách |
 
 **requester_messages** (Core) — lời người yêu cầu đã lọc bí mật, ghi trước khi đến Agent 67; dùng cho giới hạn lượt, xem trước hội thoại, trang duyệt và ticket, tóm tắt chuyển người
 | Cột | Kiểu | Ghi chú |

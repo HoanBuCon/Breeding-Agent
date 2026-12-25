@@ -66,7 +66,7 @@ def ingest_knowledge(
     them is refused."""
     if not directory.is_dir():
         raise DomainError("knowledge_dir_missing", f"knowledge directory not found: {directory}")
-    parsed = _parse_all(directory)
+    parsed = read_knowledge(directory)
     _check_references(parsed, department_codes, employee_codes)
     existing = {row.code: row for row in session.scalars(select(Document))}
 
@@ -160,7 +160,8 @@ def _files_with_suffixes(directory: Path, suffixes: tuple[str, ...]) -> Iterator
         yield path
 
 
-def _parse_all(directory: Path) -> list[ParsedDocument]:
+def read_knowledge(directory: Path) -> list[ParsedDocument]:
+    """Every document of ``directory`` by code; one invalid file refuses them all."""
     catalog = read_catalog(directory)
     problems = list(catalog.problems)
     parsed = _parse_markdown_files(directory, problems)

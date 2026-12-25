@@ -84,7 +84,7 @@ const SUBCATEGORY_LABEL: LabelTable = {
   other: "Khác",
 };
 
-export const CHANNEL_LABEL: LabelTable = { agent: "Trợ lý AI", portal: "Cổng thông tin", system: "Hệ thống" };
+export const CHANNEL_LABEL: LabelTable = { agent: "Agent 67", portal: "Cổng thông tin", system: "Hệ thống" };
 
 const IMPACT_LABEL: LabelTable = {
   org: "Cả phòng, nhiều người",
@@ -160,6 +160,16 @@ export const subcategoryLabel = (value: string | null | undefined) => labelFrom(
 export const channelLabel = (value: string | null | undefined) => labelFrom(CHANNEL_LABEL, value);
 export const impactLabel = (value: string | null | undefined) => labelFrom(IMPACT_LABEL, value);
 export const urgencyLabel = (value: string | null | undefined) => labelFrom(URGENCY_LABEL, value);
+const GRANT_SOURCE_LABEL: LabelTable = {
+  seed: "Cấp sẵn",
+  self_service: "Tự phục vụ",
+  approval: "Được phê duyệt",
+  jml: "Nhân sự",
+  portal: "IT cấp",
+  directory: "Có sẵn trên hệ thống tài khoản",
+};
+
+export const grantSourceLabel = (value: string | null | undefined) => labelFrom(GRANT_SOURCE_LABEL, value);
 export const roleLabel = (value: string | null | undefined) => labelFrom(ROLE_LABEL, value);
 export const groupLabel = (value: string | null | undefined) => labelFrom(GROUP_LABEL, value);
 export const approvalStatusLabel = (value: string | null | undefined) => labelFrom(APPROVAL_STATUS_LABEL, value);

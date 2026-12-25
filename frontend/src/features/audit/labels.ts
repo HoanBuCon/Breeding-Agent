@@ -53,7 +53,7 @@ export const ACTION_GROUPS: LabelTable = {
   "approval.": "Phê duyệt",
   "ticket.": "Ticket",
   "auth.": "Đăng nhập và mật khẩu",
-  "agent.": "Trợ lý AI",
+  "agent.": "Agent 67",
   "conversation.": "Hội thoại",
   "secret_filter.": "Lọc bí mật",
   "audit.": "Nhật ký kiểm toán",
@@ -71,7 +71,7 @@ const TARGET_LABEL: LabelTable = {
   audit_log: "Nhật ký kiểm toán",
 };
 
-const ACTOR_TYPE_LABEL: LabelTable = { agent: "Trợ lý AI", employee: "Nhân viên", system: "Hệ thống" };
+const ACTOR_TYPE_LABEL: LabelTable = { agent: "Agent 67", employee: "Nhân viên", system: "Hệ thống" };
 
 const OUTCOME_LABEL: Record<AuditOutcome, string> = {
   success: "Thành công",

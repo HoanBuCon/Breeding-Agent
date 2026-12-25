@@ -58,7 +58,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex gap-2">
       <dt className="shrink-0 text-muted-foreground">{label}:</dt>
-      <dd className="min-w-0 break-words whitespace-pre-wrap">{children}</dd>
+      <dd className="min-w-0 whitespace-pre-wrap">{children}</dd>
     </div>
   );
 }

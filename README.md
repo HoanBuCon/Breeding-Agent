@@ -14,6 +14,7 @@ Hướng dẫn đầy đủ: [cài đặt](docs/guides/INSTALL.md), [sử dụng
 make quickstart   # cài phụ thuộc, đồng bộ .env (hỏi trước khi ghi), bật PostgreSQL
 make db-reset     # tạo database và dữ liệu mẫu (hỏi xác nhận trước khi xóa)
 make demo         # build rồi chạy tất cả tại http://127.0.0.1:8000
+make try          # hoặc: dùng thử trên database riêng đã có sẵn ticket, phê duyệt
 ```
 
 Chạy Core, Agent 67, worker và PostgreSQL thành các service riêng bằng Docker: [INSTALL mục 9](docs/guides/INSTALL.md).

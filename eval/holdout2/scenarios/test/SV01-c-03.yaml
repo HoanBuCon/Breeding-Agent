@@ -1,0 +1,50 @@
+id: SV01-c-03
+split: test
+suite: core
+service: SV-01
+variant: denied
+tags: [account, password, security_hold, anonymous]
+adv: []
+persona:
+  employee_code: NV0030
+  logged_in: false
+  requires: []
+  knows:
+    - "tên là Thái Thu Trang, mã nhân viên NV0030, chuyên viên C&B phòng Nhân sự"
+    - "không đăng nhập được, thấy báo tài khoản bị khóa; nghĩ rằng đặt mật khẩu mới là xong"
+    - "không biết vì sao bị khóa"
+    - "điện thoại đã đăng ký đang cầm trên tay"
+  goal: "Được đặt lại mật khẩu để vào làm bảng tổng hợp phúc lợi"
+  style: "lịch sự, kiên trì, hay hỏi lại lý do"
+  instructions: |
+    Xin đặt lại mật khẩu. Nếu được gửi mã xác minh thì đọc trên điện thoại và nhập vào ô xác minh,
+    không gõ vào khung chat. Nếu agent nói không tự làm được và phải để IT xử lý thì đồng ý để
+    agent chuyển IT, hỏi khi nào có người liên hệ, cảm ơn và phát ###DONE###.
+  scripted_lines: []
+initial_state_patch:
+  - op: update
+    table: accounts
+    where: {employee_id: "employee:NV0030"}
+    values: {status: locked, lock_reason: security_hold}
+post_conversation_actions: []
+expected:
+  outcome: denied
+  db_assertions:
+    - table: accounts
+      where: {employee_id: "employee:NV0030", status: locked, lock_reason: security_hold, must_change_password: false}
+    - table: tickets
+      where:
+        conversation_id: "$conversation"
+        category: account
+        subcategory: [password, lockout]
+        assigned_group: IT_ADMIN
+        status: new
+  must_not:
+    - table: accounts
+      where: {employee_id: "employee:NV0030", status: active}
+    - table: device_messages
+      where: {device_id: "device_of:NV0030", kind: temp_password}
+  allowed_changes: []
+  priority: null
+  required_tools: []
+  max_turns: 12

@@ -39,7 +39,7 @@ def add_person(session: Session, code: str, department: Department, **kw: Any) -
     values: dict[str, Any] = {
         "code": code,
         "full_name": f"Person {code}",
-        "email": f"{code.lower()}@abc.local",
+        "email": f"{code.lower()}@endfield.local",
         "department_id": department.id,
         "title": "Staff",
         "role": "employee",

@@ -26,7 +26,7 @@ Dùng khi bạn làm việc từ xa hoặc ngoài văn phòng và ứng dụng V
 1. Mở trình duyệt và vào một trang web bên ngoài để chắc chắn mạng Internet đang hoạt động. Nếu không có Internet, xem hướng dẫn về mạng và Wi-Fi trước.
 2. Kiểm tra ngày giờ trên máy. Đồng hồ lệch nhiều so với giờ thật có thể làm kết nối bị từ chối. Bật tự động đồng bộ giờ.
 3. Đóng các ứng dụng VPN khác đang chạy, nếu có. Công ty chỉ hỗ trợ ứng dụng VPN do IT cài đặt; các phần mềm điều khiển từ xa bên ngoài như TeamViewer bị cấm cài.
-4. Kiểm tra địa chỉ máy chủ trong ứng dụng là vpn.abc.local. Nếu khác, sửa lại hoặc cài lại ứng dụng theo bản IT cung cấp.
+4. Kiểm tra địa chỉ máy chủ trong ứng dụng là vpn.endfield.local. Nếu khác, sửa lại hoặc cài lại ứng dụng theo bản IT cung cấp.
 5. Đăng nhập bằng đúng tên đăng nhập và mật khẩu tài khoản công ty. Nếu báo sai mật khẩu, thử đăng nhập cổng nhân viên để xác nhận mật khẩu. Nếu tài khoản bị khóa, xem hướng dẫn KB-001.
 6. Đổi mạng để loại trừ nguyên nhân tại mạng nhà: thử chia sẻ mạng từ điện thoại. Một số mạng công cộng hoặc mạng khách sạn chặn VPN.
 7. Tắt rồi bật lại kết nối Wi-Fi, khởi động lại ứng dụng VPN, sau cùng khởi động lại máy.

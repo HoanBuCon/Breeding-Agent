@@ -24,7 +24,7 @@ from helpdesk.api.schemas.auth import (
 from helpdesk.api.security import SESSION_COOKIE, SessionClaims, set_http_only_cookie
 from helpdesk.contract.enums import EmployeeRole
 from helpdesk.core.config import TicketDesk
-from helpdesk.core.errors import UnauthenticatedError
+from helpdesk.core.errors import DomainError, UnauthenticatedError
 from helpdesk.core.security import demo_phone_token
 from helpdesk.policy.context import ActionContext
 from helpdesk.seed.demo import demo_accounts
@@ -141,6 +141,7 @@ def list_demo_accounts(core: Core):
         DemoAccountOut(
             employee_code=account.code,
             username=account.username,
+            full_name=account.full_name,
             role=EmployeeRole(account.role),
             purpose=account.purpose,
             phone_token=tokens[account.code] if tokens[account.code] in reachable else None,
@@ -165,6 +166,21 @@ def demo_login(body: DemoLoginRequest, request: Request, response: Response, cor
             clock=core.rc.clock,
         )
         return _signed_in(core, request, response, session, result)
+
+
+@router.post("/demo-reset", operation_id="auth_demo_reset", status_code=204)
+def demo_reset(core: Core) -> None:
+    """Put the demo database back as it was first built. Everybody's changes are lost. It exists
+    only on the server of ``make try``, and there needs no login, like the quick login: whoever
+    opens the page can be anybody in it."""
+    if core.reset_demo is None:
+        raise HTTPException(status_code=404, detail="not_found")
+    if not core.demo_reset_lock.acquire(blocking=False):
+        raise DomainError("demo_reset_running", "Dữ liệu demo đang được đặt lại. Hãy chờ xong.")
+    try:
+        core.reset_demo()
+    finally:
+        core.demo_reset_lock.release()
 
 
 @router.post("/logout", operation_id="auth_logout", status_code=204)

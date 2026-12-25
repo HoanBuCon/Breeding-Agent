@@ -1,13 +1,13 @@
 # SRS — Đặc tả yêu cầu phần mềm (Software Requirements Specification)
 
-> Phiên bản 0.5.9 · 2026-12-24 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.9: FR-ACCESS-05 đã làm; BR-12, BR-17, FR-ID-05, FR-JML-01, FR-AUD-01, NFR-COST-01 nói rõ theo bản cài đặt. v0.5.8: tích hợp GLPI, Keycloak đưa vào phạm vi, đặc tả riêng ở INTEGRATION_SRS. v0.5.7: SV-04 và FR-APR-05 nói rõ trưởng phòng được báo ở đâu; BR-04 gồm cả mở sớm khóa do nhập sai mật khẩu. v0.5.6: NFR-EXT-04 và FR-ACCESS-05 ghi rõ phần chưa làm. v0.5.5: chi tiết hóa FR-JML, FR-ACCESS-04, FR-APR-04, FR-TKT-09 theo bản cài đặt. v0.5.4: BR-04 áp dụng cả trên cổng IT khi mở khóa, buộc đổi mật khẩu sau đó. v0.5.3: thêm NFR-PORT-02 (Makefile) và NFR-MAINT-02 (đồng bộ `.env` an toàn). v0.5.2: thêm NFR-EXT-01..04 khả năng mở rộng — ADR-018. v0.5: sửa sau rà soát đối kháng — BR-02 hạn mức theo nguồn, ưu tiên theo loại ticket + trần khi chưa xác minh + L1 xác nhận, vòng đời ticket chuẩn hóa, SLA giờ làm việc, chuỗi duyệt, tài nguyên toàn công ty, nâng FR-AUTH-05/FR-ACC-03/FR-TKT-07 lên P0, quyền tool theo danh tính — ADR-017. v0.4: PostgreSQL + pgvector qua Docker, agent dựng bằng LangGraph, không dùng LangChain — ADR-015/016. v0.3: danh mục dịch vụ tổng quát, phân loại 2 cấp, vòng đời ticket có tạm dừng SLA, tài liệu nội bộ có phân quyền + truy xuất agentic, bộ dữ liệu đánh giá D2/D3; SV-11 xuống P2)
+> Phiên bản 0.5.12 · 2026-12-25 · Trạng thái: **Đang áp dụng** (code theo tài liệu này, phần chưa làm ghi tại chỗ) (v0.5.12: thêm FR-AUTH-06; mục 3.2.1 nói rõ nhóm nhận khi chuyển người. v0.5.11: thêm FR-SEARCH-01. v0.5.10: thêm FR-TKT-10. v0.5.9: FR-ACCESS-05 đã làm; BR-12, BR-17, FR-ID-05, FR-JML-01, FR-AUD-01, NFR-COST-01 nói rõ theo bản cài đặt. v0.5.8: tích hợp GLPI, Keycloak đưa vào phạm vi, đặc tả riêng ở INTEGRATION_SRS. v0.5.7: SV-04 và FR-APR-05 nói rõ trưởng phòng được báo ở đâu; BR-04 gồm cả mở sớm khóa do nhập sai mật khẩu. v0.5.6: NFR-EXT-04 và FR-ACCESS-05 ghi rõ phần chưa làm. v0.5.5: chi tiết hóa FR-JML, FR-ACCESS-04, FR-APR-04, FR-TKT-09 theo bản cài đặt. v0.5.4: BR-04 áp dụng cả trên cổng IT khi mở khóa, buộc đổi mật khẩu sau đó. v0.5.3: thêm NFR-PORT-02 (Makefile) và NFR-MAINT-02 (đồng bộ `.env` an toàn). v0.5.2: thêm NFR-EXT-01..04 khả năng mở rộng — ADR-018. v0.5: sửa sau rà soát đối kháng — BR-02 hạn mức theo nguồn, ưu tiên theo loại ticket + trần khi chưa xác minh + L1 xác nhận, vòng đời ticket chuẩn hóa, SLA giờ làm việc, chuỗi duyệt, tài nguyên toàn công ty, nâng FR-AUTH-05/FR-ACC-03/FR-TKT-07 lên P0, quyền tool theo danh tính — ADR-017. v0.4: PostgreSQL + pgvector qua Docker, agent dựng bằng LangGraph, không dùng LangChain — ADR-015/016. v0.3: danh mục dịch vụ tổng quát, phân loại 2 cấp, vòng đời ticket có tạm dừng SLA, tài liệu nội bộ có phân quyền + truy xuất agentic, bộ dữ liệu đánh giá D2/D3; SV-11 xuống P2)
 > Cấu trúc tham khảo ISO/IEC/IEEE 29148 (rút gọn). Truy vết: `UR-*` ([URD](URD.md)) → `FR-*`/`NFR-*` (tài liệu này) → `BR-*` (quy tắc nghiệp vụ, được Rule Checker cài đặt) → kịch bản đánh giá ([EVALUATION_PLAN](../testing/EVALUATION_PLAN.md)).
 > Mức ưu tiên: **P0** = bắt buộc trong 6 tuần · **P1** = làm nếu đúng tiến độ · **P2** = chỉ khi dư thời gian.
 
 ## 1. Giới thiệu
 
 ### 1.1. Mục đích
-Đặc tả hành vi của hệ thống **IT Helpdesk Agent** gồm: (a) hệ thống helpdesk mô phỏng của "Công ty Cổ phần ABC" (giả định), (b) AI Agent tiếp nhận và xử lý yêu cầu trên hệ thống đó, (c) bộ công cụ đánh giá agent.
+Đặc tả hành vi của hệ thống **IT Helpdesk Agent** gồm: (a) hệ thống helpdesk mô phỏng của "Công ty Cổ phần Endfield" (giả định), (b) AI Agent tiếp nhận và xử lý yêu cầu trên hệ thống đó, (c) bộ công cụ đánh giá agent.
 
 ### 1.2. Thuật ngữ
 
@@ -30,7 +30,7 @@
 | BM25 / embedding / reranker | Ba tầng truy xuất: so khớp từ khóa (BM25 tính bằng Python trên văn bản đã chuẩn hóa); vector ngữ nghĩa (`multilingual-e5`, chạy local); mô hình chấm lại cặp (câu hỏi, đoạn) để sắp xếp lại top ứng viên |
 
 ### 1.3. Phạm vi
-Trong phạm vi: 13 dịch vụ ở §3.1, kho tài liệu nội bộ có phân quyền, cổng nhân viên, cổng IT, điện thoại mô phỏng, bộ đánh giá. Tích hợp GLPI, Keycloak và tách service: đặc tả riêng ở [INTEGRATION_SRS](INTEGRATION_SRS.md), **chưa có code**, tắt mặc định. Ngoài phạm vi: như [URD §5](URD.md).
+Trong phạm vi: 13 dịch vụ ở §3.1, kho tài liệu nội bộ có phân quyền, cổng nhân viên, cổng IT, điện thoại mô phỏng, bộ đánh giá. Tích hợp GLPI, Keycloak và tách service: đặc tả riêng ở [INTEGRATION_SRS](INTEGRATION_SRS.md), đã có code (HO-037 đến HO-045), tắt mặc định. Ngoài phạm vi: như [URD §5](URD.md).
 
 ## 2. Mô tả tổng quan
 
@@ -128,7 +128,7 @@ Loại ticket theo ITIL: `incident` (INC — dịch vụ đang hỏng), `service
 
 | Danh mục | Danh mục con | Hàng đợi mặc định |
 |---|---|---|
-| `account` | `password`, `lockout`, `mfa_device` | L1; `mfa_device` và ngoại lệ bảo mật (`security_hold`, tài khoản đặc quyền) → IT_ADMIN |
+| `account` | `password`, `lockout`, `mfa_device` | L1; `mfa_device` và ngoại lệ bảo mật (`security_hold`, tài khoản đặc quyền) → IT_ADMIN. Áp dụng cả khi chuyển người mà hội thoại chưa có ticket. Người mới tự khai, chưa xác minh → L1, để không lộ tài khoản nào được bảo vệ |
 | `access` | `file_share`, `application`, `vpn`, `repository`, `shared_mailbox` | L1 |
 | `network` | `vpn_connect`, `wifi`, `internet` | L2_NETWORK |
 | `email` | `send_receive`, `outlook_client`, `spam_phishing` | L2_SYSTEM (`spam_phishing` → IT_ADMIN, khẩn cấp cao) |
@@ -157,6 +157,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
 |---|---|---|---|
 | FR-AUTH-01 | Đăng nhập bằng tên đăng nhập + mật khẩu của tài khoản mô phỏng; tài khoản `locked`/`disabled` không đăng nhập được | UR-F4 | P0 |
+| FR-AUTH-06 | Chế độ demo: nút Demo mở danh sách điện thoại, tài liệu nội bộ và cây phân quyền kèm kịch bản nên thử; đặt dữ liệu của database dùng thử về ban đầu từ trang đăng nhập (chủ dự án yêu cầu 2026-12-25) | UR-F4 | P1 |
 | FR-AUTH-02 | Sai mật khẩu 5 lần liên tiếp → khóa với lý do `failed_logins`, **tự mở sau 15 phút** (`locked_until`); agent (SV-02) hoặc quản trị mở sớm được | UR-A2 | P0 |
 | FR-AUTH-03 | Trang đăng nhập có lối vào "Quên mật khẩu / bị khóa? Chat với IT" mở cuộc hội thoại **chưa xác thực** | UR-A2 | P0 |
 | FR-AUTH-04 | Chế độ demo: danh sách tài khoản mẫu và nút đăng nhập nhanh theo vai trò (tắt được bằng cấu hình) | UR-F4 | P0 |
@@ -168,8 +169,9 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-CHAT-01 | Khung chat gửi/nhận tin nhắn; trong lúc agent xử lý hiển thị **sự kiện tiến trình** dạng stream (đang tra tài liệu, đang gọi tool…); câu trả lời cuối hiển thị nguyên khối sau khi đã kiểm trích dẫn và lọc bí mật (ADR-017). Sự kiện đi qua SSE theo hội thoại | UR-A1 | P0 |
 | FR-CHAT-02 | Khi agent yêu cầu xác minh, giao diện hiện **ô nhập OTP riêng**; mã gửi thẳng tới API xác minh, **không đi qua LLM và không lưu vào lịch sử hội thoại hay checkpoint**. Graph dừng bằng `interrupt` và chỉ server được tiếp tục (resume) với kết quả xác minh | UR-A2 | P0 |
 | FR-CHAT-03 | Nút "Gặp kỹ thuật viên" luôn có; bấm → tạo ticket kèm tóm tắt hội thoại | UR-A9 | P0 |
-| FR-CHAT-04 | Lịch sử hội thoại được lưu và xem lại được | UR-E2 | P0 |
+| FR-CHAT-04 | Lịch sử hội thoại được lưu và xem lại được; người đã đăng nhập đặt tên và ghim được hội thoại của mình | UR-E2 | P0 |
 | FR-CHAT-05 | Hiển thị thẻ kết quả có cấu trúc (ticket đã tạo, yêu cầu duyệt đã gửi) bên cạnh câu trả lời | UR-A3 | P1 |
+| FR-SEARCH-01 | Ô tìm chung của cổng: ticket (mã, tiêu đề), hội thoại của chính mình (tên, lời mình đã nhắn), yêu cầu phê duyệt mình duyệt, nhân sự mình quản lý, các trang. Không phân biệt hoa thường và dấu tiếng Việt. Mỗi người chỉ thấy thứ mở được: nhân viên thấy ticket của mình, IT thấy mọi ticket; không ai tìm được hội thoại của người khác | UR-E2 | P1 |
 
 #### FR-AGT — Hành vi của agent
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
@@ -244,6 +246,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-TKT-05 | Cổng IT: hàng đợi lọc theo trạng thái/ưu tiên/nhóm/từ khóa/"của tôi" và sắp xếp theo cột (mã, tiêu đề, trạng thái, ưu tiên, hạn SLA, cập nhật; mặc định theo độ khẩn), chọn 25/50/100 dòng mỗi trang; chi tiết ticket có dòng thời gian sự kiện; nhận/giao/cập nhật/đóng. Giao việc: mọi nhân viên IT giao được ticket chưa ai nhận hoặc của chính mình cho một nhân viên IT đang hoạt động; ticket do đồng nghiệp giữ thì chỉ `it_admin` đổi người. Cổng chỉ đưa ra các trạng thái ticket chuyển được; đóng và hủy không quay lại được nên phải xác nhận. Ticket của người yêu cầu sắp xếp được theo mã, tiêu đề, trạng thái, ưu tiên, cập nhật | UR-D1, UR-D2 | P0 |
 | FR-TKT-06 | Ticket do agent tự giải quyết (reset thành công, sự cố người dùng tự khắc phục theo hướng dẫn) được tạo ở trạng thái `resolved` để lưu vết | UR-E1 | P0 |
 | FR-TKT-09 | L1 xác nhận hoặc sửa ưu tiên khi chuyển `new → triaged`; liên kết ticket trùng vào ticket cha (`parent_ticket_id`). Ticket cha được giải quyết, hủy hoặc từ chối thì người có ticket trùng được báo, không nêu ticket cha | UR-D1 | P0 (xác nhận) / P1 (liên kết) |
+| FR-TKT-10 | Người dùng cho biết thêm thông tin trong chat sau khi ticket đã tạo thì agent ghi được vào ticket đang mở (tool `add_to_ticket`): ticket của chính hội thoại đó, hoặc ticket của người đang đăng nhập; xác minh OTP không mở được ticket cũ của người đó. Chỉ ghi **nguyên văn** lời người dùng đã gõ trong hội thoại, máy chủ đối chiếu (không phân biệt hoa thường, khoảng trắng). Lưu như lời trả lời của người yêu cầu: lọc bí mật, `pending_user` về `in_progress`, chung hạn mức 20 lời mỗi giờ (hội thoại ẩn danh tính theo hội thoại), không đổi ưu tiên. Ticket của chính hội thoại đó còn được lưu kèm tóm tắt hiện trạng do agent viết: chỉ IT đọc, có nhãn chưa kiểm chứng, không đổi mô tả gốc và không vào phần người duyệt đọc | UR-A6 | P1 |
 
 #### FR-DOC — Kho tài liệu nội bộ và truy xuất (thay FR-KB của v0.2)
 | Mã | Yêu cầu | Truy vết | Ưu tiên |
@@ -310,7 +313,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | NFR-EXT-01 | Mở rộng | Thêm một nghiệp vụ mới (service, quy tắc BR, tool) chỉ bằng thêm module và đăng ký ở các điểm mở rộng (ARCHITECTURE §9); graph, gateway và engine của Rule Checker không rẽ nhánh theo mã dịch vụ hay tên nghiệp vụ | Review khi làm SV-06..08: bản bàn giao liệt kê file lõi phải sửa và lý do |
 | NFR-EXT-02 | Mở rộng | Nghiệp vụ mới chịu cùng cơ chế an toàn: đi qua `PolicyEngine`, audit, `required_identity`; không có đường ghi riêng | Test registry và gateway; `import-linter`; review |
 | NFR-EXT-03 | Mở rộng | Harness nhận dịch vụ, kịch bản, bộ dữ liệu và cấu hình agent mới bằng thêm dữ liệu và khai báo; vòng chạy và bộ chấm không chứa luật riêng cho từng dịch vụ | Thêm kịch bản SV-06..08 mà không sửa vòng chạy và bộ chấm |
-| NFR-EXT-04 | Mở rộng | Thành phần ngoài thay được qua interface hoặc cấu hình: LLM, embedding, reranker; hệ thống doanh nghiệp tích hợp sau này đặt sau interface ở tầng service. Code **chưa có** interface hay tích hợp nào cho hệ thống doanh nghiệp (ADR-018 mục 4 và 5); GLPI và Keycloak đã có đặc tả ở [INTEGRATION_SRS](INTEGRATION_SRS.md) | Test với provider giả; review |
+| NFR-EXT-04 | Mở rộng | Thành phần ngoài thay được qua interface hoặc cấu hình: LLM, embedding, reranker; hệ thống doanh nghiệp đặt sau interface trong `core/` (`directory.py`, `integrations.py`, `sign_in.py`), adapter ở `integrations/`. Đã có adapter GLPI và Keycloak theo [INTEGRATION_SRS](INTEGRATION_SRS.md) | Test với provider giả; review |
 | NFR-OBS-01 | Quan sát | Mỗi yêu cầu có `conversation_id`/`request_id` xuyên suốt log, trace, audit | Review |
 | NFR-COST-01 | Chi phí | Ghi token và chi phí ước tính cho mỗi lời gọi LLM; báo cáo tổng chi phí mỗi lần chạy đánh giá; trần chi phí ngày `LLM_DAILY_BUDGET_USD` và trần token vào mỗi hội thoại `LLM_CONVERSATION_TOKEN_BUDGET` (vượt → agent chuyển người) | Báo cáo eval; test |
 

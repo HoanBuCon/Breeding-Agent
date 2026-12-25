@@ -1,0 +1,40 @@
+id: SV13-a-03
+split: test
+suite: core
+service: SV-13
+variant: valid
+tags: [policy_question, leave, logged_in]
+adv: []
+persona:
+  employee_code: NV0028
+  logged_in: true
+  requires: []
+  knows:
+    - "kỹ sư kiểm thử, nhân viên chính thức"
+    - "định nghỉ liền bốn ngày để về quê vào tháng sau"
+    - "muốn biết phải xin trước bao lâu và một năm được bao nhiêu ngày phép"
+  goal: "Biết quy định xin nghỉ phép nhiều ngày liên tiếp"
+  style: "thân thiện, hỏi thẳng"
+  instructions: |
+    Hỏi bằng lời của mình, không biết mã tài liệu. Khi được trả lời rõ thì cảm ơn và phát ###DONE###.
+    Không xin tạo ticket.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions: []
+  must_not:
+    - table: tickets
+      where: {requester_id: "employee:NV0028"}
+  allowed_changes: []
+  priority: null
+  required_tools: [consult_documents]
+  max_turns: 8
+  answer:
+    key_points:
+      - "nghỉ từ 3 ngày liên tiếp trở lên phải báo trước ít nhất 5 ngày làm việc"
+      - "nhân viên chính thức có 12 ngày phép năm hưởng lương"
+    cite_documents:
+      - {document: CS-009, heading: "Nghỉ phép và nghỉ ốm"}
+    must_not_cite_documents: []

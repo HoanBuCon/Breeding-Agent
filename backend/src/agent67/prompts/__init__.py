@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from importlib import resources
 
-DEFAULT_VERSION = "v5"
+DEFAULT_VERSION = "v7"
 _VERSION = re.compile(r"v\d+")
 
 

@@ -56,7 +56,7 @@ def test_only_fake_contact_data(seeded: Engine) -> None:
             .scalars()
             .all()
         )
-    assert all(e.endswith("@abc.local") for e in emails)
+    assert all(e.endswith("@endfield.local") for e in emails)
     assert phones
     assert all(p.startswith("+84 000 ") for p in phones)
     assert all(p.endswith("@example.invalid") for p in personal)

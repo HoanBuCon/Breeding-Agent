@@ -19,9 +19,33 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..023: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.52** (2026-12-25).
+Trạng thái chung: **v0.5.59** (2026-12-26).
 
 ## Nhật ký thay đổi
+
+### v0.5.59 — 2026-12-26
+- Đo prompt v7 trên `dev`: D1 71/72; D2 62/75 và 61/75; đo lại v6 được 62/75 nên không thấy v7 kém hơn (HO-048 mục 4).
+- Chuyển người cho tài khoản được bảo vệ của người đã xác minh vào `IT_ADMIN` (SRS 3.2.1). Mã FR-AUTH-05 bị dùng hai lần, phần Demo đổi thành FR-AUTH-06.
+- Nâng số phiên bản hệ thống lên 0.7.0.
+
+### v0.5.58 — 2026-12-25
+- Nút Demo: danh sách điện thoại, tài liệu nội bộ, cây phân quyền; đặt lại dữ liệu demo từ trang đăng nhập; nút mở điện thoại trong khung chat (FR-AUTH-06, HO-050). Ghi chú dưới ô soạn dùng một component (UI_DESIGN 1.9). Cập nhật SRS, ARCHITECTURE, INSTALL, USER_GUIDE, DEMO.
+
+### v0.5.57 — 2026-12-25
+- `add_to_ticket` kèm tóm tắt hiện trạng cho IT (FR-TKT-10, HO-048); chống tràn chữ toàn giao diện (UI_DESIGN mục 8, số 13).
+- Ô tìm chung của cổng (FR-SEARCH-01, HO-049, UI_DESIGN 1.8). Tìm ở hàng đợi, nhân sự và tài khoản bị khóa cũng bỏ qua dấu tiếng Việt.
+
+### v0.5.56 — 2026-12-25
+- Đặt tên và ghim hội thoại (FR-CHAT-04, migration 0011). Giao diện: bỏ thanh trên, nền hạt ở chat, ô soạn cao hơn (UI_DESIGN 1.7). Công ty giả lập đổi tên từ ABC thành Endfield; prompt v7 có lời giới thiệu. Cập nhật SRS, ERD, DATASHEET, USER_GUIDE, HO-048.
+
+### v0.5.55 — 2026-12-25
+- Agent ghi thêm nguyên văn lời người dùng vào ticket đang mở (FR-TKT-10, tool `add_to_ticket`, prompt v7). Database dùng thử `helpdesk_demo` với `make try`, `make try-reset`. Logo mới. Thêm HO-048; cập nhật SRS, INTEGRATION_SRS (FR-INT-08), AGENT_AND_POLICY, WORKFLOWS, UI_DESIGN, INSTALL, USER_GUIDE, EVALUATION_RESULTS.
+
+### v0.5.54 — 2026-12-25
+- Prompt v6 và kết quả công cụ: agent không nói đã ghi thêm vào ticket khi chưa ghi; bộ lọc mật khẩu bớt che nhầm. Thêm HO-047; cập nhật AGENT_AND_POLICY, EVALUATION_RESULTS.
+
+### v0.5.53 — 2026-12-25
+- Bộ kiểm tra độc lập thứ hai `eval/holdout2/` (75 mẫu D2, 22 kịch bản D1) và kết quả của prompt v5, kèm đọc tay: EVALUATION_RESULTS mục 7. SRS bỏ hai chỗ ghi lỗi thời về tích hợp.
 
 ### v0.5.52 — 2026-12-25
 - Lần gọi tool ghi bị từ chối hoặc sai tham số không tính vào hạn mức 3 lần mỗi lượt (FR-AGT-09); sửa mức token cũ trong ADR-004. HO-046 mục 8.

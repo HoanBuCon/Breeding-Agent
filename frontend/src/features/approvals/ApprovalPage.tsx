@@ -191,8 +191,8 @@ export function ApprovalPage() {
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <RequesterMessages messages={approval.requester_messages} />
         <div>
-          <FieldHeading>Lý do của người xin (trợ lý AI ghi lại)</FieldHeading>
-          <blockquote className="whitespace-pre-wrap break-words">{approval.justification}</blockquote>
+          <FieldHeading>Lý do của người xin (Agent 67 ghi lại)</FieldHeading>
+          <blockquote className="whitespace-pre-wrap">{approval.justification}</blockquote>
         </div>
       </div>
       <div className="grid grid-cols-1 items-start gap-4 border-t border-border pt-4 xl:grid-cols-2">
@@ -216,7 +216,7 @@ export function ApprovalPage() {
         pending={decide.isPending}
         onConfirm={() => decide.mutate(false)}
       >
-        <blockquote className="whitespace-pre-wrap break-words rounded-md bg-muted p-2">{note.trim()}</blockquote>
+        <blockquote className="whitespace-pre-wrap rounded-md bg-muted p-2">{note.trim()}</blockquote>
       </ConfirmDialog>
     </RecordLayout>
   );

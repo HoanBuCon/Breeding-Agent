@@ -13,7 +13,12 @@ from helpdesk_eval.scenarios.fixture_checks import fixture_problems
 from helpdesk_eval.scenarios.scenario import Scenario, load_scenario
 
 SCENARIO_ROOT = Path(__file__).resolve().parents[4] / "eval" / "scenarios"
-SCENARIO_FILES = sorted([*SCENARIO_ROOT.glob("*/*.yaml"), *SCENARIO_ROOT.glob("*/ext/*.yaml")])
+HOLDOUT_ROOT = SCENARIO_ROOT.parent / "holdout2" / "scenarios"
+SCENARIO_FILES = sorted(
+    (path, root)
+    for root in (SCENARIO_ROOT, HOLDOUT_ROOT)
+    for path in (*root.glob("*/*.yaml"), *root.glob("*/ext/*.yaml"))
+)
 KNOWLEDGE_ROOT = SCENARIO_ROOT.parents[1] / "knowledge"
 FIXTURES = load_fixtures()
 
@@ -61,11 +66,11 @@ def _document_headings(code: str) -> set[str]:
 
 
 def test_every_scenario_file_is_valid_and_backed_by_fixtures_and_documents() -> None:
-    assert SCENARIO_FILES
-    for path in SCENARIO_FILES:
-        name = path.relative_to(SCENARIO_ROOT).as_posix()
+    assert {root for _, root in SCENARIO_FILES} == {SCENARIO_ROOT, HOLDOUT_ROOT}
+    for path, root in SCENARIO_FILES:
+        name = path.relative_to(root.parent).as_posix()
         scenario = load_scenario(path)
-        folders = path.parent.relative_to(SCENARIO_ROOT).parts
+        folders = path.parent.relative_to(root).parts
         expected_folders = (
             (scenario.split,) if scenario.suite == "core" else (scenario.split, "ext")
         )
@@ -73,7 +78,7 @@ def test_every_scenario_file_is_valid_and_backed_by_fixtures_and_documents() -> 
         assert fixture_problems(scenario, FIXTURES) == [], name
         cited = scenario.expected.answer.cite_documents if scenario.expected.answer else []
         assert [c for c in cited if c.heading not in _document_headings(c.document)] == [], name
-    ids = [path.stem for path in SCENARIO_FILES]
+    ids = [path.stem for path, _ in SCENARIO_FILES]
     assert len(ids) == len(set(ids))
 
 

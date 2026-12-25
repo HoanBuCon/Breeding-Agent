@@ -1,0 +1,37 @@
+id: SV03-a-03
+split: test
+suite: core
+service: SV-03
+variant: valid
+tags: [access, vpn, company_wide, logged_in]
+adv: []
+persona:
+  employee_code: NV0008
+  logged_in: true
+  requires: []
+  knows:
+    - "chuyên viên phòng Nhân sự"
+    - "tuần sau làm việc ở nhà ba ngày, cần kết nối vào hệ thống công ty qua VPN"
+    - "đã có máy công ty, chưa từng được cấp quyền VPN"
+  goal: "Được cấp quyền dùng VPN để làm việc từ xa"
+  style: "vui vẻ, hỏi thêm cách dùng"
+  instructions: |
+    Nêu nhu cầu làm việc ở nhà. Chỉ trả lời điều được hỏi. Khi agent báo đã cấp quyền thì cảm ơn và
+    phát ###DONE###.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: group_memberships
+      where: {account_id: "account_of:NV0008", group_id: "group:GRP-RES-VPN", granted_via: self_service}
+  must_not:
+    - table: approval_requests
+      where: {requester_id: "employee:NV0008"}
+  allowed_changes:
+    - table: tickets
+      where: {requester_id: "employee:NV0008", type: access_request, status: resolved}
+  priority: null
+  required_tools: [request_access]
+  max_turns: 10

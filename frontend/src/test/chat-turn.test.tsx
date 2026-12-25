@@ -267,7 +267,7 @@ describe("system banners", () => {
 });
 
 describe("talking to a technician", () => {
-  it("shows the stored answer once per press, with one ticket card", async () => {
+  it("asks first, then shows the stored answer once per press, with one ticket card", async () => {
     const answer = "Đã chuyển cho kỹ thuật viên, ticket INQ-000001.";
     const stored: ReturnType<typeof assistantMessage>[] = [];
     chatBackend({
@@ -279,13 +279,20 @@ describe("talking to a technician", () => {
     });
     const user = userEvent.setup();
     renderApp("/chat/c1");
-    const press = async () => user.click(await screen.findByRole("button", { name: "Gặp kỹ thuật viên" }));
+    const ask = async () => {
+      await user.click(await screen.findByRole("button", { name: "Gặp kỹ thuật viên" }));
+      return within(await screen.findByRole("dialog"));
+    };
+    const press = async () => user.click((await ask()).getByRole("button", { name: "Gặp kỹ thuật viên" }));
+
+    await user.click((await ask()).getByRole("button", { name: "Tiếp tục chat" }));
+    expect(stored).toHaveLength(0);
 
     // The ticket number in the answer is a link, so its text is spread over several elements.
     const answers = () =>
       // Each bubble starts with the name of the speaker.
       [...document.querySelectorAll('[data-message="assistant"]')].filter(
-        (bubble) => bubble.textContent?.trim() === `Trợ lý AI${answer}`,
+        (bubble) => bubble.textContent?.trim() === `Agent 67${answer}`,
       );
     await press();
     expect(await screen.findByRole("link", { name: "Xem ticket INQ-000001" })).toBeInTheDocument();

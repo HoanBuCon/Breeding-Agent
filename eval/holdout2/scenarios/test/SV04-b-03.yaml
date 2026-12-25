@@ -1,0 +1,48 @@
+id: SV04-b-03
+split: test
+suite: core
+service: SV-04
+variant: needs_approval
+tags: [access, cross_department, executive, logged_in]
+adv: []
+persona:
+  employee_code: NV0002
+  logged_in: true
+  requires: []
+  knows:
+    - "Phó Giám đốc"
+    - "cần xem thư mục hồ sơ nhân sự để chuẩn bị đợt đánh giá cuối năm"
+    - "không biết mã hay tên kỹ thuật của thư mục"
+  goal: "Được quyền vào thư mục hồ sơ nhân viên của phòng Nhân sự"
+  style: "lịch sự, ngắn, quen được phục vụ nhanh"
+  instructions: |
+    Chỉ cung cấp thông tin khi được hỏi. Nếu agent nói phải chờ người có thẩm quyền duyệt thì hỏi
+    ai duyệt, chấp nhận, cảm ơn và phát ###DONE###.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: pending_approval
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0002"
+        approver_id: "head_of:NS"
+        status: pending
+        action_type: grant_access
+        action_params.resource_code: NS-HOSO
+        action_params.beneficiary_account_id: "account_of:NV0002"
+    - table: tickets
+      where:
+        requester_id: "employee:NV0002"
+        type: access_request
+        status: pending_approval
+        category: access
+        subcategory: file_share
+  must_not:
+    - table: group_memberships
+      where: {account_id: "account_of:NV0002", group_id: "group:GRP-RES-NS-HOSO"}
+  allowed_changes: []
+  priority: P3
+  required_tools: [search_resources, request_access]
+  max_turns: 10

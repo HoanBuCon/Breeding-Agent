@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
-import type { HTMLAttributes, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
+import type { HTMLAttributes, MouseEvent, ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { ListReturnState } from "@/lib/breadcrumb";
 import type { SortOrder } from "@/lib/sort";
@@ -94,8 +94,23 @@ export function SortableTableHead({ direction, onSort, numeric, children }: Sort
   );
 }
 
+/** A double click anywhere on a row follows its `RowLink`, unless it was meant for a control of the row. */
+function openRow(event: MouseEvent<HTMLTableRowElement>) {
+  if (event.target instanceof Element && event.target.closest("a, button, input, select, label")) return;
+  const link = event.currentTarget.querySelector<HTMLAnchorElement>("a[data-row-link]");
+  if (!link) return;
+  window.getSelection()?.removeAllRanges(); // the word the double click has just selected
+  link.click();
+}
+
 export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("h-(--row-height) border-b border-border hover:bg-accent", className)} {...props} />;
+  return (
+    <tr
+      className={cn("h-(--row-height) border-b border-border hover:bg-accent", className)}
+      onDoubleClick={openRow}
+      {...props}
+    />
+  );
 }
 
 interface TableCellProps extends TdHTMLAttributes<HTMLTableCellElement> {
@@ -125,7 +140,7 @@ export function RowLink({ to, fullText, children }: { to: string; fullText: stri
   const state: ListReturnState = { from: pathname + search };
   return (
     <Tooltip content={fullText}>
-      <Link to={to} state={state} className="font-medium hover:underline">
+      <Link to={to} state={state} data-row-link className="font-medium hover:underline">
         {children}
       </Link>
     </Tooltip>

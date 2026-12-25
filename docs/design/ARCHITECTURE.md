@@ -57,7 +57,7 @@ flowchart LR
 ## 3. Phân tầng và quy tắc phụ thuộc
 
 ```
- composition  │ server.py (điểm chạy cho uvicorn), cli.py, assembly.py (nơi duy nhất ghép Core với Agent 67)
+ composition  │ server.py (điểm chạy cho uvicorn), cli.py, sample_data.py, assembly.py (nơi duy nhất ghép Core với Agent 67)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
  interfaces   │ api/ (FastAPI routers, SSE)        helpdesk_eval/ (CLI)     frontend/ (React SPA, tách riêng)
  ─────────────┼──────────────────────────────────────────────────────────────────────────────────
@@ -130,6 +130,7 @@ helpdesk-agent/
 │  │  ├─ wire/                    # phần chung của hai bản HTTP giữa Core và Agent 67
 │  │  ├─ assembly.py              # ghép Core với Agent 67: trong tiến trình hoặc qua HTTP
 │  │  ├─ server.py                # điểm chạy của API: lắp trợ lý và adapter vào ứng dụng
+│  │  ├─ sample_data.py           # nạp dữ liệu mẫu, dựng lại CSDL dùng thử, đọc tài liệu cho trang Demo
 │  │  ├─ worker.py                # tiến trình nền cho tích hợp, mỗi CSDL chỉ một worker hoạt động
 │  │  ├─ preflight.py             # điều kiện của CSDL trước khi khởi động: schema, cặp hệ thống đang dùng
 │  │  └─ cli.py                   # lệnh helpdesk-admin

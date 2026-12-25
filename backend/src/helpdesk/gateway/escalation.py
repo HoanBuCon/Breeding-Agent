@@ -27,11 +27,12 @@ _REQUEST_LABELS: dict[Channel, str] = {"agent": "escalation", "portal": "handoff
 def summarize_for_handoff(last_message: str | None, reason: str) -> str:
     """A fixed-format summary for the technician. The user's words are quoted and labelled as
     unverified (FR-AGT-12); no LLM writes it."""
-    quote = "(không có)" if last_message is None else last_message
+    why = f"Chuyển người do: {_REASON_WORDS.get(reason, reason)}."
+    if last_message is None:
+        return f"{why} Người dùng chưa nhắn gì trong hội thoại, cần liên hệ để hỏi vấn đề."
     return (
-        f"Chuyển người do: {_REASON_WORDS.get(reason, reason)}. "
-        "Người dùng tự khai, chưa xác minh, tin nhắn gần nhất: "
-        f"«{quote[:SUMMARY_QUOTE_CHARS]}»"
+        f"{why} Người dùng tự khai, chưa xác minh, tin nhắn gần nhất: "
+        f"«{last_message[:SUMMARY_QUOTE_CHARS]}»"
     )
 
 

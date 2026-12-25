@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { DeskTicket } from "@/api/types";
-import { AiSummary, RequesterMessages } from "@/components/AiSummary";
+import { AiSummary } from "@/components/AiSummary";
 import { PageShell } from "@/components/PageShell";
 import {
   Fact,
@@ -39,6 +39,7 @@ import { DeskActions } from "./DeskActions";
 import { DeviceSection } from "./DeviceSection";
 import { NoteForm } from "./NoteForm";
 import { nextDeskAction, type NextAction } from "./nextAction";
+import { RequesterWords } from "./RequesterWords";
 import { EXTERNAL_DESK_NOTICE, useExternalDesk } from "./externalDesk";
 
 function PrimaryAction({
@@ -206,11 +207,11 @@ export function DeskTicketPage() {
           )}
         </p>
       )}
-      <RequesterMessages messages={ticket.requester_messages} />
       <div>
         <FieldHeading>Mô tả</FieldHeading>
         <p className="max-w-3xl whitespace-pre-wrap">{ticket.description}</p>
       </div>
+      <RequesterWords ticket={ticket} />
       <AiSummary text={ticket.agent_summary} label={ticket.agent_summary_label} unlessSameAs={ticket.description} />
       <DeviceSection key={ticket.number} ticket={ticket} onChanged={refresh} />
     </RecordLayout>

@@ -81,7 +81,7 @@ describe("what the home page shows to whom", () => {
     expect(screen.getByRole("textbox", { name: ASK })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Xin quyền thư mục" })).toBeNull();
     expect(summary()).toBeNull();
-    expect(paths(calls)).toEqual(["/api/auth/me"]);
+    expect(paths(calls).filter((path) => path !== "/api/health")).toEqual(["/api/auth/me"]);
     expect(document.title).toBe("Trang chủ · Agent 67");
   });
 

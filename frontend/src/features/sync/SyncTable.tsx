@@ -58,11 +58,11 @@ export function SyncTable({ items, busy, retrying, onRetry }: SyncTableProps) {
                 {ticket.ticket_number}
               </RowLink>
             </TableCell>
-            <TableCell className="w-1/3 min-w-40 py-1 break-words max-xl:w-full">
+            <TableCell className="w-1/3 min-w-40 py-1 max-xl:w-full">
               {ticket.subject}
               <span className="flex flex-col text-xs text-muted-foreground xl:hidden">
                 <StateMark state={ticket.state} />
-                {ticket.last_error && <span className="wrap-anywhere">{ticket.last_error}</span>}
+                {ticket.last_error && <span>{ticket.last_error}</span>}
                 <span className="tabular-nums">
                   {ticket.attempts} lần thử, đồng bộ lần cuối: {syncedText(ticket).toLowerCase()}
                 </span>
@@ -71,7 +71,7 @@ export function SyncTable({ items, busy, retrying, onRetry }: SyncTableProps) {
             <TableCell className={WIDE_ONLY}>
               <StateMark state={ticket.state} />
             </TableCell>
-            <TableCell className={`${WIDE_ONLY} min-w-48 py-1 break-words`}>{ticket.last_error}</TableCell>
+            <TableCell className={`${WIDE_ONLY} min-w-48 py-1`}>{ticket.last_error}</TableCell>
             <TableCell className={WIDE_ONLY} numeric>
               {ticket.attempts}
             </TableCell>

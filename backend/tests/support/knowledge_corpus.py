@@ -20,7 +20,7 @@ def add_employee(session: Session, code: str, department: Department) -> Employe
     row = Employee(
         code=code,
         full_name=f"Employee {code}",
-        email=f"{code.lower()}@abc.local",
+        email=f"{code.lower()}@endfield.local",
         department_id=department.id,
         title="Staff",
         role="employee",

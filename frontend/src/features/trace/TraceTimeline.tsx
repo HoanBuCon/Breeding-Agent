@@ -63,7 +63,7 @@ function Collapsed({ label, value }: { label: string; value: unknown }) {
       <ScrollArea
         as="pre"
         size="sm"
-        className="mt-1 max-h-80 rounded-md bg-muted p-2 text-xs whitespace-pre-wrap break-words"
+        className="mt-1 max-h-80 rounded-md bg-muted p-2 text-xs whitespace-pre-wrap"
         tabIndex={0}
       >
         {asText(value)}
@@ -78,10 +78,10 @@ function MessageEntry({ item }: { item: TraceMessageItem }) {
   return (
     <ItemFrame
       icon={<Icon className="size-4 shrink-0" aria-hidden />}
-      title={<span className="font-semibold">{fromUser ? "Người dùng" : "Trợ lý AI"}</span>}
+      title={<span className="font-semibold">{fromUser ? "Người dùng" : "Agent 67"}</span>}
       at={item.at}
     >
-      {item.withheld ? <Hidden /> : <p className="whitespace-pre-wrap break-words">{item.content}</p>}
+      {item.withheld ? <Hidden /> : <p className="whitespace-pre-wrap">{item.content}</p>}
     </ItemFrame>
   );
 }
@@ -107,7 +107,7 @@ function ToolEntry({ item }: { item: TraceToolItem }) {
       icon={<Wrench className="size-4 shrink-0" aria-hidden />}
       title={
         <>
-          <span className="font-semibold break-all">{item.tool_name}</span>
+          <span className="font-semibold">{item.tool_name}</span>
           <DecisionBadges item={item} />
           {item.rule_ids.length > 0 && <span className="text-xs">Quy tắc: {item.rule_ids.join(", ")}</span>}
           {item.shadow_violations.length > 0 && (

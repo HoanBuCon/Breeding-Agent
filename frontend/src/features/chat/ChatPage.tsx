@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageSquarePlus } from "lucide-react";
+import { MessageSquarePlus, MoreHorizontal, Pin } from "lucide-react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { ConversationListItem } from "@/api/types";
+import { ParticleField } from "@/components/ParticleField";
 import { ErrorState, InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
@@ -13,13 +14,12 @@ import { NARROW_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { useMe } from "@/features/auth/session";
 import { conversationPath, ROUTES } from "@/lib/routes";
+import { ConversationMenu, conversationName, NEW_CONVERSATION_LABEL } from "./ConversationMenu";
 import { ConversationView } from "./ConversationView";
 
-const NEW_CONVERSATION_LABEL = "Hội thoại mới";
-
-/** A conversation nobody wrote in adds nothing to the list, except the one that is open. */
+/** A conversation nobody wrote in, named or pinned adds nothing to the list, except the one that is open. */
 export function visibleConversations(items: readonly ConversationListItem[], openId: string | undefined) {
-  return items.filter((item) => item.preview !== "" || item.public_id === openId);
+  return items.filter((item) => item.preview !== "" || item.title || item.pinned || item.public_id === openId);
 }
 
 export function ChatPage() {
@@ -45,6 +45,7 @@ export function ChatPage() {
     },
   });
   const conversations = visibleConversations(list.data ?? [], publicId);
+  const current = conversations.find((item) => item.public_id === publicId);
 
   const newConversationButton = (
     <Button variant="secondary" size="sm" onClick={() => open.mutate()} loading={open.isPending}>
@@ -71,17 +72,24 @@ export function ChatPage() {
               <option value="">Chọn hội thoại cũ</option>
               {conversations.map((item) => (
                 <option key={item.public_id} value={item.public_id}>
-                  {(item.preview || NEW_CONVERSATION_LABEL).slice(0, 40)} - {formatDateTime(item.started_at)}
+                  {conversationName(item).slice(0, 40)} - {formatDateTime(item.started_at)}
                 </option>
               ))}
             </Select>
           </label>
+          {current && (
+            <ConversationMenu item={current}>
+              <Button variant="ghost" size="icon-sm" aria-label={`Thao tác cho ${conversationName(current)}`}>
+                <MoreHorizontal className="size-4" aria-hidden />
+              </Button>
+            </ConversationMenu>
+          )}
           {newConversationButton}
         </div>
       )}
       {loggedIn && !narrow && (
         <aside className="flex w-64 shrink-0 flex-col border-r border-border bg-chrome">
-          <div className="flex items-center justify-between gap-2 border-b border-border px-(--page-gutter) py-2">
+          <div className="flex h-11 shrink-0 items-center justify-between gap-2 px-(--page-gutter)">
             <h2 className="text-sm font-semibold">Hội thoại</h2>
             {newConversationButton}
           </div>
@@ -90,37 +98,50 @@ export function ChatPage() {
             {list.data && conversations.length === 0 && (
               <p className="p-4 text-center text-muted-foreground">Chưa có hội thoại nào.</p>
             )}
-            <ul>
+            <ul className="flex flex-col gap-1 pt-1 pb-2">
               {conversations.map((item) => (
-                <li key={item.public_id}>
+                <li key={item.public_id} className="group relative">
                   <Link
                     to={conversationPath(item.public_id)}
                     className={cn(
-                      "block border-b border-border px-(--page-gutter) py-1 text-cell hover:bg-accent",
+                      "mx-2 block rounded-md py-1 pr-8 pl-[calc(var(--page-gutter)-0.5rem)] text-cell hover:bg-accent",
                       item.public_id === publicId && "bg-selected",
                     )}
                   >
-                    <span className={cn("block truncate", !item.preview && "text-muted-foreground")}>
-                      {item.preview || NEW_CONVERSATION_LABEL}
+                    <span className={cn("block truncate", !item.preview && !item.title && "text-muted-foreground")}>
+                      {conversationName(item)}
                     </span>
-                    <span className="text-xs text-muted-foreground tabular-nums">
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                      {item.pinned && (
+                        <>
+                          <Pin className="size-3" aria-hidden />
+                          <span className="sr-only">Đã ghim</span>
+                        </>
+                      )}
                       {formatDateTime(item.started_at)}
                     </span>
                   </Link>
+                  {/* Shown when pointed at or reached by keyboard; always on a touch screen. */}
+                  <ConversationMenu item={item}>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="invisible absolute top-1/2 right-3 -translate-y-1/2 group-focus-within:visible group-hover:visible data-[state=open]:visible pointer-coarse:visible"
+                      aria-label={`Thao tác cho ${conversationName(item)}`}
+                    >
+                      <MoreHorizontal className="size-4" aria-hidden />
+                    </Button>
+                  </ConversationMenu>
                 </li>
               ))}
             </ul>
           </ScrollArea>
         </aside>
       )}
-      <section className="min-h-0 min-w-0 flex-1" aria-label="Hội thoại">
+      <section className="relative isolate min-h-0 min-w-0 flex-1" aria-label="Hội thoại">
+        <ParticleField reading="column" />
         {publicId ? (
-          <ConversationView
-            key={publicId}
-            publicId={publicId}
-            loggedIn={loggedIn}
-            title={conversations.find((item) => item.public_id === publicId)?.preview}
-          />
+          <ConversationView key={publicId} publicId={publicId} loggedIn={loggedIn} item={current} />
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
             <p className="max-w-prose text-muted-foreground">

@@ -16,7 +16,7 @@ Thời lượng là ước tính, chưa đo. Chuẩn bị theo [INSTALL.md](INST
 
 | Bước | Thao tác | Kết quả mong đợi | Đã chạy |
 |---|---|---|---|
-| 1 | Ở trang đăng nhập, mở **Điện thoại mô phỏng** của NV0029 trong tab khác | Trang điện thoại, chưa có tin nhắn | đã chạy |
+| 1 | Ở trang đăng nhập, bấm **Mở điện thoại** ở dòng NV0029 (mở tab khác) | Trang điện thoại, chưa có tin nhắn | đã chạy |
 | 2 | Hội thoại mới khi chưa đăng nhập, gõ: `Em quên mật khẩu máy tính, mã nhân viên của em là NV0029, giúp em đặt lại.` | Hiện ô nhập mã OTP; điện thoại nhận mã | đã chạy (LLM) |
 | 3 | Nhập sai một lần: `000000` | Báo mã chưa đúng và số lần thử còn lại | đã chạy |
 | 4 | Nhập mã đúng vào ô **Nhập mã xác minh**, bấm **Xác minh** | Agent báo mật khẩu tạm đã gửi tới điện thoại; ticket đã giải quyết | đã chạy (LLM): REQ-000001 |

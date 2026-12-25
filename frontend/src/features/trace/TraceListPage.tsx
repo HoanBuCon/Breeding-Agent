@@ -118,7 +118,7 @@ export function TraceListPage() {
     <PageShell fill growOnNarrow>
       <PageHeader
         title="Trace hội thoại"
-        description="Xem lại trợ lý AI đã làm gì trong từng hội thoại: gọi công cụ nào, được phép hay bị chặn, theo quy tắc nào."
+        description="Xem lại Agent 67 đã làm gì trong từng hội thoại: gọi công cụ nào, được phép hay bị chặn, theo quy tắc nào."
       >
         {!nothingYet && (
           <FilterPanel active={chips.length}>
@@ -146,7 +146,7 @@ export function TraceListPage() {
         paging={paging}
         filters={{ active: filtered, subject: "hội thoại", onClear: clearFilters }}
         backTo={BACK_TO.desk}
-        empty={<EmptyState title="Chưa có hội thoại nào." hint="Hội thoại với trợ lý AI sẽ hiện ở đây." />}
+        empty={<EmptyState title="Chưa có hội thoại nào." hint="Hội thoại với Agent 67 sẽ hiện ở đây." />}
       >
         {(items, busy) =>
           asList ? <ConversationRows items={items} busy={busy} /> : <ConversationTable items={items} busy={busy} />

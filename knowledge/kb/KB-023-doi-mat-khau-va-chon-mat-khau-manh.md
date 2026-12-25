@@ -43,9 +43,9 @@ Khi trợ lý IT đặt lại mật khẩu cho bạn, mật khẩu tạm đượ
 
 Các thiết bị còn lưu mật khẩu cũ sẽ tự đăng nhập sai và có thể làm tài khoản bị khóa sau 5 lần sai liên tiếp. Hãy cập nhật ngay mật khẩu mới trên:
 
-- Điện thoại (thư công ty và các ứng dụng công ty) và kết nối Wi-Fi ABC-Staff nếu bạn có lưu mật khẩu.
+- Điện thoại (thư công ty và các ứng dụng công ty) và kết nối Wi-Fi Endfield-Staff nếu bạn có lưu mật khẩu.
 - Outlook và các ứng dụng đang đăng nhập, nhất là khi Outlook hỏi lại mật khẩu (xem KB-005).
-- Kết nối VPN tới vpn.abc.local nếu bạn có lưu mật khẩu.
+- Kết nối VPN tới vpn.endfield.local nếu bạn có lưu mật khẩu.
 
 Nếu bị khóa, tài khoản tự mở sau 15 phút; xem KB-001 để mở sớm.
 

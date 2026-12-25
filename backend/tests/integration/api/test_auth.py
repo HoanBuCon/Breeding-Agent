@@ -1,11 +1,15 @@
+from dataclasses import replace
 from datetime import timedelta
 
-from api_support import PASSWORD, build_harness, give_account, username_of
+from api_support import PASSWORD, ApiClient, build_harness, give_account, username_of
 from sqlalchemy import select
 
+from helpdesk.api.app import create_app
 from helpdesk.api.security import CSRF_HEADER, SESSION_COOKIE
+from helpdesk.core.config import IdentityProvider, TicketDesk
 from helpdesk.models.audit import AuditLog
 from helpdesk.models.org import Account
+from helpdesk.sample_data import demo_reset
 
 NEW_PASSWORD = "Mat-khau-moi-an-toan-2"
 
@@ -198,6 +202,30 @@ def test_demo_endpoints_do_not_exist_outside_demo_mode(rc, world):
 
     assert browser.get("/auth/demo-accounts").status_code == 404
     assert browser.post("/auth/demo-login", {"employee_code": world.alice.code}).status_code == 404
+
+
+def test_only_the_server_of_the_demo_database_can_put_it_back(settings):
+    def offered(**changes: object) -> bool:
+        base = {"demo_mode": True, "db_name": "helpdesk_demo", "agent_db_name": ""}
+        return demo_reset(settings.model_copy(update=base | changes)) is not None
+
+    assert offered()
+    assert not offered(db_name="helpdesk")
+    assert not offered(demo_mode=False)
+    assert not offered(ticket_desk=TicketDesk.GLPI)
+    assert not offered(identity_provider=IdentityProvider.KEYCLOAK)
+
+
+def test_the_reset_does_not_exist_elsewhere_and_runs_one_at_a_time(api):
+    calls: list[int] = []
+    core = replace(api.core, reset_demo=lambda: calls.append(1))
+    browser = ApiClient(create_app(core))
+
+    assert api.browser().post("/auth/demo-reset").status_code == 404
+    assert browser.post("/auth/demo-reset").status_code == 204
+    with core.demo_reset_lock:
+        assert browser.post("/auth/demo-reset").status_code == 409
+    assert calls == [1]
 
 
 def test_a_change_without_the_custom_header_is_refused_as_csrf(api, world):

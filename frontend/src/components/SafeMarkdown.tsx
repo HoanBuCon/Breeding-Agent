@@ -110,7 +110,7 @@ export function SafeMarkdown({ text, citations = NO_CITATIONS, linkTickets = fal
     [citations],
   );
   return (
-    <div className="break-words">
+    <div>
       <ReactMarkdown
         components={components}
         urlTransform={keepOnlyAllowed}

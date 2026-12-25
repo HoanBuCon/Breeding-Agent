@@ -161,9 +161,7 @@ export function StatusForm({ ticket, onDone }: { ticket: DeskTicket; onDone: () 
           onConfirm={() => status && changeStatus.mutate(status)}
         >
           {statusNote.trim() !== "" && (
-            <blockquote className="whitespace-pre-wrap break-words rounded-md bg-muted p-2">
-              {statusNote.trim()}
-            </blockquote>
+            <blockquote className="whitespace-pre-wrap rounded-md bg-muted p-2">{statusNote.trim()}</blockquote>
           )}
         </ConfirmDialog>
       )}

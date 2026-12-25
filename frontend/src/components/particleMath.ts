@@ -1,6 +1,6 @@
 /**
  * The arithmetic of the particle field on the home page: dots in 3D, drawn in by the pointer as by a
- * mass and stretched a little toward it, seen in perspective. Positions are CSS pixels from the
+ * mass and stretched toward it into a drop, seen in perspective. Positions are CSS pixels from the
  * centre of the canvas, `z` is the distance behind the screen. No DOM here, so every rule of the
  * motion can be tested.
  */
@@ -63,6 +63,8 @@ export const CORE = 76;
 const PULL = 2.2;
 /** How far around the pointer a dot is carried on its way in, in radians. */
 const TWIST = 0.5;
+/** Length of the tail of a dot that is held fast, in widths of that dot. */
+const TAIL = 2.4;
 const BREATH = 0.06;
 const SPRING = 7;
 const DAMPING = 3.6;
@@ -188,25 +190,30 @@ export function toCentre(field: Field, seen: Point): Point {
 
 export interface Dot {
   width: number;
-  /** What the pull adds to the length; 0 is a round dot. */
+  /** Length of the tail that the pull draws out; 0 is a round dot. */
   stretch: number;
   alpha: number;
 }
 
-/**
- * Strength of the drawing behind the words in the middle of the page: faint inside the block that
- * holds the title and the composer, full a short way outside it.
- */
-export function veil(seen: Point, size: Size): number {
+/** What is read in front of the drawing: a block in the middle, or a column from top to bottom. */
+export type Reading = "block" | "column";
+
+const FAINTEST = 0.12;
+/** Half of `chat-column` in index.css. */
+const COLUMN_HALF_WIDTH = 368;
+
+/** Strength of the drawing: faint behind the words, full a short way outside them. */
+export function veil(seen: Point, size: Size, reading: Reading): number {
+  if (reading === "column") return Math.min(1, Math.max(FAINTEST, (Math.abs(seen.x) - COLUMN_HALF_WIDTH) / 60));
   const halfWidth = Math.min(420, size.width / 2);
   const halfHeight = 190;
   const reach = Math.hypot(seen.x / halfWidth, seen.y / halfHeight);
-  return Math.min(1, Math.max(0.12, (reach - 0.8) / 0.55));
+  return Math.min(1, Math.max(FAINTEST, (reach - 0.8) / 0.55));
 }
 
-/** Near dots are large and solid, far ones small and faint; the pointer brings them out and stretches them by up to their own width. */
+/** Near dots are large and solid, far ones small and faint; the pointer brings them out and draws a tail from them. */
 export function dot(scale: number, held = 0): Dot {
   const near = (scale - perspective(DEPTH)) / (1 - perspective(DEPTH));
   const width = (1.6 + near * 2.4) * (1 + held * 0.25);
-  return { width, stretch: width * held, alpha: Math.min(1, 0.3 + near * 0.55 + held * 0.25) };
+  return { width, stretch: width * held * TAIL, alpha: Math.min(1, 0.3 + near * 0.55 + held * 0.25) };
 }

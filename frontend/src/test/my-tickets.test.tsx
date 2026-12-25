@@ -51,7 +51,7 @@ describe("a rejected request on the requester's ticket", () => {
     renderApp("/tickets/INC-000123");
     const note = (await screen.findByText("Lý do từ chối:")).closest("p");
     expect(note).toHaveTextContent(reason);
-    expect(note).toHaveClass("break-words", "whitespace-pre-wrap");
+    expect(note).toHaveClass("whitespace-pre-wrap");
   });
 });
 

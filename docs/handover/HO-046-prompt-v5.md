@@ -54,7 +54,7 @@
 - Câu mô tả tham số ảnh hưởng mạnh như prompt: một câu thêm vào từng làm sai mức khẩn cấp của ba mẫu.
 
 ## 7. Bước tiếp theo đề xuất
-- Soạn bộ mẫu mới do người duyệt để có số độc lập cho v5.
+- Số độc lập cho v5 đã đo ngày 2026-12-25 trên `eval/holdout2/`: [EVALUATION_RESULTS mục 7](../testing/EVALUATION_RESULTS.md).
 
 ## 8. Bổ sung cùng ngày: hạn mức gọi ghi
 - **Lỗi:** SV01-c-01 có lượt bị cắt dù mới gửi OTP. Ghi vết từng lần gọi cho thấy hai lần không thay đổi gì vẫn bị tính vào hạn mức 3 lần ghi: `reset_password` bị BR-05 từ chối, và `create_ticket` thiếu mức ảnh hưởng. Lần gọi lại với tham số đúng vì vậy bị bỏ qua, ticket không vào nhóm IT_ADMIN.

@@ -63,7 +63,7 @@ describe("the timeline of a ticket", () => {
     const list = await screen.findByRole("list", { name: "Dòng thời gian" });
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(6);
-    expect(items[0]).toHaveTextContent("16/12/2026 15:00Trợ lý AITạo ticket, trạng thái Mới, ưu tiên P2 (cao).");
+    expect(items[0]).toHaveTextContent("16/12/2026 15:00Agent 67Tạo ticket, trạng thái Mới, ưu tiên P2 (cao).");
     expect(items[1]).toHaveTextContent("IT" + "Nhận xử lý ticket.");
     expect(items[2]).toHaveTextContent("Đổi trạng thái từ Mới sang Đã phân loại.");
     expect(items[2]).toHaveTextContent("Ghi chú nội bộ: Đã gọi lại");

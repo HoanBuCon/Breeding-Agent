@@ -102,7 +102,7 @@ describe("chat", () => {
     const label = await screen.findByText("Lý do từ chối:");
     const text = label.closest("p");
     expect(text?.textContent).toContain(reason);
-    expect(text).toHaveClass("whitespace-pre-wrap", "break-words");
+    expect(text).toHaveClass("whitespace-pre-wrap");
     expect(text?.querySelector("b")).toBeNull();
   });
 });

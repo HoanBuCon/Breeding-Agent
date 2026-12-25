@@ -33,7 +33,7 @@ def employee(session: Session, department_id: int, code: str = "NV0001", **kw: A
     values: dict[str, Any] = {
         "code": code,
         "full_name": f"Employee {code}",
-        "email": f"{code.lower()}@abc.local",
+        "email": f"{code.lower()}@endfield.local",
         "department_id": department_id,
         "title": "Staff",
         "role": "employee",

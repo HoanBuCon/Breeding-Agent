@@ -77,7 +77,7 @@ describe("the IT desk while another system is the ticket desk", () => {
             written_at: "2026-12-16T01:30:00+07:00",
           }),
         ),
-        event("requester_reply", { text: "Tôi đã thử lại" }, "employee"),
+        event("requester_reply", { text: "Tôi đã thử lại", summary: "Đã thử lại, vẫn lỗi" }, "agent"),
         event("sla_breached", {}),
       ],
     });
@@ -96,6 +96,7 @@ describe("the IT desk while another system is the ticket desk", () => {
     expect(items[3]!.querySelector("b")).toBeNull();
     expect(items[4]).toHaveTextContent("Người yêu cầu");
     expect(items[4]).toHaveTextContent("Tôi đã thử lại");
+    expect(items[4]).not.toHaveTextContent("vẫn lỗi");
     expect(items[5]).toHaveTextContent("Hệ thống");
   });
 });

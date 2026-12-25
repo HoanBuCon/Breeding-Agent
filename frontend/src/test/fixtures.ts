@@ -97,7 +97,14 @@ export const approvalDetail = {
   ticket_summary_label: "AI tóm tắt — chưa kiểm chứng",
 };
 
-export const conversationItem = { public_id: "c1", status: "active", started_at: WHEN, preview: "Quy định mật khẩu?" };
+export const conversationItem = {
+  public_id: "c1",
+  status: "active",
+  started_at: WHEN,
+  preview: "Quy định mật khẩu?",
+  title: null,
+  pinned: false,
+};
 
 export const auditEntry = (overrides: Record<string, unknown> = {}) => ({
   id: 41,

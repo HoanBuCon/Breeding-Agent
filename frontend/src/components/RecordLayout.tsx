@@ -15,7 +15,7 @@ interface RecordHeaderProps {
 export function HeaderFact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline gap-1">
-      <dt className="text-muted-foreground">{label}:</dt> <dd>{children}</dd>
+      <dt className="shrink-0 text-muted-foreground">{label}:</dt> <dd>{children}</dd>
     </div>
   );
 }
@@ -124,7 +124,7 @@ export function Fact({ label, children }: { label: string; children: ReactNode }
   return (
     <>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="break-words">{children}</dd>
+      <dd>{children}</dd>
     </>
   );
 }

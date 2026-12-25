@@ -39,7 +39,7 @@ export function NoticeCard({ notice }: { notice: Notice }) {
             Ticket {link} chuyển sang trạng thái <strong>{statusLabel(notice.toStatus)}</strong>.
           </p>
         )}
-        {notice.note && <p className="mt-1 whitespace-pre-wrap break-words">{notice.note}</p>}
+        {notice.note && <p className="mt-1 whitespace-pre-wrap">{notice.note}</p>}
       </NoticeRow>
     );
   }
@@ -53,7 +53,7 @@ export function NoticeCard({ notice }: { notice: Notice }) {
       {notice.subject && <p className="mt-1">Nội dung: {notice.subject}</p>}
       {notice.detail && <p className="mt-1 text-muted-foreground">{notice.detail}</p>}
       {notice.outcome === "rejected" && notice.rejectionReason && (
-        <p className="mt-1 whitespace-pre-wrap break-words">
+        <p className="mt-1 whitespace-pre-wrap">
           <span className="text-muted-foreground">Lý do từ chối:</span> {notice.rejectionReason}
         </p>
       )}

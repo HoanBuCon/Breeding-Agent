@@ -25,7 +25,7 @@ Trước hết hãy phân biệt hai tình huống, vì cách xử lý khác nha
 1. Mở thư mục Thư rác (Junk) và thư mục Thư đã lọc, tìm tên người gửi. Nếu thấy, chọn "Không phải thư rác" và thêm người gửi vào danh sách người gửi an toàn.
 2. Kiểm tra quy tắc (Rules) trong Outlook. Một quy tắc tự chuyển thư vào thư mục khác hoặc xóa thư có thể che mất thư. Tạm tắt các quy tắc để thử.
 3. Nếu dùng chế độ hộp thư đến được ưu tiên, kiểm tra tab còn lại.
-4. Nhờ người gửi kiểm tra địa chỉ nhận. Địa chỉ công ty có dạng tên.họ ở miền nội bộ của ABC; gõ sai một ký tự là thư đi chỗ khác. Nhờ họ gửi lại và đọc thông báo trả lại (nếu có).
+4. Nhờ người gửi kiểm tra địa chỉ nhận. Địa chỉ công ty có dạng tên.họ ở miền nội bộ của Endfield; gõ sai một ký tự là thư đi chỗ khác. Nhờ họ gửi lại và đọc thông báo trả lại (nếu có).
 5. Với thư từ bên ngoài công ty chứa tệp đính kèm lớn hoặc tệp nén, hệ thống lọc thư có thể giữ lại. Nhờ người gửi gửi liên kết thay cho tệp.
 
 ## Kiểm tra khi không nhận được thư nào
@@ -50,6 +50,6 @@ Tạo ticket khi đã thử đủ các bước phù hợp mà vẫn thiếu thư
 - Số người bị ảnh hưởng, ví dụ cả phòng.
 - Bạn có làm việc được không. Nếu thiếu thư làm bạn không xử lý được công việc gấp, hãy nói rõ để IT đánh giá mức khẩn cấp.
 
-Với hộp thư chung như hotro@abc.local hoặc ketoan@abc.local, lỗi nhận thư thường liên quan đến quyền truy cập; hãy kiểm tra bạn đã được cấp quyền vào hộp thư đó chưa. Quyền vào hộp thư chung luôn cần chủ sở hữu duyệt.
+Với hộp thư chung như hotro@endfield.local hoặc ketoan@endfield.local, lỗi nhận thư thường liên quan đến quyền truy cập; hãy kiểm tra bạn đã được cấp quyền vào hộp thư đó chưa. Quyền vào hộp thư chung luôn cần chủ sở hữu duyệt.
 
 IT làm việc từ 08:00 đến 17:30, thứ Hai đến thứ Sáu và không trực ngoài giờ.

@@ -19,11 +19,15 @@ type Page = { limit: number; offset: number };
 export const queryKeys = {
   me: ["me"] as const,
   demoAccounts: ["demo-accounts"] as const,
+  demoCompany: ["demo", "company"] as const,
+  demoDocuments: ["demo", "documents"] as const,
   health: ["health"] as const,
   phone: (token: string) => ["phone", token] as const,
 
   conversations: ["conversations"] as const,
   conversation: (id: string) => ["conversation", id] as const,
+  /** A new code can go to another phone, so it is read again when one is asked for. */
+  demoPhone: (id: string, awaitingOtp: boolean) => ["conversation", id, "demo-phone", awaitingOtp] as const,
   messages: (id: string) => ["conversation", id, "messages"] as const,
 
   tickets: ["tickets"] as const,
@@ -54,6 +58,7 @@ export const queryKeys = {
   people: ["people"] as const,
   peopleList: (filter: PeopleFilter) => ["people", "list", filter] as const,
   departments: ["people", "departments"] as const,
+  search: (q: string) => ["search", q] as const,
   myAccess: ["my-access"] as const,
 
   auditLog: (filter: AuditFilter) => ["audit", filter] as const,

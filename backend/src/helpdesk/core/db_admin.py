@@ -24,6 +24,8 @@ OWNER_ROLE = CORE_ROLES.owner
 APP_ROLE = CORE_ROLES.app
 TEMPLATE_DATABASE = "helpdesk_seed"
 TEST_DATABASE = "helpdesk_test"
+DEMO_DATABASE = "helpdesk_demo"
+DEMO_DATABASE_BUILDING = "helpdesk_demo_next"
 CHECKPOINT_SCHEMA = "lg"
 
 # reset-db DROPs databases, so only names of this shape may ever be touched.
@@ -86,6 +88,12 @@ def ensure_roles(settings: AgentSettings, side: DatabaseSide = DatabaseSide.CORE
             )
 
 
+def database_exists(settings: AgentSettings, database: str) -> bool:
+    with connect(settings, "admin", "postgres") as connection:
+        row = connection.execute("SELECT 1 FROM pg_database WHERE datname = %s", (database,))
+        return row.fetchone() is not None
+
+
 def recreate_database(
     settings: AgentSettings, database: str, side: DatabaseSide = DatabaseSide.CORE
 ) -> None:
@@ -108,6 +116,21 @@ def recreate_database(
         conn.execute(
             sql.SQL("GRANT CONNECT ON DATABASE {} TO {}, {}").format(
                 sql.Identifier(database), sql.Identifier(roles.owner), sql.Identifier(roles.app)
+            )
+        )
+
+
+def replace_database(settings: AgentSettings, source: str, target: str) -> None:
+    """Give ``source`` the name ``target`` and drop what had it, disconnecting its sessions."""
+    assert_managed_database(source)
+    assert_managed_database(target)
+    with connect(settings, "admin", "postgres") as conn:
+        conn.execute(
+            sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(target))
+        )
+        conn.execute(
+            sql.SQL("ALTER DATABASE {} RENAME TO {}").format(
+                sql.Identifier(source), sql.Identifier(target)
             )
         )
 

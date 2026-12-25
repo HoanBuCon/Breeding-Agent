@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "IT Helpdesk API",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "paths": {
     "/api/auth/login": {
@@ -211,6 +211,81 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/demo-reset": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Demo Reset",
+        "description": "Put the demo database back as it was first built. Everybody's changes are lost. It exists\nonly on the server of ``make try``, and there needs no login, like the quick login: whoever\nopens the page can be anybody in it.",
+        "operationId": "auth_demo_reset",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "401": {
             "description": "Unauthorized",
@@ -716,6 +791,289 @@
                 }
               }
             }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/conversations/{public_id}/demo-phone": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Demo Phone",
+        "description": "The simulated phone that gets the codes of this conversation. Only in demo mode.",
+        "operationId": "conversations_demo_phone",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Public Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoPhoneOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/conversations/{public_id}/title": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Rename Conversation",
+        "operationId": "conversations_rename",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Public Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameConversationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/conversations/{public_id}/pin": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Pin Conversation",
+        "operationId": "conversations_pin",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Public Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinConversationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "401": {
             "content": {
@@ -4659,6 +5017,173 @@
         }
       }
     },
+    "/api/demo/company": {
+      "get": {
+        "tags": [
+          "demo"
+        ],
+        "summary": "Company",
+        "operationId": "demo_company",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoCompanyOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/documents": {
+      "get": {
+        "tags": [
+          "demo"
+        ],
+        "summary": "Documents",
+        "description": "All of them, restricted ones too. The assistant still answers each reader from the ones\nthat reader may see (BR-19).",
+        "operationId": "demo_documents",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DemoDocumentOut"
+                  },
+                  "type": "array",
+                  "title": "Response Demo Documents"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/phone/{token}": {
       "get": {
         "tags": [
@@ -5952,6 +6477,102 @@
         }
       }
     },
+    "/api/search": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Search Everything",
+        "description": "What the caller may open that holds every word of ``q``; case and Vietnamese marks are\nignored, and ``q`` is never a pattern.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -6241,6 +6862,33 @@
           "requester_messages"
         ],
         "title": "ApprovalDetailOut"
+      },
+      "ApprovalHit": {
+        "properties": {
+          "approval_number": {
+            "type": "string",
+            "title": "Approval Number"
+          },
+          "ticket_subject": {
+            "type": "string",
+            "title": "Ticket Subject"
+          },
+          "requester_name": {
+            "type": "string",
+            "title": "Requester Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approval_number",
+          "ticket_subject",
+          "requester_name",
+          "status"
+        ],
+        "title": "ApprovalHit"
       },
       "ApprovalList": {
         "properties": {
@@ -6697,6 +7345,57 @@
         "title": "CitationOut",
         "description": "A passage an answer cites as ``[CODE#n]``, only for documents the viewer may read."
       },
+      "ConversationHit": {
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "title": "Public Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Name the person gave it"
+          },
+          "preview": {
+            "type": "string",
+            "title": "Preview",
+            "description": "Start of the first message"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt",
+            "description": "Part of the first message that matches, if any"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_id",
+          "title",
+          "preview",
+          "excerpt",
+          "started_at"
+        ],
+        "title": "ConversationHit"
+      },
       "ConversationListItem": {
         "properties": {
           "public_id": {
@@ -6715,6 +7414,22 @@
             "type": "string",
             "title": "Preview",
             "description": "Start of the first message"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Name the person gave it"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned"
           }
         },
         "type": "object",
@@ -6722,7 +7437,9 @@
           "public_id",
           "status",
           "started_at",
-          "preview"
+          "preview",
+          "title",
+          "pinned"
         ],
         "title": "ConversationListItem"
       },
@@ -6866,6 +7583,10 @@
             "type": "string",
             "title": "Username"
           },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
           "role": {
             "$ref": "#/components/schemas/EmployeeRole"
           },
@@ -6889,11 +7610,206 @@
         "required": [
           "employee_code",
           "username",
+          "full_name",
           "role",
           "purpose",
           "phone_token"
         ],
         "title": "DemoAccountOut"
+      },
+      "DemoAudienceOut": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "department",
+              "role"
+            ],
+            "title": "Type"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "value"
+        ],
+        "title": "DemoAudienceOut"
+      },
+      "DemoCompanyOut": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DemoDepartmentOut"
+            },
+            "type": "array",
+            "title": "Departments"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/DemoPersonOut"
+            },
+            "type": "array",
+            "title": "People"
+          },
+          "resources": {
+            "items": {
+              "$ref": "#/components/schemas/DemoResourceOut"
+            },
+            "type": "array",
+            "title": "Resources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "departments",
+          "people",
+          "resources"
+        ],
+        "title": "DemoCompanyOut"
+      },
+      "DemoDepartmentOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "DemoDepartmentOut"
+      },
+      "DemoDocumentOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal",
+              "restricted"
+            ],
+            "title": "Visibility"
+          },
+          "audience": {
+            "items": {
+              "$ref": "#/components/schemas/DemoAudienceOut"
+            },
+            "type": "array",
+            "title": "Audience",
+            "description": "Who may read a restricted document"
+          },
+          "owner_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Code"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "effective_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective Date"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/DemoSectionOut"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "kind",
+          "visibility",
+          "audience",
+          "owner_code",
+          "version",
+          "effective_date",
+          "sections"
+        ],
+        "title": "DemoDocumentOut"
+      },
+      "DemoGrantOut": {
+        "properties": {
+          "group_code": {
+            "type": "string",
+            "title": "Group Code"
+          },
+          "group_name": {
+            "type": "string",
+            "title": "Group Name"
+          },
+          "resource_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Code",
+            "description": "Null for the group of a department"
+          },
+          "granted_via": {
+            "type": "string",
+            "title": "Granted Via"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_code",
+          "group_name",
+          "resource_code",
+          "granted_via",
+          "expires_at"
+        ],
+        "title": "DemoGrantOut"
       },
       "DemoLoginRequest": {
         "properties": {
@@ -6911,6 +7827,305 @@
           "employee_code"
         ],
         "title": "DemoLoginRequest"
+      },
+      "DemoPersonOut": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "department_code": {
+            "type": "string",
+            "title": "Department Code"
+          },
+          "role": {
+            "$ref": "#/components/schemas/EmployeeRole"
+          },
+          "is_head": {
+            "type": "boolean",
+            "title": "Is Head"
+          },
+          "is_privileged": {
+            "type": "boolean",
+            "title": "Is Privileged"
+          },
+          "direct_reports": {
+            "type": "integer",
+            "title": "Direct Reports"
+          },
+          "manager_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Code"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "employment_status": {
+            "$ref": "#/components/schemas/EmploymentStatus"
+          },
+          "account_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lock_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LockReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Token",
+            "description": "Opens the simulated phone; null without one"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose",
+            "description": "Why a persona exists; null for the other employees"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/DemoGrantOut"
+            },
+            "type": "array",
+            "title": "Grants"
+          },
+          "owned_resource_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Owned Resource Codes"
+          },
+          "owned_item_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Owned Item Names"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/DemoScenarioOut"
+            },
+            "type": "array",
+            "title": "Scenarios"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "full_name",
+          "title",
+          "email",
+          "department_code",
+          "role",
+          "is_head",
+          "is_privileged",
+          "direct_reports",
+          "manager_code",
+          "username",
+          "employment_status",
+          "account_status",
+          "lock_reason",
+          "phone_token",
+          "purpose",
+          "grants",
+          "owned_resource_codes",
+          "owned_item_names",
+          "scenarios"
+        ],
+        "title": "DemoPersonOut"
+      },
+      "DemoPhoneOut": {
+        "properties": {
+          "phone_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Token",
+            "description": "Null while no phone belongs to the conversation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone_token"
+        ],
+        "title": "DemoPhoneOut"
+      },
+      "DemoResourceOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ResourceType"
+          },
+          "sensitivity": {
+            "$ref": "#/components/schemas/Sensitivity"
+          },
+          "department_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Code",
+            "description": "Null for one the whole company shares"
+          },
+          "owner_code": {
+            "type": "string",
+            "title": "Owner Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "description",
+          "type",
+          "sensitivity",
+          "department_code",
+          "owner_code"
+        ],
+        "title": "DemoResourceOut"
+      },
+      "DemoScenarioOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "signed_in": {
+            "type": "boolean",
+            "title": "Signed In",
+            "description": "False: talk to the assistant without signing in"
+          },
+          "say": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Say",
+            "description": "What to type in the chat; null when it is not a chat"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "expect": {
+            "type": "string",
+            "title": "Expect"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "signed_in",
+          "say",
+          "steps",
+          "expect"
+        ],
+        "title": "DemoScenarioOut"
+      },
+      "DemoSectionOut": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "The one a citation of the assistant names"
+          },
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "heading",
+          "text"
+        ],
+        "title": "DemoSectionOut"
       },
       "DepartmentOut": {
         "properties": {
@@ -7552,13 +8767,18 @@
           "external_sign_in": {
             "type": "boolean",
             "title": "External Sign In"
+          },
+          "demo_reset": {
+            "type": "boolean",
+            "title": "Demo Reset"
           }
         },
         "type": "object",
         "required": [
           "status",
           "demo_mode",
-          "external_sign_in"
+          "external_sign_in",
+          "demo_reset"
         ],
         "title": "Health"
       },
@@ -8163,6 +9383,29 @@
         ],
         "title": "PeoplePage"
       },
+      "PersonHit": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "full_name",
+          "department_name"
+        ],
+        "title": "PersonHit"
+      },
       "PersonOut": {
         "properties": {
           "employee_code": {
@@ -8291,6 +9534,20 @@
         ],
         "title": "PhoneOut"
       },
+      "PinConversationRequest": {
+        "properties": {
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pinned"
+        ],
+        "title": "PinConversationRequest"
+      },
       "Priority": {
         "type": "string",
         "enum": [
@@ -8300,6 +9557,23 @@
           "P4"
         ],
         "title": "Priority"
+      },
+      "RenameConversationRequest": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 80,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Title",
+            "description": "Empty: back to the start of the first message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "RenameConversationRequest"
       },
       "ReopenRequest": {
         "properties": {
@@ -8383,6 +9657,47 @@
           "shared_mailbox"
         ],
         "title": "ResourceType"
+      },
+      "SearchOut": {
+        "properties": {
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/TicketHit"
+            },
+            "type": "array",
+            "title": "Tickets"
+          },
+          "conversations": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationHit"
+            },
+            "type": "array",
+            "title": "Conversations"
+          },
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalHit"
+            },
+            "type": "array",
+            "title": "Approvals"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonHit"
+            },
+            "type": "array",
+            "title": "People"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tickets",
+          "conversations",
+          "approvals",
+          "people"
+        ],
+        "title": "SearchOut",
+        "description": "At most five of each kind; a kind the caller has no page for is empty."
       },
       "SendMessageRequest": {
         "properties": {
@@ -8870,6 +10185,28 @@
           "requester_reply"
         ],
         "title": "TicketEventType"
+      },
+      "TicketHit": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "subject",
+          "status"
+        ],
+        "title": "TicketHit"
       },
       "TicketPage": {
         "properties": {

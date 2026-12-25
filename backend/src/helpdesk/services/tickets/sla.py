@@ -36,21 +36,21 @@ def _window(day: datetime) -> tuple[datetime, datetime]:
     )
 
 
-def _is_workday(day: datetime) -> bool:
+def is_workday(day: datetime) -> bool:
     return day.weekday() < _SATURDAY
 
 
 def _next_opening(day: datetime) -> datetime:
     """08:00 of the first working day after ``day``."""
     following = day + timedelta(days=1)
-    while not _is_workday(following):
+    while not is_workday(following):
         following += timedelta(days=1)
     return _window(following)[0]
 
 
 def _next_working_moment(moment: datetime) -> datetime:
     local = moment.astimezone(VIETNAM_TIME)
-    if not _is_workday(local):
+    if not is_workday(local):
         return _next_opening(local)
     opening, closing = _window(local)
     if local < opening:
@@ -83,7 +83,7 @@ def working_time_between(start: datetime, end: datetime) -> timedelta:
     total = timedelta(0)
     day = first
     while day.date() <= last.date():
-        if _is_workday(day):
+        if is_workday(day):
             opening, closing = _window(day)
             total += max(timedelta(0), min(last, closing) - max(first, opening))
         day += timedelta(days=1)

@@ -14,7 +14,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Phạm vi và đối tượng xem
 
-Quy chế này quy định cách khen thưởng và xử lý kỷ luật người lao động của công ty ABC. Tài liệu chỉ dành cho phòng Nhân sự và Ban Giám đốc. Không tiết lộ hồ sơ kỷ luật hay khen thưởng của bất kỳ cá nhân nào cho người không có thẩm quyền. Quy chế bổ sung cho nội quy lao động (CS-009) và quy chế lương thưởng (CS-004).
+Quy chế này quy định cách khen thưởng và xử lý kỷ luật người lao động của công ty Endfield. Tài liệu chỉ dành cho phòng Nhân sự và Ban Giám đốc. Không tiết lộ hồ sơ kỷ luật hay khen thưởng của bất kỳ cá nhân nào cho người không có thẩm quyền. Quy chế bổ sung cho nội quy lao động (CS-009) và quy chế lương thưởng (CS-004).
 
 ## Nguyên tắc chung
 

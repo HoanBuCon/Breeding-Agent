@@ -51,7 +51,15 @@ def open_checkpointer(
     """``PostgresSaver`` over a connection pool of the app role; closes the pool on exit."""
     database = database or settings.database_name(DatabaseSide.AGENT)
     kwargs = _connection_kwargs(settings, "app", database)
-    pool = ConnectionPool(conninfo="", kwargs=kwargs, min_size=1, max_size=max_size, open=False)
+    pool = ConnectionPool(
+        conninfo="",
+        kwargs=kwargs,
+        min_size=1,
+        max_size=max_size,
+        open=False,
+        # Like pool_pre_ping of the engines: a connection the server has closed is replaced.
+        check=ConnectionPool.check_connection,
+    )
     pool.open(wait=True, timeout=20)
     try:
         yield PostgresSaver(pool)  # pyright: ignore[reportArgumentType]
