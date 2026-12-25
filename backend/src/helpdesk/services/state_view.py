@@ -162,6 +162,11 @@ class SqlStateView:
             select(Ticket.requester_id).where(Ticket.id == ticket_id)
         ).scalar_one_or_none()
 
+    def ticket_conversation_id(self, ticket_id: int) -> int | None:
+        return self._session.execute(
+            select(Ticket.conversation_id).where(Ticket.id == ticket_id)
+        ).scalar_one_or_none()
+
     def approval(self, approval_id: int) -> ApprovalView | None:
         approval = self._session.get(ApprovalRequest, approval_id)
         if approval is None:

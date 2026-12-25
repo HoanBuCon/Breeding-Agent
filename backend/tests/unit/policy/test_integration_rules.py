@@ -12,6 +12,7 @@ def check(
     state = make_state()
     state.desk = desk
     state.ticket_requesters = {1: ALICE}
+    state.ticket_conversations = {1: 7}
     ctx = make_ctx(channel=channel, **ctx_values)
     return PolicyEngine(clock()).check(Action(type=action_type, ticket_id=1), ctx, state)
 
@@ -24,13 +25,23 @@ def test_work_on_the_desk_is_refused_only_while_the_desk_is_elsewhere():
         assert check(action_type, actor_employee_id=BOB, role="it_admin").outcome == "allow"
 
 
-def test_only_the_requester_replies_and_only_on_the_portal():
+def test_only_the_requester_replies():
     assert check(ActionType.REPLY_TO_TICKET, actor_employee_id=ALICE).outcome == "allow"
     for actor in (BOB, None):
         assert check(ActionType.REPLY_TO_TICKET, actor_employee_id=actor).outcome == "denied"
-    for channel in ("agent", "system"):
-        decision = check(ActionType.REPLY_TO_TICKET, channel=channel, actor_employee_id=ALICE)
-        assert decision.outcome == "denied"
+    system = check(ActionType.REPLY_TO_TICKET, channel="system", actor_employee_id=ALICE)
+    assert system.outcome == "denied"
+
+
+def test_the_agent_passes_words_on_for_the_same_conversation_or_the_logged_in_requester():
+    def outcome(**ctx_values: object) -> str:
+        return check(ActionType.REPLY_TO_TICKET, channel="agent", **ctx_values).outcome
+
+    assert outcome(conversation_id=7) == "allow"
+    assert outcome(conversation_id=8, authenticated_employee_id=ALICE) == "allow"
+    assert outcome(conversation_id=8, authenticated_employee_id=BOB) == "denied"
+    # An OTP proves who asks for an account change; it does not open that person's tickets.
+    assert outcome(conversation_id=8, verified_employee_id=ALICE) == "denied"
 
 
 def test_only_the_system_applies_external_changes_and_switches():

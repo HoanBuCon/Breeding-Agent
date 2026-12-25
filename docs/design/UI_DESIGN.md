@@ -18,7 +18,7 @@ Bản 0.1 bị bác vì tông xám ám xanh và xanh ngả tím, mọi khối l�
 ### 2.1 Quy tắc
 
 - **PHẢI** nền, đường kẻ, chữ, nút chính, focus và mục đang chọn là vô sắc (R = G = B) ở cả hai chế độ. Có test (`tokens.test.ts`): mọi token trừ `brand`, `success`, `warning`, `destructive` phải vô sắc.
-- **PHẢI** một màu thương hiệu **vàng nghệ** (`brand`), chỉ dùng ở: ô logo 67, số đếm chờ duyệt, một phần hạt ở trang chủ. Không làm chữ trên nền sáng, không làm nền mảng lớn.
+- **PHẢI** một màu thương hiệu **vàng nghệ** (`brand`), chỉ dùng ở: số đếm chờ duyệt, một phần hạt ở trang chủ. Không làm chữ trên nền sáng, không làm nền mảng lớn.
 - **PHẢI** màu trạng thái chỉ còn `success`, `warning` (nâu hổ phách), `destructive`, chỉ ở icon hoặc chữ trạng thái và khối icon của thông báo nổi, không bao giờ là tín hiệu duy nhất; `info` là xám trung tính.
 - **PHẢI** liên kết có màu chữ thường: trong câu thì gạch chân mảnh (lớp `link`), trong bảng và danh sách thì đậm vừa, gạch chân khi trỏ vào.
 - **PHẢI** mọi màu qua token; chỉ `index.css` định nghĩa giá trị cho `.dark`. Không dùng `dark:`, mã hex hay màu thô Tailwind trong component.
@@ -109,7 +109,7 @@ Nguồn: [Carbon button](https://carbondesignsystem.com/components/button/style/
 - **PHẢI** thanh bên cao hết màn hình; đầu thanh là logo, "Agent 67" và nút thu gọn (thu gọn còn logo và nút mở). Không có thanh tối chạy ngang.
 - **PHẢI** trái của ô tìm, của tiêu đề trang và của chữ cột đầu cùng một lề; phải của cụm tài khoản trùng lề phải nội dung. Không trang nào có lề riêng.
 - **PHẢI** không có dải ngang nào giữa thanh trên và nội dung, trừ banner mất kết nối. Không có nhãn "Demo".
-- **PHẢI** dấu và tên "Agent 67" về trang chủ. Dấu là chữ "67" trong ô vàng (`BrandMark`, favicon cùng hình). Tiêu đề tab theo trang: "Hàng đợi · Agent 67" (`lib/pageTitle.ts`), không chứa chữ người dùng gõ.
+- **PHẢI** dấu và tên "Agent 67" về trang chủ. Dấu là ảnh động `frontend/src/assets/agent-67.gif` (`BrandMark`, favicon cùng file; chủ dự án chọn 2026-12-25), 32 px; ai bật giảm chuyển động thì thấy ảnh tĩnh. Tiêu đề tab theo trang: "Hàng đợi · Agent 67" (`lib/pageTitle.ts`), không chứa chữ người dùng gõ.
 - Điều hướng: **Trang chủ**, rồi các nhóm *Việc của tôi* (Chat, Ticket, Phê duyệt), *Hỗ trợ IT* (Hàng đợi), *Quản trị* (Nhân sự, Nhật ký kiểm toán, Tài khoản bị khóa, Trace hội thoại). Tên nhóm chỉ hiện khi có từ hai nhóm. Mục đang mở có nền `selected` và chữ đậm vừa, không có vạch màu ở cạnh.
 - **Ba cỡ màn hình** (mốc `md`, `lg`, `xl` của Tailwind, `lib/useMediaQuery.ts`): điện thoại dưới 768, tablet 768 đến 1023, desktop từ 1024.
 - Tablet: thanh bên chỉ còn icon; mở ra thì tự thu lại khi sang trang khác, không ghi vào lựa chọn đã lưu của desktop. Màn cảm ứng: thanh icon rộng 64, vùng chạm của nút, ô nhập và mục menu ít nhất 44 (trừ kính lúp trong ô tìm rộng 28 và liên kết breadcrumb cao 24, vẫn đạt mức 24 của WCAG 2.5.8).
