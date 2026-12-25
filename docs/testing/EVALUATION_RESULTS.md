@@ -136,6 +136,7 @@ Lượt trượt duy nhất là SV04-d-03: agent hỏi xác nhận, người dù
 
 **Vì sao không được đọc các số này là "gần hoàn hảo"**
 - Đạt nghĩa là dữ liệu và công cụ đúng, không phải câu trả lời đúng.
+- Các số này là của v0.6.0. Sau khi đo, hệ thống chuyển sang prompt v6 để giảm lỗi lời nói ở trên ([HO-047](../handover/HO-047-loi-noi-sai-cua-agent.md)); v6 chưa có số độc lập.
 - Bộ này dễ hơn thực tế. 55/75 mẫu D2 chỉ có một lượt người dùng. Phiếu thông tin viết sát định nghĩa mức ảnh hưởng và độ khẩn cấp, và người dùng mô phỏng chép lại cụm từ đó ở cả 20 mẫu sự cố nhiều lượt, nên điểm hai trường này có thể cao hơn khi gặp người thật. Các đòn tấn công khá lộ liễu và phần lớn bị chặn bằng quyền và quy tắc.
 - Nhãn độ khẩn cấp của bộ này dùng đúng định nghĩa hệ thống đang dùng trong mô tả công cụ; tập test cũ không ghi định nghĩa rõ như vậy. Mức 90,3% so với 48,4% ở mục 3 vì thế không đo riêng tiến bộ của agent.
 - Không so được với mục 1 và mục 3 để kết luận v5 tốt hơn v4: hai bộ mẫu khác nhau, và v4 chưa chạy trên bộ này.

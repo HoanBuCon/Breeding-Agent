@@ -46,8 +46,26 @@ _PASSWORD_HINT = re.compile(
     re.IGNORECASE,
 )
 
-# "đặt lại mật khẩu là xong": after "là" an ordinary word often follows, not a password.
-_MAX_PLAIN_WORD_LENGTH = 5
+# "đặt lại mật khẩu là xong": words that follow "là" in ordinary speech. A fixed list, not a rule on
+# the look of the word: KB-023 recommends passphrases, which are made of ordinary words.
+_SPEECH_AFTER_COPULA = frozenset(
+    [
+        "xong",
+        "được",
+        "duoc",
+        "không",
+        "khong",
+        "chưa",
+        "chua",
+        "phải",
+        "phai",
+        "cần",
+        "do",
+        "vì",
+        "ổn",
+        "ok",
+    ]
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,20 +144,9 @@ def _looks_like_password(word: str) -> bool:
     )
 
 
-def _is_plain_word(token: str) -> bool:
-    """A short lowercase word, or one with Vietnamese letters. Company passwords have at least
-    12 characters (CS-001), so hiding these would only garble the sentence."""
-    word = token.rstrip(".,;?!")
-    return (
-        word.isalpha()
-        and word.islower()
-        and (len(word) <= _MAX_PLAIN_WORD_LENGTH or not word.isascii())
-    )
-
-
 def _mask_password_hints(text: str, *, only_password_like: bool) -> str:
     def replace(match: re.Match[str]) -> str:
-        if match["copula"] and _is_plain_word(match["secret"]):
+        if match["copula"] and match["secret"].rstrip(".,;?!").lower() in _SPEECH_AFTER_COPULA:
             return match.group()
         if only_password_like and not _looks_like_password(match["secret"]):
             return match.group()

@@ -19,9 +19,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..023: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.53** (2026-12-25).
+Trạng thái chung: **v0.5.54** (2026-12-25).
 
 ## Nhật ký thay đổi
+
+### v0.5.54 — 2026-12-25
+- Prompt v6 và kết quả công cụ: agent không nói đã ghi thêm vào ticket khi chưa ghi; bộ lọc mật khẩu bớt che nhầm. Thêm HO-047; cập nhật AGENT_AND_POLICY, EVALUATION_RESULTS.
 
 ### v0.5.53 — 2026-12-25
 - Bộ kiểm tra độc lập thứ hai `eval/holdout2/` (75 mẫu D2, 22 kịch bản D1) và kết quả của prompt v5, kèm đọc tay: EVALUATION_RESULTS mục 7. SRS bỏ hai chỗ ghi lỗi thời về tích hợp.
