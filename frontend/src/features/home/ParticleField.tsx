@@ -20,25 +20,40 @@ const INK_TOKENS = ["--foreground", "--muted-foreground", "--border-strong", "--
 /** A press on one of these is meant for it, not for the background. */
 const NOT_BACKGROUND = "a, button, input, textarea, select, form, header, aside, nav, [role=menu]";
 
+/** How far along its tangent the handle of a Bézier curve lies when it stands in for a quarter circle, in radii. */
+const QUARTER = 0.5523;
+
+/**
+ * A drop: round behind, drawn out to a point toward `along`. Without a tail it is a circle, and it
+ * changes from one to the other without a jump.
+ */
+function traceDrop(context: CanvasRenderingContext2D, at: Point, along: Point, radius: number, tail: number) {
+  const point = (forward: number, aside: number): [number, number] => [
+    at.x + along.x * forward - along.y * aside,
+    at.y + along.y * forward + along.x * aside,
+  ];
+  const tip = radius + tail;
+  const handle = radius * QUARTER;
+  const blunt = handle * Math.max(0, 1 - tail / radius);
+  const neck = tip - tail * 0.6;
+  const heading = Math.atan2(along.y, along.x);
+  context.beginPath();
+  context.arc(at.x, at.y, radius, heading + Math.PI / 2, heading - Math.PI / 2);
+  context.bezierCurveTo(...point(handle, -radius), ...point(neck, -blunt), ...point(tip, 0));
+  context.bezierCurveTo(...point(neck, blunt), ...point(handle, radius), ...point(0, radius));
+}
+
 function draw(context: CanvasRenderingContext2D, field: Field, inks: string[]) {
   const { width, height } = field.size;
   context.clearRect(0, 0, width, height);
-  context.lineCap = "round";
   for (const particle of field.particles) {
     const seen = project(field, particle);
     const { width: thickness, stretch, alpha } = dot(seen.scale, hold(field, seen));
-    const along = toCentre(field, seen);
-    const x = width / 2 + seen.x;
-    const y = height / 2 + seen.y;
+    const at = { x: width / 2 + seen.x, y: height / 2 + seen.y };
     context.globalAlpha = alpha * veil(seen, field.size) * (particle.ink === BRAND_INK ? 1 : 0.8);
-    context.strokeStyle = inks[particle.ink]!;
-    context.lineWidth = thickness;
-    // Round caps turn a line of nearly no length into a round dot; a line of none is not drawn at all.
-    const half = Math.max(stretch, 0.01) / 2;
-    context.beginPath();
-    context.moveTo(x - along.x * half, y - along.y * half);
-    context.lineTo(x + along.x * half, y + along.y * half);
-    context.stroke();
+    context.fillStyle = inks[particle.ink]!;
+    traceDrop(context, at, toCentre(field, seen), thickness / 2, stretch);
+    context.fill();
   }
 }
 

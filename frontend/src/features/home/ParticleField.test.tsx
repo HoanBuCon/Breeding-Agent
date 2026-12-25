@@ -6,9 +6,9 @@ const context = () => ({
   clearRect: vi.fn(),
   setTransform: vi.fn(),
   beginPath: vi.fn(),
-  moveTo: vi.fn(),
-  lineTo: vi.fn(),
-  stroke: vi.fn(),
+  arc: vi.fn(),
+  bezierCurveTo: vi.fn(),
+  fill: vi.fn(),
 });
 
 function canvasGives(value: unknown) {
@@ -32,7 +32,7 @@ describe("the particle field", () => {
     const request = vi.spyOn(window, "requestAnimationFrame");
     const listen = vi.spyOn(window, "addEventListener");
     render(<ParticleField />);
-    expect(drawn.stroke).toHaveBeenCalled();
+    expect(drawn.fill).toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
     expect(listen.mock.calls.map(([type]) => type)).not.toContain("pointermove");
   });

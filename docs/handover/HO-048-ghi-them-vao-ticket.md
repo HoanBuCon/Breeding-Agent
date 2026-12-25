@@ -16,6 +16,7 @@
 | Prompt v7 | `agent67/prompts/system.v7.md` | Chỉ khác v6 ở mục "Lời hứa" |
 | Dữ liệu dùng thử | `helpdesk/seed/activity.py` | Chạy qua các dịch vụ thật với đồng hồ lùi về quá khứ, nên quy tắc, SLA và nhật ký kiểm toán đều đúng |
 | Lệnh | `helpdesk-admin create-demo`, `make try`, `make try-reset` | Biến môi trường trong Makefile thắng `.env` |
+| Giao diện | `OtpBox.tsx`, `particleMath.ts`, `ParticleField.tsx`, `Sidebar.tsx`, `index.css` | Khung OTP trung tính, hạt giọt nước, thanh bên thu gọn chỉ còn logo, font Google Sans Flex (UI_DESIGN 1.6). Vite không nhúng font dạng `data:` vì CSP chặn |
 | Logo | `frontend/src/assets/agent-67.gif`, `agent-67-still.png` | Người bật giảm chuyển động thấy ảnh tĩnh |
 
 ## 3. Quyết định trong lúc làm
@@ -25,10 +26,13 @@
 - `create-demo --if-missing` coi database chưa có mã dữ liệu (bước ghi cuối cùng) là dựng dở và dựng lại. Trường hợp này đã gặp thật khi PostgreSQL khởi động lại giữa chừng lúc máy hết RAM.
 
 ## 4. Cách chạy và kiểm chứng
-KIEM_CHUNG
+- `make try` rồi mở `http://127.0.0.1:8000/login`; `make try-reset` để về dữ liệu ban đầu (INSTALL, mục dùng thử).
+- Đã kiểm: 1776 test backend đạt, 9 bỏ qua (cần file model); 231 test giao diện đạt; thử làm sai ba điều kiện của `add_to_ticket` đều đỏ.
+- Đã dựng thật `helpdesk_demo`, kể cả dựng lại bản dở; xem trang chủ, đăng nhập, hàng đợi, chat, khung OTP, nhật ký kiểm toán trên trình duyệt trong ứng dụng, có 1280 và 375 px, hai chế độ màu (không phải trang nào cũng xem đủ các tổ hợp).
 
 ## 5. Chưa làm, hạn chế
-CON_LAI
+- **Prompt v7 chưa đo trên `dev`**, chủ dự án hoãn ngày 2026-12-25; `add_to_ticket` chưa thử với LLM thật. Chưa thử với GLPI thật.
+- Kịch bản `SV12-a-20` chờ chủ dự án duyệt.
 
 ## 6. Điểm cần chú ý cho người làm tiếp
 - Đổi trạng thái ticket hoặc quy tắc phê duyệt có thể làm `seed/activity.py` dừng với `demo_data_refused`; `tests/integration/seed/test_demo_activity.py` sẽ đỏ.

@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { HomeLink } from "@/components/BrandMark";
+import { BrandMark, HomeLink } from "@/components/BrandMark";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -176,30 +176,50 @@ function groupsOf(items: NavItem[]): { group: NavGroup | undefined; items: NavIt
   return groups;
 }
 
-/** The whole height of the window: the product and the collapse button on top, the menu under them. */
+/**
+ * The whole height of the window: the product and the collapse button on top, the menu under them.
+ * Collapsed, both share one place: the button shows the logo, and its own icon once the bar is
+ * pointed at or the button has the keyboard focus. A touch screen sees the logo and taps it.
+ */
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const groups = groupsOf(useNavItems());
   const layout: NavLayout = collapsed ? "collapsed" : "expanded";
   const named = groups.filter((entry) => entry.group).length > 1;
-  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
   return (
     <aside
       className={cn(
-        "sticky top-0 flex h-dvh shrink-0 flex-col border-r border-border bg-chrome",
+        "group/sidebar sticky top-0 flex h-dvh shrink-0 flex-col border-r border-border bg-chrome",
         collapsed ? "w-12 pointer-coarse:w-16" : "w-48",
       )}
     >
       <div
         className={cn(
-          "flex shrink-0 items-center gap-1",
-          collapsed ? "flex-col px-2 py-2" : "h-(--header-height) justify-between px-3",
+          "flex h-(--header-height) shrink-0 items-center gap-1",
+          collapsed ? "justify-center" : "justify-between px-3",
         )}
       >
-        <HomeLink nameHidden={collapsed} />
+        {!collapsed && <HomeLink />}
         <Tooltip content={toggleLabel} side="right">
-          <Button variant="ghost" size="icon" aria-label={toggleLabel} aria-expanded={!collapsed} onClick={onToggle}>
-            <ToggleIcon className="size-4" aria-hidden />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={toggleLabel}
+            aria-expanded={!collapsed}
+            onClick={onToggle}
+            className="group/toggle"
+          >
+            {collapsed ? (
+              <>
+                <BrandMark className="group-hover/sidebar:hidden group-focus-visible/toggle:hidden" />
+                <PanelLeftOpen
+                  className="hidden size-4 group-hover/sidebar:block group-focus-visible/toggle:block"
+                  aria-hidden
+                />
+              </>
+            ) : (
+              <PanelLeftClose className="size-4" aria-hidden />
+            )}
           </Button>
         </Tooltip>
       </div>
