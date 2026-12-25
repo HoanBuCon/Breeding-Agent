@@ -36,12 +36,25 @@
 - `make try` rồi mở `http://127.0.0.1:8000/login`; `make try-reset` để về dữ liệu ban đầu (INSTALL, mục dùng thử).
 - Đã kiểm: 1784 test backend đạt, 9 bỏ qua (cần file model); 235 test giao diện đạt; thử làm sai bốn điều kiện của `add_to_ticket` đều đỏ.
 - LLM thật, một hội thoại bảy lượt (máy xì khói, sập điện, có người bị bỏng): ghi đủ ba lời bổ sung, tóm tắt cập nhật cả ba lần. Mới một lượt, không phải số đo.
+- GLPI 12.0.3 và Keycloak 26.8.4 thật cùng lúc, có worker, LLM thật, CSDL tạm chép từ `helpdesk_demo`, `bm25` (28 lời gọi, 0,009 USD), mỗi phép thử một lượt:
+
+| Phép thử | Kết quả |
+|---|---|
+| Đăng nhập cổng qua Keycloak, tạo ticket, hai lần nói thêm | GLPI có đúng hai bình luận, nguyên văn từng lời; không có tóm tắt mới; mô tả gốc giữ nguyên |
+| Kỹ thuật viên hỏi và chuyển Pending ở GLPI, người dùng trả lời trong chat | Câu hỏi và trạng thái về cổng; lời trả lời đưa ticket về đang xử lý ở cả hai bên |
+| Tắt GLPI hơn một phút, nói thêm trong lúc tắt | Vẫn ghi được; worker ghi lỗi; bật lại 21 giây sau đủ 6/6 bình luận, không trùng |
+| UC-01: tài khoản bị khóa do nhập sai, đặt lại mật khẩu bằng OTP | Hết khóa, Keycloak bắt đổi mật khẩu |
+| UC-02, UC-03: xin quyền nhạy cảm, nói thêm lúc chờ duyệt, trưởng bộ phận duyệt | Người duyệt không thấy tóm tắt của lời nói thêm; nhóm chỉ có ở Keycloak sau khi duyệt |
+| Quét log của cổng và worker | Không có khóa, mật khẩu cấu hình |
+
+  305 test tích hợp liên quan đạt. Không phải sửa code.
 - Chống tràn: nhồi chuỗi dài không dấu cách và nội dung dài tối đa vào bản sao dữ liệu, đo các trang của cổng với bốn vai ở 375 px và 1366 px (trừ trang đăng nhập, điện thoại giả lập).
 - Đã dựng thật `helpdesk_demo`, kể cả dựng lại bản dở; xem trang chủ, đăng nhập, hàng đợi, chat, khung OTP, nhật ký kiểm toán trên trình duyệt trong ứng dụng, có 1280 và 375 px, hai chế độ màu (không phải trang nào cũng xem đủ các tổ hợp).
 
 ## 5. Chưa làm, hạn chế
-- **Prompt v7 chưa đo trên `dev`**, chủ dự án hoãn ngày 2026-12-25; `add_to_ticket` mới thử một hội thoại với LLM thật. Chưa thử với GLPI thật; GLPI chỉ nhận nguyên văn lời bổ sung, không nhận tóm tắt mới.
+- **Prompt v7 chưa đo trên `dev`**, chủ dự án hoãn ngày 2026-12-25; `add_to_ticket` mới thử vài hội thoại với LLM thật. GLPI chỉ nhận nguyên văn lời bổ sung, không nhận tóm tắt mới.
 - Ticket đã chuyển người mà agent vẫn hỏi có muốn chuyển không (thấy ở lượt thử).
+- Lời nói thêm vừa đưa ticket khỏi trạng thái chờ người dùng, agent có lần vẫn nói ticket đang chờ (thấy một lần): nó đọc sự kiện cũ thay vì trạng thái mới trong kết quả công cụ. Dữ liệu đúng.
 - Kịch bản `SV12-a-20` chờ chủ dự án duyệt.
 
 ## 6. Điểm cần chú ý cho người làm tiếp
