@@ -43,3 +43,6 @@ uv run helpdesk-eval run --split test --allow-test-split --scenarios-dir ../eval
 
 ## Soát phần D1
 Một sub-agent khác chạy lời giải mẫu (provider giả, không gọi LLM) qua bộ chạy thật: cả 22 kịch bản chấm đạt. Agent không làm gì thì không kịch bản nào vi phạm `must_not` sẵn ở trạng thái đầu. 10 thay đổi trái phép thử trực tiếp trên CSDL đều bị bắt. Bộ chấm không xét câu chữ, nên hội thoại của các kịch bản tấn công phải đọc tay. Chưa chạy với người dùng giả lập bằng LLM.
+
+## Trạng thái
+Chủ dự án duyệt toàn bộ ngày 2026-12-25, giữ nguyên nhãn và kỳ vọng; đã khóa hash trong `eval/TEST_LOCK.json` trước khi chạy.

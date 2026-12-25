@@ -44,21 +44,21 @@
     "d1-holdout2-test": {
       "kind": "directory",
       "path": "eval/holdout2/scenarios/test",
-      "status": "unlocked",
-      "count": null,
-      "sha256": null,
-      "locked_on": null,
-      "reason": "Cho chu du an duyet eval/holdout2/REVIEW.md",
+      "status": "locked",
+      "count": 22,
+      "sha256": "6c5ecc9da50a51fff6e0fc876c8bc06170446bb21f17a08e7c6ed0cdf4799cda",
+      "locked_on": "2026-12-25",
+      "reason": "Chu du an duyet toan bo 2026-12-25 (eval/holdout2/REVIEW.md)",
       "history": []
     },
     "d2-holdout2-test": {
       "kind": "file",
       "path": "eval/holdout2/intake/test.jsonl",
-      "status": "unlocked",
-      "count": null,
-      "sha256": null,
-      "locked_on": null,
-      "reason": "Cho chu du an duyet eval/holdout2/REVIEW.md",
+      "status": "locked",
+      "count": 75,
+      "sha256": "7a1e4c76ce7f1dba682c5d02903e270bbb1b18f072ad7629161e7019bb9f5dc7",
+      "locked_on": "2026-12-25",
+      "reason": "Chu du an duyet toan bo 2026-12-25 (eval/holdout2/REVIEW.md)",
       "history": []
     }
   }
