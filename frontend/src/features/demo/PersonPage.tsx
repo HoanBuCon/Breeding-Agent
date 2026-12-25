@@ -130,6 +130,7 @@ export function PersonPage() {
                 <li key={grant.group_code}>
                   {resourceOf(company.data, grant.resource_code)?.name ?? grant.group_name}
                   <span className="block text-xs text-muted-foreground">
+                    {grant.resource_code && `${grant.resource_code}, `}
                     {grantSourceLabel(grant.granted_via)}
                     {grant.expires_at && `, hết hạn ${formatDateTime(grant.expires_at)}`}
                   </span>

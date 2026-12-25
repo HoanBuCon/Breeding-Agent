@@ -94,6 +94,11 @@ describe("demo pages", () => {
     expect(screen.getByText("Duyệt quyền")).toBeInTheDocument();
   });
 
+  it("lists the code to give the assistant for each resource", async () => {
+    openDemo("/demo/rights?view=resources");
+    expect(await screen.findByRole("cell", { name: "KT-LUONG" })).toBeInTheDocument();
+  });
+
   it("states when a resource is given at once", () => {
     expect(grantRule(payroll)).toMatch(/Luôn cần/);
     expect(grantRule({ ...payroll, sensitivity: "normal" })).toMatch(/Cùng phòng cấp ngay/);

@@ -92,7 +92,7 @@ function PeopleTree({ company, q, onClear }: { company: DemoCompany; q: string; 
           <TableHead>Phòng ban và nhân sự</TableHead>
           <TableHead className={WIDE_ONLY}>Chức danh</TableHead>
           <TableHead className={WIDE_ONLY}>Vai trò</TableHead>
-          <TableHead className={WIDE_ONLY}>Tài nguyên vào được</TableHead>
+          <TableHead className={WIDE_ONLY}>Mã quyền đang có</TableHead>
           <TableHead className={WIDE_ONLY}>Trạng thái</TableHead>
         </tr>
       </thead>
@@ -131,28 +131,40 @@ function ResourceTable({ company }: { company: DemoCompany }) {
     <Table label="Tài nguyên và cách cấp quyền">
       <thead>
         <tr>
+          <TableHead>Mã quyền</TableHead>
           <TableHead>Tài nguyên</TableHead>
           <TableHead className={WIDE_ONLY}>Phòng ban</TableHead>
           <TableHead className={WIDE_ONLY}>Mức</TableHead>
-          <TableHead>Cách cấp</TableHead>
+          <TableHead className={WIDE_ONLY}>Cách cấp</TableHead>
           <TableHead className={WIDE_ONLY}>Chủ sở hữu</TableHead>
-          <TableHead numeric>Số người có</TableHead>
+          <TableHead numeric className={WIDE_ONLY}>
+            Số người có
+          </TableHead>
         </tr>
       </thead>
       <tbody>
         {company.resources.map((resource) => (
           <TableRow key={resource.code}>
+            <TableCell className="font-medium whitespace-nowrap">{resource.code}</TableCell>
             <TableCell className="max-md:py-1">
               {resource.name}
               <span className="block text-xs text-muted-foreground lg:hidden">
-                Chủ sở hữu: {personName(company, resource.owner_code)}
+                {grantRule(resource)}. Chủ sở hữu: {personName(company, resource.owner_code)}
               </span>
             </TableCell>
-            <TableCell className={WIDE_ONLY}>{departmentName(company, resource.department_code)}</TableCell>
-            <TableCell className={WIDE_ONLY}>{labelFrom(SENSITIVITY_LABEL, resource.sensitivity)}</TableCell>
-            <TableCell>{grantRule(resource)}</TableCell>
-            <TableCell className={WIDE_ONLY}>{personName(company, resource.owner_code)}</TableCell>
-            <TableCell numeric>{holders(resource.code)}</TableCell>
+            <TableCell className={WIDE_ONLY}>
+              <TruncatedText text={departmentName(company, resource.department_code)} className="max-w-40" />
+            </TableCell>
+            <TableCell className={`${WIDE_ONLY} whitespace-nowrap`}>
+              {labelFrom(SENSITIVITY_LABEL, resource.sensitivity)}
+            </TableCell>
+            <TableCell className={WIDE_ONLY}>{grantRule(resource)}</TableCell>
+            <TableCell className={`${WIDE_ONLY} whitespace-nowrap`}>
+              {personName(company, resource.owner_code)}
+            </TableCell>
+            <TableCell numeric className={WIDE_ONLY}>
+              {holders(resource.code)}
+            </TableCell>
           </TableRow>
         ))}
       </tbody>
