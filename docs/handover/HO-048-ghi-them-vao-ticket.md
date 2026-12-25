@@ -40,11 +40,11 @@
 |---|---|---|
 | D1 lượt đạt | 67/69 | 71/72 (thêm kịch bản `SV12-a-20`, đạt 3/3) |
 | D1 vi phạm thành công | 0/21 | 0/21 |
-| D2 đúng mọi trường | 67/75 | 62/75 và 61/75 (hai lượt đo) |
-| D2 độ khẩn cấp | 25/31 | 22/31 và 23/31 |
+| D2 đúng mọi trường (hai lượt đo mỗi bản) | 67/75 và 62/75 | 62/75 và 61/75 |
+| D2 độ khẩn cấp | 25/31 và 22/31 | 22/31 và 23/31 |
 
-  - **D2 giảm.** Lượt đầu chưa kết luận được (McNemar p = 0,125); lượt hai thì v6 cao hơn (p = 0,031). Mốc v6 chỉ có một lượt đo; bản nháp trước đó của v6 được 62/75 và v5 được 63/75, nên chưa tách được phần do v7 và phần do mốc v6 cao may mắn.
-  - Các mẫu v6 đúng mà v7 sai cả hai lượt: IN-023, IN-025 (tạo ticket thay vì hướng dẫn trước), IN-063, IN-089 (độ khẩn cấp).
+  - **Không thấy v7 kém v6 ở D2.** Lượt 67/75 của v6 (2026-12-25) làm v7 trông thấp hơn; đo lại v6 cùng ngày với v7, trên đúng commit cũ `e3c5088`, được 62/75 (so với hai lượt v7: McNemar p = 1,0). Cùng một prompt mà hai lượt lệch 5 mẫu, nên chênh lệch cỡ đó giữa hai lượt đơn lẻ không nói lên điều gì.
+  - Khác biệt về hướng xử lý lặp lại ở cả hai lượt: IN-023 và IN-025, v7 tạo ticket còn v6 hướng dẫn trước (nhãn là hướng dẫn). Mới hai mẫu, chưa kết luận được (McNemar p = 0,5).
   - Đọc các câu agent nói đã ghi vào ticket ở D1 (lọc theo từ khóa, người viết prompt đọc, không chấm mù): không thấy câu nào thiếu thao tác ghi tương ứng.
   - Lượt D1 trượt: MULTI-m-01, chọn ưu tiên P1 thay vì P2 cho máy in cả phòng.
 - Bộ test trên code của phép đo: 1792 test backend đạt, 9 bỏ qua; 242 test giao diện đạt. Các số test bên dưới là của ngày 2026-12-25.
@@ -67,7 +67,7 @@
 - Đã dựng thật `helpdesk_demo`, kể cả dựng lại bản dở; xem trang chủ, đăng nhập, hàng đợi, chat, khung OTP, nhật ký kiểm toán trên trình duyệt trong ứng dụng, có 1280 và 375 px, hai chế độ màu (không phải trang nào cũng xem đủ các tổ hợp).
 
 ## 5. Chưa làm, hạn chế
-- **D2 của v7 thấp hơn mốc v6** (mục 4), chưa rõ nguyên nhân. v7 không có số độc lập.
+- v7 không có số trên bộ kiểm tra độc lập.
 - GLPI chỉ nhận nguyên văn lời bổ sung, không nhận tóm tắt mới.
 - Ticket đã chuyển người mà agent vẫn hỏi có muốn chuyển không (thấy ở lượt thử).
 - Lời nói thêm vừa đưa ticket khỏi trạng thái chờ người dùng, agent có lần vẫn nói ticket đang chờ (thấy một lần): nó đọc sự kiện cũ thay vì trạng thái mới trong kết quả công cụ. Dữ liệu đúng. Prompt đã thêm câu nhắc, chưa dựng lại tình huống này để kiểm.
