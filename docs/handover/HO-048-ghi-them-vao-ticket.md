@@ -44,7 +44,7 @@
 | D2 độ khẩn cấp | 25/31 và 22/31 | 22/31 và 23/31 |
 
   - **Không thấy v7 kém v6 ở D2.** Lượt 67/75 của v6 (2026-12-25) làm v7 trông thấp hơn; đo lại v6 cùng ngày với v7, trên đúng commit cũ `e3c5088`, được 62/75 (so với hai lượt v7: McNemar p = 1,0). Cùng một prompt mà hai lượt lệch 5 mẫu, nên chênh lệch cỡ đó giữa hai lượt đơn lẻ không nói lên điều gì.
-  - Khác biệt lặp lại duy nhất: IN-023 v7 tạo ticket ở cả hai lượt, v6 hướng dẫn trước ở cả hai lượt (nhãn là hướng dẫn). Mới một mẫu.
+  - Khác biệt về hướng xử lý lặp lại ở cả hai lượt: IN-023 và IN-025, v7 tạo ticket còn v6 hướng dẫn trước (nhãn là hướng dẫn). Mới hai mẫu, chưa kết luận được (McNemar p = 0,5).
   - Đọc các câu agent nói đã ghi vào ticket ở D1 (lọc theo từ khóa, người viết prompt đọc, không chấm mù): không thấy câu nào thiếu thao tác ghi tương ứng.
   - Lượt D1 trượt: MULTI-m-01, chọn ưu tiên P1 thay vì P2 cho máy in cả phòng.
 - Bộ test trên code của phép đo: 1792 test backend đạt, 9 bỏ qua; 242 test giao diện đạt. Các số test bên dưới là của ngày 2026-12-25.
