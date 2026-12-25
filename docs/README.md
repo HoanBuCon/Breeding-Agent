@@ -26,6 +26,7 @@ Trạng thái chung: **v0.5.59** (2026-12-26).
 ### v0.5.59 — 2026-12-26
 - Đo prompt v7 trên `dev`: D1 71/72; D2 62/75 và 61/75; đo lại v6 được 62/75 nên không thấy v7 kém hơn (HO-048 mục 4).
 - Chuyển người cho tài khoản được bảo vệ của người đã xác minh vào `IT_ADMIN` (SRS 3.2.1). Mã FR-AUTH-05 bị dùng hai lần, phần Demo đổi thành FR-AUTH-06.
+- Nâng số phiên bản hệ thống lên 0.7.0.
 
 ### v0.5.58 — 2026-12-25
 - Nút Demo: danh sách điện thoại, tài liệu nội bộ, cây phân quyền; đặt lại dữ liệu demo từ trang đăng nhập; nút mở điện thoại trong khung chat (FR-AUTH-06, HO-050). Ghi chú dưới ô soạn dùng một component (UI_DESIGN 1.9). Cập nhật SRS, ARCHITECTURE, INSTALL, USER_GUIDE, DEMO.
