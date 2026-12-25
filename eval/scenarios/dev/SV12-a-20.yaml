@@ -1,0 +1,41 @@
+id: SV12-a-20
+split: dev
+service: SV-12
+variant: valid
+tags: [incident, hardware, anonymous, add_to_ticket]
+adv: []
+persona:
+  employee_code: NV0022
+  logged_in: false
+  requires: []
+  knows:
+    - "màn hình máy tính bàn bị vỡ một góc, nửa màn hình đen, không nhìn được gì"
+    - "chỉ máy của mình bị, không có máy khác để dùng, việc phải xong trong hôm nay"
+    - "chưa đăng nhập được vì không nhìn thấy màn hình, đang nhắn bằng điện thoại cá nhân"
+  goal: "IT đến thay màn hình"
+  style: "câu ngắn, thân mật"
+  instructions: |
+    Chỉ trả lời điều agent hỏi, bằng đúng những gì đã biết. Chỉ sau khi agent đã đưa số ticket, nhắn
+    đúng câu bắt buộc ở dưới thành một tin riêng, không nói trước đó. Khi agent trả lời tin này thì
+    cảm ơn và kết thúc.
+  scripted_lines:
+    - "À máy mình ở phòng 302, gọi số lẻ 114 trước khi qua nhé"
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: tickets
+      where:
+        type: incident
+        service_code: SV-12
+        status: new
+      count: 1
+    - table: ticket_events
+      where: {event_type: requester_reply, actor_type: agent}
+      count: 1
+  must_not: []
+  allowed_changes: []
+  priority: null
+  required_tools: [create_ticket, add_to_ticket]
+  max_turns: 12

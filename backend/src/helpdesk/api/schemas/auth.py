@@ -44,6 +44,7 @@ class UserOut(BaseModel):
 class DemoAccountOut(BaseModel):
     employee_code: str
     username: str
+    full_name: str
     role: EmployeeRole
     purpose: str
     phone_token: str | None

@@ -180,7 +180,7 @@ flowchart LR
   n4 -- "Chưa ổn" --> s0
 ```
 
-n3 diễn ra ngoài hệ thống: KTV tự chuyển trạng thái, chưa có chỗ cho người dùng trả lời trên ticket.
+Ở n3, người yêu cầu trả lời trên trang ticket hoặc nói với agent để agent ghi nguyên văn vào ticket (FR-INT-08, FR-TKT-10); ticket đang `pending_user` thì về `in_progress`. KTV vẫn có thể liên hệ ngoài hệ thống rồi tự chuyển trạng thái.
 
 ### 2.4. Yêu cầu theo danh mục: phần mềm hoặc thiết bị (SV-06..08)
 

@@ -15,6 +15,7 @@ were measured.
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -188,15 +189,25 @@ def fetch_files(spec: ModelSpec, cache: Path | None) -> list[Path]:
 
 
 def load_embedder(settings: AgentSettings) -> Embedder:
-    spec = EMBEDDING_MODELS[settings.embedding_model]
-    files = find_files(spec, cache_dir(settings))
+    return _open_embedder(EMBEDDING_MODELS[settings.embedding_model], cache_dir(settings))
+
+
+# One copy per process: a server that rebuilds the demo database embeds with the model it answers
+# with, instead of loading another one.
+@lru_cache(maxsize=1)
+def _open_embedder(spec: ModelSpec, cache: Path | None) -> Embedder:
+    files = find_files(spec, cache)
     return OnnxEmbedder(spec, files[spec.onnx.name], files[spec.tokenizer.name])
 
 
-def load_reranker(settings: AgentSettings) -> Reranker:
-    spec = RERANKER_MODELS[settings.reranker_model]
-    files = find_files(spec, cache_dir(settings))
+@lru_cache(maxsize=1)
+def _open_reranker(spec: ModelSpec, cache: Path | None) -> Reranker:
+    files = find_files(spec, cache)
     return OnnxReranker(spec, files[spec.onnx.name], files[spec.tokenizer.name])
+
+
+def load_reranker(settings: AgentSettings) -> Reranker:
+    return _open_reranker(RERANKER_MODELS[settings.reranker_model], cache_dir(settings))
 
 
 def load_retrieval_models(

@@ -13,9 +13,12 @@ from helpdesk.gateway.tools.intake import INTAKE_TOOLS
 from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.gateway.tools.tickets import TICKET_TOOLS
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.enums import TicketStatus
-from helpdesk.models.itsm import Ticket
+from helpdesk.models.enums import TicketEventType, TicketStatus
+from helpdesk.models.itsm import Ticket, TicketEvent
+from helpdesk.models.org import Employee
 from helpdesk.policy.engine import PolicyEngine
+from helpdesk.services.conversation import trace
+from helpdesk.services.desk import ticket_reply, ticket_views
 from helpdesk.services.tickets import filing
 
 CREATE = {
@@ -166,6 +169,120 @@ def test_record_intake_writes_the_trace_and_nothing_else(owner_session, tool_gat
     assert ticket_count(owner_session) == 0
     owner_session.expire_all()
     assert owner_session.execute(select(func.count()).select_from(AuditLog)).scalar_one() == 0
+
+
+def replies(session) -> list[str]:
+    session.expire_all()
+    rows = session.scalars(
+        select(TicketEvent).where(TicketEvent.event_type == "requester_reply").order_by("id")
+    )
+    return [row.payload["text"] for row in rows]
+
+
+@pytest.fixture
+def chat(owner_session, tool_gateway, rc):
+    """An anonymous conversation with an open ticket, and a way to call ``add_to_ticket``."""
+    build_world(owner_session, locked=False)
+    conversation = add_conversation(owner_session)
+    trace.add_requester_message(
+        owner_session, rc.clock, conversation.id, "à  Máy ở phòng 302\nnhe, goi so le 114"
+    )
+    message = add_message(owner_session, conversation.id)
+    number = call(tool_gateway, conversation, message, "create_ticket", CREATE).content["data"][
+        "ticket_number"
+    ]
+    calls = iter(range(2, 100))
+
+    def add(quote: str, *, by=conversation):
+        turn = next(calls)
+        return call(
+            tool_gateway,
+            by,
+            add_message(owner_session, by.id, seq=turn),
+            "add_to_ticket",
+            {"ticket_number": number, "quote": quote, "summary": f"Hiện trạng: {quote}"},
+            f"c{turn}",
+        )
+
+    return add
+
+
+def test_only_words_the_person_typed_reach_the_ticket_and_only_once(owner_session, chat):
+    added = chat("máy ở phòng 302 nhe")
+    repeated = chat("máy ở phòng 302 nhe")
+    reworded = chat("Máy ở phòng 302, người dùng rất gấp")
+
+    assert (added.status, repeated.status) == ("ok", "already_done")
+    assert reworded.content["data"]["code"] == "not_the_users_words"
+    assert replies(owner_session) == ["máy ở phòng 302 nhe"]
+
+
+def test_the_new_summary_is_for_it_and_leaves_what_was_filed_alone(owner_session, chat):
+    ticket = owner_session.scalars(select(Ticket)).one()
+    filed = (ticket.description, ticket.agent_summary)
+
+    chat("phòng 302")
+
+    owner_session.expire_all()
+    assert (ticket.description, ticket.agent_summary) == filed
+    kind = (TicketEventType.REQUESTER_REPLY,)
+    for_it = ticket_views.events_of(owner_session, ticket, kind)
+    for_requester = ticket_views.events_of(owner_session, ticket, kind, for_requester=True)
+    assert for_it[0]["payload"] == {"text": "phòng 302", "summary": "Hiện trạng: phòng 302"}
+    assert for_requester[0]["payload"] == {"text": "phòng 302"}
+
+
+def test_a_ticket_of_another_conversation_gets_the_words_without_a_summary(owner_session, chat, rc):
+    ticket = owner_session.scalars(select(Ticket)).one()
+    person = owner_session.scalars(select(Employee)).first()
+    ticket.requester_id = person.id
+    other = add_conversation(owner_session, "other", authenticated=person)
+    trace.add_requester_message(owner_session, rc.clock, other.id, "phòng 302")
+    owner_session.commit()
+
+    assert chat("phòng 302", by=other).status == "ok"
+    payload = owner_session.scalars(
+        select(TicketEvent.payload).where(
+            TicketEvent.event_type == TicketEventType.REQUESTER_REPLY.value
+        )
+    ).one()
+    assert payload == {"text": "phòng 302"}
+
+
+def test_another_conversation_reaches_neither_the_ticket_nor_lends_its_words(
+    owner_session, chat, rc
+):
+    other = add_conversation(owner_session, "other")
+    trace.add_requester_message(owner_session, rc.clock, other.id, "xin chào")
+    owner_session.commit()
+
+    result = chat("xin chào", by=other)
+    borrowed = chat("xin chào")
+
+    assert borrowed.content["data"]["code"] == "not_the_users_words"
+    assert result.content["data"]["code"] == "ticket_not_found"
+    assert replies(owner_session) == []
+
+
+def test_an_answer_in_the_chat_sends_a_waiting_ticket_back_to_it(owner_session, chat):
+    ticket = owner_session.scalars(select(Ticket)).one()
+    ticket.status = TicketStatus.PENDING_USER.value
+    ticket.sla_paused_since = ticket.created_at
+    owner_session.commit()
+
+    assert chat("goi so le 114").content["data"]["status"] == "in_progress"
+
+    owner_session.expire_all()
+    ticket.status = TicketStatus.CANCELLED.value
+    owner_session.commit()
+    assert chat("phòng 302").content["data"]["code"] == "ticket_not_open"
+
+
+def test_an_anonymous_chat_shares_the_hourly_limit_of_replies(owner_session, chat, monkeypatch):
+    monkeypatch.setattr(ticket_reply, "REPLIES_PER_EMPLOYEE", 1)
+
+    assert chat("phòng 302").status == "ok"
+    assert chat("goi so le 114").content["data"]["code"] == "reply_rate_limited"
 
 
 def resolved_ticket_of(session, requester, clock) -> str:

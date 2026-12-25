@@ -1,8 +1,10 @@
-"""Ticket tools: create_ticket, escalate_to_human, get_my_tickets, reopen_my_ticket,
-record_self_resolved_incident (SV-12, FR-CHAT-03, FR-TKT-01, FR-TKT-06, FR-TKT-08).
+"""Ticket tools: create_ticket, escalate_to_human, get_my_tickets, add_to_ticket,
+reopen_my_ticket, record_self_resolved_incident (SV-12, FR-CHAT-03, FR-TKT-01, FR-TKT-06,
+FR-TKT-08, FR-TKT-10).
 
 Only the last has a natural key. For the others the unique index on open tickets per
 (conversation, service) is the idempotency, and a repeated call answers with ``already_done``.
+``add_to_ticket`` finds the same words on the ticket.
 A repeated reopen is answered by the ticket no longer being ``resolved``.
 """
 
@@ -28,7 +30,7 @@ from helpdesk.gateway.tools.ticket_arguments import (
 )
 from helpdesk.models.enums import TicketStatus, TicketType
 from helpdesk.policy.context import ActionContext
-from helpdesk.services.desk import ticket_lifecycle
+from helpdesk.services.desk import ticket_lifecycle, ticket_reply
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.tickets import filing
 from helpdesk.services.tickets.filing import TicketDraft
@@ -116,6 +118,37 @@ class GetMyTicketsArgs(BaseModel):
     ] = None
 
 
+class AddToTicketArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ticket_number: Annotated[
+        str, Text, Field(max_length=MAX_TICKET_NUMBER, description="Số ticket, ví dụ INC-000123.")
+    ]
+    quote: Annotated[
+        str,
+        Text,
+        Field(
+            max_length=ticket_reply.MAX_REPLY_CHARS,
+            description=(
+                "Chép nguyên văn một đoạn liền nhau người dùng đã gõ trong hội thoại này, giữ cả "
+                "lỗi gõ và chữ viết tắt; không tóm tắt, không thêm chữ."
+            ),
+        ),
+    ]
+    summary: Annotated[
+        str,
+        Text,
+        Field(
+            max_length=MAX_DESCRIPTION,
+            description=(
+                "Tóm tắt lại toàn bộ vấn đề tới lúc này cho kỹ thuật viên: điều đã biết khi tạo "
+                "ticket cộng thông tin mới. Chỉ ghi điều người dùng đã nói, không suy đoán "
+                "nguyên nhân."
+            ),
+        ),
+    ]
+
+
 class ReopenArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -136,7 +169,8 @@ class ReopenArgs(BaseModel):
 # added is on the ticket (VD-194).
 _NOTHING_ADDED = (
     "Ticket đã có từ trước và giữ nguyên. Nội dung của lần gọi này KHÔNG được ghi vào ticket: "
-    "không nói với người dùng là đã bổ sung hay cập nhật."
+    "không nói với người dùng là đã bổ sung hay cập nhật. Họ có thông tin mới cho ticket thì dùng "
+    "add_to_ticket."
 )
 
 
@@ -221,6 +255,21 @@ def _get_my_tickets(env: ToolEnv, args: GetMyTicketsArgs) -> ToolOutcome:
     return ToolOutcome(status="ok", data={"tickets": rows})
 
 
+def _add_to_ticket(env: ToolEnv, args: AddToTicketArgs) -> ToolOutcome:
+    result = ticket_reply.pass_on_to_ticket(
+        env.session,
+        env.ctx,
+        args.ticket_number,
+        args.quote,
+        args.summary,
+        policy=env.policy,
+        clock=env.clock,
+        secret=env.settings.app_secret_key.get_secret_value(),
+    )
+    status = "already_done" if result.data["already_added"] else "ok"
+    return ToolOutcome(status=status, data=result.data, decision=result.decision)
+
+
 def _reopen_my_ticket(env: ToolEnv, args: ReopenArgs) -> ToolOutcome:
     result = ticket_lifecycle.reopen_ticket(
         env.session,
@@ -278,6 +327,21 @@ GET_MY_TICKETS = ToolSpec(
     required_identity="login",
 )
 
+ADD_TO_TICKET = ToolSpec(
+    name="add_to_ticket",
+    description=(
+        "Ghi thêm lời người dùng vào một ticket đang mở để kỹ thuật viên đọc: ticket tạo trong "
+        "hội thoại này, hoặc ticket của chính họ khi đã đăng nhập. Dùng khi họ cho biết thông "
+        "tin mới sau khi ticket đã tạo. Máy chủ đối chiếu với tin nhắn của họ và từ chối đoạn "
+        "không phải nguyên văn. Tóm tắt chỉ kỹ thuật viên đọc. Không đổi mô tả gốc, ưu tiên, nhóm "
+        "xử lý hay nội dung yêu cầu phê duyệt."
+    ),
+    args_model=AddToTicketArgs,
+    handler=_add_to_ticket,
+    access="write",
+    required_identity="anon",
+)
+
 REOPEN_MY_TICKET = ToolSpec(
     name="reopen_my_ticket",
     description=(
@@ -312,6 +376,7 @@ TICKET_TOOLS: tuple[ToolSpec, ...] = (
     CREATE_TICKET,
     ESCALATE_TO_HUMAN,
     GET_MY_TICKETS,
+    ADD_TO_TICKET,
     REOPEN_MY_TICKET,
     RECORD_SELF_RESOLVED_INCIDENT,
 )

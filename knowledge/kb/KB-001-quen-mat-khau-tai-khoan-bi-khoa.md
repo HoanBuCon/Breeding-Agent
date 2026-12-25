@@ -11,7 +11,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Khi nào dùng hướng dẫn này
 
-Hướng dẫn dành cho nhân viên công ty ABC không đăng nhập được vào tài khoản công ty vì quên mật khẩu, gõ sai nhiều lần hoặc thấy thông báo tài khoản bị khóa. Bạn không cần đăng nhập để làm theo các bước dưới đây.
+Hướng dẫn dành cho nhân viên công ty Endfield không đăng nhập được vào tài khoản công ty vì quên mật khẩu, gõ sai nhiều lần hoặc thấy thông báo tài khoản bị khóa. Bạn không cần đăng nhập để làm theo các bước dưới đây.
 
 ## Triệu chứng thường gặp
 

@@ -24,10 +24,7 @@ export function EventList({ events }: { events: readonly TicketEvent[] }) {
               {entry.internal && <Badge>Nội bộ</Badge>}
             </div>
             {entry.notes.map((note) => (
-              <p
-                key={note.kind}
-                className="max-w-3xl text-secondary-foreground whitespace-pre-wrap break-words sm:col-start-2"
-              >
+              <p key={note.kind} className="max-w-3xl text-secondary-foreground whitespace-pre-wrap sm:col-start-2">
                 <span className="font-medium">{note.kind}: </span>
                 {note.text}
               </p>

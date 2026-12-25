@@ -11,7 +11,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Mục đích và phạm vi
 
-Quy định này áp dụng cho nhân viên công ty ABC khi làm việc ngoài văn phòng (tại nhà, tại khách hàng, đi công tác). Mục tiêu là cho phép làm việc từ xa mà không làm lộ dữ liệu của công ty. Hình thức và thời gian được làm việc từ xa do trưởng phòng quyết định; quy định này chỉ nói về yêu cầu kỹ thuật và bảo mật.
+Quy định này áp dụng cho nhân viên công ty Endfield khi làm việc ngoài văn phòng (tại nhà, tại khách hàng, đi công tác). Mục tiêu là cho phép làm việc từ xa mà không làm lộ dữ liệu của công ty. Hình thức và thời gian được làm việc từ xa do trưởng phòng quyết định; quy định này chỉ nói về yêu cầu kỹ thuật và bảo mật.
 
 ## Quyền dùng VPN
 
@@ -22,9 +22,9 @@ Quy định này áp dụng cho nhân viên công ty ABC khi làm việc ngoài 
 
 ## Thiết bị và phần mềm
 
-- Làm việc từ xa dùng máy tính do công ty cấp, có ứng dụng VPN do IT cài. Công ty chỉ hỗ trợ ứng dụng VPN do IT cung cấp, kết nối tới máy chủ vpn.abc.local.
+- Làm việc từ xa dùng máy tính do công ty cấp, có ứng dụng VPN do IT cài. Công ty chỉ hỗ trợ ứng dụng VPN do IT cung cấp, kết nối tới máy chủ vpn.endfield.local.
 - Không dùng TeamViewer hay phần mềm điều khiển từ xa bên ngoài để vào máy công ty (CS-003).
-- Thiết bị cá nhân như điện thoại hay máy tính riêng không dùng để truy cập hệ thống nội bộ hoặc lưu tài liệu công ty. Khi ở văn phòng, thiết bị cá nhân dùng mạng ABC-Guest, không dùng ABC-Staff.
+- Thiết bị cá nhân như điện thoại hay máy tính riêng không dùng để truy cập hệ thống nội bộ hoặc lưu tài liệu công ty. Khi ở văn phòng, thiết bị cá nhân dùng mạng Endfield-Guest, không dùng Endfield-Staff.
 - Không lưu dữ liệu công ty vào USB, ổ cứng di động hay thẻ nhớ (CS-007).
 
 ## Bảo mật khi làm việc từ xa

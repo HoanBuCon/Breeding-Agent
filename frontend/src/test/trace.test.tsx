@@ -174,7 +174,7 @@ describe("the trace of one conversation", () => {
     const { container } = renderApp("/desk/trace/pub-1");
 
     expect(await screen.findByText(markup)).toBeInTheDocument();
-    expect(container.querySelector("img, b")).toBeNull();
+    expect(container.querySelector("main img, main b")).toBeNull();
     expect(screen.getByText(/<b>đậm<\/b>/)).toBeInTheDocument();
   });
 

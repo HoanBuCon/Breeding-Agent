@@ -14,7 +14,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Phạm vi và đối tượng xem
 
-Quy chế này quy định nguyên tắc chi tiêu, tạm ứng, hoàn ứng và thẩm quyền duyệt chi của công ty ABC. Tài liệu chỉ dành cho phòng Kế toán và Ban Giám đốc. Không tiết lộ ngân sách hay số liệu chi tiêu cụ thể của công ty cho người không có thẩm quyền.
+Quy chế này quy định nguyên tắc chi tiêu, tạm ứng, hoàn ứng và thẩm quyền duyệt chi của công ty Endfield. Tài liệu chỉ dành cho phòng Kế toán và Ban Giám đốc. Không tiết lộ ngân sách hay số liệu chi tiêu cụ thể của công ty cho người không có thẩm quyền.
 
 ## Nguyên tắc chi tiêu
 

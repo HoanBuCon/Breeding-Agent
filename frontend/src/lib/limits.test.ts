@@ -23,6 +23,7 @@ describe("limits shared with the server", () => {
   it("are the ones openapi.json declares", () => {
     const fields = [
       ["MESSAGE_MAX_CHARS", "SendMessageRequest", "text"],
+      ["CONVERSATION_TITLE_MAX_CHARS", "RenameConversationRequest", "title"],
       ["NOTE_MAX_CHARS", "AddNoteRequest", "text"],
       ["NOTE_MAX_CHARS", "TriageRequest", "note"],
       ["NOTE_MAX_CHARS", "ChangeStatusRequest", "note"],

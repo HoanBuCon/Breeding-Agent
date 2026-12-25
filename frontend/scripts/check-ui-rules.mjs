@@ -64,6 +64,13 @@ export const RULES = [
     pattern: new RegExp(`${START_OF_CLASS}(?:uppercase|tracking-(?:wide|wider|widest))${AFTER_CLASS}`),
   },
   {
+    id: "text-overflow",
+    message: "word breaking set outside index.css, which already breaks every long word",
+    pattern: new RegExp(
+      `${START_OF_CLASS}(?:break-(?:words|all|normal)|wrap-(?:anywhere|break-word|normal))${AFTER_CLASS}`,
+    ),
+  },
+  {
     id: "5-motion",
     message: "excess motion",
     pattern: new RegExp(`${START_OF_CLASS}(?:transition-all|animate-bounce|hover:scale-)|framer-motion`),

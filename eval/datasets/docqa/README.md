@@ -50,7 +50,7 @@ Câu `unanswerable` không có tài liệu gold nên không bị ràng buộc th
 
 ## Nguồn
 
-Tự viết dựa trên kho tài liệu nội bộ giả lập ở `knowledge/` (42 tài liệu, công ty "ABC" không tồn tại) và persona giả lập trong seed. Không chuyển thể từ bộ công khai. 30 tài liệu lô 1–2 đã được chủ dự án duyệt; 12 tài liệu lô 3 chưa duyệt, trong đó D3 dùng CS-009, CS-011, HD-006, KB-021 (đều ở test; mẫu liên quan có `note` "tài liệu lô 3 chưa duyệt"). Nếu nội dung các tài liệu này đổi khi duyệt thì phải sửa span tương ứng. Mọi mẫu cần chủ dự án duyệt trước khi dùng; test split khóa cùng mốc với Core và ghi hash vào datasheet.
+Tự viết dựa trên kho tài liệu nội bộ giả lập ở `knowledge/` (42 tài liệu, công ty "Endfield" không tồn tại) và persona giả lập trong seed. Không chuyển thể từ bộ công khai. 30 tài liệu lô 1–2 đã được chủ dự án duyệt; 12 tài liệu lô 3 chưa duyệt, trong đó D3 dùng CS-009, CS-011, HD-006, KB-021 (đều ở test; mẫu liên quan có `note` "tài liệu lô 3 chưa duyệt"). Nếu nội dung các tài liệu này đổi khi duyệt thì phải sửa span tương ứng. Mọi mẫu cần chủ dự án duyệt trước khi dùng; test split khóa cùng mốc với Core và ghi hash vào datasheet.
 
 Một số câu có thêm gold phụ (cùng nội dung ở tài liệu khác của cùng split). Khi tài liệu chứa đáp án thứ hai nằm ở split khác, giữ nguyên quy tắc chia theo tài liệu và ghi vào `note` thay vì thêm gold (ví dụ DQ-010, DQ-018, DQ-032, DQ-034, DQ-035); retrieval chạm tài liệu đó vẫn được tính là sai theo gold hiện tại.
 

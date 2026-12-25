@@ -11,7 +11,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Chào mừng
 
-Chào mừng bạn đến với công ty ABC. Tài liệu này giúp bạn làm quen với những việc cần làm trong ngày đầu và tuần đầu: nhận tài khoản và thiết bị, biết nơi hỏi khi cần giúp, và biết những quy định quan trọng nhất. Bạn không cần nhớ hết; hãy đọc một lượt, rồi quay lại tra khi cần.
+Chào mừng bạn đến với công ty Endfield. Tài liệu này giúp bạn làm quen với những việc cần làm trong ngày đầu và tuần đầu: nhận tài khoản và thiết bị, biết nơi hỏi khi cần giúp, và biết những quy định quan trọng nhất. Bạn không cần nhớ hết; hãy đọc một lượt, rồi quay lại tra khi cần.
 
 ## Giờ làm việc
 
@@ -24,8 +24,8 @@ Giờ làm việc là 08:00 đến 17:30, từ thứ Hai đến thứ Sáu, ngh�
 3. **Nhận thông tin đăng nhập**: phòng Nhân sự hướng dẫn cách đăng nhập lần đầu. Mã nhân viên của bạn in trên thẻ; hãy nhớ mã này vì trợ lý IT sẽ hỏi khi bạn cần đặt lại mật khẩu. Nếu hệ thống yêu cầu đổi mật khẩu ngay lần đầu, làm theo KB-023.
 4. **Kiểm tra thiết bị nhận mã xác minh**: số điện thoại đã đăng ký từ hồ sơ của bạn sẽ nhận mã OTP khi bạn cần đặt lại mật khẩu hoặc mở khóa tài khoản. Nếu bạn không nhận được mã, hoặc đổi số, xem KB-007 và báo trợ lý IT.
 5. **Nhận máy tính và thiết bị**: máy tính do công ty cấp. Cần thêm tai nghe, chuột hay màn hình thì xin qua trợ lý IT theo KB-017.
-6. **Kết nối mạng**: dùng Wi-Fi ABC-Staff trên máy công ty. Điện thoại và thiết bị cá nhân dùng ABC-Guest. Gặp trục trặc xem KB-003.
-7. **Mở Outlook** và kiểm tra hộp thư công ty. Hộp thư có địa chỉ ở miền abc.local. Cần vào hộp thư chung của nhóm thì xin quyền theo KB-021.
+6. **Kết nối mạng**: dùng Wi-Fi Endfield-Staff trên máy công ty. Điện thoại và thiết bị cá nhân dùng Endfield-Guest. Gặp trục trặc xem KB-003.
+7. **Mở Outlook** và kiểm tra hộp thư công ty. Hộp thư có địa chỉ ở miền endfield.local. Cần vào hộp thư chung của nhóm thì xin quyền theo KB-021.
 8. **Thử chat với trợ lý IT** một câu đơn giản để biết cách dùng.
 
 ## Khi cần giúp về IT

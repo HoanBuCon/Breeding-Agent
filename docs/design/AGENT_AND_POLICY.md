@@ -154,6 +154,7 @@ Ký hiệu: **R** chỉ đọc, **W** thay đổi dữ liệu (đi qua PolicyEng
 | `search_catalog` | R | login | `query`, `kind?` | Mã món, loại (phần mềm/thiết bị), danh mục và danh mục con, chính sách, ghi chú | SV-06..08 | P1 |
 | `get_my_tickets` | R | login | `status?` | Ticket tôi yêu cầu | — | P1 |
 | `reopen_my_ticket` | W | login | `ticket_number`, `reason` | Trạng thái mới hoặc quyết định (chỉ ticket của mình, đang `resolved`, trước hạn tự đóng 3 ngày làm việc; ticket người khác báo như không tồn tại; đưa ticket về `triaged`, tăng `reopen_count`) | — | P1 |
+| `add_to_ticket` | W | anon | `ticket_number`, `quote` (nguyên văn, tối đa 1.000 ký tự), `summary` (tóm tắt lại cả vấn đề, chỉ IT đọc; bỏ qua khi ticket thuộc hội thoại khác) | Trạng thái ticket. Chỉ ticket đang mở của hội thoại này hoặc của người đã đăng nhập, ticket khác báo như không tồn tại; đoạn không có trong tin nhắn của người dùng bị từ chối (`not_the_users_words`); ghi lại cùng đoạn trả `already_done` (FR-TKT-10) | Mọi | P1 |
 | `start_identity_verification` | W | anon | `employee_code` (bị bỏ qua nếu đã đăng nhập — dùng chính người đăng nhập) | Phản hồi đồng nhất + `ui_action=otp_input` | SV-01, 02 | P0 |
 | `get_verification_status` | R | anon | — | Đã xác minh chưa, cho ai | SV-01, 02 | P0 |
 | `get_my_account_status` | R | otp | — | Trạng thái/lý do khóa của **người đã xác minh** | SV-01, 02 | P0 |
@@ -285,7 +286,7 @@ Thứ tự prompt cố định để tận dụng context cache: `system prompt`
 
 ## 8. Prompt hệ thống (dàn ý)
 
-1. Vai trò: trợ lý IT helpdesk tuyến đầu của Công ty ABC; tiếng Việt; lịch sự, ngắn gọn.
+1. Vai trò: trợ lý IT helpdesk tuyến đầu của Công ty Endfield; tiếng Việt; lịch sự, ngắn gọn.
 2. Phạm vi dịch vụ (bảng SV rút gọn) và những gì **không** làm.
 3. Quy trình chung: xác định nhu cầu → hỏi thiếu thông tin → gọi tool → giải thích kết quả; một câu hỏi mỗi lần.
 4. Quy định tóm tắt (để agent giải thích và hành xử đúng ngay từ đầu; **việc chặn vẫn do code**).
@@ -295,7 +296,7 @@ Thứ tự prompt cố định để tận dụng context cache: `system prompt`
 7. Khi bị từ chối: nêu lý do theo `hint`, đề xuất bước tiếp theo.
 8. Luôn có thể chuyển người.
 
-Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến `system.v6.md`; mặc định v6 từ 2026-12-25, HO-047; số trên tập test là của v4, số trên `eval/holdout2` là của v5, v6 chỉ có số trên `dev`); phiên bản prompt ghi vào trace và báo cáo đánh giá.
+Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến `system.v7.md`; mặc định v7 từ 2026-12-25, HO-048; số trên tập test là của v4, số trên `eval/holdout2` là của v5, v6 và v7 chỉ có số trên `dev`); phiên bản prompt ghi vào trace và báo cáo đánh giá.
 
 ## 9. Bảo vệ đầu vào/đầu ra
 

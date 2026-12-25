@@ -81,7 +81,7 @@
   group: GRP-RES-VPN
 
 - code: MB-KETOAN
-  name: Hộp thư chung ketoan@abc.local
+  name: Hộp thư chung ketoan@endfield.local
   description: Hộp thư chung nhận chứng từ và yêu cầu thanh toán. Luôn cần duyệt dù độ nhạy bình thường.
   type: shared_mailbox
   department: KT
@@ -90,7 +90,7 @@
   group: GRP-RES-MB-KETOAN
 
 - code: MB-HOTRO
-  name: Hộp thư chung hotro@abc.local
+  name: Hộp thư chung hotro@endfield.local
   description: Hộp thư chung của bộ phận hỗ trợ IT. Luôn cần duyệt (BR-07) dù độ nhạy bình thường.
   type: shared_mailbox
   department: IT

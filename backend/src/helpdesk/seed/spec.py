@@ -129,6 +129,17 @@ class PersonSpec(_Strict):
         return self
 
 
+class ScenarioSpec(_Strict):
+    """Something worth showing with one persona, for the demo page of people and rights."""
+
+    person: EmployeeCode
+    title: str
+    signed_in: bool = True
+    say: str | None = None
+    steps: list[str] = []
+    expect: str
+
+
 class DepartmentSpec(_Strict):
     code: str
     name: str
@@ -256,3 +267,7 @@ def load_fixtures() -> Fixtures:
             "catalog": _read("catalog_*.yaml"),
         }
     )
+
+
+def load_scenarios() -> list[ScenarioSpec]:
+    return [ScenarioSpec.model_validate(item) for item in _read("demo_scenarios.yaml")]

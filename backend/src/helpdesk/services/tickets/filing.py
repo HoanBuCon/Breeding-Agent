@@ -134,17 +134,22 @@ def _next_number(session: Session, ticket_type: TicketType) -> str:
     return f"{prefix}-{session.execute(select(sequence.next_value())).scalar_one():06d}"
 
 
+def _has_protected_account(session: Session, requester: int | None) -> bool:
+    """BR-04 and BR-05 leave these accounts to IT, and L1 may not open them either."""
+    if requester is None:
+        return False
+    account = session.scalars(select(Account).where(Account.employee_id == requester)).first()
+    return account is not None and (
+        account.is_privileged or account.lock_reason == LockReason.SECURITY_HOLD
+    )
+
+
 def _assigned_group(session: Session, draft: TicketDraft, requester: int | None) -> AssignedGroup:
-    """Account tickets of a privileged or security-held account go to IT_ADMIN (SRS 3.2.1):
-    BR-04 and BR-05 leave them to IT, and L1 may not open such an account either."""
+    """Account tickets of a protected account go to IT_ADMIN (SRS 3.2.1)."""
     if draft.assigned_group is not None:
         return draft.assigned_group
-    if draft.category == TicketCategory.ACCOUNT and requester is not None:
-        account = session.scalars(select(Account).where(Account.employee_id == requester)).first()
-        if account is not None and (
-            account.is_privileged or account.lock_reason == LockReason.SECURITY_HOLD
-        ):
-            return AssignedGroup.IT_ADMIN
+    if draft.category == TicketCategory.ACCOUNT and _has_protected_account(session, requester):
+        return AssignedGroup.IT_ADMIN
     return taxonomy.default_group(draft.category, draft.subcategory, draft.service_code)
 
 
@@ -422,7 +427,10 @@ def _latest_open_ticket(session: Session, ctx: ActionContext) -> Ticket | None:
     ).first()
 
 
-def _handoff_draft(summary: str) -> TicketDraft:
+def _handoff_draft(session: Session, ctx: ActionContext, summary: str) -> TicketDraft:
+    """A handoff has no category, so the topic may be the account itself: for a protected
+    account it goes straight to the only group that may act on it (SRS 3.2.1)."""
+    protected = _has_protected_account(session, ctx.effective_employee_id)
     return TicketDraft(
         type=TicketType.INQUIRY,
         service_code=None,
@@ -431,6 +439,7 @@ def _handoff_draft(summary: str) -> TicketDraft:
         subject="Người dùng đề nghị gặp kỹ thuật viên",
         description=summary,
         agent_summary=summary,
+        assigned_group=AssignedGroup.IT_ADMIN if protected else None,
     )
 
 
@@ -479,7 +488,7 @@ def escalate_to_human(
     already_escalated = ticket is not None and ticket.escalated
     if ticket is None:
         _enforce_anonymous_quota(session, ctx, clock)
-        ticket, _ = open_ticket(session, ctx, _handoff_draft(summary), clock=clock)
+        ticket, _ = open_ticket(session, ctx, _handoff_draft(session, ctx, summary), clock=clock)
     if not already_escalated:
         _mark_escalated(session, ctx, ticket, summary, reason, now)
     audit.succeed(

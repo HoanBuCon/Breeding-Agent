@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { conversation, messagePage } from "./fixtures";
 import { apiError, employee, type Handler, mockBackend, NEVER_ENDING, renderApp } from "./harness";
@@ -52,12 +53,39 @@ describe("session", () => {
     mockBackend({
       "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"),
       "GET /api/auth/demo-accounts": () => [
-        { employee_code: "NV0001", username: "nv0001", role: "employee", purpose: "Người bị khóa", phone_token: "tok" },
+        {
+          employee_code: "NV0001",
+          username: "nv0001",
+          full_name: "Trần Quang Bảo",
+          role: "employee",
+          purpose: "Người bị khóa",
+          phone_token: "tok",
+        },
       ],
     });
     renderApp("/login");
     expect(await screen.findByText(/Đăng nhập nhanh bằng tài khoản mẫu/)).toBeInTheDocument();
     expect(screen.getByText("Người bị khóa")).toBeInTheDocument();
+    expect(screen.getByText("Trần Quang Bảo", { ignore: ".sr-only" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Đặt lại dữ liệu demo" })).toBeNull();
+  });
+
+  it("puts the demo data back only after a confirmation", async () => {
+    const backend = mockBackend({
+      "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"),
+      "GET /api/health": () => ({ status: "ok", demo_mode: true, external_sign_in: false, demo_reset: true }),
+      "GET /api/auth/demo-accounts": () => [],
+      "POST /api/auth/demo-reset": () => undefined,
+    });
+    const resets = () => backend.calls.filter((call) => call.path === "/api/auth/demo-reset").length;
+    renderApp("/login");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Đặt lại dữ liệu demo" }));
+    expect(resets()).toBe(0);
+    await userEvent.click(screen.getByRole("button", { name: "Đặt lại dữ liệu" }));
+
+    expect(await screen.findByText("Đã đặt lại dữ liệu demo.")).toBeInTheDocument();
+    expect(resets()).toBe(1);
   });
 });
 
@@ -67,7 +95,14 @@ describe("sign-in held by another system", () => {
       "GET /api/auth/me": () => apiError(401, "not_authenticated", "x"),
       "GET /api/health": () => ({ status: "ok", demo_mode: true, external_sign_in: true }),
       "GET /api/auth/demo-accounts": () => [
-        { employee_code: "NV0001", username: "nv0001", role: "employee", purpose: "Người bị khóa", phone_token: "tok" },
+        {
+          employee_code: "NV0001",
+          username: "nv0001",
+          full_name: "Trần Quang Bảo",
+          role: "employee",
+          purpose: "Người bị khóa",
+          phone_token: "tok",
+        },
       ],
     });
     renderApp("/login?login_error=not_linked");
@@ -76,7 +111,7 @@ describe("sign-in held by another system", () => {
     expect(signIn).toHaveAttribute("href", "/api/auth/oidc/start?return_to=%2F");
     expect(screen.getByRole("alert")).toHaveTextContent(/chưa gắn được/);
     expect(screen.getByRole("link", { name: "Chat với IT" })).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "Điện thoại mô phỏng" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Mở điện thoại của Trần Quang Bảo" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Mật khẩu")).toBeNull();
     expect(screen.queryByRole("button", { name: /Dùng/ })).toBeNull();
   });

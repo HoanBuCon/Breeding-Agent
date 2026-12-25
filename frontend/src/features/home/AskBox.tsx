@@ -3,6 +3,7 @@ import { ArrowUp } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
+import { FootNote } from "@/components/FootNote";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { COMPOSER, COMPOSER_TEXT, Textarea } from "@/components/ui/input";
@@ -89,9 +90,7 @@ export function AskBox({ suggestions }: { suggestions: readonly Suggestion[] }) 
           </Tooltip>
         </div>
       </form>
-      <p id={noticeId} className="text-center text-xs text-muted-foreground">
-        {COMPOSER_NOTICE}
-      </p>
+      <FootNote id={noticeId}>{COMPOSER_NOTICE}</FootNote>
       {empty && (
         <p id={errorId} role="alert" className="text-center text-destructive">
           {EMPTY_ERROR}

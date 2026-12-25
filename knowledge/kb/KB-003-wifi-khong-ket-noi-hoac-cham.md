@@ -11,14 +11,14 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Khi nào dùng hướng dẫn này
 
-Dùng khi laptop hoặc điện thoại không bắt được Wi-Fi tại văn phòng ABC, kết nối được nhưng không vào được Internet, hoặc mạng chậm bất thường.
+Dùng khi laptop hoặc điện thoại không bắt được Wi-Fi tại văn phòng Endfield, kết nối được nhưng không vào được Internet, hoặc mạng chậm bất thường.
 
 ## Hai mạng Wi-Fi tại văn phòng
 
-- **ABC-Staff** dành cho nhân viên, đăng nhập bằng tài khoản công ty.
-- **ABC-Guest** dành cho khách đến làm việc, chỉ có Internet và không vào được hệ thống nội bộ.
+- **Endfield-Staff** dành cho nhân viên, đăng nhập bằng tài khoản công ty.
+- **Endfield-Guest** dành cho khách đến làm việc, chỉ có Internet và không vào được hệ thống nội bộ.
 
-Thiết bị cá nhân của nhân viên nên dùng ABC-Guest. Thiết bị do công ty cấp dùng ABC-Staff.
+Thiết bị cá nhân của nhân viên nên dùng Endfield-Guest. Thiết bị do công ty cấp dùng Endfield-Staff.
 
 ## Không thấy tên mạng hoặc không kết nối được
 
@@ -28,7 +28,7 @@ Thiết bị cá nhân của nhân viên nên dùng ABC-Guest. Thiết bị do c
 4. Khởi động lại thiết bị.
 5. Thử ở một vị trí khác trong văn phòng, gần điểm phát sóng hơn. Phòng họp kín hoặc góc khuất có thể sóng yếu.
 
-## Báo sai mật khẩu khi vào ABC-Staff
+## Báo sai mật khẩu khi vào Endfield-Staff
 
 1. Đăng nhập bằng tên đăng nhập và mật khẩu công ty, không dùng email cá nhân.
 2. Nếu bạn vừa đổi mật khẩu công ty, hãy quên mạng rồi nhập lại mật khẩu mới. Thiết bị lưu mật khẩu cũ có thể làm tài khoản bị khóa vì nhập sai nhiều lần.

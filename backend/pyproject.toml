@@ -98,11 +98,12 @@ include_external_packages = true
 root_packages = ["helpdesk", "helpdesk_eval", "agent67"]
 
 [[tool.importlinter.contracts]]
-name = "Layers of Core: server > cli > assembly, api > chat > gateway > preflight > seed > services > policy > models > wire > contract > core"
+name = "Layers of Core: server > cli > sample_data > assembly, api > chat > gateway > preflight > seed > services > policy > models > wire > contract > core"
 type = "layers"
 layers = [
   "helpdesk.server",
   "helpdesk.cli",
+  "helpdesk.sample_data",
   "helpdesk.assembly | helpdesk.api",
   "helpdesk.chat | helpdesk.jobs | helpdesk.worker",
   "helpdesk.gateway",
@@ -184,7 +185,7 @@ allow_indirect_imports = true
 name = "Service groups: what a group may use of the others"
 type = "layers"
 containers = ["helpdesk.services"]
-layers = ["oversight | desk | integration", "people", "requests | identity", "tickets", "conversation", "audit : context : result : paging : state_view : person_search : fuzzy_match"]
+layers = ["search", "oversight | desk | integration", "people", "requests | identity", "tickets", "conversation", "audit : context : result : paging : state_view : person_search : text_search : fuzzy_match"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]

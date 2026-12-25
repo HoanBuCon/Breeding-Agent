@@ -34,3 +34,5 @@ class Health(BaseModel):
     demo_mode: bool
     # An external system signs people in: no password form and no password change here
     external_sign_in: bool
+    # The database is the one to try things on, and can be put back as it was
+    demo_reset: bool

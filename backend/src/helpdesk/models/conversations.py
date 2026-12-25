@@ -41,6 +41,8 @@ class Conversation(IdMixin, Base):
     agent_config: Mapped[str]
     started_at: Mapped[datetime]
     ended_at: Mapped[datetime | None]
+    title: Mapped[str | None]  # given by the person; secrets removed
+    pinned_at: Mapped[datetime | None]
 
 
 class RequesterMessage(IdMixin, Base):

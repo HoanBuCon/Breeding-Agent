@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deskSummary, ticketPage } from "./fixtures";
-import { type Handler, mockBackend, recordQueries, renderApp, staff } from "./harness";
+import { type Handler, mockBackend, recordQueries, renderApp, router, staff } from "./harness";
 
 beforeEach(() => window.localStorage.clear());
 
@@ -21,7 +21,8 @@ describe("IT queue: search, mine and pages", () => {
     renderApp("/desk");
     await screen.findByText("Không vào được VPN từ nhà");
     const before = queries.seen.length;
-    await user.type(screen.getByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" }), "vpn");
+    await user.click(screen.getByRole("button", { name: "Tìm kiếm" }));
+    await user.type(screen.getByRole("combobox", { name: "Từ khóa" }), "vpn");
     expect(queries.seen).toHaveLength(before);
     await user.keyboard("{Enter}");
     await waitFor(() => expect(queries.last().searchParams.get("q")).toBe("vpn"));
@@ -84,7 +85,20 @@ describe("the columns of the IT queue", () => {
   });
 });
 
-describe("the search box of the header", () => {
+describe("a row of the queue", () => {
+  it("opens the ticket on a double click", async () => {
+    mockBackend({
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets": () => ticketPage([deskSummary()], 1),
+    });
+    const user = userEvent.setup();
+    renderApp("/desk");
+    await user.dblClick(await screen.findByText("Không vào được VPN từ nhà"));
+    await waitFor(() => expect(router.location.pathname).toBe("/desk/INC-000123"));
+  });
+});
+
+describe("the search in the sidebar", () => {
   it("opens the queue with the search from another page of the portal", async () => {
     const queries = recordQueries(() => ticketPage([deskSummary()], 1));
     mockBackend({
@@ -94,7 +108,8 @@ describe("the search box of the header", () => {
     });
     const user = userEvent.setup();
     renderApp("/tickets");
-    await user.type(await screen.findByRole("searchbox"), "máy in{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Tìm kiếm" }));
+    await user.type(screen.getByRole("combobox", { name: "Từ khóa" }), "máy in{Enter}");
     await screen.findByRole("region", { name: "Danh sách ticket trong hàng đợi" });
     expect(queries.last().searchParams.get("q")).toBe("máy in");
   });

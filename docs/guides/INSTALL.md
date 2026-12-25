@@ -38,6 +38,15 @@ Mở `http://127.0.0.1:8000`. Dừng bằng Ctrl+C.
 - `make db-reset` **xóa toàn bộ dữ liệu** của database ghi ở `DB_NAME` rồi nạp lại dữ liệu mẫu.
 - Cổng 8000 bận: `make demo PORT=8010`.
 
+### Dùng thử trên database riêng
+
+```
+make try          # chạy tại http://127.0.0.1:8000 trên database helpdesk_demo
+make try-reset    # đưa helpdesk_demo về dữ liệu ban đầu (hỏi xác nhận, gõ y)
+```
+
+`make try` bật PostgreSQL, build giao diện, tự tạo `helpdesk_demo` ở lần đầu và giữ những gì bạn đã thao tác ở các lần sau. Ngoài người và danh mục mẫu, database này có sẵn ticket ở mọi trạng thái, phê duyệt đang chờ, món đang chờ giao. Khi đang chạy, nút **Đặt lại dữ liệu demo** ở trang đăng nhập làm cùng việc với `make try-reset`, không phải dừng máy chủ (khoảng một phút, mọi người bị đăng xuất). Hai lệnh luôn dùng `helpdesk_demo` với ticket nội bộ và danh tính mô phỏng, không đụng tới `DB_NAME` trong `.env`. Muốn chat với agent vẫn cần khóa LLM trong `.env`.
+
 ### Nâng cấp từ bản trước
 Cập nhật mã nguồn, `make setup`, rồi `make db-upgrade` (`helpdesk-admin upgrade-db`). Lệnh giữ nguyên dữ liệu, chạy lại không đổi gì, và từ chối CSDL không đúng schema của v0.3.0 hoặc của một phiên bản nó biết. Nên sao lưu trước. API, chat và worker không khởi động khi CSDL chưa nâng cấp.
 
@@ -73,7 +82,7 @@ Trong shell Linux, thay dòng tạo `.env` bằng `cp -n .env.example .env`.
 | `DB_PORT`, `DB_NAME` | Đổi khi cổng 15432 bận hoặc muốn database riêng |
 | `COMPOSE_PROJECT_NAME` | Mặc định `helpdesk-agent`. Máy đã có một bản clone khác đang dùng container này thì đặt tên khác (kèm `DB_PORT` khác) để có container và dữ liệu riêng |
 | `TICKET_DESK`, `IDENTITY_PROVIDER` | Để mặc định `core`, `simulated`: không cần hệ thống nào khác. Đổi giá trị ở đây không chuyển dữ liệu; CSDL ghi lại cặp đang dùng và ứng dụng không khởi động khi hai bên khác nhau |
-| `DEMO_MODE` | `true` để có nút đăng nhập nhanh và trang điện thoại mô phỏng. Không bật khi có người dùng thật |
+| `DEMO_MODE` | `true` để có nút đăng nhập nhanh, trang điện thoại mô phỏng và nút Demo (điện thoại, tài liệu, quyền của cả công ty, xem được khi chưa đăng nhập). Không bật khi có người dùng thật |
 
 Đặt API sau reverse proxy thì khai báo địa chỉ của proxy trong `API_TRUSTED_PROXIES` (danh sách JSON gồm IP hoặc mạng, ví dụ `["127.0.0.1"]`), giữ `--no-proxy-headers` ở lệnh uvicorn, và để proxy nối địa chỉ client (không kèm cổng) vào `X-Forwarded-For`. Hạn mức theo nguồn khi đó tính theo địa chỉ client. Không khai báo thì mọi yêu cầu có header này bị tính chung một nguồn, và log có một dòng cảnh báo.
 

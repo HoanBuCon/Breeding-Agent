@@ -287,7 +287,7 @@ function QueueTable({ items, busy, sort, onSort, now }: QueueTableProps) {
                 {ticket.number}
               </RowLink>
             </TableCell>
-            <TableCell className="w-full min-w-32 max-w-0">
+            <TableCell className="w-full min-w-28 max-w-0">
               <TruncatedText text={ticket.subject} />
             </TableCell>
             <TableCell>

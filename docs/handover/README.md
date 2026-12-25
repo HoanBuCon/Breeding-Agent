@@ -56,3 +56,6 @@ Quy ước:
 | [HO-045](HO-045-xu-ly-van-de-ton.md) | Xử lý vấn đề tồn: địa chỉ nguồn, đổi thiết bị OTP, quyền hết hạn, trace, ngân sách hội thoại, giao diện | 2026-12-24 | M6 | Xong |
 | [HO-046](HO-046-prompt-v5.md) | Prompt v5: hỏi đủ ý trước khi phân loại, độ khẩn cấp, xưng hô, tóm tắt cho người duyệt; giới hạn token mỗi lượt | 2026-12-25 | M6 | Xong |
 | [HO-047](HO-047-loi-noi-sai-cua-agent.md) | Agent không nói đã ghi vào ticket khi chưa ghi (prompt v6); bộ lọc mật khẩu bớt che nhầm | 2026-12-25 | M6 | Xong |
+| [HO-048](HO-048-ghi-them-vao-ticket.md) | Agent ghi thêm nguyên văn lời người dùng vào ticket (prompt v7); database dùng thử `make try`; logo mới | 2026-12-25 | M6 | Xong |
+| [HO-049](HO-049-o-tim-chung.md) | Ô tìm chung: ticket, hội thoại, phê duyệt, nhân sự, trang | 2026-12-25 | M6 | Xong |
+| [HO-050](HO-050-trang-demo.md) | Nút Demo: điện thoại, tài liệu nội bộ, cây phân quyền kèm kịch bản; đặt lại dữ liệu demo | 2026-12-25 | M6 | Xong |

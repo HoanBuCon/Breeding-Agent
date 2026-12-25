@@ -9,6 +9,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   build: {
+    // The content security policy allows fonts from our own files only, not from data: addresses.
+    assetsInlineLimit: (path) => (path.endsWith(".woff2") ? false : undefined),
     rolldownOptions: {
       output: {
         // Libraries that change rarely get files of their own, so a new release of the app keeps

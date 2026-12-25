@@ -13,6 +13,9 @@ import type {
   ConversationListItem,
   Decision,
   DemoAccount,
+  DemoCompany,
+  DemoDocument,
+  DemoPhone,
   Department,
   DeskFilter,
   DeviceVerification,
@@ -28,6 +31,7 @@ import type {
   Onboarded,
   PeopleFilter,
   PeoplePage,
+  SearchResults,
   Phone,
   Priority,
   UnlockedAccount,
@@ -67,6 +71,9 @@ export const api = {
     request<User>("POST", "/auth/change-password", { body: { current_password, new_password } }),
   demoAccounts: () => request<DemoAccount[]>("GET", "/auth/demo-accounts"),
   demoLogin: (employee_code: string) => request<User>("POST", "/auth/demo-login", { body: { employee_code } }),
+  demoCompany: () => request<DemoCompany>("GET", "/demo/company"),
+  demoDocuments: () => request<DemoDocument[]>("GET", "/demo/documents"),
+  resetDemo: () => request<void>("POST", "/auth/demo-reset"),
 
   openConversation: () => request<Conversation>("POST", "/conversations"),
   listConversations: () => request<ConversationListItem[]>("GET", "/conversations"),
@@ -78,6 +85,11 @@ export const api = {
     request<Turn>("POST", `/conversations/${enc(id)}/messages`, { body: { text }, signal }),
   // The code goes only here, never through sendMessage (FR-CHAT-02).
   submitOtp: (id: string, code: string) => request<Turn>("POST", `/conversations/${enc(id)}/otp`, { body: { code } }),
+  demoPhone: (id: string) => request<DemoPhone>("GET", `/conversations/${enc(id)}/demo-phone`),
+  renameConversation: (id: string, title: string) =>
+    request<void>("POST", `/conversations/${enc(id)}/title`, { body: { title } }),
+  pinConversation: (id: string, pinned: boolean) =>
+    request<void>("POST", `/conversations/${enc(id)}/pin`, { body: { pinned } }),
   handoff: (id: string) => request<Handoff>("POST", `/conversations/${enc(id)}/handoff`),
 
   myTickets: (filter: MyTicketsFilter) => request<TicketPage>("GET", "/tickets", { query: filter }),
@@ -149,6 +161,8 @@ export const api = {
   offboard: (employeeCode: string) => request<Offboarded>("POST", `/people/${enc(employeeCode)}/offboard`),
   myAccess: () => request<MyAccess[]>("GET", "/access/mine"),
   revokeAccess: (resourceCode: string) => request<AccessRevoked>("POST", `/access/${enc(resourceCode)}/revoke`),
+
+  search: (q: string) => request<SearchResults>("GET", "/search", { query: { q } }),
 
   auditList: (filter: AuditFilter) => request<AuditPage>("GET", "/desk/audit", { query: filter }),
 

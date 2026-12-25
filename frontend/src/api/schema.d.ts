@@ -65,6 +65,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/demo-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Demo Reset
+         * @description Put the demo database back as it was first built. Everybody's changes are lost. It exists
+         *     only on the server of ``make try``, and there needs no login, like the quick login: whoever
+         *     opens the page can be anybody in it.
+         */
+        post: operations["auth_demo_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/logout": {
         parameters: {
             query?: never;
@@ -158,6 +180,60 @@ export interface paths {
         get: operations["conversations_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{public_id}/demo-phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo Phone
+         * @description The simulated phone that gets the codes of this conversation. Only in demo mode.
+         */
+        get: operations["conversations_demo_phone"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{public_id}/title": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rename Conversation */
+        post: operations["conversations_rename"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conversations/{public_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pin Conversation */
+        post: operations["conversations_pin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -795,6 +871,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/demo/company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Company */
+        get: operations["demo_company"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents
+         * @description All of them, restricted ones too. The assistant still answers each reader from the ones
+         *     that reader may see (BR-19).
+         */
+        get: operations["demo_documents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/phone/{token}": {
         parameters: {
             query?: never;
@@ -1037,6 +1151,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Everything
+         * @description What the caller may open that holds every word of ``q``; case and Vietnamese marks are
+         *     ignored, and ``q`` is never a pattern.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1145,6 +1280,16 @@ export interface components {
              * @default AI tóm tắt, chưa kiểm chứng
              */
             ticket_summary_label: string;
+        };
+        /** ApprovalHit */
+        ApprovalHit: {
+            /** Approval Number */
+            approval_number: string;
+            /** Ticket Subject */
+            ticket_subject: string;
+            /** Requester Name */
+            requester_name: string;
+            status: components["schemas"]["ApprovalStatus"];
         };
         /** ApprovalList */
         ApprovalList: {
@@ -1347,6 +1492,31 @@ export interface components {
              */
             heading: string;
         };
+        /** ConversationHit */
+        ConversationHit: {
+            /** Public Id */
+            public_id: string;
+            /**
+             * Title
+             * @description Name the person gave it
+             */
+            title: string | null;
+            /**
+             * Preview
+             * @description Start of the first message
+             */
+            preview: string;
+            /**
+             * Excerpt
+             * @description Part of the first message that matches, if any
+             */
+            excerpt: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+        };
         /** ConversationListItem */
         ConversationListItem: {
             /** Public Id */
@@ -1362,6 +1532,13 @@ export interface components {
              * @description Start of the first message
              */
             preview: string;
+            /**
+             * Title
+             * @description Name the person gave it
+             */
+            title: string | null;
+            /** Pinned */
+            pinned: boolean;
         };
         /** ConversationOut */
         ConversationOut: {
@@ -1423,16 +1600,192 @@ export interface components {
             employee_code: string;
             /** Username */
             username: string;
+            /** Full Name */
+            full_name: string;
             role: components["schemas"]["EmployeeRole"];
             /** Purpose */
             purpose: string;
             /** Phone Token */
             phone_token: string | null;
         };
+        /** DemoAudienceOut */
+        DemoAudienceOut: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "department" | "role";
+            /** Value */
+            value: string;
+        };
+        /** DemoCompanyOut */
+        DemoCompanyOut: {
+            /** Departments */
+            departments: components["schemas"]["DemoDepartmentOut"][];
+            /** People */
+            people: components["schemas"]["DemoPersonOut"][];
+            /** Resources */
+            resources: components["schemas"]["DemoResourceOut"][];
+        };
+        /** DemoDepartmentOut */
+        DemoDepartmentOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** DemoDocumentOut */
+        DemoDocumentOut: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "public" | "internal" | "restricted";
+            /**
+             * Audience
+             * @description Who may read a restricted document
+             */
+            audience: components["schemas"]["DemoAudienceOut"][];
+            /** Owner Code */
+            owner_code: string | null;
+            /** Version */
+            version: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** Sections */
+            sections: components["schemas"]["DemoSectionOut"][];
+        };
+        /** DemoGrantOut */
+        DemoGrantOut: {
+            /** Group Code */
+            group_code: string;
+            /** Group Name */
+            group_name: string;
+            /**
+             * Resource Code
+             * @description Null for the group of a department
+             */
+            resource_code: string | null;
+            /** Granted Via */
+            granted_via: string;
+            /** Expires At */
+            expires_at: string | null;
+        };
         /** DemoLoginRequest */
         DemoLoginRequest: {
             /** Employee Code */
             employee_code: string;
+        };
+        /** DemoPersonOut */
+        DemoPersonOut: {
+            /** Employee Code */
+            employee_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Title */
+            title: string;
+            /** Email */
+            email: string;
+            /** Department Code */
+            department_code: string;
+            role: components["schemas"]["EmployeeRole"];
+            /** Is Head */
+            is_head: boolean;
+            /** Is Privileged */
+            is_privileged: boolean;
+            /** Direct Reports */
+            direct_reports: number;
+            /** Manager Code */
+            manager_code: string | null;
+            /** Username */
+            username: string | null;
+            employment_status: components["schemas"]["EmploymentStatus"];
+            account_status: components["schemas"]["AccountStatus"] | null;
+            lock_reason: components["schemas"]["LockReason"] | null;
+            /**
+             * Phone Token
+             * @description Opens the simulated phone; null without one
+             */
+            phone_token: string | null;
+            /**
+             * Purpose
+             * @description Why a persona exists; null for the other employees
+             */
+            purpose: string | null;
+            /** Grants */
+            grants: components["schemas"]["DemoGrantOut"][];
+            /** Owned Resource Codes */
+            owned_resource_codes: string[];
+            /** Owned Item Names */
+            owned_item_names: string[];
+            /** Scenarios */
+            scenarios: components["schemas"]["DemoScenarioOut"][];
+        };
+        /** DemoPhoneOut */
+        DemoPhoneOut: {
+            /**
+             * Phone Token
+             * @description Null while no phone belongs to the conversation
+             */
+            phone_token: string | null;
+        };
+        /** DemoResourceOut */
+        DemoResourceOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            type: components["schemas"]["ResourceType"];
+            sensitivity: components["schemas"]["Sensitivity"];
+            /**
+             * Department Code
+             * @description Null for one the whole company shares
+             */
+            department_code: string | null;
+            /** Owner Code */
+            owner_code: string;
+        };
+        /** DemoScenarioOut */
+        DemoScenarioOut: {
+            /** Title */
+            title: string;
+            /**
+             * Signed In
+             * @description False: talk to the assistant without signing in
+             */
+            signed_in: boolean;
+            /**
+             * Say
+             * @description What to type in the chat; null when it is not a chat
+             */
+            say: string | null;
+            /** Steps */
+            steps: string[];
+            /** Expect */
+            expect: string;
+        };
+        /** DemoSectionOut */
+        DemoSectionOut: {
+            /**
+             * Number
+             * @description The one a citation of the assistant names
+             */
+            number: number;
+            /** Heading */
+            heading: string;
+            /** Text */
+            text: string;
         };
         /** DepartmentOut */
         DepartmentOut: {
@@ -1684,6 +2037,8 @@ export interface components {
             demo_mode: boolean;
             /** External Sign In */
             external_sign_in: boolean;
+            /** Demo Reset */
+            demo_reset: boolean;
         };
         /**
          * Impact
@@ -1938,6 +2293,15 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PersonHit */
+        PersonHit: {
+            /** Employee Code */
+            employee_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Department Name */
+            department_name: string;
+        };
         /** PersonOut */
         PersonOut: {
             /** Employee Code */
@@ -1982,11 +2346,24 @@ export interface components {
             /** Messages */
             messages: components["schemas"]["PhoneMessageOut"][];
         };
+        /** PinConversationRequest */
+        PinConversationRequest: {
+            /** Pinned */
+            pinned: boolean;
+        };
         /**
          * Priority
          * @enum {string}
          */
         Priority: "P1" | "P2" | "P3" | "P4";
+        /** RenameConversationRequest */
+        RenameConversationRequest: {
+            /**
+             * Title
+             * @description Empty: back to the start of the first message
+             */
+            title: string;
+        };
         /** ReopenRequest */
         ReopenRequest: {
             /** Reason */
@@ -2017,6 +2394,20 @@ export interface components {
          * @enum {string}
          */
         ResourceType: "file_share" | "vpn" | "repository" | "application" | "shared_mailbox";
+        /**
+         * SearchOut
+         * @description At most five of each kind; a kind the caller has no page for is empty.
+         */
+        SearchOut: {
+            /** Tickets */
+            tickets: components["schemas"]["TicketHit"][];
+            /** Conversations */
+            conversations: components["schemas"]["ConversationHit"][];
+            /** Approvals */
+            approvals: components["schemas"]["ApprovalHit"][];
+            /** People */
+            people: components["schemas"]["PersonHit"][];
+        };
         /** SendMessageRequest */
         SendMessageRequest: {
             /** Text */
@@ -2207,6 +2598,14 @@ export interface components {
          * @enum {string}
          */
         TicketEventType: "created" | "status_changed" | "assigned" | "escalated" | "priority_changed" | "comment" | "approval_requested" | "approval_decided" | "sla_paused" | "sla_resumed" | "sla_breached" | "linked" | "reopened" | "cancelled" | "auto_closed" | "external_comment" | "requester_reply";
+        /** TicketHit */
+        TicketHit: {
+            /** Number */
+            number: string;
+            /** Subject */
+            subject: string;
+            status: components["schemas"]["TicketStatus"];
+        };
         /** TicketPage */
         TicketPage: {
             /** Items */
@@ -3022,6 +3421,78 @@ export interface operations {
             };
         };
     };
+    auth_demo_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     auth_logout: {
         parameters: {
             query?: never;
@@ -3413,6 +3884,238 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConversationOut"];
                 };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    conversations_demo_phone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoPhoneOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    conversations_rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameConversationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    conversations_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinConversationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -5954,6 +6657,154 @@ export interface operations {
             };
         };
     };
+    demo_company: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoCompanyOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    demo_documents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoDocumentOut"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     phone_read: {
         parameters: {
             query?: {
@@ -6892,6 +7743,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncRetryOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
                 };
             };
             /** @description Unauthorized */

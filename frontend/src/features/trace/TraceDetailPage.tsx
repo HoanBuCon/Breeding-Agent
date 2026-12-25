@@ -28,7 +28,7 @@ function Summary({ trace }: { trace: TraceDetail }) {
     >
       <div className="flex flex-wrap items-center gap-2">
         <IdentityBadge identity={trace.identity} />
-        <span className="break-words">{identityText(trace.identity)}</span>
+        <span>{identityText(trace.identity)}</span>
       </div>
       <dl className="flex flex-wrap gap-x-4 gap-y-1">
         <HeaderFact label="Bắt đầu">{formatDateTime(trace.started_at)}</HeaderFact>
@@ -87,7 +87,7 @@ export function TraceDetailPage() {
           </Button>
         }
       >
-        <p className="break-all text-cell text-muted-foreground">Mã hội thoại: {publicId}</p>
+        <p className="text-cell text-muted-foreground">Mã hội thoại: {publicId}</p>
       </PageHeader>
       {query.isPending && <DetailSkeleton />}
       {query.isError && (

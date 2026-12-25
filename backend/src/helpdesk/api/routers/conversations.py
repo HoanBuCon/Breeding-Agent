@@ -11,7 +11,7 @@ is the thread resumed; no endpoint takes a resume value from the client.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from helpdesk.api.deps import (
@@ -29,9 +29,12 @@ from helpdesk.api.schemas.conversations import (
     CitationOut,
     ConversationListItem,
     ConversationOut,
+    DemoPhoneOut,
     HandoffOut,
     MessageOut,
     MessagePage,
+    PinConversationRequest,
+    RenameConversationRequest,
     SendMessageRequest,
     SubmitOtpRequest,
     TurnOut,
@@ -50,6 +53,8 @@ from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import ConversationStatus
 from helpdesk.services.context import build_portal_context, document_scope
 from helpdesk.services.conversation import conversations, events
+from helpdesk.services.identity import phone
+from helpdesk.services.identity.secret_filter import redact_secrets
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -154,6 +159,8 @@ def list_my_conversations(core: Core, user: LoggedIn):
             status=ConversationStatus(row.status),
             started_at=row.started_at,
             preview=preview,
+            title=row.title,
+            pinned=row.pinned_at is not None,
         )
         for row, preview in rows
     ]
@@ -172,6 +179,37 @@ def get_conversation(conversation: Owned, core: Core):
         last_event_id=last_event_id,
         first_unreported_event_id=first_unreported,
     )
+
+
+@router.get(
+    "/{public_id}/demo-phone", operation_id="conversations_demo_phone", response_model=DemoPhoneOut
+)
+def demo_phone(conversation: Owned, core: Core):
+    """The simulated phone that gets the codes of this conversation. Only in demo mode."""
+    if not core.rc.settings.demo_mode:
+        raise HTTPException(status_code=404, detail="not_found")
+    with core.rc.session_factory() as session:
+        token = phone.token_of_conversation(session, conversation.id, core.secret)
+    return DemoPhoneOut(phone_token=token)
+
+
+@router.post("/{public_id}/title", operation_id="conversations_rename", status_code=204)
+def rename_conversation(
+    body: RenameConversationRequest, conversation: Owned, core: Core, _user: LoggedIn
+) -> None:
+    with transaction(core) as session:
+        title = redact_secrets(
+            session, conversation.id, body.title, clock=core.rc.clock, secret=core.secret
+        ).text
+        conversations.rename(session, conversation.id, title)
+
+
+@router.post("/{public_id}/pin", operation_id="conversations_pin", status_code=204)
+def pin_conversation(
+    body: PinConversationRequest, conversation: Owned, core: Core, _user: LoggedIn
+) -> None:
+    with transaction(core) as session:
+        conversations.set_pinned(session, conversation.id, body.pinned, clock=core.rc.clock)
 
 
 @router.get(

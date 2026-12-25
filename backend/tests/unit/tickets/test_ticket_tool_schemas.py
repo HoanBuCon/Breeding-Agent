@@ -39,6 +39,7 @@ def test_access_and_identity_levels_follow_the_tool_table() -> None:
         "create_ticket": ("write", "anon"),
         "escalate_to_human": ("write", "anon"),
         "get_my_tickets": ("read", "login"),
+        "add_to_ticket": ("write", "anon"),
         "reopen_my_ticket": ("write", "login"),
         "record_self_resolved_incident": ("write", "anon"),
         "record_intake": ("meta", "anon"),

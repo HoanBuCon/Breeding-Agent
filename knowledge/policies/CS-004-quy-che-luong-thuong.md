@@ -14,7 +14,7 @@ source_note: Tài liệu giả lập do dự án soạn
 
 ## Phạm vi và đối tượng xem
 
-Quy chế này quy định cách tính và chi trả lương, thưởng, phụ cấp cho toàn bộ nhân viên công ty ABC. Tài liệu chỉ dành cho phòng Nhân sự và Ban Giám đốc. Không tiết lộ mức lương hay thưởng của bất kỳ cá nhân nào cho người không có thẩm quyền.
+Quy chế này quy định cách tính và chi trả lương, thưởng, phụ cấp cho toàn bộ nhân viên công ty Endfield. Tài liệu chỉ dành cho phòng Nhân sự và Ban Giám đốc. Không tiết lộ mức lương hay thưởng của bất kỳ cá nhân nào cho người không có thẩm quyền.
 
 ## Kỳ lương và thời điểm chi trả
 

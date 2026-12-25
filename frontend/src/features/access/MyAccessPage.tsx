@@ -10,17 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Table, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTime } from "@/lib/format";
-import { labelFrom, subcategoryLabel, type LabelTable } from "@/lib/labels";
+import { grantSourceLabel, subcategoryLabel } from "@/lib/labels";
 
 const WIDE_ONLY = "max-md:hidden";
-const SOURCE_LABEL: LabelTable = {
-  seed: "Cấp sẵn",
-  self_service: "Tự phục vụ",
-  approval: "Được phê duyệt",
-  jml: "Nhân sự",
-  portal: "IT cấp",
-  directory: "Có sẵn trên hệ thống tài khoản",
-};
 
 function nameOf(access: MyAccess): string {
   return access.resource_name ?? access.group_name;
@@ -95,7 +87,7 @@ function AccessTable({ items, onRevoke }: { items: MyAccess[]; onRevoke: (access
             <TableCell className={WIDE_ONLY}>
               {access.resource_type ? subcategoryLabel(access.resource_type) : "Nhóm phòng ban"}
             </TableCell>
-            <TableCell className={WIDE_ONLY}>{labelFrom(SOURCE_LABEL, access.granted_via)}</TableCell>
+            <TableCell className={WIDE_ONLY}>{grantSourceLabel(access.granted_via)}</TableCell>
             <TableCell className={`${WIDE_ONLY} tabular-nums`}>{formatDateTime(access.granted_at)}</TableCell>
             <TableCell className={`${WIDE_ONLY} tabular-nums`}>
               {access.expires_at ? formatDateTime(access.expires_at) : "Không"}

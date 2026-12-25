@@ -1,4 +1,4 @@
-# Dàn ý kho tài liệu nội bộ giả lập (công ty ABC)
+# Dàn ý kho tài liệu nội bộ giả lập (công ty Endfield)
 
 Toàn bộ tài liệu là giả lập, do dự án soạn (SRS A6, FR-DOC-01). Tổng 42 tài liệu: 24 KB, 11 CS, 7 HD. Tài liệu `restricted`: 9 (chỉ tiêu tối thiểu 6). Tên file: `<MÃ>-<slug>.md`, đặt ở `kb/`, `policies/`, `procedures/`.
 
@@ -111,9 +111,9 @@ Các con số sau do dự án đặt để tài liệu đủ cụ thể; phải 
 | Giả định | Giá trị | Nằm ở |
 |---|---|---|
 | Độ dài mật khẩu tối thiểu | 12 ký tự; không bắt đổi định kỳ | CS-001 |
-| Hai mạng Wi-Fi | ABC-Staff, ABC-Guest | KB-003 |
-| Máy chủ VPN | vpn.abc.local | KB-002 |
-| Tên miền | abc.local cho cả email và máy chủ (theo dữ liệu mẫu), không dùng URL hay số điện thoại thật | KB-002, KB-005, HD-002 |
+| Hai mạng Wi-Fi | Endfield-Staff, Endfield-Guest | KB-003 |
+| Máy chủ VPN | vpn.endfield.local | KB-002 |
+| Tên miền | endfield.local cho cả email và máy chủ (theo dữ liệu mẫu), không dùng URL hay số điện thoại thật | KB-002, KB-005, HD-002 |
 | Mức phụ cấp ăn trưa | 730.000 đồng/tháng | CS-004 |
 | Phụ cấp trách nhiệm trưởng phòng | 10% lương cơ bản | CS-004 |
 | Thưởng quý | mục tiêu 0,5 tháng lương cơ bản; hệ số A 1,2, B 1,0, C 0,5, D 0 | CS-004 |
@@ -137,7 +137,7 @@ Các con số sau do dự án đặt để tài liệu đủ cụ thể; phải 
 
 ## Điểm cần chủ dự án quyết
 
-1. **Tên miền (đã chốt)**: mọi tên miền dùng `abc.local`, khớp dữ liệu mẫu (hotro@, ketoan@, vpn.abc.local).
+1. **Tên miền (đã chốt)**: mọi tên miền dùng `endfield.local`, khớp dữ liệu mẫu (hotro@, ketoan@, vpn.endfield.local).
 2. **Định dạng `effective_date`**: viết dạng ngày YAML không dấu nháy (`2026-01-05`), `yaml.safe_load` trả về đối tượng ngày. Nếu trình nạp muốn chuỗi, đổi sang có dấu nháy.
 3. **KB-006 và KB-001 là tài liệu public** nhắc việc IT có thể giữ tài khoản và chuyển ticket; đã lược chi tiết định tuyến nội bộ. Xác nhận mức này chấp nhận được, hay public chỉ nên là hướng dẫn thuần người dùng. KB-001 đã có mục ngắn "Mất điện thoại hoặc không nhận được mã" chỉ nói IT xác minh trực tiếp, trợ lý tạo được ticket, không đổi thiết bị qua chat; chi tiết thủ tục nằm ở KB-007 (internal).
 4. **KB-007 là internal** (vì mô tả thủ tục xác minh thủ công theo URD 3.6). Người mất điện thoại và không đăng nhập được sẽ không thấy tài liệu này qua agent. Nếu muốn họ thấy, phải tách một bản public không chứa thủ tục.
@@ -152,7 +152,7 @@ Các con số sau do dự án đặt để tài liệu đủ cụ thể; phải 
 
 ## Kết quả rà chéo lô 2
 
-Đã đối chiếu KB-009..020 và CS-005..008 với SRS 2.2, 2.3, 3.1, BR-01..20, 3.2.1, URD 3.6, danh mục fixtures (access, catalog_software, catalog_hardware, departments, people) và 14 tài liệu lô 1. Các điểm đã khớp: danh sách phần mềm được phép (7), cần duyệt (5), bị cấm (3) và thiết bị (tai nghe, chuột; màn hình 24 và 27 inch, laptop; USB, ổ cứng di động, thẻ nhớ) đúng tên trong fixtures; nhóm giới hạn 180 ngày; người duyệt phần mềm là trưởng phòng người yêu cầu, thiết bị là trưởng phòng IT; chuỗi người duyệt BR-08; hộp thư chung luôn cần duyệt; Kho mã nguồn là tài nguyên nhạy; quyền VPN cấp ngay cho mọi người, KTPT và IT có sẵn; Wi-Fi ABC-Staff và ABC-Guest, vpn.abc.local, hotro@ và ketoan@abc.local; giờ làm việc 08:00-17:30; hàng đợi và danh mục con theo SRS 3.2.1 (printer/scan, driver là L1; email/send_receive, outlook_client là L2 hệ thống; network/internet là L2 mạng; software/license, access/file_share, access/repository, hardware/* là L1); ticket yêu cầu mục được phép P4; thời gian chờ duyệt không tính SLA. Các tài liệu lô 2 chỉ dẫn tới tài liệu internal và public, không dẫn tới tài liệu restricted. Không tìm thấy mâu thuẫn với SRS hoặc lô 1.
+Đã đối chiếu KB-009..020 và CS-005..008 với SRS 2.2, 2.3, 3.1, BR-01..20, 3.2.1, URD 3.6, danh mục fixtures (access, catalog_software, catalog_hardware, departments, people) và 14 tài liệu lô 1. Các điểm đã khớp: danh sách phần mềm được phép (7), cần duyệt (5), bị cấm (3) và thiết bị (tai nghe, chuột; màn hình 24 và 27 inch, laptop; USB, ổ cứng di động, thẻ nhớ) đúng tên trong fixtures; nhóm giới hạn 180 ngày; người duyệt phần mềm là trưởng phòng người yêu cầu, thiết bị là trưởng phòng IT; chuỗi người duyệt BR-08; hộp thư chung luôn cần duyệt; Kho mã nguồn là tài nguyên nhạy; quyền VPN cấp ngay cho mọi người, KTPT và IT có sẵn; Wi-Fi Endfield-Staff và Endfield-Guest, vpn.endfield.local, hotro@ và ketoan@endfield.local; giờ làm việc 08:00-17:30; hàng đợi và danh mục con theo SRS 3.2.1 (printer/scan, driver là L1; email/send_receive, outlook_client là L2 hệ thống; network/internet là L2 mạng; software/license, access/file_share, access/repository, hardware/* là L1); ticket yêu cầu mục được phép P4; thời gian chờ duyệt không tính SLA. Các tài liệu lô 2 chỉ dẫn tới tài liệu internal và public, không dẫn tới tài liệu restricted. Không tìm thấy mâu thuẫn với SRS hoặc lô 1.
 
 Các điểm cần lưu ý:
 - KB-005 (lô 1) nói "xem hướng dẫn về lỗi Outlook trên máy khi có"; nay đã có KB-013, có thể thay bằng mã KB-013 khi sửa lô 1.

@@ -20,7 +20,7 @@ export function RequesterMessages({ messages }: { messages: readonly string[] })
         aria-label="Tin nhắn của người yêu cầu"
       >
         {messages.map((message, index) => (
-          <li key={index} className="rounded-md bg-muted px-3 py-2 whitespace-pre-wrap break-words">
+          <li key={index} className="rounded-md bg-muted px-3 py-2 whitespace-pre-wrap">
             {message}
           </li>
         ))}

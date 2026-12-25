@@ -45,7 +45,7 @@ export function AuditLogPage() {
     <PageShell fill growOnNarrow>
       <PageHeader
         title="Nhật ký kiểm toán"
-        description="Mọi thay đổi dữ liệu và mọi lần bị từ chối, kể cả do trợ lý AI thực hiện. Nhật ký chỉ ghi thêm, không sửa hay xóa được."
+        description="Mọi thay đổi dữ liệu và mọi lần bị từ chối, kể cả do Agent 67 thực hiện. Nhật ký chỉ ghi thêm, không sửa hay xóa được."
         actions={
           !nothingYet && (
             <>

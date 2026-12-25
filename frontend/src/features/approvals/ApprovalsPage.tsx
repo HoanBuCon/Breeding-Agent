@@ -95,7 +95,10 @@ function ApprovalTable({ label, items, busy }: ApprovalsProps) {
               <TruncatedText text={item.ticket_subject} />
             </TableCell>
             <TableCell className="whitespace-nowrap">
-              {item.requester_name} <span className="text-muted-foreground tabular-nums">({item.requester_code})</span>
+              <span className="flex gap-1">
+                <TruncatedText text={item.requester_name} className="max-w-56" />
+                <span className="text-muted-foreground tabular-nums">({item.requester_code})</span>
+              </span>
             </TableCell>
             <TableCell className="whitespace-nowrap">
               {/* Signing in is the usual case; a weaker level is what the approver should notice. */}
