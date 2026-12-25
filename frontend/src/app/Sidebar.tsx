@@ -195,7 +195,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
       data-sidebar=""
       className={cn(
         "group/sidebar sticky top-0 flex h-dvh shrink-0 flex-col border-r border-border bg-chrome",
-        collapsed ? "w-12 pointer-coarse:w-16" : "w-48",
+        collapsed ? "w-12 pointer-coarse:w-16" : "w-56",
       )}
     >
       <div className={cn("flex h-11 shrink-0 items-center gap-1", collapsed ? "justify-center" : "pr-2 pl-3")}>

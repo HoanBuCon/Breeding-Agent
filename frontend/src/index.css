@@ -275,6 +275,11 @@ html:has([data-bottom-nav]) {
   outline-offset: 2px;
 }
 
+/* A menu moves the focus with the pointer: the filled row says where it is, a line would be drawn on hover. */
+[role^="menuitem"]:focus-visible {
+  outline: none;
+}
+
 /* On a filled select the line sits on its edge, so controls side by side do not collide. */
 select:focus-visible {
   outline-offset: -1px;
@@ -292,7 +297,7 @@ select:focus-visible {
 }
 
 @media (prefers-contrast: more), (forced-colors: active) {
-  :is(input:not([type="checkbox"]), textarea):focus-visible {
+  :is(input:not([type="checkbox"]), textarea, [role^="menuitem"]):focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: -1px;
   }

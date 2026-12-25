@@ -18,7 +18,7 @@ export const DropdownMenuSub = MenuPrimitive.Sub;
 
 const panelClass = "z-50 min-w-48 rounded-md border border-border bg-surface-raised p-1 text-foreground shadow-md";
 const itemClass =
-  "relative flex h-8 cursor-pointer pointer-coarse:h-11 items-center gap-2 rounded-sm px-2 text-sm outline-none select-none data-[disabled]:text-muted-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground";
+  "relative flex h-8 cursor-pointer pointer-coarse:h-11 items-center gap-2 rounded-sm px-2 text-sm outline-none select-none data-[disabled]:text-muted-foreground data-[highlighted]:bg-secondary";
 
 export function DropdownMenuContent({ className, ...props }: ComponentProps<typeof MenuPrimitive.Content>) {
   return (
@@ -34,7 +34,7 @@ export function DropdownMenuSubTrigger({
   ...props
 }: ComponentProps<typeof MenuPrimitive.SubTrigger>) {
   return (
-    <MenuPrimitive.SubTrigger className={cn(itemClass, "data-[state=open]:bg-accent", className)} {...props}>
+    <MenuPrimitive.SubTrigger className={cn(itemClass, "data-[state=open]:bg-secondary", className)} {...props}>
       {children}
       <ChevronRight className="ml-auto size-4" aria-hidden />
     </MenuPrimitive.SubTrigger>
