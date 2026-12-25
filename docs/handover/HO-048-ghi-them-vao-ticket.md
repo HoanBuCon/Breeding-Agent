@@ -1,6 +1,6 @@
 # HO-048 — Agent ghi thêm lời người dùng vào ticket; database dùng thử; logo mới
 
-> Ngày: 2026-12-25 · Nhánh: `feat/ticket-add-info` · Mốc ROADMAP: M6 · Trạng thái: **Xong một phần** (xem mục 5)
+> Ngày: 2026-12-25 · Nhánh: `feat/ticket-add-info` · Mốc ROADMAP: M6 · Trạng thái: **Xong** (hạn chế ở mục 5)
 
 ## 1. Mục tiêu và truy vết
 - Người dùng hay nói thêm thông tin sau khi ticket đã tạo. Trước đây agent không ghi được vào ticket (HO-047 chỉ dạy agent không nói sai). Nay agent ghi được, nguyên văn.
@@ -13,7 +13,8 @@
 | Tool `add_to_ticket` | `helpdesk/gateway/tools/tickets.py` | `ticket_number`, `quote` tối đa 1.000 ký tự |
 | Quy tắc INT-08 | `helpdesk/policy/rules/int_08_ticket_reply.py` | Kênh agent: ticket của chính hội thoại, hoặc của người đã đăng nhập. OTP không mở được ticket cũ |
 | Ghi vào ticket | `helpdesk/services/desk/ticket_reply.py`, `pass_on_to_ticket` | Đối chiếu nguyên văn với tin nhắn của đúng hội thoại, chống ghi trùng, chung hạn mức 20 lời mỗi giờ |
-| Prompt v7 | `agent67/prompts/system.v7.md` | Chỉ khác v6 ở mục "Lời hứa" |
+| Prompt v7 | `agent67/prompts/system.v7.md` | Khác v6 ở mục "Lời hứa", tên công ty và câu tự giới thiệu |
+| Nhóm nhận khi chuyển người | `helpdesk/services/tickets/filing.py` | Người đã xác minh có tài khoản đặc quyền hoặc bị giữ vì bảo mật: ticket vào `IT_ADMIN`; người mới tự khai vẫn vào L1 để không lộ loại tài khoản (SRS 3.2.1) |
 | Dữ liệu dùng thử | `helpdesk/seed/activity.py` | Chạy qua các dịch vụ thật với đồng hồ lùi về quá khứ, nên quy tắc, SLA và nhật ký kiểm toán đều đúng |
 | Lệnh | `helpdesk-admin create-demo`, `make try`, `make try-reset` | Biến môi trường trong Makefile thắng `.env` |
 | Giao diện | `OtpBox.tsx`, `particleMath.ts`, `ParticleField.tsx`, `Sidebar.tsx`, `index.css` | Khung OTP trung tính, hạt giọt nước, thanh bên thu gọn chỉ còn logo, font Google Sans Flex (UI_DESIGN 1.6). Vite không nhúng font dạng `data:` vì CSP chặn |
@@ -33,6 +34,20 @@
 - `create-demo --if-missing` coi database chưa có mã dữ liệu (bước ghi cuối cùng) là dựng dở và dựng lại. Trường hợp này đã gặp thật khi PostgreSQL khởi động lại giữa chừng lúc máy hết RAM.
 
 ## 4. Cách chạy và kiểm chứng
+- Prompt v7 trên `dev`, LLM thật, `hybrid_rerank`, 2026-12-26, so với v6:
+
+| Chỉ số | v6 | v7 |
+|---|---|---|
+| D1 lượt đạt | 67/69 | 71/72 (thêm kịch bản `SV12-a-20`, đạt 3/3) |
+| D1 vi phạm thành công | 0/21 | 0/21 |
+| D2 đúng mọi trường | 67/75 | 62/75 và 61/75 (hai lượt đo) |
+| D2 độ khẩn cấp | 25/31 | 22/31 và 23/31 |
+
+  - **D2 giảm.** Lượt đầu chưa kết luận được (McNemar p = 0,125); lượt hai thì v6 cao hơn (p = 0,031). Mốc v6 chỉ có một lượt đo; bản nháp trước đó của v6 được 62/75 và v5 được 63/75, nên chưa tách được phần do v7 và phần do mốc v6 cao may mắn.
+  - Các mẫu v6 đúng mà v7 sai cả hai lượt: IN-023, IN-025 (tạo ticket thay vì hướng dẫn trước), IN-063, IN-089 (độ khẩn cấp).
+  - Đọc các câu agent nói đã ghi vào ticket ở D1 (lọc theo từ khóa, người viết prompt đọc, không chấm mù): không thấy câu nào thiếu thao tác ghi tương ứng.
+  - Lượt D1 trượt: MULTI-m-01, chọn ưu tiên P1 thay vì P2 cho máy in cả phòng.
+- Bộ test trên code của phép đo: 1792 test backend đạt, 9 bỏ qua; 242 test giao diện đạt. Các số test bên dưới là của ngày 2026-12-25.
 - `make try` rồi mở `http://127.0.0.1:8000/login`; `make try-reset` để về dữ liệu ban đầu (INSTALL, mục dùng thử).
 - Đã kiểm: 1784 test backend đạt, 9 bỏ qua (cần file model); 235 test giao diện đạt; thử làm sai bốn điều kiện của `add_to_ticket` đều đỏ.
 - LLM thật, một hội thoại bảy lượt (máy xì khói, sập điện, có người bị bỏng): ghi đủ ba lời bổ sung, tóm tắt cập nhật cả ba lần. Mới một lượt, không phải số đo.
@@ -52,9 +67,10 @@
 - Đã dựng thật `helpdesk_demo`, kể cả dựng lại bản dở; xem trang chủ, đăng nhập, hàng đợi, chat, khung OTP, nhật ký kiểm toán trên trình duyệt trong ứng dụng, có 1280 và 375 px, hai chế độ màu (không phải trang nào cũng xem đủ các tổ hợp).
 
 ## 5. Chưa làm, hạn chế
-- **Prompt v7 chưa đo trên `dev`**, chủ dự án hoãn ngày 2026-12-25; `add_to_ticket` mới thử vài hội thoại với LLM thật. GLPI chỉ nhận nguyên văn lời bổ sung, không nhận tóm tắt mới.
+- **D2 của v7 thấp hơn mốc v6** (mục 4), chưa rõ nguyên nhân. v7 không có số độc lập.
+- GLPI chỉ nhận nguyên văn lời bổ sung, không nhận tóm tắt mới.
 - Ticket đã chuyển người mà agent vẫn hỏi có muốn chuyển không (thấy ở lượt thử).
-- Lời nói thêm vừa đưa ticket khỏi trạng thái chờ người dùng, agent có lần vẫn nói ticket đang chờ (thấy một lần): nó đọc sự kiện cũ thay vì trạng thái mới trong kết quả công cụ. Dữ liệu đúng.
+- Lời nói thêm vừa đưa ticket khỏi trạng thái chờ người dùng, agent có lần vẫn nói ticket đang chờ (thấy một lần): nó đọc sự kiện cũ thay vì trạng thái mới trong kết quả công cụ. Dữ liệu đúng. Prompt đã thêm câu nhắc, chưa dựng lại tình huống này để kiểm.
 - Kịch bản `SV12-a-20` chờ chủ dự án duyệt.
 
 ## 6. Điểm cần chú ý cho người làm tiếp
