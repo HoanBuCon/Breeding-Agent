@@ -8,7 +8,7 @@ from agent67.llm.convert import missing_tool_results
 from agent67.llm.fake import text_reply, tool_call_reply
 from agent67.llm.provider import Usage
 from agent67.nodes.handoff import HANDOFF_WITH_TICKET
-from agent67.state import MAX_LLM_STEPS, MAX_WRITE_CALLS
+from agent67.state import MAX_INPUT_TOKENS, MAX_LLM_STEPS, MAX_WRITE_CALLS
 from helpdesk.models.itsm import Ticket
 
 
@@ -78,7 +78,7 @@ def test_a_long_batch_drops_the_extra_calls_without_a_handoff(rc, conversation):
 
 
 def test_input_tokens_over_the_limit_hand_the_turn_over(rc, conversation):
-    heavy = Usage(prompt_tokens=35_000)
+    heavy = Usage(prompt_tokens=MAX_INPUT_TOKENS // 2)
     graph, fake = make_graph(
         rc,
         [

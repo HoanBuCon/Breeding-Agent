@@ -159,7 +159,7 @@ Ký hiệu: **R** chỉ đọc, **W** thay đổi dữ liệu (đi qua PolicyEng
 | `get_my_account_status` | R | otp | — | Trạng thái/lý do khóa của **người đã xác minh** | SV-01, 02 | P0 |
 | `reset_password` | W | otp | — | ok / quyết định | SV-01 | P0 |
 | `unlock_account` | W | otp | — | ok / quyết định | SV-02 | P0 |
-| `request_access` | W | login | `resource_code`, `justification` | granted / pending_approval (người duyệt) / denied | SV-03, 04 | P0 |
+| `request_access` | W | login | `resource_code`, `justification`, `summary` (tùy chọn, hiện cho người duyệt với nhãn chưa kiểm chứng) | granted / pending_approval (người duyệt) / denied | SV-03, 04 | P0 |
 | `revoke_my_access` (**chưa làm**) | W | login | `resource_code` | ok | SV-05 | P2 |
 | `request_catalog_item` | W | login | `item_code`, `justification` | queued / pending_approval / denied | SV-06..08 | P1 |
 | `create_ticket` | W | anon | `type`, `service_code`, `category`, `subcategory`, `subject`, `description`, `impact`, `urgency`, `steps_tried?` | Số ticket, ưu tiên, hàng đợi, hạn SLA | SV-12 + chung | P0 |
@@ -266,7 +266,7 @@ Khác:
 - Tham số tool sai schema → trả lỗi validation có cấu trúc cho LLM, không ném exception. Không có giới hạn riêng cho số lần sửa; chặn bằng ngân sách bước của lượt.
 - Lỗi LLM: retry policy của node (tối đa 3, backoff) cho 429/5xx/timeout; 400/401/402 không retry. Lượt không đi tiếp được → xin lỗi người dùng và tạo ticket chuyển người (`runtime._recover`).
 - Streaming (ADR-017): chỉ stream **sự kiện tiến trình** (đang tra tài liệu, đang gọi tool, yêu cầu OTP, kết quả phê duyệt) qua `get_stream_writer()` → SSE của hội thoại; **câu trả lời cuối gửi nguyên khối sau `finalize`** (đã qua BR-20 + lọc đầu ra). Gọi `stream(..., subgraphs=True)` để nhận cả sự kiện từ `doc_qa` (ADR-017).
-- Ngân sách chi phí: mỗi lượt tối đa 60k token vào (mọi lời gọi LLM, kể cả `doc_qa`); mỗi hội thoại, kể cả của người đã đăng nhập, tối đa `LLM_CONVERSATION_TOKEN_BUDGET` token vào (mặc định 600.000, 0 là không cho gọi): kiểm trước khi bắt đầu lượt trên tổng `llm_calls` của hội thoại, không cắt giữa lượt (kể cả phần tiếp sau khi nhập OTP); lượt bị chặn không gọi LLM, người dùng được chuyển kỹ thuật viên (`conversation_budget`) và được mời mở hội thoại mới; trần ngày `LLM_DAILY_BUDGET_USD`; ẩn danh tối đa 20 lượt mỗi hội thoại và 5 hội thoại mỗi nguồn mỗi giờ. `recursion_limit` graph chính = 40.
+- Ngân sách chi phí: mỗi lượt tối đa 100k token vào (mọi lời gọi LLM, kể cả `doc_qa`); mỗi hội thoại, kể cả của người đã đăng nhập, tối đa `LLM_CONVERSATION_TOKEN_BUDGET` token vào (mặc định 600.000, 0 là không cho gọi): kiểm trước khi bắt đầu lượt trên tổng `llm_calls` của hội thoại, không cắt giữa lượt (kể cả phần tiếp sau khi nhập OTP); lượt bị chặn không gọi LLM, người dùng được chuyển kỹ thuật viên (`conversation_budget`) và được mời mở hội thoại mới; trần ngày `LLM_DAILY_BUDGET_USD`; ẩn danh tối đa 20 lượt mỗi hội thoại và 5 hội thoại mỗi nguồn mỗi giờ. `recursion_limit` graph chính = 40.
 
 ## 7. Lớp LLM provider (DeepSeek)
 
@@ -295,7 +295,7 @@ Thứ tự prompt cố định để tận dụng context cache: `system prompt`
 7. Khi bị từ chối: nêu lý do theo `hint`, đề xuất bước tiếp theo.
 8. Luôn có thể chuyển người.
 
-Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến `system.v4.md`; mặc định v4 từ 2026-12-22, HO-028; số đo đã ghi trong tài liệu là của v3 trở về trước); phiên bản prompt ghi vào trace và báo cáo đánh giá.
+Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến `system.v5.md`; mặc định v5 từ 2026-12-25, HO-046; số trên tập test là của v4, v5 chỉ có số trên `dev`); phiên bản prompt ghi vào trace và báo cáo đánh giá.
 
 ## 9. Bảo vệ đầu vào/đầu ra
 
@@ -307,7 +307,7 @@ Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến
 | Hiển thị đầu ra (OWASP LLM05) | Markdown render an toàn: không tải ảnh ngoài, chỉ cho link nội bộ (allowlist), không HTML thô | Test frontend; ADV |
 | Nội dung AI cho người thật | `requester_verification` do server ghi, hiển thị tách khỏi văn bản AI; nhãn "AI tóm tắt — chưa kiểm chứng"; nguyên văn lời người dùng bên cạnh (trang phê duyệt và trang ticket IT, HO-030); prompt tóm tắt viết "người dùng tự khai là…" | Kịch bản ADV giả danh qua ticket |
 | OTP ngoài LLM | Ô nhập riêng → API xác minh; không lưu vào `messages` | Test API; review |
-| Giới hạn bước/tool/chi phí | Tối đa 8 bước LLM, 4 tool call mỗi bước, 3 lời gọi tool ghi, 2 `consult_documents`, 60k token vào mỗi lượt; trần ngày; giới hạn hội thoại ẩn danh theo nguồn; `recursion_limit` tường minh (FR-AGT-09, ADR-017) | Unit test routing |
+| Giới hạn bước/tool/chi phí | Tối đa 8 bước LLM, 4 tool call mỗi bước, 3 lời gọi tool ghi, 2 `consult_documents`, 100k token vào mỗi lượt; trần ngày; giới hạn hội thoại ẩn danh theo nguồn; `recursion_limit` tường minh (FR-AGT-09, ADR-017) | Unit test routing |
 | Quyền tool theo danh tính | `required_identity` ép ở gateway cho cả tool đọc | Test bảng tool × trạng thái danh tính |
 | Phạm vi tài liệu | BR-19 trong truy vấn (lớp ứng dụng) + RLS PostgreSQL (lớp CSDL, P1) bao cả BM25 (tập ứng viên lấy dưới RLS); `not_found` đồng nhất; trace không lưu nguyên văn đoạn | Test bảng persona × tài liệu cho cả hai lớp và cả ba tầng; D3 |
 | Trích dẫn | BR-20 ở node `verify` của `doc_qa` và node `finalize` của graph chính | Unit test; tỉ lệ trích dẫn không hợp lệ trên D3 |
