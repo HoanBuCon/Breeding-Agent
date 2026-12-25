@@ -1,5 +1,6 @@
 import { ArrowUp, UserRound } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { COMPOSER, COMPOSER_TEXT, Textarea } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -35,6 +36,7 @@ export function MessageForm({
   onHandoff,
 }: MessageFormProps) {
   const [emptyError, setEmptyError] = useState(false);
+  const [confirmingHandoff, setConfirmingHandoff] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
 
   const submit = (event: FormEvent) => {
@@ -73,7 +75,13 @@ export function MessageForm({
           }}
         />
         <div className="flex items-center justify-between gap-2 px-2 pb-2">
-          <Button size="sm" variant="ghost" loading={handoffPending} disabled={busy} onClick={onHandoff}>
+          <Button
+            size="sm"
+            variant="ghost"
+            loading={handoffPending}
+            disabled={busy}
+            onClick={() => setConfirmingHandoff(true)}
+          >
             <UserRound className="size-4" aria-hidden /> Gặp kỹ thuật viên
           </Button>
           <Tooltip content={SEND_LABEL}>
@@ -99,6 +107,18 @@ export function MessageForm({
       <p id={COMPOSER_NOTICE_ID} className="text-xs text-muted-foreground">
         {COMPOSER_NOTICE}
       </p>
+      <ConfirmDialog
+        open={confirmingHandoff}
+        onOpenChange={setConfirmingHandoff}
+        title="Chuyển cho kỹ thuật viên?"
+        description="Hệ thống sẽ tạo một ticket từ hội thoại này để kỹ thuật viên liên hệ với bạn."
+        confirmLabel="Gặp kỹ thuật viên"
+        cancelLabel="Tiếp tục chat"
+        onConfirm={() => {
+          setConfirmingHandoff(false);
+          onHandoff();
+        }}
+      />
     </form>
   );
 }

@@ -193,7 +193,7 @@ export function ConversationView({ publicId, loggedIn, item }: ConversationViewP
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border px-(--page-gutter) max-md:hidden">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-3 px-(--page-gutter) max-md:hidden">
         <h2 className={cn("min-w-0 text-sm font-semibold", item && "-ml-2")}>
           {item ? (
             <ConversationMenu item={item}>

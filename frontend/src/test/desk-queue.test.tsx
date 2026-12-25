@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deskSummary, ticketPage } from "./fixtures";
-import { type Handler, mockBackend, recordQueries, renderApp, staff } from "./harness";
+import { type Handler, mockBackend, recordQueries, renderApp, router, staff } from "./harness";
 
 beforeEach(() => window.localStorage.clear());
 
@@ -82,6 +82,19 @@ describe("the columns of the IT queue", () => {
     expect(within(await row("INC-000003")).getByText("Đã dừng tính")).toBeInTheDocument();
     expect(within(await row("INC-000004")).getByText("Tạm dừng")).toBeInTheDocument();
     expect(within(await row("INC-000001")).getByText(/hạn xử lý 17\/12\/2026 15:00/)).toBeInTheDocument();
+  });
+});
+
+describe("a row of the queue", () => {
+  it("opens the ticket on a double click", async () => {
+    mockBackend({
+      "GET /api/auth/me": () => staff,
+      "GET /api/desk/tickets": () => ticketPage([deskSummary()], 1),
+    });
+    const user = userEvent.setup();
+    renderApp("/desk");
+    await user.dblClick(await screen.findByText("Không vào được VPN từ nhà"));
+    await waitFor(() => expect(router.location.pathname).toBe("/desk/INC-000123"));
   });
 });
 

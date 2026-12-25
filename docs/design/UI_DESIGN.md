@@ -127,7 +127,7 @@ Nguồn: [Carbon button](https://carbondesignsystem.com/components/button/style/
 
 Thứ tự cố định ở mọi trang: tiêu đề và hành động của trang (hành động ở góc phải), mô tả ngắn nếu cần, bộ lọc một hàng, bảng sát hai mép, phân trang dính đáy. Mép trái của tiêu đề, bộ lọc và chữ cột đầu thẳng nhau ở lề trang.
 
-- **PHẢI** đầu bảng dính, sắp xếp có `aria-sort`, chữ trái, số và ngày phải, tiêu đề dài cắt kèm tooltip, một liên kết mỗi hàng. Trạng thái và ưu tiên cùng đường chữ với ô khác.
+- **PHẢI** đầu bảng dính, sắp xếp có `aria-sort`, chữ trái, số và ngày phải, tiêu đề dài cắt kèm tooltip, một liên kết mỗi hàng; bấm đúp vào hàng cũng mở liên kết đó. Trạng thái và ưu tiên cùng đường chữ với ô khác.
 - **PHẢI** hành động trên một hàng là chữ không viền (`size="row"`), nằm trong một dòng, tối đa hai; từ ba gom vào menu ⋯. Hành động phá hủy chỉ đỏ khi trỏ vào hoặc focus.
 - Bộ lọc nhiều trường (nhật ký) hiện các trường hay dùng, phần còn lại sau **Thêm bộ lọc**.
 - Bảng thành danh sách (`RowList`) khi không đủ chỗ: hàng đợi, phê duyệt, nhân sự dưới 1280 px; trace dưới 1024 px. Nhật ký dưới 1280 px bỏ cột Kênh và Quy tắc (có trong dòng mở rộng), dưới 768 px còn bốn cột.
@@ -158,6 +158,7 @@ Thứ tự cố định ở mọi trang: tiêu đề và hành động của tra
 Ba vùng liền nhau: điều hướng, danh sách hội thoại (nền `chrome`), bản ghi hội thoại có dòng tiêu đề (tên hoặc câu mở đầu, và giờ bắt đầu; cao bằng đầu danh sách, 44 px) với cột đọc tối đa 736 px ở giữa. Tin của người dùng là khối xám bên phải; tin của trợ lý là văn bản không khung, có tên "Agent 67"; sự kiện hệ thống là một dòng có icon. Ô soạn là một khung gồm vùng nhập và hàng nút bên dưới ("Gặp kỹ thuật viên" trái, "Gửi" phải), câu nhắc không gửi mật khẩu luôn hiện. Khách có thêm một dòng cố định mời đăng nhập rồi mở hội thoại mới để tra thêm tài liệu nội bộ; dòng này không đổi theo nội dung hội thoại. Giữ: `role="log"`, chỉ tự cuộn khi đang ở cuối, nhãn bước cụ thể khi chờ, ô OTP tách khỏi ô chat, cùng tông nền với ô soạn, ô nhập là màu nền trang.
 
 - Menu của hội thoại (nút ⋯ trên hàng, hoặc tên ở đầu bản ghi): **Ghim**, **Đặt lại tên**. Hội thoại ghim đứng đầu danh sách, có icon. Không có xóa, chia sẻ, sao chép liên kết: hội thoại là hồ sơ của ticket và chỉ chủ nhân mở được.
+- **Gặp kỹ thuật viên** hỏi lại một lần trước khi tạo ticket.
 - Ô soạn cao theo nội dung, tối đa 224 px (khoảng mười dòng) rồi cuộn; trang chủ dùng chung.
 - Nền hạt như trang chủ, rất nhạt sau cột đọc.
 

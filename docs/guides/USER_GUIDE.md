@@ -40,7 +40,7 @@ Một số nhân vật hay dùng:
 
 Ứng dụng (tên trên màn hình: **Agent 67**) mở ở **Trang chủ**; bấm tên ở góc trên bên trái để quay về. Ở đó có ô **Mô tả vấn đề hoặc yêu cầu**: bấm nút mũi tên **Gửi cho trợ lý** (hoặc Enter) để mở hội thoại mới và gửi ngay. Các gợi ý bên dưới chỉ điền sẵn câu vào ô, chưa gửi. Đã đăng nhập thì dưới các gợi ý có một dòng việc của bạn (yêu cầu chờ bạn duyệt, ticket đang mở và, với IT, số ticket chờ IT xử lý); bấm vào để mở danh sách tương ứng.
 
-Cũng có thể vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **Hội thoại mới**, mô tả vấn đề bằng tiếng Việt. Nút **Gặp kỹ thuật viên** tạo ticket chuyển người, không cần trợ lý trả lời. Khi bạn làm theo hướng dẫn và xác nhận đã hết lỗi, trợ lý ghi một ticket ở trạng thái **Đã giải quyết** để lưu vết; lỗi bị lại thì mở lại ticket đó hoặc nhắn tiếp. Người chưa đăng nhập bị giới hạn số lượt, số hội thoại và số ticket theo giờ.
+Cũng có thể vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **Hội thoại mới**, mô tả vấn đề bằng tiếng Việt. Nút **Gặp kỹ thuật viên** hỏi lại một lần rồi tạo ticket chuyển người, không cần trợ lý trả lời. Khi bạn làm theo hướng dẫn và xác nhận đã hết lỗi, trợ lý ghi một ticket ở trạng thái **Đã giải quyết** để lưu vết; lỗi bị lại thì mở lại ticket đó hoặc nhắn tiếp. Người chưa đăng nhập bị giới hạn số lượt, số hội thoại và số ticket theo giờ.
 
 Trong danh sách hội thoại, bấm nút ⋯ (hoặc tên hội thoại ở đầu khung chat) để **Ghim** hoặc **Đặt lại tên**. Chế độ sáng, tối và **Hiệu ứng hạt** nằm trong mục **Giao diện** của menu ở tên của bạn, cuối thanh bên; trên điện thoại là nút hình mặt trời ở thanh trên.
 
@@ -68,7 +68,7 @@ Trưởng phòng có thêm tab **Của phòng tôi**: yêu cầu quyền của n
 
 ## 7. Hàng đợi (nhân viên IT)
 
-- **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề bằng nút kính lúp ở đầu thanh bên.
+- **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề bằng nút kính lúp ở đầu thanh bên. Bấm mã hoặc bấm đúp vào hàng để mở.
 - **Ticket mới:** xác nhận hoặc sửa ưu tiên ở mục **Phân loại và xác nhận ưu tiên**. Không còn cần thì dùng **Hủy ticket** (lý do tùy chọn, có hộp xác nhận, không mở lại được).
 - **Ticket trùng:** ở mục **Đánh dấu trùng**, nhập số ticket gốc (ticket còn mở và bản thân không phải ticket trùng) rồi xác nhận. Ticket này chuyển sang Đã hủy, yêu cầu phần mềm, thiết bị đi kèm cũng bị hủy; không mở lại được. Trang ticket gốc liệt kê các ticket trùng. Người yêu cầu được biết ticket trùng, và chỉ thấy số ticket gốc khi ticket đó cũng của họ.
 - **Chuyển nhóm xử lý:** chọn nhóm mới (L1, L2, Quản trị IT) và ghi lý do. Sau khi chuyển, ticket chưa có người nhận. Ticket đồng nghiệp đang giữ thì chỉ quản trị IT chuyển được.
