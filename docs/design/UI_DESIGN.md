@@ -1,7 +1,8 @@
 # UI_DESIGN — Thiết kế giao diện web
 
-> Phiên bản 1.8, 2026-12-25. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
+> Phiên bản 1.9, 2026-12-25. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
 > **PHẢI** là điều kiện để PR giao diện được merge; **NÊN** là mặc định, lệch thì ghi lý do trong PR.
+> Bản 1.9: nút Demo; ghi chú dưới ô nhập dùng `FootNote`, luôn căn giữa.
 > Bản 1.8: chữ dài không làm tràn trang (mẫu bị cấm số 13); lời người yêu cầu trên trang ticket của IT đọc trong hộp thoại; một ô tìm cho cả cổng (ticket, hội thoại, phê duyệt, nhân sự, trang), mở bằng Ctrl+K.
 > Bản 1.7 theo góp ý của chủ dự án: bỏ thanh trên, đưa tìm kiếm, chế độ màu và tài khoản vào thanh bên; menu ghim, đặt tên hội thoại; ô soạn cao hơn; nền hạt ở chat, tắt được.
 >
@@ -112,7 +113,7 @@ Nguồn: [Carbon button](https://carbondesignsystem.com/components/button/style/
 +---------------+-----------------------------------------------+
 ```
 
-- **PHẢI** thanh bên cao hết màn hình; đầu thanh là logo, "Agent 67", nút tìm kiếm và nút thu gọn (thu gọn chỉ còn logo; trỏ chuột vào thanh hoặc focus bằng bàn phím thì logo đổi thành nút mở, màn hình cảm ứng chạm vào logo để mở). Chân thanh là tài khoản: chữ cái đầu, tên, vai trò; bấm mở menu quyền, mật khẩu, đăng xuất và menu con **Giao diện** (chế độ màu, hiệu ứng hạt). Khách thấy **Đăng nhập** và nút chế độ màu.
+- **PHẢI** thanh bên cao hết màn hình; đầu thanh là logo, "Agent 67", nút tìm kiếm và nút thu gọn (thu gọn chỉ còn logo; trỏ chuột vào thanh hoặc focus bằng bàn phím thì logo đổi thành nút mở, màn hình cảm ứng chạm vào logo để mở). Chân thanh là tài khoản: chữ cái đầu, tên, vai trò; bấm mở menu quyền, mật khẩu, đăng xuất và menu con **Giao diện** (chế độ màu, hiệu ứng hạt). Khách thấy **Đăng nhập** và nút chế độ màu. Ở chế độ demo, ngay trên tài khoản có nút **Demo** (menu: danh sách điện thoại, tài liệu nội bộ, cây phân quyền); điện thoại và trang đăng nhập có nút này ở thanh trên. Ba trang dùng đúng mẫu danh sách (§5.1) và bản ghi (§5.2).
 - **PHẢI** khi có thanh bên thì không có thanh trên (`--header-height` bằng 0). Chỉ điện thoại và trang đăng nhập có thanh trên cao 44 px. Trái của tiêu đề trang và của chữ cột đầu cùng một lề. Không trang nào có lề riêng.
 - **PHẢI** không có dải ngang nào trên nội dung, trừ banner mất kết nối. Nút tìm (hoặc Ctrl+K) mở hộp thoại: kết quả hiện khi gõ, chia nhóm, mỗi nhóm tối đa 5, chỉ có nhóm người đó được dùng; mũi tên để chọn, Enter để mở; chưa gõ thì liệt kê các trang và không mục nào sáng sẵn, đã gõ thì mục đầu sáng vì Enter mở nó. Với nhân viên IT, mục đầu là lọc hàng đợi theo từ khóa. Ở hàng đợi, từ khóa đang áp dụng hiện thành nhãn bỏ được trong bộ lọc. Không có nhãn "Demo".
 - **PHẢI** dấu và tên "Agent 67" về trang chủ. Dấu là ảnh động `frontend/src/assets/agent-67.gif` (`BrandMark`, favicon cùng file; chủ dự án chọn 2026-12-25), 32 px; ai bật giảm chuyển động thì thấy ảnh tĩnh. Tiêu đề tab theo trang: "Hàng đợi · Agent 67" (`lib/pageTitle.ts`), không chứa chữ người dùng gõ.
@@ -163,6 +164,8 @@ Ba vùng liền nhau: điều hướng, danh sách hội thoại (nền `chrome`
 - **Gặp kỹ thuật viên** hỏi lại một lần trước khi tạo ticket.
 - Ô soạn cao theo nội dung, tối đa 224 px (khoảng mười dòng) rồi cuộn; trang chủ dùng chung.
 - Nền hạt như trang chủ, rất nhạt sau cột đọc.
+
+- **PHẢI** mọi ghi chú ngay dưới ô soạn hoặc nút gửi dùng `FootNote` (chữ nhỏ, căn giữa); không tự căn lề ở từng trang.
 
 ### 5.4 Form ngắn
 

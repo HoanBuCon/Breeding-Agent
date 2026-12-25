@@ -88,7 +88,7 @@ try: db-up build ## Dùng thử toàn hệ thống tại http://127.0.0.1:8000, 
 	$(BACKEND) helpdesk-admin upgrade-db
 	$(BACKEND) uvicorn helpdesk.server:app --host 127.0.0.1 --port $(PORT) --no-proxy-headers
 
-try-reset: db-up ## XÓA và tạo lại riêng CSDL demo về dữ liệu ban đầu (hỏi xác nhận; dừng make try trước)
+try-reset: db-up ## XÓA và tạo lại riêng CSDL demo về dữ liệu ban đầu (hỏi xác nhận)
 	$(BACKEND) helpdesk-admin create-demo
 
 ##@ Bốn service bằng Docker (docs/guides/INSTALL.md mục 9)

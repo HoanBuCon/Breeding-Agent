@@ -8,6 +8,7 @@ adapters of external systems; this module knows only their interfaces.
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractContextManager, AsyncExitStack, asynccontextmanager
+from functools import partial
 from importlib.metadata import version
 from pathlib import Path
 
@@ -28,6 +29,7 @@ from helpdesk.api.routers import (
     audit,
     auth,
     conversations,
+    demo,
     desk,
     events,
     external_login,
@@ -39,6 +41,7 @@ from helpdesk.api.routers import (
     trace,
 )
 from helpdesk.api.schemas.common import ErrorResponse, Health
+from helpdesk.api.schemas.demo import DemoDocumentOut
 from helpdesk.api.security import CSRF_HEADER, RequestIdMiddleware, verify_csrf
 from helpdesk.api.web import FRONTEND_DIST, serve_frontend
 from helpdesk.chat.service import ChatService
@@ -79,6 +82,7 @@ SignInBuilder = Callable[[Settings], SignInProvider | None]
 ChatOpener = Callable[[RunContext], AbstractContextManager[ChatService]]
 # What puts the demo database back as it was, or None when this server is not the one to try.
 DemoResetBuilder = Callable[[Settings], Callable[[], None] | None]
+DocumentReader = Callable[[Settings], list[DemoDocumentOut]]
 
 
 def _run_context(build_directory: DirectoryBuilder | None) -> RunContext:
@@ -125,6 +129,7 @@ def _production_core_lifespan(
     build_directory: DirectoryBuilder | None = None,
     build_sign_in: SignInBuilder | None = None,
     build_demo_reset: DemoResetBuilder | None = None,
+    read_documents: DocumentReader | None = None,
 ):
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -149,6 +154,7 @@ def _production_core_lifespan(
                 policy=PolicyEngine(rc.clock),
                 external=external,
                 reset_demo=build_demo_reset(rc.settings) if build_demo_reset else None,
+                read_documents=partial(read_documents, rc.settings) if read_documents else None,
             )
             _run_ticket_lifecycle_at_startup(core)
             app.state.core = core
@@ -166,6 +172,7 @@ def create_app(
     build_directory: DirectoryBuilder | None = None,
     build_sign_in: SignInBuilder | None = None,
     build_demo_reset: DemoResetBuilder | None = None,
+    read_documents: DocumentReader | None = None,
 ) -> FastAPI:
     api = core.api if core is not None else ApiSettings()
     app = FastAPI(
@@ -174,7 +181,7 @@ def create_app(
         lifespan=None
         if core is not None
         else _production_core_lifespan(
-            api, open_chat, build_directory, build_sign_in, build_demo_reset
+            api, open_chat, build_directory, build_sign_in, build_demo_reset, read_documents
         ),
         dependencies=[Depends(verify_csrf)],
         generate_unique_id_function=_operation_id,
@@ -206,6 +213,7 @@ def create_app(
         desk,
         audit,
         trace,
+        demo,
         phone,
         people,
         access,

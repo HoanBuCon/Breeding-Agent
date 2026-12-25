@@ -1,6 +1,7 @@
 import { MoreHorizontal, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { SidebarAccount } from "@/app/Account";
+import { DEMO_MENU, DemoOptions } from "@/app/DemoMenu";
 import { useNavItems, type NavGroup, type NavItem } from "@/app/navItems";
 import { SearchDialog } from "@/app/Search";
 import { BrandMark, HomeLink } from "@/components/BrandMark";
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip } from "@/components/ui/tooltip";
+import { useSignInMethod } from "@/features/auth/session";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +50,8 @@ function isItemActive(item: NavItem, pathname: string): boolean {
   return isActivePath(pathname, item.to) && !item.exceptUnder?.some((path) => isActivePath(pathname, path));
 }
 
+const SIDE_ENTRY =
+  "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11";
 const BOTTOM_ENTRY =
   "relative flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-center text-xs leading-tight text-secondary-foreground hover:bg-accent";
 /** The current entry is told by its fill, its weight and `aria-current`; on the phone bar the fill is only behind the icon. */
@@ -72,9 +76,7 @@ function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
       aria-label={layout === "collapsed" ? collapsedName(item) : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        layout === "bottom"
-          ? BOTTOM_ENTRY
-          : "relative flex h-8 items-center gap-2 rounded-md px-2 text-sm text-secondary-foreground hover:bg-accent pointer-coarse:h-11",
+        layout === "bottom" ? BOTTOM_ENTRY : SIDE_ENTRY,
         layout === "collapsed" && "justify-center",
         active && (layout === "bottom" ? ACTIVE_BOTTOM_ENTRY : ACTIVE_ENTRY),
       )}
@@ -111,6 +113,36 @@ function groupsOf(items: NavItem[]): { group: NavGroup | undefined; items: NavIt
     else groups.push({ group: item.group, items: [item] });
   }
   return groups;
+}
+
+/** Above the account, on every page of a server in demo mode. */
+function SidebarDemoMenu({ collapsed }: { collapsed: boolean }) {
+  const { demoMode } = useSignInMethod();
+  if (!demoMode) return null;
+  const trigger = (
+    <DropdownMenuTrigger
+      aria-label={collapsed ? DEMO_MENU.label : undefined}
+      className={cn(SIDE_ENTRY, "w-full cursor-pointer data-[state=open]:bg-accent", collapsed && "justify-center")}
+    >
+      <DEMO_MENU.icon className="size-4 shrink-0" aria-hidden /> {!collapsed && DEMO_MENU.label}
+    </DropdownMenuTrigger>
+  );
+  return (
+    <div className="px-2">
+      <DropdownMenu>
+        {collapsed ? (
+          <Tooltip content={DEMO_MENU.label} side="right">
+            {trigger}
+          </Tooltip>
+        ) : (
+          trigger
+        )}
+        <DropdownMenuContent side="top" align="start">
+          <DemoOptions />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
 }
 
 /**
@@ -180,6 +212,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
           ))}
         </nav>
       </ScrollArea>
+      <SidebarDemoMenu collapsed={collapsed} />
       <SidebarAccount collapsed={collapsed} />
     </aside>
   );

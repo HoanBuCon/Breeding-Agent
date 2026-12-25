@@ -53,6 +53,16 @@ const MyAccessPage = lazy(() =>
 );
 const PhonePage = lazy(() => import("@/features/phone/PhonePage").then((page) => ({ default: page.PhonePage })));
 
+const DemoPhonesPage = lazy(() => import("@/features/demo/PhonesPage").then((page) => ({ default: page.PhonesPage })));
+const DemoDocumentsPage = lazy(() =>
+  import("@/features/demo/DocumentsPage").then((page) => ({ default: page.DocumentsPage })),
+);
+const DemoDocumentPage = lazy(() =>
+  import("@/features/demo/DocumentPage").then((page) => ({ default: page.DocumentPage })),
+);
+const DemoRightsPage = lazy(() => import("@/features/demo/RightsPage").then((page) => ({ default: page.RightsPage })));
+const DemoPersonPage = lazy(() => import("@/features/demo/PersonPage").then((page) => ({ default: page.PersonPage })));
+
 const TRACE_HINT = "Trace hội thoại chỉ quản trị IT xem được. Nếu cần tra cứu, hãy nhờ quản trị IT.";
 
 export function App() {
@@ -200,6 +210,11 @@ export function App() {
                   </RequireUser>
                 }
               />
+              <Route path={ROUTES.demoPhones} element={<DemoPhonesPage />} />
+              <Route path={ROUTES.demoDocuments} element={<DemoDocumentsPage />} />
+              <Route path={`${ROUTES.demoDocuments}/:code`} element={<DemoDocumentPage />} />
+              <Route path={ROUTES.demoRights} element={<DemoRightsPage />} />
+              <Route path={`${ROUTES.demoRights}/:code`} element={<DemoPersonPage />} />
               <Route path="*" element={<Navigate to={ROUTES.home} replace />} />
             </Route>
           </Route>

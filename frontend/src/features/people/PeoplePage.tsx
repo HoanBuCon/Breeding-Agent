@@ -1,17 +1,16 @@
-import { CircleCheck, CircleMinus, Clock, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
-import type { EmploymentStatus, PeopleFilter, PeoplePage as PeopleList, Person, PersonActionName } from "@/api/types";
+import type { PeopleFilter, PeoplePage as PeopleList, Person, PersonActionName } from "@/api/types";
 import { FilterChips } from "@/components/FilterChips";
 import { ListBody, emptinessOf } from "@/components/ListBody";
 import { ROW_ENTRY, RowList } from "@/components/Lists";
 import { PageHeader, PageShell } from "@/components/PageShell";
+import { EmploymentBadge } from "@/components/PersonBadges";
 import { PersonSearch } from "@/components/PersonSearch";
 import { EmptyState } from "@/components/States";
-import { StatusMark } from "@/components/TicketBadges";
-import type { BadgeTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,18 +26,8 @@ import { useClearFilters, useFilterUpdate, useListPaging, useSearchParamValues }
 import { ACTION_LABEL, PersonActionDialog } from "./PersonActionDialog";
 
 const FILTER_PARAMS = ["q"] as const;
-const EMPLOYMENT: Record<EmploymentStatus, { label: string; tone: BadgeTone; icon: LucideIcon }> = {
-  pre_hire: { label: "Chưa vào làm", tone: "info", icon: Clock },
-  active: { label: "Đang làm việc", tone: "success", icon: CircleCheck },
-  terminated: { label: "Đã nghỉ việc", tone: "neutral", icon: CircleMinus },
-};
 
 type Chosen = { action: PersonActionName; person: Person };
-
-function EmploymentBadge({ person }: { person: Person }) {
-  const { label, ...appearance } = EMPLOYMENT[person.employment_status];
-  return <StatusMark appearance={appearance}>{label}</StatusMark>;
-}
 
 const DESTRUCTIVE: readonly PersonActionName[] = ["offboard"];
 /** More text actions than this do not sit well in one row; they move into a menu. */
@@ -97,7 +86,7 @@ function PeopleRows({ items, busy, onChoose }: PeopleListProps) {
         <li key={person.employee_code} className={ROW_ENTRY}>
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{person.full_name}</span>
-            <EmploymentBadge person={person} />
+            <EmploymentBadge status={person.employment_status} />
           </span>
           <span className="text-xs text-muted-foreground">
             {person.employee_code}, {person.department_name}, {person.title}
@@ -136,7 +125,7 @@ function PeopleTable({ items, busy, onChoose }: PeopleListProps) {
               <TruncatedText text={person.title} />
             </TableCell>
             <TableCell className="whitespace-nowrap">
-              <EmploymentBadge person={person} />
+              <EmploymentBadge status={person.employment_status} />
             </TableCell>
             <TableCell className="whitespace-nowrap">
               <PersonActions person={person} onChoose={onChoose} />

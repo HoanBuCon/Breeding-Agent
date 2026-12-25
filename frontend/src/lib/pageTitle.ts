@@ -16,9 +16,12 @@ const PAGE_NAMES: Record<string, string> = {
   [ROUTES.lockedAccounts]: "Tài khoản bị khóa",
   [ROUTES.trace]: "Trace hội thoại",
   [ROUTES.sync]: "Đồng bộ",
+  [ROUTES.demoPhones]: "Danh sách điện thoại",
+  [ROUTES.demoDocuments]: "Tài liệu nội bộ",
+  [ROUTES.demoRights]: "Cây phân quyền",
 };
 
-const RECORD_PATH = /^\/(?:tickets|approvals|desk)\/([A-Za-z]{2,5}-\d+)$/;
+const RECORD_PATH = /^\/(?:tickets|approvals|desk|demo\/documents|demo\/rights)\/([A-Za-z]{2,5}-?\d+)$/;
 
 /** The browser tab title of a path, such as "Hàng đợi · Agent 67". Nothing typed by a person goes into it. */
 export function pageTitle(pathname: string): string {

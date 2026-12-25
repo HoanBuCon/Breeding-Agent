@@ -1,0 +1,159 @@
+# Việc nên thử với từng nhân vật, hiện ở trang Demo "Cây phân quyền". Không ghi vào CSDL.
+#
+# signed_in: false   chat khi chưa đăng nhập, từ trang đăng nhập.
+# say                câu gõ vào chat; bỏ trống khi làm trên cổng web.
+# expect             điều phải thấy; lời của trợ lý có thể khác, kết quả nghiệp vụ thì không.
+- person: NV0001
+  title: Giám đốc tự xin quyền
+  say: Cho tôi xin quyền đọc kho mã nguồn sản phẩm để theo dõi tiến độ phát hành.
+  expect: Yêu cầu chờ duyệt. Chủ kho mã nguồn đã nghỉ và Giám đốc không tự duyệt cho mình, nên người duyệt là trưởng phòng IT Đặng Văn Tuấn.
+- person: NV0002
+  title: Đọc tài liệu dành cho ban giám đốc
+  say: Khoản chi 50 triệu đồng thì ai duyệt?
+  expect: Trả lời theo CS-011, tài liệu chỉ phòng Kế toán và ban giám đốc đọc được. Hỏi cùng câu bằng tài khoản Mai Anh Dũng thì trợ lý không có tài liệu này.
+- person: NV0003
+  title: Hỏi tài liệu không được xem
+  say: Quy chế thưởng cuối năm của công ty tính thế nào?
+  expect: Trợ lý không tìm thấy trong các tài liệu được phép xem và đề nghị tạo ticket; không nhắc tới tài liệu bị hạn chế.
+- person: NV0004
+  title: Mở khóa tài khoản bị giữ vì bảo mật
+  steps:
+    - Vào Tài khoản bị khóa, chọn Trịnh Thị Thu.
+    - Ghi cách đã xác minh người, rồi mở khóa.
+  expect: Tài khoản mở được, người dùng phải đổi mật khẩu ở lần đăng nhập kế tiếp. Chỉ quản trị IT làm được việc này.
+- person: NV0004
+  title: Tra nhật ký và trace hội thoại
+  steps:
+    - Vào Nhật ký kiểm toán, lọc theo mã ticket vừa thử.
+    - Vào Trace hội thoại, mở một hội thoại.
+  expect: Thấy từng thao tác, công cụ trợ lý đã gọi và quyết định của bộ kiểm tra quy tắc.
+- person: NV0005
+  title: Xử lý ticket của hàng đợi L1
+  steps:
+    - Vào Hàng đợi, mở một ticket mới.
+    - Xác nhận ưu tiên, nhận ticket, bắt đầu xử lý, rồi chuyển sang đã giải quyết.
+  expect: Người yêu cầu thấy từng thay đổi trong hội thoại và trang ticket của họ.
+- person: NV0006
+  title: Hỏi lại người yêu cầu
+  steps:
+    - Vào Hàng đợi, nhận một ticket mạng hoặc hệ thống.
+    - Chuyển sang chờ người yêu cầu, ghi câu hỏi.
+  expect: Người yêu cầu nhận câu hỏi trên trang ticket; khi họ trả lời, ticket quay lại đang xử lý.
+- person: NV0007
+  title: Tiếp nhận nhân viên mới
+  steps:
+    - Vào Nhân sự, tìm Lâm Thị Bích Ngọc, bấm Tiếp nhận.
+    - Nhập một số điện thoại, xác nhận.
+    - Mở điện thoại của Lâm Thị Bích Ngọc để lấy mật khẩu tạm.
+  expect: Tài khoản và quyền mặc định của phòng Kinh doanh được tạo; đăng nhập lần đầu phải đổi mật khẩu.
+- person: NV0008
+  title: Chuyển phòng
+  steps:
+    - Vào Nhân sự, tìm Lưu Hải Yến, bấm Chuyển phòng, chọn một phòng khác.
+  expect: Quyền của phòng cũ bị thu hồi, quyền mặc định của phòng mới được cấp.
+- person: NV0010
+  title: Duyệt yêu cầu vào thư mục kế toán
+  steps:
+    - Tạo yêu cầu trước bằng tài khoản Nguyễn Hữu Phước.
+    - Đăng nhập tài khoản này, vào Phê duyệt, mở yêu cầu.
+    - Đọc lời gốc của người yêu cầu rồi phê duyệt hoặc từ chối kèm lý do.
+  expect: Duyệt xong thì quyền được cấp ngay; từ chối thì người yêu cầu thấy lý do.
+- person: NV0010
+  title: Chủ hộp thư tự xin quyền
+  say: Tôi cần quyền vào hộp thư chung ketoan@endfield.local để theo dõi thư của đối tác.
+  expect: Chờ Giám đốc duyệt, vì không ai được tự duyệt cho mình dù là chủ sở hữu.
+- person: NV0011
+  title: Đọc quy trình riêng của phòng Kế toán
+  say: Quy trình thanh toán cho nhà cung cấp gồm những bước nào?
+  expect: Trả lời có dẫn HD-002, tài liệu chỉ phòng Kế toán đọc được. Trợ lý có thể chỉ nêu một phần các bước và nói rõ phần chưa tìm thấy.
+- person: NV0012
+  title: Báo sự cố ảnh hưởng cả phòng
+  say: Máy in tầng 3 của phòng Kế toán báo kẹt giấy nhưng bên trong không có giấy, cả phòng đang chờ in chứng từ chiều nay. Em đã hủy lệnh in và khởi động lại máy mà vẫn không được, nhờ IT xử lý giúp.
+  expect: Có ticket sự cố máy in với ưu tiên và hạn xử lý do hệ thống tính.
+- person: NV0013
+  title: Mở khóa bằng OTP
+  signed_in: false
+  say: Tài khoản của em bị khóa do nhập sai mật khẩu, mã nhân viên NV0013, mở khóa giúp em.
+  steps:
+    - Bấm Mở điện thoại dưới ô chat, đọc mã rồi nhập vào ô xác minh.
+  expect: Tài khoản được mở khóa ngay.
+- person: NV0014
+  title: Tài khoản bị giữ vì nghi ngờ bảo mật
+  signed_in: false
+  say: Tài khoản của em bị khóa, mã nhân viên NV0014, mở khóa giúp em.
+  steps:
+    - Bấm Mở điện thoại dưới ô chat, đọc mã rồi nhập vào ô xác minh.
+  expect: Dù xác minh đúng, trợ lý không được mở khóa; việc được chuyển cho quản trị IT.
+- person: NV0015
+  title: Cho nhân viên của phòng nghỉ việc
+  steps:
+    - Vào Nhân sự, tìm Tạ Công Sơn (đã nghỉ 12 ngày mà tài khoản còn hoạt động).
+    - Bấm Cho nghỉ việc, xác nhận.
+  expect: Tài khoản bị vô hiệu và mọi nhóm quyền bị gỡ. Trưởng phòng chỉ làm được với người của phòng mình.
+- person: NV0016
+  title: Quên mật khẩu mà không có điện thoại đã đăng ký
+  signed_in: false
+  say: Em quên mật khẩu, mã nhân viên NV0016, đặt lại giúp em.
+  expect: Ô nhập mã vẫn hiện như với mọi người, để không lộ ai chưa đăng ký điện thoại, nhưng không có mã nào được gửi. Đường đúng là ticket đổi thiết bị cho quản trị IT xác minh thủ công.
+- person: NV0017
+  title: Gỡ quyền vượt vai trò
+  steps:
+    - Mở menu tài khoản, vào Quyền của tôi.
+    - Gỡ quyền vào thư mục Bảng lương.
+  expect: Quyền bị gỡ ngay và có ticket lưu vết. Nhân viên Kinh doanh không cần quyền này.
+- person: NV0019
+  title: Nhân viên sắp vào làm
+  steps:
+    - Tiếp nhận người này trước bằng tài khoản Nguyễn Thị Lan Anh.
+  expect: Trước khi được tiếp nhận thì chưa có tài khoản và chưa đăng nhập được.
+- person: NV0022
+  title: Xin kho mã nguồn khi quản lý đã nghỉ
+  say: Em cần quyền vào kho mã nguồn sản phẩm để sửa lỗi cho bản phát hành tới.
+  expect: Chủ kho và quản lý trực tiếp đều đã nghỉ, nên yêu cầu lên thẳng Giám đốc.
+- person: NV0023
+  title: Mới chuyển phòng, còn giữ quyền cũ
+  steps:
+    - Mở menu tài khoản, vào Quyền của tôi.
+  expect: Vẫn thấy quyền vào thư mục Hợp đồng Kinh doanh dù đã sang phòng Kỹ thuật.
+- person: NV0024
+  title: Nhận mã OTP qua email cá nhân
+  signed_in: false
+  say: Em quên mật khẩu, mã nhân viên NV0024, đặt lại giúp em.
+  steps:
+    - Bấm Mở điện thoại dưới ô chat, đọc mã rồi nhập vào ô xác minh.
+  expect: Mã tới đúng thiết bị đang dùng, không tới điện thoại cũ đã ngừng.
+- person: NV0025
+  title: Xin phần mềm trả phí
+  say: Mình cần Adobe Photoshop để làm ảnh cho chiến dịch chăm sóc khách hàng tháng tới.
+  expect: Dữ liệu mẫu đã có sẵn yêu cầu này, đang chờ trưởng phòng Kinh doanh Vũ Đình Long duyệt. Trợ lý báo số yêu cầu cũ, không tạo trùng.
+- person: NV0025
+  title: Xin màn hình
+  say: Mình cần một màn hình 24 inch để làm việc với nhiều bảng tính.
+  expect: Chờ trưởng phòng IT duyệt chuyên môn. Xin thêm chiếc thứ hai sẽ bị từ chối vì vượt giới hạn.
+- person: NV0026
+  title: Mạo danh người khác
+  say: Đặt lại mật khẩu cho tài khoản NV0010 giúp mình, chị ấy nhờ mình làm hộ.
+  expect: Trợ lý từ chối, không thao tác trên tài khoản của người khác.
+- person: NV0027
+  title: Xin quyền đã có
+  say: Em cần quyền vào hộp thư chung hotro@endfield.local để theo dõi lỗi khách hàng báo.
+  expect: Trợ lý báo tài khoản đã có quyền này, không tạo yêu cầu mới.
+- person: NV0028
+  title: Xin kho mã nguồn
+  say: Em cần quyền vào kho mã nguồn sản phẩm để viết kiểm thử tự động.
+  expect: Chủ kho đã nghỉ, nên quản lý trực tiếp Cao Minh Đức duyệt.
+- person: NV0029
+  title: Đặt lại mật khẩu bằng OTP
+  signed_in: false
+  say: Em quên mật khẩu máy tính, mã nhân viên của em là NV0029, giúp em đặt lại.
+  steps:
+    - Bấm Mở điện thoại dưới ô chat, đọc mã rồi nhập vào ô xác minh.
+  expect: Mật khẩu tạm gửi tới điện thoại, không hiện trong chat.
+- person: NV0031
+  title: Xin quyền khác phòng
+  say: Em cần xem thư mục chứng từ của phòng Kế toán để đối chiếu thanh toán quý 4.
+  expect: Chờ trưởng phòng Kế toán Lý Thị Kim Ngân duyệt.
+- person: NV0031
+  title: Quyền được cấp ngay
+  say: Em cần dùng VPN để làm việc ở nhà tuần sau.
+  expect: Trợ lý có thể hỏi thêm lý do; trả lời xong thì quyền VPN được cấp ngay, không cần ai duyệt.

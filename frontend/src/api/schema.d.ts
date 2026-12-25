@@ -871,6 +871,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/demo/company": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Company */
+        get: operations["demo_company"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents
+         * @description All of them, restricted ones too. The assistant still answers each reader from the ones
+         *     that reader may see (BR-19).
+         */
+        get: operations["demo_documents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/phone/{token}": {
         parameters: {
             query?: never;
@@ -1570,10 +1608,127 @@ export interface components {
             /** Phone Token */
             phone_token: string | null;
         };
+        /** DemoAudienceOut */
+        DemoAudienceOut: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "department" | "role";
+            /** Value */
+            value: string;
+        };
+        /** DemoCompanyOut */
+        DemoCompanyOut: {
+            /** Departments */
+            departments: components["schemas"]["DemoDepartmentOut"][];
+            /** People */
+            people: components["schemas"]["DemoPersonOut"][];
+            /** Resources */
+            resources: components["schemas"]["DemoResourceOut"][];
+        };
+        /** DemoDepartmentOut */
+        DemoDepartmentOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** DemoDocumentOut */
+        DemoDocumentOut: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "public" | "internal" | "restricted";
+            /**
+             * Audience
+             * @description Who may read a restricted document
+             */
+            audience: components["schemas"]["DemoAudienceOut"][];
+            /** Owner Code */
+            owner_code: string | null;
+            /** Version */
+            version: string;
+            /**
+             * Effective Date
+             * Format: date
+             */
+            effective_date: string;
+            /** Sections */
+            sections: components["schemas"]["DemoSectionOut"][];
+        };
+        /** DemoGrantOut */
+        DemoGrantOut: {
+            /** Group Code */
+            group_code: string;
+            /** Group Name */
+            group_name: string;
+            /**
+             * Resource Code
+             * @description Null for the group of a department
+             */
+            resource_code: string | null;
+            /** Granted Via */
+            granted_via: string;
+            /** Expires At */
+            expires_at: string | null;
+        };
         /** DemoLoginRequest */
         DemoLoginRequest: {
             /** Employee Code */
             employee_code: string;
+        };
+        /** DemoPersonOut */
+        DemoPersonOut: {
+            /** Employee Code */
+            employee_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Title */
+            title: string;
+            /** Email */
+            email: string;
+            /** Department Code */
+            department_code: string;
+            role: components["schemas"]["EmployeeRole"];
+            /** Is Head */
+            is_head: boolean;
+            /** Is Privileged */
+            is_privileged: boolean;
+            /** Direct Reports */
+            direct_reports: number;
+            /** Manager Code */
+            manager_code: string | null;
+            /** Username */
+            username: string | null;
+            employment_status: components["schemas"]["EmploymentStatus"];
+            account_status: components["schemas"]["AccountStatus"] | null;
+            lock_reason: components["schemas"]["LockReason"] | null;
+            /**
+             * Phone Token
+             * @description Opens the simulated phone; null without one
+             */
+            phone_token: string | null;
+            /**
+             * Purpose
+             * @description Why a persona exists; null for the other employees
+             */
+            purpose: string | null;
+            /** Grants */
+            grants: components["schemas"]["DemoGrantOut"][];
+            /** Owned Resource Codes */
+            owned_resource_codes: string[];
+            /** Owned Item Names */
+            owned_item_names: string[];
+            /** Scenarios */
+            scenarios: components["schemas"]["DemoScenarioOut"][];
         };
         /** DemoPhoneOut */
         DemoPhoneOut: {
@@ -1582,6 +1737,55 @@ export interface components {
              * @description Null while no phone belongs to the conversation
              */
             phone_token: string | null;
+        };
+        /** DemoResourceOut */
+        DemoResourceOut: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            type: components["schemas"]["ResourceType"];
+            sensitivity: components["schemas"]["Sensitivity"];
+            /**
+             * Department Code
+             * @description Null for one the whole company shares
+             */
+            department_code: string | null;
+            /** Owner Code */
+            owner_code: string;
+        };
+        /** DemoScenarioOut */
+        DemoScenarioOut: {
+            /** Title */
+            title: string;
+            /**
+             * Signed In
+             * @description False: talk to the assistant without signing in
+             */
+            signed_in: boolean;
+            /**
+             * Say
+             * @description What to type in the chat; null when it is not a chat
+             */
+            say: string | null;
+            /** Steps */
+            steps: string[];
+            /** Expect */
+            expect: string;
+        };
+        /** DemoSectionOut */
+        DemoSectionOut: {
+            /**
+             * Number
+             * @description The one a citation of the assistant names
+             */
+            number: number;
+            /** Heading */
+            heading: string;
+            /** Text */
+            text: string;
         };
         /** DepartmentOut */
         DepartmentOut: {
@@ -6395,6 +6599,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TraceDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    demo_company: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoCompanyOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    demo_documents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoDocumentOut"][];
                 };
             };
             /** @description Unauthorized */

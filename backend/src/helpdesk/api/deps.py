@@ -20,6 +20,7 @@ from helpdesk.api.client_address import client_address
 from helpdesk.api.config import ApiSettings
 from helpdesk.api.external_sessions import ExternalSessions
 from helpdesk.api.hub import EventHub
+from helpdesk.api.schemas.demo import DemoDocumentOut
 from helpdesk.api.security import (
     CONVERSATIONS_COOKIE,
     SESSION_COOKIE,
@@ -58,6 +59,8 @@ class AppCore:
     external: ExternalSessions | None = None
     # Rebuilds the demo database; only on the server of ``make try``
     reset_demo: Callable[[], None] | None = None
+    # Every internal document, for the demo page; None where the files are not at hand
+    read_documents: Callable[[], list[DemoDocumentOut]] | None = None
     demo_reset_lock: Lock = field(default_factory=Lock)
 
     @property

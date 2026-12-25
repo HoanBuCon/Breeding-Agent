@@ -111,7 +111,7 @@ describe("sign-in held by another system", () => {
     expect(signIn).toHaveAttribute("href", "/api/auth/oidc/start?return_to=%2F");
     expect(screen.getByRole("alert")).toHaveTextContent(/chưa gắn được/);
     expect(screen.getByRole("link", { name: "Chat với IT" })).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: "Điện thoại mô phỏng" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Mở điện thoại của Trần Quang Bảo" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Mật khẩu")).toBeNull();
     expect(screen.queryByRole("button", { name: /Dùng/ })).toBeNull();
   });

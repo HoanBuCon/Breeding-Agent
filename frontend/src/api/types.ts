@@ -4,6 +4,12 @@ type Schemas = components["schemas"];
 
 export type User = Schemas["UserOut"];
 export type DemoAccount = Schemas["DemoAccountOut"];
+export type DemoCompany = Schemas["DemoCompanyOut"];
+export type DemoPerson = Schemas["DemoPersonOut"];
+export type DemoResource = Schemas["DemoResourceOut"];
+export type DemoScenario = Schemas["DemoScenarioOut"];
+export type DemoDocument = Schemas["DemoDocumentOut"];
+export type UserRole = Schemas["EmployeeRole"];
 export type DemoPhone = Schemas["DemoPhoneOut"];
 export type Conversation = Schemas["ConversationOut"];
 export type ConversationListItem = Schemas["ConversationListItem"];

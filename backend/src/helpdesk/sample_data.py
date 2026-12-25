@@ -13,9 +13,11 @@ from agent67.knowledge.ingest import (
     embed_chunks,
     has_knowledge_sources,
     ingest_knowledge,
+    read_knowledge,
 )
 from agent67.knowledge.onnx_models import load_retrieval_models
 from helpdesk import assembly
+from helpdesk.api.schemas.demo import DemoAudienceOut, DemoDocumentOut, DemoSectionOut
 from helpdesk.core import db_admin
 from helpdesk.core.clock import SystemClock
 from helpdesk.core.config import IdentityProvider, Settings, TicketDesk
@@ -110,3 +112,29 @@ def demo_reset(settings: Settings) -> Callable[[], None] | None:
         and settings.identity_provider is IdentityProvider.SIMULATED
     )
     return (lambda: build_demo_database(settings)) if is_try else None
+
+
+def read_documents(settings: Settings) -> list[DemoDocumentOut]:
+    """The documents of ``KNOWLEDGE_DIR`` as they are ingested, sections numbered as cited."""
+    if not settings.knowledge_dir.is_dir():
+        return []
+    return [
+        DemoDocumentOut(
+            code=document.meta.code,
+            title=document.meta.title,
+            kind=document.meta.kind.value,
+            visibility=document.meta.visibility.value,
+            audience=[
+                DemoAudienceOut(type=p.principal_type.value, value=p.value)
+                for p in document.meta.principals
+            ],
+            owner_code=document.meta.owner,
+            version=document.meta.version,
+            effective_date=document.meta.effective_date,
+            sections=[
+                DemoSectionOut(number=chunk.ord, heading=chunk.heading_path, text=chunk.text)
+                for chunk in document.chunks
+            ],
+        )
+        for document in read_knowledge(settings.knowledge_dir)
+    ]

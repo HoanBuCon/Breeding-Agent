@@ -59,4 +59,4 @@
 
 ## 6. Điểm cần chú ý cho người làm tiếp
 - Đổi trạng thái ticket hoặc quy tắc phê duyệt có thể làm `seed/activity.py` dừng với `demo_data_refused`; `tests/integration/seed/test_demo_activity.py` sẽ đỏ.
-- Hạn SLA tính theo lúc tạo database: sau vài ngày, nhiều ticket mẫu thành quá hạn. Chạy `make try-reset`.
+- Hạn SLA tính theo lúc tạo database: sau vài ngày, nhiều ticket mẫu thành quá hạn. Đặt lại dữ liệu demo (HO-050).

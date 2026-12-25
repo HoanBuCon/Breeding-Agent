@@ -21,7 +21,7 @@ export function ResetDemoButton() {
   });
   return (
     <>
-      <Button size="row" variant="secondary" onClick={() => setOpen(true)}>
+      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
         Đặt lại dữ liệu demo
       </Button>
       <ConfirmDialog

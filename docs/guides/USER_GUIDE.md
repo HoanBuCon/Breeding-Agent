@@ -48,7 +48,9 @@ Trong danh sách hội thoại, bấm nút ⋯ (hoặc tên hội thoại ở đ
 
 ## 4. Mã OTP và điện thoại mô phỏng
 
-Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Mở trang **Điện thoại mô phỏng** của đúng nhân vật (ở trang đăng nhập, nên mở ở tab khác), đọc mã rồi nhập vào ô đó và bấm **Xác minh**. Bạn vẫn nhắn tin được trong lúc chờ: mã còn dùng được trong 5 phút. Không gõ mã hay mật khẩu vào khung chat. Mật khẩu tạm cũng được gửi tới điện thoại này; đăng nhập bằng mật khẩu tạm thì phải đổi ngay (tối thiểu 12 ký tự).
+Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Bấm **Mở điện thoại** dưới ô chat để mở điện thoại mô phỏng của người đang được xác minh, đọc mã rồi nhập vào ô đó và bấm **Xác minh**. Bạn vẫn nhắn tin được trong lúc chờ: mã còn dùng được trong 5 phút. Không gõ mã hay mật khẩu vào khung chat. Mật khẩu tạm cũng được gửi tới điện thoại này; đăng nhập bằng mật khẩu tạm thì phải đổi ngay (tối thiểu 12 ký tự).
+
+**Nút Demo** (chân thanh bên, hoặc thanh trên của trang đăng nhập; chỉ có ở chế độ demo) mở ba trang: **Danh sách điện thoại** của mọi nhân sự, **Tài liệu nội bộ**, và **Cây phân quyền** gồm quyền, mô tả và kịch bản nên thử của từng người.
 
 ## 5. Ticket
 

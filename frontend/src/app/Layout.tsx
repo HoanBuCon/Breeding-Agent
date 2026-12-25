@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { HeaderAccount } from "@/app/Account";
+import { HeaderDemoMenu } from "@/app/DemoMenu";
 import { HomeLink } from "@/components/BrandMark";
 import { SearchDialog } from "@/app/Search";
 import { BottomNav, Sidebar } from "@/app/Sidebar";
@@ -69,6 +70,7 @@ export function Layout() {
               <HomeLink className="-mx-1" />
               <div className="ml-auto flex items-center gap-1">
                 {me.data && <SearchDialog />}
+                <HeaderDemoMenu />
                 <ThemeToggle />
                 <HeaderAccount />
               </div>

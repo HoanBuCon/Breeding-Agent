@@ -13,6 +13,8 @@ import type {
   ConversationListItem,
   Decision,
   DemoAccount,
+  DemoCompany,
+  DemoDocument,
   DemoPhone,
   Department,
   DeskFilter,
@@ -69,6 +71,8 @@ export const api = {
     request<User>("POST", "/auth/change-password", { body: { current_password, new_password } }),
   demoAccounts: () => request<DemoAccount[]>("GET", "/auth/demo-accounts"),
   demoLogin: (employee_code: string) => request<User>("POST", "/auth/demo-login", { body: { employee_code } }),
+  demoCompany: () => request<DemoCompany>("GET", "/demo/company"),
+  demoDocuments: () => request<DemoDocument[]>("GET", "/demo/documents"),
   resetDemo: () => request<void>("POST", "/auth/demo-reset"),
 
   openConversation: () => request<Conversation>("POST", "/conversations"),

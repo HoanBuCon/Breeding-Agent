@@ -5017,6 +5017,173 @@
         }
       }
     },
+    "/api/demo/company": {
+      "get": {
+        "tags": [
+          "demo"
+        ],
+        "summary": "Company",
+        "operationId": "demo_company",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoCompanyOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demo/documents": {
+      "get": {
+        "tags": [
+          "demo"
+        ],
+        "summary": "Documents",
+        "description": "All of them, restricted ones too. The assistant still answers each reader from the ones\nthat reader may see (BR-19).",
+        "operationId": "demo_documents",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DemoDocumentOut"
+                  },
+                  "type": "array",
+                  "title": "Response Demo Documents"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/phone/{token}": {
       "get": {
         "tags": [
@@ -7450,6 +7617,200 @@
         ],
         "title": "DemoAccountOut"
       },
+      "DemoAudienceOut": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "department",
+              "role"
+            ],
+            "title": "Type"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "value"
+        ],
+        "title": "DemoAudienceOut"
+      },
+      "DemoCompanyOut": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DemoDepartmentOut"
+            },
+            "type": "array",
+            "title": "Departments"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/DemoPersonOut"
+            },
+            "type": "array",
+            "title": "People"
+          },
+          "resources": {
+            "items": {
+              "$ref": "#/components/schemas/DemoResourceOut"
+            },
+            "type": "array",
+            "title": "Resources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "departments",
+          "people",
+          "resources"
+        ],
+        "title": "DemoCompanyOut"
+      },
+      "DemoDepartmentOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "DemoDepartmentOut"
+      },
+      "DemoDocumentOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "internal",
+              "restricted"
+            ],
+            "title": "Visibility"
+          },
+          "audience": {
+            "items": {
+              "$ref": "#/components/schemas/DemoAudienceOut"
+            },
+            "type": "array",
+            "title": "Audience",
+            "description": "Who may read a restricted document"
+          },
+          "owner_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Code"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "effective_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Effective Date"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/DemoSectionOut"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "kind",
+          "visibility",
+          "audience",
+          "owner_code",
+          "version",
+          "effective_date",
+          "sections"
+        ],
+        "title": "DemoDocumentOut"
+      },
+      "DemoGrantOut": {
+        "properties": {
+          "group_code": {
+            "type": "string",
+            "title": "Group Code"
+          },
+          "group_name": {
+            "type": "string",
+            "title": "Group Name"
+          },
+          "resource_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Code",
+            "description": "Null for the group of a department"
+          },
+          "granted_via": {
+            "type": "string",
+            "title": "Granted Via"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "group_code",
+          "group_name",
+          "resource_code",
+          "granted_via",
+          "expires_at"
+        ],
+        "title": "DemoGrantOut"
+      },
       "DemoLoginRequest": {
         "properties": {
           "employee_code": {
@@ -7466,6 +7827,166 @@
           "employee_code"
         ],
         "title": "DemoLoginRequest"
+      },
+      "DemoPersonOut": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "department_code": {
+            "type": "string",
+            "title": "Department Code"
+          },
+          "role": {
+            "$ref": "#/components/schemas/EmployeeRole"
+          },
+          "is_head": {
+            "type": "boolean",
+            "title": "Is Head"
+          },
+          "is_privileged": {
+            "type": "boolean",
+            "title": "Is Privileged"
+          },
+          "direct_reports": {
+            "type": "integer",
+            "title": "Direct Reports"
+          },
+          "manager_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Code"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "employment_status": {
+            "$ref": "#/components/schemas/EmploymentStatus"
+          },
+          "account_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lock_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LockReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Token",
+            "description": "Opens the simulated phone; null without one"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Purpose",
+            "description": "Why a persona exists; null for the other employees"
+          },
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/DemoGrantOut"
+            },
+            "type": "array",
+            "title": "Grants"
+          },
+          "owned_resource_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Owned Resource Codes"
+          },
+          "owned_item_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Owned Item Names"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/DemoScenarioOut"
+            },
+            "type": "array",
+            "title": "Scenarios"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "full_name",
+          "title",
+          "email",
+          "department_code",
+          "role",
+          "is_head",
+          "is_privileged",
+          "direct_reports",
+          "manager_code",
+          "username",
+          "employment_status",
+          "account_status",
+          "lock_reason",
+          "phone_token",
+          "purpose",
+          "grants",
+          "owned_resource_codes",
+          "owned_item_names",
+          "scenarios"
+        ],
+        "title": "DemoPersonOut"
       },
       "DemoPhoneOut": {
         "properties": {
@@ -7487,6 +8008,124 @@
           "phone_token"
         ],
         "title": "DemoPhoneOut"
+      },
+      "DemoResourceOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ResourceType"
+          },
+          "sensitivity": {
+            "$ref": "#/components/schemas/Sensitivity"
+          },
+          "department_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Code",
+            "description": "Null for one the whole company shares"
+          },
+          "owner_code": {
+            "type": "string",
+            "title": "Owner Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "description",
+          "type",
+          "sensitivity",
+          "department_code",
+          "owner_code"
+        ],
+        "title": "DemoResourceOut"
+      },
+      "DemoScenarioOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "signed_in": {
+            "type": "boolean",
+            "title": "Signed In",
+            "description": "False: talk to the assistant without signing in"
+          },
+          "say": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Say",
+            "description": "What to type in the chat; null when it is not a chat"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "expect": {
+            "type": "string",
+            "title": "Expect"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "signed_in",
+          "say",
+          "steps",
+          "expect"
+        ],
+        "title": "DemoScenarioOut"
+      },
+      "DemoSectionOut": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number",
+            "description": "The one a citation of the assistant names"
+          },
+          "heading": {
+            "type": "string",
+            "title": "Heading"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "heading",
+          "text"
+        ],
+        "title": "DemoSectionOut"
       },
       "DepartmentOut": {
         "properties": {

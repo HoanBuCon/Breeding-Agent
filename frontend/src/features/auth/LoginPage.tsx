@@ -199,23 +199,32 @@ function LoginForm({ target, external, canResetDemo }: LoginFormProps) {
                     </p>
                     <p>{headline}</p>
                     {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
+                  </div>
+                  <div className="flex shrink-0 gap-4 max-sm:flex-col max-sm:items-end max-sm:gap-1">
                     {account.phone_token && (
-                      <Link to={phonePath(account.phone_token)} className="link" target="_blank">
-                        Điện thoại mô phỏng
-                      </Link>
+                      <Button asChild size="row" variant="ghost">
+                        <a
+                          href={phonePath(account.phone_token)}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Mở điện thoại của ${account.full_name}`}
+                        >
+                          Mở điện thoại
+                        </a>
+                      </Button>
+                    )}
+                    {!external && (
+                      <Button
+                        size="row"
+                        variant="ghost"
+                        disabled={demoLogin.isPending}
+                        onClick={() => demoLogin.mutate(account.employee_code)}
+                      >
+                        Dùng <span className="max-sm:sr-only">tài khoản này</span>{" "}
+                        <span className="sr-only">{account.full_name}</span>
+                      </Button>
                     )}
                   </div>
-                  {!external && (
-                    <Button
-                      size="row"
-                      variant="ghost"
-                      disabled={demoLogin.isPending}
-                      onClick={() => demoLogin.mutate(account.employee_code)}
-                    >
-                      Dùng <span className="max-sm:sr-only">tài khoản này</span>{" "}
-                      <span className="sr-only">{account.full_name}</span>
-                    </Button>
-                  )}
                 </li>
               );
             })}
