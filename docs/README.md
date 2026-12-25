@@ -24,7 +24,7 @@ Trạng thái chung: **v0.5.59** (2026-12-26).
 ## Nhật ký thay đổi
 
 ### v0.5.59 — 2026-12-26
-- Đo prompt v7 trên `dev`: D1 71/72; D2 62/75 và 61/75, thấp hơn mốc 67/75 của v6 (HO-048 mục 4).
+- Đo prompt v7 trên `dev`: D1 71/72; D2 62/75 và 61/75; đo lại v6 được 62/75 nên không thấy v7 kém hơn (HO-048 mục 4).
 - Chuyển người cho tài khoản được bảo vệ của người đã xác minh vào `IT_ADMIN` (SRS 3.2.1). Mã FR-AUTH-05 bị dùng hai lần, phần Demo đổi thành FR-AUTH-06.
 
 ### v0.5.58 — 2026-12-25
