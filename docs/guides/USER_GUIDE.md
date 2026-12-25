@@ -42,6 +42,8 @@ Một số nhân vật hay dùng:
 
 Cũng có thể vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **Hội thoại mới**, mô tả vấn đề bằng tiếng Việt. Nút **Gặp kỹ thuật viên** tạo ticket chuyển người, không cần trợ lý trả lời. Khi bạn làm theo hướng dẫn và xác nhận đã hết lỗi, trợ lý ghi một ticket ở trạng thái **Đã giải quyết** để lưu vết; lỗi bị lại thì mở lại ticket đó hoặc nhắn tiếp. Người chưa đăng nhập bị giới hạn số lượt, số hội thoại và số ticket theo giờ.
 
+Trong danh sách hội thoại, bấm nút ⋯ (hoặc tên hội thoại ở đầu khung chat) để **Ghim** hoặc **Đặt lại tên**. Chế độ sáng, tối và **Hiệu ứng hạt** nằm trong menu ở tên của bạn, cuối thanh bên; trên điện thoại là nút hình mặt trời ở thanh trên.
+
 ## 4. Mã OTP và điện thoại mô phỏng
 
 Khi cần xác minh, khung chat hiện ô **Nhập mã xác minh (OTP)**. Mở trang **Điện thoại mô phỏng** của đúng nhân vật (ở trang đăng nhập, nên mở ở tab khác), đọc mã rồi nhập vào ô đó và bấm **Xác minh**. Bạn vẫn nhắn tin được trong lúc chờ: mã còn dùng được trong 5 phút. Không gõ mã hay mật khẩu vào khung chat. Mật khẩu tạm cũng được gửi tới điện thoại này; đăng nhập bằng mật khẩu tạm thì phải đổi ngay (tối thiểu 12 ký tự).
@@ -66,7 +68,7 @@ Trưởng phòng có thêm tab **Của phòng tôi**: yêu cầu quyền của n
 
 ## 7. Hàng đợi (nhân viên IT)
 
-- **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề.
+- **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề bằng nút kính lúp ở đầu thanh bên.
 - **Ticket mới:** xác nhận hoặc sửa ưu tiên ở mục **Phân loại và xác nhận ưu tiên**. Không còn cần thì dùng **Hủy ticket** (lý do tùy chọn, có hộp xác nhận, không mở lại được).
 - **Ticket trùng:** ở mục **Đánh dấu trùng**, nhập số ticket gốc (ticket còn mở và bản thân không phải ticket trùng) rồi xác nhận. Ticket này chuyển sang Đã hủy, yêu cầu phần mềm, thiết bị đi kèm cũng bị hủy; không mở lại được. Trang ticket gốc liệt kê các ticket trùng. Người yêu cầu được biết ticket trùng, và chỉ thấy số ticket gốc khi ticket đó cũng của họ.
 - **Chuyển nhóm xử lý:** chọn nhóm mới (L1, L2, Quản trị IT) và ghi lý do. Sau khi chuyển, ticket chưa có người nhận. Ticket đồng nghiệp đang giữ thì chỉ quản trị IT chuyển được.

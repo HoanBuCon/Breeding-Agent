@@ -1,22 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { describeError } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { StreamEvent } from "@/api/sse";
-import type { Handoff, Message } from "@/api/types";
+import type { ConversationListItem, Handoff, Message } from "@/api/types";
 import { ErrorState, InlineError, Loading } from "@/components/States";
 import { useStreamLostBanner } from "@/components/SystemBanner";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatDateTime } from "@/lib/format";
 import { conversationPath, ROUTES, ticketPath } from "@/lib/routes";
+import { cn } from "@/lib/utils";
 import { Bubble } from "./Bubble";
 import type { FirstMessageState } from "./composer";
 import { newestSeq } from "./chatErrors";
 import { noticeFromEvent, streamStartAfter, wantsOtp, type Notice } from "./events";
+import { ConversationMenu, conversationName, NEW_CONVERSATION_LABEL } from "./ConversationMenu";
 import { MessageForm } from "./MessageForm";
 import { NoticeCard } from "./Notices";
 import { OtpBox } from "./OtpBox";
@@ -29,11 +31,11 @@ import { useMessageHistory } from "./useMessageHistory";
 interface ConversationViewProps {
   publicId: string;
   loggedIn: boolean;
-  /** How the conversation starts, known from the list of a signed-in user. */
-  title?: string;
+  /** The entry in the list of a signed-in user. */
+  item?: ConversationListItem;
 }
 
-export function ConversationView({ publicId, loggedIn, title }: ConversationViewProps) {
+export function ConversationView({ publicId, loggedIn, item }: ConversationViewProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const conversation = useQuery({
@@ -191,8 +193,19 @@ export function ConversationView({ publicId, loggedIn, title }: ConversationView
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-border px-(--page-gutter) max-md:hidden">
-        <h2 className="truncate text-sm font-semibold">{title || "Hội thoại mới"}</h2>
+      <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border px-(--page-gutter) max-md:hidden">
+        <h2 className={cn("min-w-0 text-sm font-semibold", item && "-ml-2")}>
+          {item ? (
+            <ConversationMenu item={item}>
+              <Button variant="ghost" size="sm" className="max-w-full text-sm font-semibold">
+                <span className="truncate">{conversationName(item)}</span>
+                <ChevronDown className="size-4 shrink-0" aria-hidden />
+              </Button>
+            </ConversationMenu>
+          ) : (
+            NEW_CONVERSATION_LABEL
+          )}
+        </h2>
         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           Bắt đầu {formatDateTime(conversation.data.started_at)}
         </span>

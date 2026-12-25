@@ -5,10 +5,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from helpdesk.api.schemas.common import Body, IdentityLevelName, UiActionName
+from helpdesk.api.schemas.common import NO_CONTROL_CHARACTERS, Body, IdentityLevelName, UiActionName
 from helpdesk.models.enums import ConversationStatus
 
 MAX_MESSAGE_CHARS = 4000
+MAX_TITLE_CHARS = 80
 OTP_PATTERN = r"^[0-9]{6}$"
 
 
@@ -36,6 +37,8 @@ class ConversationListItem(BaseModel):
     status: ConversationStatus
     started_at: datetime
     preview: str = Field(description="Start of the first message")
+    title: str | None = Field(description="Name the person gave it")
+    pinned: bool
 
 
 class CitationOut(BaseModel):
@@ -67,6 +70,18 @@ class MessagePage(BaseModel):
 
 class SendMessageRequest(Body):
     text: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+
+
+class RenameConversationRequest(Body):
+    title: str = Field(
+        max_length=MAX_TITLE_CHARS,
+        pattern=NO_CONTROL_CHARACTERS,
+        description="Empty: back to the start of the first message",
+    )
+
+
+class PinConversationRequest(Body):
+    pinned: bool
 
 
 class SubmitOtpRequest(Body):

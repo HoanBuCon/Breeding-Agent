@@ -17,11 +17,16 @@
 | Dữ liệu dùng thử | `helpdesk/seed/activity.py` | Chạy qua các dịch vụ thật với đồng hồ lùi về quá khứ, nên quy tắc, SLA và nhật ký kiểm toán đều đúng |
 | Lệnh | `helpdesk-admin create-demo`, `make try`, `make try-reset` | Biến môi trường trong Makefile thắng `.env` |
 | Giao diện | `OtpBox.tsx`, `particleMath.ts`, `ParticleField.tsx`, `Sidebar.tsx`, `index.css` | Khung OTP trung tính, hạt giọt nước, thanh bên thu gọn chỉ còn logo, font Google Sans Flex (UI_DESIGN 1.6). Vite không nhúng font dạng `data:` vì CSP chặn |
+| Đặt tên, ghim hội thoại | `services/conversation/conversations.py`, migration 0011, `ConversationMenu.tsx` | Tên đi qua bộ lọc bí mật; chỉ chủ hội thoại đã đăng nhập làm được |
+| Khung ứng dụng | `Layout.tsx`, `Account.tsx`, `TicketSearch.tsx`, `ThemeToggle.tsx` | Bỏ thanh trên khi có thanh bên; nền hạt dùng chung, tắt được (UI_DESIGN 1.7) |
+| Tên công ty | seed, `knowledge/`, split `dev`, `system.v7.md` | ABC thành Endfield. Prompt v1 đến v6 và các tập đã khóa giữ tên cũ |
 | Logo | `frontend/src/assets/agent-67.gif`, `agent-67-still.png` | Người bật giảm chuyển động thấy ảnh tĩnh |
 
 ## 3. Quyết định trong lúc làm
 - Chỉ ghi nguyên văn: agent không diễn đạt lại, nên IT đọc đúng lời người dùng và sự kiện vẫn là `requester_reply` như khi họ tự trả lời trên cổng. Không phải sửa adapter GLPI.
 - Ghi thêm không đổi ưu tiên.
+- Hội thoại không có xóa hay chia sẻ: là hồ sơ của ticket và chỉ chủ nhân mở được.
+- `DropdownMenu` không khóa trang (`modal={false}`): menu và hộp thoại của Radix đang dùng hai bản `react-dismissable-layer` khác nhau, hộp thoại mở từ menu khi đóng sẽ để lại trang không bấm được.
 - Database dùng thử không có hội thoại mẫu: câu trả lời của agent không được dựng giả.
 - `create-demo --if-missing` coi database chưa có mã dữ liệu (bước ghi cuối cùng) là dựng dở và dựng lại. Trường hợp này đã gặp thật khi PostgreSQL khởi động lại giữa chừng lúc máy hết RAM.
 
@@ -31,7 +36,7 @@
 - Đã dựng thật `helpdesk_demo`, kể cả dựng lại bản dở; xem trang chủ, đăng nhập, hàng đợi, chat, khung OTP, nhật ký kiểm toán trên trình duyệt trong ứng dụng, có 1280 và 375 px, hai chế độ màu (không phải trang nào cũng xem đủ các tổ hợp).
 
 ## 5. Chưa làm, hạn chế
-- **Prompt v7 chưa đo trên `dev`**, chủ dự án hoãn ngày 2026-12-25; `add_to_ticket` chưa thử với LLM thật. Chưa thử với GLPI thật.
+- **Prompt v7 chưa đo trên `dev`**, chủ dự án hoãn ngày 2026-12-25; `add_to_ticket` chưa thử với LLM thật (mới thử một lời chào). Chưa thử với GLPI thật.
 - Kịch bản `SV12-a-20` chờ chủ dự án duyệt.
 
 ## 6. Điểm cần chú ý cho người làm tiếp

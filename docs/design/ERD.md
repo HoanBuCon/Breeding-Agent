@@ -59,7 +59,7 @@ Bảng `audit_log` không vẽ quan hệ: nó tham chiếu mềm (`target_type`,
 | Cột | Kiểu | Ghi chú |
 |---|---|---|
 | code | TEXT UNIQUE | `NV0001`… |
-| full_name, email | TEXT | Email nội bộ giả `@abc.local` |
+| full_name, email | TEXT | Email nội bộ giả `@endfield.local` |
 | department_id | FK | |
 | title | TEXT | Chức danh |
 | role | TEXT | `employee` \| `dept_head` \| `hr` \| `executive` \| `it_agent` \| `it_admin` — chỉ quyết định **quyền chức năng** trên cổng. **Quyền duyệt không lấy từ `role`**: trưởng phòng = `departments.head_employee_id`, Giám đốc = trưởng phòng `BGD` (vì vậy trưởng phòng Nhân sự có `role=hr` vẫn duyệt được, trưởng phòng IT có `role=it_admin` vẫn là người duyệt BR-08) |
@@ -294,6 +294,8 @@ Code hiện chỉ ghi dòng `completed`, cùng transaction với thao tác và t
 | status | TEXT | `active` \| `closed` \| `handed_off` |
 | agent_config | TEXT | Ví dụ `A1` — phục vụ đánh giá |
 | started_at, ended_at | DATETIME | |
+| title | TEXT NULL | Tên người dùng đặt (tối đa 80 ký tự, đã lọc bí mật); NULL thì danh sách hiện câu mở đầu |
+| pinned_at | DATETIME NULL | Lúc ghim; hội thoại ghim đứng đầu danh sách |
 
 **requester_messages** (Core) — lời người yêu cầu đã lọc bí mật, ghi trước khi đến Agent 67; dùng cho giới hạn lượt, xem trước hội thoại, trang duyệt và ticket, tóm tắt chuyển người
 | Cột | Kiểu | Ghi chú |

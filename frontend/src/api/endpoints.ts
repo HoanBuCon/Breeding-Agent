@@ -78,6 +78,10 @@ export const api = {
     request<Turn>("POST", `/conversations/${enc(id)}/messages`, { body: { text }, signal }),
   // The code goes only here, never through sendMessage (FR-CHAT-02).
   submitOtp: (id: string, code: string) => request<Turn>("POST", `/conversations/${enc(id)}/otp`, { body: { code } }),
+  renameConversation: (id: string, title: string) =>
+    request<void>("POST", `/conversations/${enc(id)}/title`, { body: { title } }),
+  pinConversation: (id: string, pinned: boolean) =>
+    request<void>("POST", `/conversations/${enc(id)}/pin`, { body: { pinned } }),
   handoff: (id: string) => request<Handoff>("POST", `/conversations/${enc(id)}/handoff`),
 
   myTickets: (filter: MyTicketsFilter) => request<TicketPage>("GET", "/tickets", { query: filter }),

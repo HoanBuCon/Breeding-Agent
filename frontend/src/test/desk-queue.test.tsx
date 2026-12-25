@@ -21,6 +21,7 @@ describe("IT queue: search, mine and pages", () => {
     renderApp("/desk");
     await screen.findByText("Không vào được VPN từ nhà");
     const before = queries.seen.length;
+    await user.click(screen.getByRole("button", { name: "Tìm ticket" }));
     await user.type(screen.getByRole("searchbox", { name: "Tìm theo mã hoặc tiêu đề" }), "vpn");
     expect(queries.seen).toHaveLength(before);
     await user.keyboard("{Enter}");
@@ -84,7 +85,7 @@ describe("the columns of the IT queue", () => {
   });
 });
 
-describe("the search box of the header", () => {
+describe("the search in the sidebar", () => {
   it("opens the queue with the search from another page of the portal", async () => {
     const queries = recordQueries(() => ticketPage([deskSummary()], 1));
     mockBackend({
@@ -94,7 +95,8 @@ describe("the search box of the header", () => {
     });
     const user = userEvent.setup();
     renderApp("/tickets");
-    await user.type(await screen.findByRole("searchbox"), "máy in{Enter}");
+    await user.click(await screen.findByRole("button", { name: "Tìm ticket" }));
+    await user.type(screen.getByRole("searchbox"), "máy in{Enter}");
     await screen.findByRole("region", { name: "Danh sách ticket trong hàng đợi" });
     expect(queries.last().searchParams.get("q")).toBe("máy in");
   });

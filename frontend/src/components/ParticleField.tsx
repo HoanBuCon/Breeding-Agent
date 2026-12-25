@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useTheme } from "./ThemeProvider";
 import {
   addPulse,
   BRAND_INK,
@@ -11,6 +12,7 @@ import {
   veil,
   type Field,
   type Point,
+  type Reading,
 } from "./particleMath";
 
 const MAX_PIXEL_RATIO = 2;
@@ -18,7 +20,8 @@ const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 /** Inks in the order of `Particle.ink`, read from the theme so the field changes with it. */
 const INK_TOKENS = ["--foreground", "--muted-foreground", "--border-strong", "--brand"];
 /** A press on one of these is meant for it, not for the background. */
-const NOT_BACKGROUND = "a, button, input, textarea, select, form, header, aside, nav, [role=menu]";
+const NOT_BACKGROUND =
+  "a, button, input, textarea, select, form, header, aside, nav, [role=menu], [role=dialog], [data-message]";
 
 /** How far along its tangent the handle of a Bézier curve lies when it stands in for a quarter circle, in radii. */
 const QUARTER = 0.5523;
@@ -43,14 +46,14 @@ function traceDrop(context: CanvasRenderingContext2D, at: Point, along: Point, r
   context.bezierCurveTo(...point(neck, blunt), ...point(handle, radius), ...point(0, radius));
 }
 
-function draw(context: CanvasRenderingContext2D, field: Field, inks: string[]) {
+function draw(context: CanvasRenderingContext2D, field: Field, inks: string[], reading: Reading) {
   const { width, height } = field.size;
   context.clearRect(0, 0, width, height);
   for (const particle of field.particles) {
     const seen = project(field, particle);
     const { width: thickness, stretch, alpha } = dot(seen.scale, hold(field, seen));
     const at = { x: width / 2 + seen.x, y: height / 2 + seen.y };
-    context.globalAlpha = alpha * veil(seen, field.size) * (particle.ink === BRAND_INK ? 1 : 0.8);
+    context.globalAlpha = alpha * veil(seen, field.size, reading) * (particle.ink === BRAND_INK ? 1 : 0.8);
     context.fillStyle = inks[particle.ink]!;
     traceDrop(context, at, toCentre(field, seen), thickness / 2, stretch);
     context.fill();
@@ -58,11 +61,16 @@ function draw(context: CanvasRenderingContext2D, field: Field, inks: string[]) {
 }
 
 /**
- * The background of the home page. It is decoration only: hidden from assistive technology, it takes
+ * The background of the home page and of the chat, for whoever has it on (the theme menu). It is decoration only: hidden from assistive technology, it takes
  * no pointer events (it listens on the window), stands still for people who ask for less motion and
  * stops while the tab is hidden.
  */
-export function ParticleField() {
+export function ParticleField({ reading }: { reading: Reading }) {
+  const { particles } = useTheme();
+  return particles ? <ParticleCanvas reading={reading} /> : null;
+}
+
+function ParticleCanvas({ reading }: { reading: Reading }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -80,7 +88,7 @@ export function ParticleField() {
       const style = getComputedStyle(canvas);
       inks = INK_TOKENS.map((token) => style.getPropertyValue(token).trim());
     };
-    const paint = () => field && draw(context, field, inks);
+    const paint = () => field && draw(context, field, inks, reading);
     const resize = () => {
       const { width, height } = canvas.getBoundingClientRect();
       const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
@@ -151,7 +159,7 @@ export function ParticleField() {
       box?.disconnect();
       for (const [target, type, listener] of events) target.removeEventListener(type, listener as EventListener);
     };
-  }, []);
+  }, [reading]);
 
   return <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 -z-10 size-full" />;
 }

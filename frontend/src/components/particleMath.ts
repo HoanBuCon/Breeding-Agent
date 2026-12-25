@@ -195,15 +195,20 @@ export interface Dot {
   alpha: number;
 }
 
-/**
- * Strength of the drawing behind the words in the middle of the page: faint inside the block that
- * holds the title and the composer, full a short way outside it.
- */
-export function veil(seen: Point, size: Size): number {
+/** What is read in front of the drawing: a block in the middle, or a column from top to bottom. */
+export type Reading = "block" | "column";
+
+const FAINTEST = 0.12;
+/** Half of `chat-column` in index.css. */
+const COLUMN_HALF_WIDTH = 368;
+
+/** Strength of the drawing: faint behind the words, full a short way outside them. */
+export function veil(seen: Point, size: Size, reading: Reading): number {
+  if (reading === "column") return Math.min(1, Math.max(FAINTEST, (Math.abs(seen.x) - COLUMN_HALF_WIDTH) / 60));
   const halfWidth = Math.min(420, size.width / 2);
   const halfHeight = 190;
   const reach = Math.hypot(seen.x / halfWidth, seen.y / halfHeight);
-  return Math.min(1, Math.max(0.12, (reach - 0.8) / 0.55));
+  return Math.min(1, Math.max(FAINTEST, (reach - 0.8) / 0.55));
 }
 
 /** Near dots are large and solid, far ones small and faint; the pointer brings them out and draws a tail from them. */

@@ -19,9 +19,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..023: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.55** (2026-12-25).
+Trạng thái chung: **v0.5.56** (2026-12-25).
 
 ## Nhật ký thay đổi
+
+### v0.5.56 — 2026-12-25
+- Đặt tên và ghim hội thoại (FR-CHAT-04, migration 0011). Giao diện: bỏ thanh trên, nền hạt ở chat, ô soạn cao hơn (UI_DESIGN 1.7). Công ty giả lập đổi tên từ ABC thành Endfield; prompt v7 có lời giới thiệu. Cập nhật SRS, ERD, DATASHEET, USER_GUIDE, HO-048.
 
 ### v0.5.55 — 2026-12-25
 - Agent ghi thêm nguyên văn lời người dùng vào ticket đang mở (FR-TKT-10, tool `add_to_ticket`, prompt v7). Database dùng thử `helpdesk_demo` với `make try`, `make try-reset`. Logo mới. Thêm HO-048; cập nhật SRS, INTEGRATION_SRS (FR-INT-08), AGENT_AND_POLICY, WORKFLOWS, UI_DESIGN, INSTALL, USER_GUIDE, EVALUATION_RESULTS.

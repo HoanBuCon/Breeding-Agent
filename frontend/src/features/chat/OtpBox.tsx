@@ -2,7 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { InlineError } from "@/components/States";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { COMPOSER_COMPANION, Input } from "@/components/ui/input";
 
 interface OtpBoxProps {
   pending: boolean;
@@ -28,11 +28,7 @@ export function OtpBox({ pending, error, rejected, onSubmit }: OtpBoxProps) {
     onSubmit(trimmed);
   };
   return (
-    <form
-      onSubmit={submit}
-      className="flex flex-col gap-2 rounded-lg bg-muted px-4 py-3 [--field-focus:var(--background)] [--field:var(--background)]"
-      aria-label="Nhập mã OTP"
-    >
+    <form onSubmit={submit} className={COMPOSER_COMPANION} aria-label="Nhập mã OTP">
       <label htmlFor="otp-code" className="flex items-center gap-2 font-medium">
         <ShieldCheck className="size-4 shrink-0" aria-hidden />
         Nhập mã xác minh (OTP) đã gửi tới điện thoại của bạn

@@ -121,6 +121,11 @@
   }
 }
 
+/* The sidebar holds what the header would: there is no header beside it. */
+:root:has([data-sidebar]) {
+  --header-height: 0px;
+}
+
 [data-bottom-nav] {
   --page-height: calc(100dvh - var(--header-height) - var(--banner-height) - var(--bottom-nav-height));
 }

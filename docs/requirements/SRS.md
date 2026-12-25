@@ -7,7 +7,7 @@
 ## 1. Giới thiệu
 
 ### 1.1. Mục đích
-Đặc tả hành vi của hệ thống **IT Helpdesk Agent** gồm: (a) hệ thống helpdesk mô phỏng của "Công ty Cổ phần ABC" (giả định), (b) AI Agent tiếp nhận và xử lý yêu cầu trên hệ thống đó, (c) bộ công cụ đánh giá agent.
+Đặc tả hành vi của hệ thống **IT Helpdesk Agent** gồm: (a) hệ thống helpdesk mô phỏng của "Công ty Cổ phần Endfield" (giả định), (b) AI Agent tiếp nhận và xử lý yêu cầu trên hệ thống đó, (c) bộ công cụ đánh giá agent.
 
 ### 1.2. Thuật ngữ
 
@@ -168,7 +168,7 @@ SLA theo **giờ làm việc** (phản hồi / giải quyết): P1 30 phút / 4 
 | FR-CHAT-01 | Khung chat gửi/nhận tin nhắn; trong lúc agent xử lý hiển thị **sự kiện tiến trình** dạng stream (đang tra tài liệu, đang gọi tool…); câu trả lời cuối hiển thị nguyên khối sau khi đã kiểm trích dẫn và lọc bí mật (ADR-017). Sự kiện đi qua SSE theo hội thoại | UR-A1 | P0 |
 | FR-CHAT-02 | Khi agent yêu cầu xác minh, giao diện hiện **ô nhập OTP riêng**; mã gửi thẳng tới API xác minh, **không đi qua LLM và không lưu vào lịch sử hội thoại hay checkpoint**. Graph dừng bằng `interrupt` và chỉ server được tiếp tục (resume) với kết quả xác minh | UR-A2 | P0 |
 | FR-CHAT-03 | Nút "Gặp kỹ thuật viên" luôn có; bấm → tạo ticket kèm tóm tắt hội thoại | UR-A9 | P0 |
-| FR-CHAT-04 | Lịch sử hội thoại được lưu và xem lại được | UR-E2 | P0 |
+| FR-CHAT-04 | Lịch sử hội thoại được lưu và xem lại được; người đã đăng nhập đặt tên và ghim được hội thoại của mình | UR-E2 | P0 |
 | FR-CHAT-05 | Hiển thị thẻ kết quả có cấu trúc (ticket đã tạo, yêu cầu duyệt đã gửi) bên cạnh câu trả lời | UR-A3 | P1 |
 
 #### FR-AGT — Hành vi của agent

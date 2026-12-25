@@ -15,7 +15,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { SidebarAccount } from "@/app/Account";
 import { BrandMark, HomeLink } from "@/components/BrandMark";
+import { SearchDialog } from "@/components/TicketSearch";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -177,29 +179,28 @@ function groupsOf(items: NavItem[]): { group: NavGroup | undefined; items: NavIt
 }
 
 /**
- * The whole height of the window: the product and the collapse button on top, the menu under them.
- * Collapsed, both share one place: the button shows the logo, and its own icon once the bar is
+ * The whole height of the window: the product, the search and the collapse button on top, the menu
+ * under them, the account at the foot.
+ * Collapsed, the product and the button share one place: the button shows the logo, and its own icon once the bar is
  * pointed at or the button has the keyboard focus. A touch screen sees the logo and taps it.
  */
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const groups = groupsOf(useNavItems());
+  const searches = useMe().data?.is_it_staff === true;
   const layout: NavLayout = collapsed ? "collapsed" : "expanded";
   const named = groups.filter((entry) => entry.group).length > 1;
   const toggleLabel = collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
   return (
     <aside
+      data-sidebar=""
       className={cn(
         "group/sidebar sticky top-0 flex h-dvh shrink-0 flex-col border-r border-border bg-chrome",
         collapsed ? "w-12 pointer-coarse:w-16" : "w-48",
       )}
     >
-      <div
-        className={cn(
-          "flex h-(--header-height) shrink-0 items-center gap-1",
-          collapsed ? "justify-center" : "justify-between px-3",
-        )}
-      >
-        {!collapsed && <HomeLink />}
+      <div className={cn("flex h-11 shrink-0 items-center gap-1", collapsed ? "justify-center" : "pr-2 pl-3")}>
+        {!collapsed && <HomeLink className="mr-auto" />}
+        {!collapsed && searches && <SearchDialog />}
         <Tooltip content={toggleLabel} side="right">
           <Button
             variant="ghost"
@@ -223,6 +224,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
           </Button>
         </Tooltip>
       </div>
+      {collapsed && searches && <SearchDialog className="mt-2 self-center" />}
       <ScrollArea size="sm" className="min-h-0 flex-1 p-2">
         <nav aria-label="Chính" className={cn("flex flex-col", named || collapsed ? "gap-2" : "gap-1")}>
           {groups.map(({ group, items }) => (
@@ -244,6 +246,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
           ))}
         </nav>
       </ScrollArea>
+      <SidebarAccount collapsed={collapsed} />
     </aside>
   );
 }

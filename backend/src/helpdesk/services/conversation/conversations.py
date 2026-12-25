@@ -181,12 +181,17 @@ def is_access_token(conversation: Conversation, token: str) -> bool:
 
 
 def list_for_employee(session: Session, employee_id: int) -> list[tuple[Conversation, str]]:
-    """The employee's own conversations, newest first, each with the start of the first message."""
+    """The employee's own conversations, pinned ones first, then newest first, each with the start
+    of the first message."""
     rows = list(
         session.scalars(
             select(Conversation)
             .where(Conversation.authenticated_employee_id == employee_id)
-            .order_by(Conversation.started_at.desc(), Conversation.id.desc())
+            .order_by(
+                Conversation.pinned_at.desc().nulls_last(),
+                Conversation.started_at.desc(),
+                Conversation.id.desc(),
+            )
             .limit(MAX_LISTED_CONVERSATIONS)
         )
     )
@@ -198,3 +203,15 @@ def list_for_employee(session: Session, employee_id: int) -> list[tuple[Conversa
     )
     preview = {m.conversation_id: m.content[:PREVIEW_CHARS] for m in firsts}
     return [(row, preview.get(row.id, "")) for row in rows]
+
+
+def rename(session: Session, conversation_id: int, title: str) -> None:
+    """The person's own name for a conversation, secrets already removed; an empty one brings back
+    the start of the first message."""
+    session.get_one(Conversation, conversation_id).title = title.strip() or None
+
+
+def set_pinned(session: Session, conversation_id: int, pinned: bool, *, clock: Clock) -> None:
+    conversation = session.get_one(Conversation, conversation_id)
+    if pinned != (conversation.pinned_at is not None):
+        conversation.pinned_at = clock.now() if pinned else None

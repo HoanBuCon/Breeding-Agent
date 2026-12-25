@@ -56,7 +56,7 @@ export function MessageForm({
           aria-label="Tin nhắn"
           aria-invalid={emptyError}
           aria-describedby={emptyError ? `${COMPOSER_ERROR_ID} ${COMPOSER_NOTICE_ID}` : COMPOSER_NOTICE_ID}
-          className={cn(COMPOSER_TEXT, "min-h-10 pt-2")}
+          className={cn(COMPOSER_TEXT, "pt-2")}
           rows={2}
           value={draft}
           maxLength={MESSAGE_MAX_CHARS}

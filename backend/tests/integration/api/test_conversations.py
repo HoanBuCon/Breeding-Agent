@@ -385,3 +385,25 @@ def test_the_turn_limit_is_checked_while_the_conversation_lock_is_held(rc, world
         conversation_service.assert_turn_available = original
     assert seen == [True]
     assert chat.lock_timeout is not None
+
+
+def test_a_person_names_and_pins_their_own_conversation(api, world):
+    alice, bob = api.browser_of(world.alice), api.browser_of(world.bob)
+    older, newer = (alice.post("/conversations").json()["public_id"] for _ in range(2))
+
+    def listed():
+        return [
+            (c["public_id"], c["title"], c["pinned"]) for c in alice.get("/conversations").json()
+        ]
+
+    assert alice.post(f"/conversations/{older}/pin", {"pinned": True}).status_code == 204
+    named = alice.post(f"/conversations/{older}/title", {"title": " VPN, mật khẩu là Abc123xyz "})
+    assert named.status_code == 204
+    assert listed() == [(older, "VPN, mật khẩu là [đã ẩn]", True), (newer, None, False)]
+
+    for path, body in (("title", {"title": "x"}), ("pin", {"pinned": False})):
+        assert bob.post(f"/conversations/{older}/{path}", body).status_code == 404
+
+    alice.post(f"/conversations/{older}/pin", {"pinned": False})
+    alice.post(f"/conversations/{older}/title", {"title": "  "})
+    assert listed() == [(newer, None, False), (older, None, False)]

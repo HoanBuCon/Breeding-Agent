@@ -6,7 +6,12 @@ const field =
   "w-full rounded-md border border-field-line bg-field text-sm text-foreground placeholder:text-muted-foreground hover:bg-field-hover disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground aria-invalid:border-destructive";
 /** A surface that holds a text area and its buttons, and shows the focus of the text area as its own. */
 export const COMPOSER = "composer flex flex-col rounded-lg border border-field-line bg-field";
-export const COMPOSER_TEXT = "resize-none border-0 bg-transparent px-4 outline-none hover:bg-transparent";
+/** A form of its own right above a composer: the same surface, with fields that stand out from it. */
+export const COMPOSER_COMPANION =
+  "flex flex-col gap-2 rounded-lg bg-muted px-4 py-3 [--field-focus:var(--background)] [--field:var(--background)]";
+/** Grows with what is written, up to about ten lines; then it scrolls. */
+export const COMPOSER_TEXT =
+  "field-sizing-content min-h-14 max-h-56 resize-none border-0 bg-transparent px-4 outline-none hover:bg-transparent";
 const singleLine = "h-(--control-height) pointer-coarse:min-h-11";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
