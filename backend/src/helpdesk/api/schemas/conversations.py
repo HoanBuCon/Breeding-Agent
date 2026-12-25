@@ -32,6 +32,10 @@ class ConversationOut(BaseModel):
     )
 
 
+class DemoPhoneOut(BaseModel):
+    phone_token: str | None = Field(description="Null while no phone belongs to the conversation")
+
+
 class ConversationListItem(BaseModel):
     public_id: str
     status: ConversationStatus

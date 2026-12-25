@@ -24,6 +24,8 @@ export const queryKeys = {
 
   conversations: ["conversations"] as const,
   conversation: (id: string) => ["conversation", id] as const,
+  /** A new code can go to another phone, so it is read again when one is asked for. */
+  demoPhone: (id: string, awaitingOtp: boolean) => ["conversation", id, "demo-phone", awaitingOtp] as const,
   messages: (id: string) => ["conversation", id, "messages"] as const,
 
   tickets: ["tickets"] as const,

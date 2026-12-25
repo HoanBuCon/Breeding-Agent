@@ -6,5 +6,11 @@ The only place that joins the API to the assistant and to the adapters of extern
 from helpdesk.api.app import create_app
 from helpdesk.assembly import open_chat
 from helpdesk.integrations import build_directory, build_sign_in
+from helpdesk.sample_data import demo_reset
 
-app = create_app(open_chat=open_chat, build_directory=build_directory, build_sign_in=build_sign_in)
+app = create_app(
+    open_chat=open_chat,
+    build_directory=build_directory,
+    build_sign_in=build_sign_in,
+    build_demo_reset=demo_reset,
+)

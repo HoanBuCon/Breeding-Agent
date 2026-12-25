@@ -6,9 +6,10 @@ a query string or a header the client chooses.
 """
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from threading import Lock
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request
@@ -55,6 +56,9 @@ class AppCore:
     policy: PolicyEngine
     # Set when an external system signs people in; the portal then has no passwords of its own
     external: ExternalSessions | None = None
+    # Rebuilds the demo database; only on the server of ``make try``
+    reset_demo: Callable[[], None] | None = None
+    demo_reset_lock: Lock = field(default_factory=Lock)
 
     @property
     def secret(self) -> str:

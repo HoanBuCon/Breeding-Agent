@@ -13,9 +13,10 @@ from helpdesk.core.clock import Clock
 from helpdesk.core.db import lock_text_key
 from helpdesk.core.errors import DomainError
 from helpdesk.core.security import Secret, demo_phone_token, hash_token
+from helpdesk.models.conversations import Conversation
 from helpdesk.models.enums import DeviceKind, ExternalOperationKind, ExternalOperationState
 from helpdesk.models.integration import ExternalOperation
-from helpdesk.models.org import DeviceMessage, Employee, RegisteredDevice
+from helpdesk.models.org import DeviceMessage, Employee, OtpChallenge, RegisteredDevice
 
 MAX_PHONE_MESSAGES = 50
 
@@ -102,6 +103,23 @@ def reachable_tokens(session: Session, tokens: list[str]) -> set[str]:
         )
     )
     return {by_hash[value] for value in hashes if value is not None}
+
+
+def token_of_conversation(session: Session, conversation_id: int, secret: Secret) -> str | None:
+    """The phone page of the person this conversation is about: whom its newest code was sent to,
+    else who is logged in. Demo mode only: it opens that phone to whoever wrote the code."""
+    employee_id = session.scalar(
+        select(OtpChallenge.employee_id)
+        .where(OtpChallenge.conversation_id == conversation_id)
+        .order_by(OtpChallenge.id.desc())
+        .limit(1)
+    ) or session.scalar(
+        select(Conversation.authenticated_employee_id).where(Conversation.id == conversation_id)
+    )
+    if employee_id is None:
+        return None
+    token = demo_phone_token(secret, session.get_one(Employee, employee_id).code)
+    return token if reachable_tokens(session, [token]) else None
 
 
 def read_phone(session: Session, token: str, *, after_id: int = 0) -> PhoneView | None:

@@ -23,8 +23,15 @@ def test_a_phone_shows_the_code_sent_to_its_own_device_only(rc, world, owner_ses
     harness = build_harness(rc, [CLAIM, text_reply("Nhập mã vào ô xác minh.")])
     browser = harness.browser()
     public_id = open_anonymous(browser)
+    before = browser.get(f"/conversations/{public_id}/demo-phone").json()
     browser.post(f"/conversations/{public_id}/messages", {"text": "Tài khoản NV0001 bị khóa"})
     code = phone_otp(owner_session, device.id)
+
+    assert before == {"phone_token": None}
+    assert browser.get(f"/conversations/{public_id}/demo-phone").json() == {
+        "phone_token": alices_token
+    }
+    assert harness.browser().get(f"/conversations/{public_id}/demo-phone").status_code == 404
 
     alices_phone = harness.browser().get(f"/phone/{alices_token}")
     bobs_phone = harness.browser().get(f"/phone/{bobs_token}")

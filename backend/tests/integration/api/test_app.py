@@ -6,9 +6,15 @@ def test_health_tells_the_client_whether_demo_mode_is_on(rc):
         "status": "ok",
         "demo_mode": True,
         "external_sign_in": False,
+        "demo_reset": False,
     }
     off = build_harness(rc, demo_mode=False).browser().get("/health").json()
-    assert off == {"status": "ok", "demo_mode": False, "external_sign_in": False}
+    assert off == {
+        "status": "ok",
+        "demo_mode": False,
+        "external_sign_in": False,
+        "demo_reset": False,
+    }
 
 
 def test_an_unexpected_error_is_a_plain_500_without_details(api):

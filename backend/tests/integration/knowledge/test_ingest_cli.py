@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
 from agent67.models.documents import Document, DocumentChunk
-from helpdesk import assembly, cli
+from helpdesk import assembly, cli, sample_data
 from helpdesk.cli import app
 from helpdesk.core.config import Settings
 from helpdesk.core.db import make_engine
@@ -85,10 +85,12 @@ def test_a_template_built_with_an_embedder_already_holds_the_vectors(
     name = f"{test_database}_hook_seed"
     write_doc(tmp_path, "KB-001", "# A\n\n## B\n\nx\n\n## C\n\ny\n", visibility="public")
     models, embedder, _ = fake_models()
-    monkeypatch.setattr(cli, "load_retrieval_models", lambda settings: models)
+    monkeypatch.setattr(sample_data, "load_retrieval_models", lambda settings: models)
     custom = settings.model_copy(update={"knowledge_dir": tmp_path})
 
-    assembly.create_template(custom, name, populate=cli._populate_hook(custom, name, empty=False))
+    assembly.create_template(
+        custom, name, populate=sample_data.populate_hook(custom, name, say=print)
+    )
     try:
         # A template accepts no connections: look at a clone, as an evaluation run does
         with run_database(settings, name) as clone:

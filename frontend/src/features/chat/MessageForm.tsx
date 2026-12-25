@@ -1,6 +1,7 @@
-import { ArrowUp, UserRound } from "lucide-react";
+import { ArrowUp, Smartphone, UserRound } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { FootNote } from "@/components/FootNote";
 import { Button } from "@/components/ui/button";
 import { COMPOSER, COMPOSER_TEXT, Textarea } from "@/components/ui/input";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -23,6 +24,8 @@ interface MessageFormProps {
   onSend: (text: string) => void;
   handoffPending: boolean;
   onHandoff: () => void;
+  /** Demo mode: the page of the simulated phone that gets the codes of this conversation. */
+  phoneHref?: string;
 }
 
 /** Where the person writes to the assistant, or asks for a technician. */
@@ -34,6 +37,7 @@ export function MessageForm({
   onSend,
   handoffPending,
   onHandoff,
+  phoneHref,
 }: MessageFormProps) {
   const [emptyError, setEmptyError] = useState(false);
   const [confirmingHandoff, setConfirmingHandoff] = useState(false);
@@ -75,15 +79,24 @@ export function MessageForm({
           }}
         />
         <div className="flex items-center justify-between gap-2 px-2 pb-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            loading={handoffPending}
-            disabled={busy}
-            onClick={() => setConfirmingHandoff(true)}
-          >
-            <UserRound className="size-4" aria-hidden /> Gặp kỹ thuật viên
-          </Button>
+          <div className="flex flex-wrap items-center">
+            <Button
+              size="sm"
+              variant="ghost"
+              loading={handoffPending}
+              disabled={busy}
+              onClick={() => setConfirmingHandoff(true)}
+            >
+              <UserRound className="size-4" aria-hidden /> Gặp kỹ thuật viên
+            </Button>
+            {phoneHref && (
+              <Button asChild size="sm" variant="ghost">
+                <a href={phoneHref} target="_blank" rel="noreferrer">
+                  <Smartphone className="size-4" aria-hidden /> Mở điện thoại
+                </a>
+              </Button>
+            )}
+          </div>
           <Tooltip content={SEND_LABEL}>
             <Button
               type="submit"
@@ -104,9 +117,7 @@ export function MessageForm({
         </p>
       )}
       {/* Always there, so nothing moves while the person types. */}
-      <p id={COMPOSER_NOTICE_ID} className="text-center text-xs text-muted-foreground">
-        {COMPOSER_NOTICE}
-      </p>
+      <FootNote id={COMPOSER_NOTICE_ID}>{COMPOSER_NOTICE}</FootNote>
       <ConfirmDialog
         open={confirmingHandoff}
         onOpenChange={setConfirmingHandoff}

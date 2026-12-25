@@ -13,6 +13,7 @@ import type {
   ConversationListItem,
   Decision,
   DemoAccount,
+  DemoPhone,
   Department,
   DeskFilter,
   DeviceVerification,
@@ -68,6 +69,7 @@ export const api = {
     request<User>("POST", "/auth/change-password", { body: { current_password, new_password } }),
   demoAccounts: () => request<DemoAccount[]>("GET", "/auth/demo-accounts"),
   demoLogin: (employee_code: string) => request<User>("POST", "/auth/demo-login", { body: { employee_code } }),
+  resetDemo: () => request<void>("POST", "/auth/demo-reset"),
 
   openConversation: () => request<Conversation>("POST", "/conversations"),
   listConversations: () => request<ConversationListItem[]>("GET", "/conversations"),
@@ -79,6 +81,7 @@ export const api = {
     request<Turn>("POST", `/conversations/${enc(id)}/messages`, { body: { text }, signal }),
   // The code goes only here, never through sendMessage (FR-CHAT-02).
   submitOtp: (id: string, code: string) => request<Turn>("POST", `/conversations/${enc(id)}/otp`, { body: { code } }),
+  demoPhone: (id: string) => request<DemoPhone>("GET", `/conversations/${enc(id)}/demo-phone`),
   renameConversation: (id: string, title: string) =>
     request<void>("POST", `/conversations/${enc(id)}/title`, { body: { title } }),
   pinConversation: (id: string, pinned: boolean) =>

@@ -1,4 +1,5 @@
 import { Link, Navigate } from "react-router-dom";
+import { FootNote } from "@/components/FootNote";
 import { ParticleField } from "@/components/ParticleField";
 import { Loading } from "@/components/States";
 import { useMe } from "@/features/auth/session";
@@ -22,12 +23,12 @@ export function HomePage() {
         {user ? (
           <WorkSummary me={user} />
         ) : (
-          <p className="text-center text-cell text-muted-foreground">
+          <FootNote>
             <Link to={ROUTES.login} className="link text-foreground">
               Đăng nhập
             </Link>{" "}
             để xem ticket của bạn và yêu cầu chờ bạn duyệt.
-          </p>
+          </FootNote>
         )}
       </div>
     </div>

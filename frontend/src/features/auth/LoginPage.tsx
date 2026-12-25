@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
 import type { User } from "@/api/types";
+import { FootNote } from "@/components/FootNote";
 import { InlineError, Loading } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
@@ -12,6 +13,7 @@ import { roleLabel } from "@/lib/labels";
 import { PASSWORD_FIELD_MAX_CHARS, USERNAME_MAX_CHARS } from "@/lib/limits";
 import { phonePath, ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { ResetDemoButton } from "./ResetDemoButton";
 import { useMe, useSignInMethod } from "./session";
 import { useValidatedForm } from "./useValidatedForm";
 
@@ -42,7 +44,7 @@ export function LoginPage() {
   if (me.isPending || signIn.isPending) return <Loading />;
   // Also the redirect that runs right after logging in, so it has to honour a forced change.
   if (me.data) return <Navigate to={me.data.must_change_password ? ROUTES.changePassword : target} replace />;
-  return <LoginForm target={target} external={signIn.external} />;
+  return <LoginForm target={target} external={signIn.external} canResetDemo={signIn.canResetDemo} />;
 }
 
 function ExternalSignIn({ target }: { target: string }) {
@@ -64,7 +66,13 @@ function ExternalSignIn({ target }: { target: string }) {
   );
 }
 
-function LoginForm({ target, external }: { target: string; external: boolean }) {
+interface LoginFormProps {
+  target: string;
+  external: boolean;
+  canResetDemo: boolean;
+}
+
+function LoginForm({ target, external, canResetDemo }: LoginFormProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
@@ -157,19 +165,22 @@ function LoginForm({ target, external }: { target: string; external: boolean }) 
             </Button>
           </form>
         )}
-        <p className="text-cell text-muted-foreground">
+        <FootNote>
           Quên mật khẩu hoặc bị khóa?{" "}
           <Link to={ROUTES.chat} className="link">
             Chat với IT
           </Link>
-        </p>
+        </FootNote>
       </section>
 
       {demo.isSuccess && (
         <section aria-labelledby="demo-heading" className="min-w-0 flex-1 border-t border-border lg:border-t-0">
-          <h2 id="demo-heading" className="px-(--page-gutter) py-4 text-sm font-semibold">
-            {external ? "Tài khoản mẫu" : "Đăng nhập nhanh bằng tài khoản mẫu"}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-(--page-gutter) py-4">
+            <h2 id="demo-heading" className="text-sm font-semibold">
+              {external ? "Tài khoản mẫu" : "Đăng nhập nhanh bằng tài khoản mẫu"}
+            </h2>
+            {canResetDemo && <ResetDemoButton />}
+          </div>
           <InlineError error={demoLogin.error} />
           <ul className="border-t border-border">
             {demo.data.map((account) => {
@@ -181,8 +192,10 @@ function LoginForm({ target, external }: { target: string; external: boolean }) 
                 >
                   <div className="min-w-0 text-cell">
                     <p>
-                      <span className="font-semibold tabular-nums">{account.employee_code}</span>{" "}
-                      <span className="text-muted-foreground">{roleLabel(account.role)}</span>
+                      <span className="font-semibold">{account.full_name}</span>{" "}
+                      <span className="text-muted-foreground">
+                        <span className="tabular-nums">{account.employee_code}</span> · {roleLabel(account.role)}
+                      </span>
                     </p>
                     <p>{headline}</p>
                     {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
@@ -200,7 +213,7 @@ function LoginForm({ target, external }: { target: string; external: boolean }) 
                       onClick={() => demoLogin.mutate(account.employee_code)}
                     >
                       Dùng <span className="max-sm:sr-only">tài khoản này</span>{" "}
-                      <span className="sr-only">{account.employee_code}</span>
+                      <span className="sr-only">{account.full_name}</span>
                     </Button>
                   )}
                 </li>

@@ -11,6 +11,7 @@ from helpdesk.seed.spec import load_fixtures
 class DemoAccount:
     code: str
     username: str
+    full_name: str
     role: str
     purpose: str
     phone_token: str | None  # None when the person has no device to show a phone page for
@@ -23,6 +24,7 @@ def demo_accounts(secret: Secret) -> list[DemoAccount]:
         DemoAccount(
             code=p.code,
             username=usernames[p.code],
+            full_name=p.name,
             role=p.role.value,
             purpose=" ".join(p.purpose.split()),
             phone_token=demo_phone_token(secret, p.code) if p.device != "none" else None,

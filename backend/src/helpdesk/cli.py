@@ -10,15 +10,7 @@ import typer
 from pydantic import ValidationError
 from sqlalchemy import Engine
 from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
-from sqlalchemy.orm import Session
 
-from agent67.checkpoint import setup_checkpoint_tables
-from agent67.knowledge.ingest import (
-    IngestReport,
-    embed_chunks,
-    has_knowledge_sources,
-    ingest_knowledge,
-)
 from agent67.knowledge.onnx_models import (
     ModelUnavailable,
     cache_dir,
@@ -47,7 +39,6 @@ from helpdesk.core.db import (
 from helpdesk.core.errors import DomainError
 from helpdesk.core.integrations import CheckOutcome, CheckResult
 from helpdesk.core.logging import configure_logging
-from helpdesk.core.retrieval import RetrievalModels
 from helpdesk.core.rng import SystemRng
 from helpdesk.core.run_context import build_run_context
 from helpdesk.integrations import build_directory
@@ -69,13 +60,17 @@ from helpdesk.preflight import (
     require_ready,
     revision_problem,
 )
-from helpdesk.seed import DEMO_PASSWORD, populate
-from helpdesk.seed.activity import add_activity
+from helpdesk.sample_data import (
+    build_demo_database,
+    describe_ingest,
+    ingest_documents,
+    populate_hook,
+)
+from helpdesk.seed import DEMO_PASSWORD
 from helpdesk.seed.demo import demo_accounts
 from helpdesk.services.integration import portal_login
 from helpdesk.services.integration.identity_switch import IdentitySwitch, IdentitySwitchReport
 from helpdesk.services.integration.switch import DeskSwitch, SwitchReport
-from helpdesk.services.people.directory import reference_codes
 from helpdesk.services.requests.access import list_group_codes
 from helpdesk.worker import (
     Worker,
@@ -146,61 +141,6 @@ def _core_database(settings: Settings, database: str | None) -> str:
     return database or settings.db_name
 
 
-def _ingest_documents(
-    core_engine: Engine, agent_engine: Engine, settings: Settings, models: RetrievalModels
-) -> tuple[IngestReport, int | None]:
-    """Make the document tables match ``KNOWLEDGE_DIR``, then embed the chunks that lack a vector
-    when an embedder is loaded (None means no embedder); needs the owner role."""
-    with Session(core_engine) as session:
-        departments, employees = reference_codes(session)
-    with Session(agent_engine) as session, session.begin():
-        report = ingest_knowledge(
-            session,
-            settings.knowledge_dir,
-            clock=SystemClock(),
-            department_codes=departments,
-            employee_codes=employees,
-        )
-        embedded = embed_chunks(session, models.embedder) if models.embedder else None
-        return report, embedded
-
-
-def _describe(report: IngestReport, embedded: int | None) -> str:
-    text = (
-        f"documents: {len(report.created)} created, {len(report.updated)} updated, "
-        f"{len(report.unchanged)} unchanged, {len(report.removed)} removed"
-    )
-    if embedded is not None:
-        text += f"; {embedded} chunk(s) embedded"
-    return text
-
-
-def _populate_hook(
-    settings: Settings, database: str, empty: bool
-) -> Callable[[Engine, Engine], None]:
-    """Sample data and documents (unless ``empty``) and the checkpoint tables, as the owner
-    roles. ``database`` is Core's; the checkpoint tables go where Agent 67's tables are.
-
-    cli is the top module, so it is the one that composes seed and agent.checkpoint.
-    """
-
-    def hook(core_engine: Engine, agent_engine: Engine) -> None:
-        if not empty:
-            counts = populate(
-                core_engine,
-                clock=SystemClock(),
-                secret=settings.app_secret_key.get_secret_value(),
-            )
-            typer.echo("seeded: " + ", ".join(f"{n} {kind}" for kind, n in counts.items()))
-            if settings.knowledge_dir.is_dir() and has_knowledge_sources(settings.knowledge_dir):
-                models = load_retrieval_models(settings)
-                report = _ingest_documents(core_engine, agent_engine, settings, models)
-                typer.echo(_describe(*report))
-        setup_checkpoint_tables(settings, settings.agent_db_name or database)
-
-    return hook
-
-
 def _require_managed(database: str) -> None:
     """Exit with 2 for a database this project does not own."""
     try:
@@ -228,7 +168,9 @@ def reset_db(
     _require_database_passwords(settings, "admin", "owner", "app")
     for each in names:
         _confirm("Drop and recreate", each, yes)
-    assembly.reset_databases(settings, name, populate=_populate_hook(settings, name, empty))
+    assembly.reset_databases(
+        settings, name, populate=populate_hook(settings, name, empty=empty, say=typer.echo)
+    )
     for each in names:
         typer.echo(f"database '{each}' recreated")
 
@@ -247,7 +189,9 @@ def create_template(
     _require_managed(database)
     _require_database_passwords(settings, "admin", "owner", "app")
     _confirm("Drop and recreate", database, yes)
-    assembly.create_template(settings, database, populate=_populate_hook(settings, database, empty))
+    assembly.create_template(
+        settings, database, populate=populate_hook(settings, database, empty=empty, say=typer.echo)
+    )
     typer.echo(f"template database '{database}' created")
 
 
@@ -282,15 +226,7 @@ def create_demo(
         return
     if finished:
         _confirm("Drop and recreate", database, yes)
-    base = _populate_hook(settings, database, empty=False)
-
-    def fill(core_engine: Engine, agent_engine: Engine) -> None:
-        base(core_engine, agent_engine)
-        secret = settings.app_secret_key.get_secret_value()
-        counts = add_activity(core_engine, clock=SystemClock(), secret=secret)
-        typer.echo("tickets: " + ", ".join(f"{n} {status}" for status, n in counts.items()))
-
-    assembly.reset_databases(settings, database, populate=fill)
+    build_demo_database(settings, say=typer.echo)
     typer.echo(f"database '{database}' created")
 
 
@@ -744,14 +680,14 @@ def ingest_docs(
             side=DatabaseSide.AGENT,
         )
         try:
-            report, embedded = _ingest_documents(engine, agent_engine, settings, models)
+            report, embedded = ingest_documents(engine, agent_engine, settings, models)
         finally:
             engine.dispose()
             agent_engine.dispose()
     except (ValueError, DomainError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(code=2) from error
-    typer.echo(_describe(report, embedded))
+    typer.echo(describe_ingest(report, embedded))
 
 
 @app.command("fetch-models")

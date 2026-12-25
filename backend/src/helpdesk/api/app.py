@@ -77,6 +77,8 @@ SignInBuilder = Callable[[Settings], SignInProvider | None]
 # Opens the chat service and the assistant behind it; the server passes it in, because this
 # module knows nothing of Agent 67.
 ChatOpener = Callable[[RunContext], AbstractContextManager[ChatService]]
+# What puts the demo database back as it was, or None when this server is not the one to try.
+DemoResetBuilder = Callable[[Settings], Callable[[], None] | None]
 
 
 def _run_context(build_directory: DirectoryBuilder | None) -> RunContext:
@@ -122,6 +124,7 @@ def _production_core_lifespan(
     open_chat: ChatOpener | None = None,
     build_directory: DirectoryBuilder | None = None,
     build_sign_in: SignInBuilder | None = None,
+    build_demo_reset: DemoResetBuilder | None = None,
 ):
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -145,6 +148,7 @@ def _production_core_lifespan(
                 hub=EventHub(),
                 policy=PolicyEngine(rc.clock),
                 external=external,
+                reset_demo=build_demo_reset(rc.settings) if build_demo_reset else None,
             )
             _run_ticket_lifecycle_at_startup(core)
             app.state.core = core
@@ -161,6 +165,7 @@ def create_app(
     open_chat: ChatOpener | None = None,
     build_directory: DirectoryBuilder | None = None,
     build_sign_in: SignInBuilder | None = None,
+    build_demo_reset: DemoResetBuilder | None = None,
 ) -> FastAPI:
     api = core.api if core is not None else ApiSettings()
     app = FastAPI(
@@ -168,7 +173,9 @@ def create_app(
         version=version("helpdesk"),
         lifespan=None
         if core is not None
-        else _production_core_lifespan(api, open_chat, build_directory, build_sign_in),
+        else _production_core_lifespan(
+            api, open_chat, build_directory, build_sign_in, build_demo_reset
+        ),
         dependencies=[Depends(verify_csrf)],
         generate_unique_id_function=_operation_id,
     )
@@ -213,6 +220,7 @@ def create_app(
             status="ok",
             demo_mode=core.rc.settings.demo_mode,
             external_sign_in=core.external is not None,
+            demo_reset=core.reset_demo is not None,
         )
 
     app.include_router(root)

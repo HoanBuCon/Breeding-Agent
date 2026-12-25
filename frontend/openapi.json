@@ -275,6 +275,81 @@
         }
       }
     },
+    "/api/auth/demo-reset": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Demo Reset",
+        "description": "Put the demo database back as it was first built. Everybody's changes are lost. It exists\nonly on the server of ``make try``, and there needs no login, like the quick login: whoever\nopens the page can be anybody in it.",
+        "operationId": "auth_demo_reset",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/logout": {
       "post": {
         "tags": [
@@ -713,6 +788,99 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/conversations/{public_id}/demo-phone": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Demo Phone",
+        "description": "The simulated phone that gets the codes of this conversation. Only in demo mode.",
+        "operationId": "conversations_demo_phone",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Public Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoPhoneOut"
                 }
               }
             }
@@ -7248,6 +7416,10 @@
             "type": "string",
             "title": "Username"
           },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
           "role": {
             "$ref": "#/components/schemas/EmployeeRole"
           },
@@ -7271,6 +7443,7 @@
         "required": [
           "employee_code",
           "username",
+          "full_name",
           "role",
           "purpose",
           "phone_token"
@@ -7293,6 +7466,27 @@
           "employee_code"
         ],
         "title": "DemoLoginRequest"
+      },
+      "DemoPhoneOut": {
+        "properties": {
+          "phone_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Token",
+            "description": "Null while no phone belongs to the conversation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone_token"
+        ],
+        "title": "DemoPhoneOut"
       },
       "DepartmentOut": {
         "properties": {
@@ -7934,13 +8128,18 @@
           "external_sign_in": {
             "type": "boolean",
             "title": "External Sign In"
+          },
+          "demo_reset": {
+            "type": "boolean",
+            "title": "Demo Reset"
           }
         },
         "type": "object",
         "required": [
           "status",
           "demo_mode",
-          "external_sign_in"
+          "external_sign_in",
+          "demo_reset"
         ],
         "title": "Health"
       },

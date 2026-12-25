@@ -7,12 +7,14 @@ import { describeError } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { StreamEvent } from "@/api/sse";
 import type { ConversationListItem, Handoff, Message } from "@/api/types";
+import { FootNote } from "@/components/FootNote";
 import { ErrorState, InlineError, Loading } from "@/components/States";
 import { useStreamLostBanner } from "@/components/SystemBanner";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { useSignInMethod } from "@/features/auth/session";
 import { formatDateTime } from "@/lib/format";
-import { conversationPath, ROUTES, ticketPath } from "@/lib/routes";
+import { conversationPath, phonePath, ROUTES, ticketPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import { Bubble } from "./Bubble";
 import type { FirstMessageState } from "./composer";
@@ -59,6 +61,14 @@ export function ConversationView({ publicId, loggedIn, item }: ConversationViewP
     () => queryClient.invalidateQueries({ queryKey: queryKeys.conversations }),
     [queryClient],
   );
+
+  const { demoMode } = useSignInMethod();
+  const phoneToken = useQuery({
+    queryKey: queryKeys.demoPhone(publicId, awaitingOtp),
+    queryFn: () => api.demoPhone(publicId),
+    enabled: demoMode,
+    retry: false,
+  }).data?.phone_token;
 
   const turn = useChatTurn({
     publicId,
@@ -313,17 +323,18 @@ export function ConversationView({ publicId, loggedIn, item }: ConversationViewP
             onSend={(text) => void turn.send(text)}
             handoffPending={requestHuman.isPending}
             onHandoff={() => requestHuman.mutate()}
+            phoneHref={phoneToken ? phonePath(phoneToken) : undefined}
           />
         )}
         {/* The same words whatever was said, so they tell nothing about which documents exist (BR-19). A new
             conversation, because this one keeps the access it was opened with. */}
         {!loggedIn && (
-          <p className="text-xs text-muted-foreground">
+          <FootNote>
             <Link to={ROUTES.login} state={{ from: ROUTES.chat }} className="link text-foreground">
               Đăng nhập
             </Link>{" "}
             rồi mở hội thoại mới để trợ lý tra được thêm tài liệu nội bộ.
-          </p>
+          </FootNote>
         )}
       </div>
     </div>
