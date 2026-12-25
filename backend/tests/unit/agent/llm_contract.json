@@ -1,6 +1,6 @@
 {
   "prompts_sha256": {
-    "system.v7.md": "42c5faf6355b6910cf0a1539e4bf5bb6f1c07d6a05aa901a265c75b691f460a7",
+    "system.v7.md": "80b817e5512accb370e2384faec776a49470327a50c683a9be3a047a466503ad",
     "doc_qa_decompose.v1.md": "e1cb52dd7c9a0c31c80049ab414c08f061e70b3b877272e279e1ab91853686a8",
     "doc_qa_generate.v1.md": "ed9221c8c5d3e089e499cb9ad1a2ddd9100b44588d8e10d96f92471cf4a6fdcd",
     "doc_qa_rewrite.v1.md": "5d96e30c6c42a3e453bfc78ab828bd274f7cc3eb00b5cd7b04c7c0bfd0ca4553"
@@ -451,7 +451,7 @@
     },
     {
       "name": "add_to_ticket",
-      "description": "Ghi thêm lời người dùng vào một ticket đang mở để kỹ thuật viên đọc: ticket tạo trong hội thoại này, hoặc ticket của chính họ khi đã đăng nhập. Dùng khi họ cho biết thông tin mới sau khi ticket đã tạo. Máy chủ đối chiếu với tin nhắn của họ và từ chối đoạn không phải nguyên văn. Không đổi ưu tiên, nhóm xử lý hay nội dung yêu cầu phê duyệt.",
+      "description": "Ghi thêm lời người dùng vào một ticket đang mở để kỹ thuật viên đọc: ticket tạo trong hội thoại này, hoặc ticket của chính họ khi đã đăng nhập. Dùng khi họ cho biết thông tin mới sau khi ticket đã tạo. Máy chủ đối chiếu với tin nhắn của họ và từ chối đoạn không phải nguyên văn. Tóm tắt chỉ kỹ thuật viên đọc. Không đổi mô tả gốc, ưu tiên, nhóm xử lý hay nội dung yêu cầu phê duyệt.",
       "parameters": {
         "additionalProperties": false,
         "properties": {
@@ -468,11 +468,19 @@
             "minLength": 1,
             "title": "Quote",
             "type": "string"
+          },
+          "summary": {
+            "description": "Tóm tắt lại toàn bộ vấn đề tới lúc này cho kỹ thuật viên: điều đã biết khi tạo ticket cộng thông tin mới. Chỉ ghi điều người dùng đã nói, không suy đoán nguyên nhân.",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Summary",
+            "type": "string"
           }
         },
         "required": [
           "ticket_number",
-          "quote"
+          "quote",
+          "summary"
         ],
         "type": "object"
       }

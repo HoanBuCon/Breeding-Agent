@@ -2,7 +2,7 @@
 
 > Phiên bản 1.8, 2026-12-25. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
 > **PHẢI** là điều kiện để PR giao diện được merge; **NÊN** là mặc định, lệch thì ghi lý do trong PR.
-> Bản 1.8: một ô tìm cho cả cổng (ticket, hội thoại, phê duyệt, nhân sự, trang), mở bằng Ctrl+K.
+> Bản 1.8: chữ dài không làm tràn trang (mẫu bị cấm số 13); lời người yêu cầu trên trang ticket của IT đọc trong hộp thoại; một ô tìm cho cả cổng (ticket, hội thoại, phê duyệt, nhân sự, trang), mở bằng Ctrl+K.
 > Bản 1.7 theo góp ý của chủ dự án: bỏ thanh trên, đưa tìm kiếm, chế độ màu và tài khoản vào thanh bên; menu ghim, đặt tên hội thoại; ô soạn cao hơn; nền hạt ở chat, tắt được.
 >
 > Bản 1.6 theo góp ý của chủ dự án: font Google Sans Flex, khung OTP màu trung tính, hạt kéo thành giọt nước, thanh bên thu gọn chỉ còn logo.
@@ -197,7 +197,7 @@ Trang mặc định sau khi vào và đăng nhập (nếu trước đó đang m�
 
 Script `scripts/check-ui-rules.mjs` chặn mục 1 đến 12, cùng khoảng cách và bo góc ngoài bảng §4, trong `npm run lint`:
 
-1. Gradient. 2. Kính mờ. 3. Bo góc từ `rounded-xl`, bóng từ `shadow-lg`. 4. Màu ngoài token, mã hex, `dark:`. 5. `transition-all`, `animate-bounce`, `hover:scale-`, thư viện animation. 6. Emoji. 7. Câu chữ quảng cáo. 8. Giá trị tùy ý. 9. Làm mờ chữ bằng opacity. 10. Viết hoa cả chữ, giãn chữ. 11. `overflow-auto`/`scroll` ngoài `ui/scroll-area.tsx` (mọi vùng cuộn dùng `ScrollArea`). 12. Vạch màu ở một cạnh của nút, mục menu hay khối chữ.
+1. Gradient. 2. Kính mờ. 3. Bo góc từ `rounded-xl`, bóng từ `shadow-lg`. 4. Màu ngoài token, mã hex, `dark:`. 5. `transition-all`, `animate-bounce`, `hover:scale-`, thư viện animation. 6. Emoji. 7. Câu chữ quảng cáo. 8. Giá trị tùy ý. 9. Làm mờ chữ bằng opacity. 10. Viết hoa cả chữ, giãn chữ. 11. `overflow-auto`/`scroll` ngoài `ui/scroll-area.tsx` (mọi vùng cuộn dùng `ScrollArea`). 12. Vạch màu ở một cạnh của nút, mục menu hay khối chữ. 13. `break-words`, `break-all`, `wrap-*` trong component: `body` đã đặt `overflow-wrap: anywhere` cho mọi chữ, đặt lại chỉ làm yếu đi. Nhãn đứng cạnh giá trị dài thì `shrink-0`; tên trong bảng dùng `TruncatedText` có `max-w-*`; hộp thoại đã tự giới hạn chiều cao và cuộn.
 
 Kiểm khi review:
 

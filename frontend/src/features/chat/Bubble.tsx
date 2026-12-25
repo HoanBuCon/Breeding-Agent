@@ -32,7 +32,7 @@ export const Bubble = memo(function Bubble({ role, content, citations = NO_CITAT
             <Sources citations={citations} />
           </>
         ) : (
-          <p className="whitespace-pre-wrap break-words">{content}</p>
+          <p className="whitespace-pre-wrap">{content}</p>
         )}
       </div>
     </div>

@@ -154,7 +154,7 @@ Ký hiệu: **R** chỉ đọc, **W** thay đổi dữ liệu (đi qua PolicyEng
 | `search_catalog` | R | login | `query`, `kind?` | Mã món, loại (phần mềm/thiết bị), danh mục và danh mục con, chính sách, ghi chú | SV-06..08 | P1 |
 | `get_my_tickets` | R | login | `status?` | Ticket tôi yêu cầu | — | P1 |
 | `reopen_my_ticket` | W | login | `ticket_number`, `reason` | Trạng thái mới hoặc quyết định (chỉ ticket của mình, đang `resolved`, trước hạn tự đóng 3 ngày làm việc; ticket người khác báo như không tồn tại; đưa ticket về `triaged`, tăng `reopen_count`) | — | P1 |
-| `add_to_ticket` | W | anon | `ticket_number`, `quote` (nguyên văn, tối đa 1.000 ký tự) | Trạng thái ticket. Chỉ ticket đang mở của hội thoại này hoặc của người đã đăng nhập, ticket khác báo như không tồn tại; đoạn không có trong tin nhắn của người dùng bị từ chối (`not_the_users_words`); ghi lại cùng đoạn trả `already_done` (FR-TKT-10) | Mọi | P1 |
+| `add_to_ticket` | W | anon | `ticket_number`, `quote` (nguyên văn, tối đa 1.000 ký tự), `summary` (tóm tắt lại cả vấn đề, chỉ IT đọc; bỏ qua khi ticket thuộc hội thoại khác) | Trạng thái ticket. Chỉ ticket đang mở của hội thoại này hoặc của người đã đăng nhập, ticket khác báo như không tồn tại; đoạn không có trong tin nhắn của người dùng bị từ chối (`not_the_users_words`); ghi lại cùng đoạn trả `already_done` (FR-TKT-10) | Mọi | P1 |
 | `start_identity_verification` | W | anon | `employee_code` (bị bỏ qua nếu đã đăng nhập — dùng chính người đăng nhập) | Phản hồi đồng nhất + `ui_action=otp_input` | SV-01, 02 | P0 |
 | `get_verification_status` | R | anon | — | Đã xác minh chưa, cho ai | SV-01, 02 | P0 |
 | `get_my_account_status` | R | otp | — | Trạng thái/lý do khóa của **người đã xác minh** | SV-01, 02 | P0 |

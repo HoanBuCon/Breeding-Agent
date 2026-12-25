@@ -24,6 +24,7 @@ Trạng thái chung: **v0.5.57** (2026-12-25).
 ## Nhật ký thay đổi
 
 ### v0.5.57 — 2026-12-25
+- `add_to_ticket` kèm tóm tắt hiện trạng cho IT (FR-TKT-10, HO-048); chống tràn chữ toàn giao diện (UI_DESIGN mục 8, số 13).
 - Ô tìm chung của cổng (FR-SEARCH-01, HO-049, UI_DESIGN 1.8). Tìm ở hàng đợi, nhân sự và tài khoản bị khóa cũng bỏ qua dấu tiếng Việt.
 
 ### v0.5.56 — 2026-12-25

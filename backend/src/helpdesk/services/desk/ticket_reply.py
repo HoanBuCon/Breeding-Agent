@@ -23,7 +23,7 @@ from helpdesk.services.desk import ticket_views
 from helpdesk.services.identity import secret_filter
 from helpdesk.services.result import ServiceResult
 from helpdesk.services.state_view import SqlStateView
-from helpdesk.services.tickets import history, transitions
+from helpdesk.services.tickets import filing, history, transitions
 
 MAX_REPLY_CHARS = 1000
 # Every reply is pushed to the external desk, so one person cannot flood it.
@@ -109,6 +109,7 @@ def _record_reply(
     *,
     clock: Clock,
     secret: str,
+    summary: str | None = None,
 ) -> ServiceResult:
     action_type = ActionType.REPLY_TO_TICKET
     redaction = secret_filter.redact_secrets(
@@ -120,9 +121,8 @@ def _record_reply(
         employee_id=ctx.actor_employee_id,
     )
     now = clock.now()
-    history.add_event(
-        session, ctx, ticket, TicketEventType.REQUESTER_REPLY, now, {"text": redaction.text}
-    )
+    payload = {"text": redaction.text} | ({"summary": summary} if summary else {})
+    history.add_event(session, ctx, ticket, TicketEventType.REQUESTER_REPLY, now, payload)
     ticket.updated_at = now
     if ticket.status == TicketStatus.PENDING_USER.value:
         transitions.change_status(session, ctx, ticket, TicketStatus.IN_PROGRESS, clock=clock)
@@ -165,6 +165,7 @@ def pass_on_to_ticket(
     ctx: ActionContext,
     number: str,
     quote: str,
+    summary: str,
     *,
     policy: PolicyEngine,
     clock: Clock,
@@ -173,8 +174,11 @@ def pass_on_to_ticket(
     """The agent puts what the person typed in this conversation on their open ticket (FR-TKT-10).
 
     IT reads it as the requester's own words, so ``quote`` must be found in what they typed; the
-    model cannot add or reword anything. A ticket that is neither of this conversation nor of the
-    logged-in person is reported as not found.
+    model cannot add or reword anything. ``summary`` is the model's reading of where the ticket
+    stands now. It is kept with this event, for IT only: the description stays as filed, and the
+    summary an approver decides on (``Ticket.agent_summary``) must not change under them. A ticket
+    of another conversation gets no summary, since the model has not read what is on it. A ticket
+    that is neither of this conversation nor of the logged-in person is reported as not found.
     """
     employee_id = ctx.authenticated_employee_id
     if employee_id is not None:
@@ -187,6 +191,7 @@ def pass_on_to_ticket(
     if decision.outcome != "allow":
         raise NotFoundError("ticket_not_found", "Không tìm thấy ticket.")
     words = _checked_words(ticket, quote)
+    filing.check_text(summary, "tóm tắt", filing.MAX_TEXT_CHARS)
     if not _typed_in_conversation(session, ctx.conversation_id, words):
         raise InvalidInputError(
             "not_the_users_words",
@@ -202,5 +207,14 @@ def pass_on_to_ticket(
         else Ticket.conversation_id == ctx.conversation_id
     )
     _enforce_reply_quota(session, whose, clock)
-    result = _record_reply(session, ctx, ticket, words, decision, clock=clock, secret=secret)
+    result = _record_reply(
+        session,
+        ctx,
+        ticket,
+        words,
+        decision,
+        clock=clock,
+        secret=secret,
+        summary=summary if ticket.conversation_id == ctx.conversation_id else None,
+    )
     return ServiceResult(decision, {**result.data, "already_added": False})

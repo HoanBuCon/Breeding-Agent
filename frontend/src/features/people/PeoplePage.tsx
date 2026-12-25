@@ -126,8 +126,12 @@ function PeopleTable({ items, busy, onChoose }: PeopleListProps) {
         {items.map((person) => (
           <TableRow key={person.employee_code}>
             <TableCell className="whitespace-nowrap tabular-nums">{person.employee_code}</TableCell>
-            <TableCell className="whitespace-nowrap">{person.full_name}</TableCell>
-            <TableCell className="whitespace-nowrap">{person.department_name}</TableCell>
+            <TableCell>
+              <TruncatedText text={person.full_name} className="max-w-56" />
+            </TableCell>
+            <TableCell>
+              <TruncatedText text={person.department_name} className="max-w-56" />
+            </TableCell>
             <TableCell className="w-full min-w-32 max-w-0">
               <TruncatedText text={person.title} />
             </TableCell>

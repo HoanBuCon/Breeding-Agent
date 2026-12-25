@@ -81,7 +81,7 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
     case "external_comment":
       return "Bình luận từ hệ thống ticket bên ngoài.";
     case "requester_reply":
-      return "Trả lời trên ticket.";
+      return "Bổ sung thông tin.";
     case "priority_changed":
       return from && to ? `Đổi ưu tiên từ ${priorityText(from)} sang ${priorityText(to)}.` : "Đổi ưu tiên.";
     case "comment":
@@ -135,7 +135,7 @@ function sentenceOf(type: string, payload: Record<string, unknown>): string {
   }
 }
 
-const AI_SUMMARY_KIND = "Tóm tắt do AI tạo, chưa kiểm chứng";
+export const AI_SUMMARY_KIND = "Tóm tắt do AI tạo, chưa kiểm chứng";
 
 const NOTE_FIELDS: readonly { key: string; kind: string }[] = [
   { key: "note", kind: "Ghi chú nội bộ" },
@@ -145,6 +145,13 @@ const NOTE_FIELDS: readonly { key: string; kind: string }[] = [
   { key: "rejection_reason", kind: "Lý do từ chối" },
   { key: "summary", kind: "Tóm tắt" },
 ];
+
+/** What the requester added after the ticket was opened, on its page or through the chat, oldest first; the summary is the assistant's. */
+export const additionsOf = (events: readonly TicketEvent[]) =>
+  events.flatMap(({ event_type, payload, created_at }) => {
+    const words = event_type === "requester_reply" ? text(payload, "text") : undefined;
+    return words ? [{ words, at: created_at, summary: text(payload, "summary") }] : [];
+  });
 
 /** The server records both the requester and the approver as `employee`; only an approver decides a request or rejects its ticket. */
 function actorOf({
@@ -171,6 +178,8 @@ export function describeEvent(event: Pick<TicketEvent, "event_type" | "actor_typ
   const payload = event.payload;
   const notes = NOTE_FIELDS.flatMap(({ key, kind }) => {
     const value = text(payload, key);
+    // Each addition restates the whole problem; the page shows the latest one next to the description.
+    if (key === "summary" && event.event_type === "requester_reply") return [];
     // A summary the assistant wrote is its reading of what someone said, and is labelled like the one above the history (FR-AGT-12).
     const label = key === "summary" && event.actor_type === "agent" ? AI_SUMMARY_KIND : kind;
     return value ? [{ kind: label, text: noteText(event.event_type, key, value) }] : [];

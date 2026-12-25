@@ -43,7 +43,7 @@ export function PhonePage() {
         )}
         {[...phone.data.messages].reverse().map((message) => (
           <li key={message.id} className="rounded-md bg-muted px-3 py-2">
-            <p className="whitespace-pre-wrap break-words">{message.body ?? "(tin nhắn đã bị ẩn)"}</p>
+            <p className="whitespace-pre-wrap">{message.body ?? "(tin nhắn đã bị ẩn)"}</p>
             <p className="mt-1 text-xs text-muted-foreground tabular-nums">{formatDateTime(message.created_at)}</p>
           </li>
         ))}

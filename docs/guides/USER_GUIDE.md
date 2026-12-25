@@ -71,6 +71,7 @@ Trưởng phòng có thêm tab **Của phòng tôi**: yêu cầu quyền của n
 ## 7. Hàng đợi (nhân viên IT)
 
 - **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề bằng ô tìm kiếm (mục đầu tiên là **Lọc hàng đợi**). Bấm mã hoặc bấm đúp vào hàng để mở.
+- **Mô tả** giữ nguyên như lúc tạo ticket. Người yêu cầu nói thêm thì ngay bên dưới hiện lời mới nhất và tóm tắt hiện trạng do Agent 67 viết (chưa kiểm chứng). Bấm **Đọc lời người yêu cầu** để xem nguyên văn mọi tin dẫn tới ticket và mọi lần bổ sung.
 - **Ticket mới:** xác nhận hoặc sửa ưu tiên ở mục **Phân loại và xác nhận ưu tiên**. Không còn cần thì dùng **Hủy ticket** (lý do tùy chọn, có hộp xác nhận, không mở lại được).
 - **Ticket trùng:** ở mục **Đánh dấu trùng**, nhập số ticket gốc (ticket còn mở và bản thân không phải ticket trùng) rồi xác nhận. Ticket này chuyển sang Đã hủy, yêu cầu phần mềm, thiết bị đi kèm cũng bị hủy; không mở lại được. Trang ticket gốc liệt kê các ticket trùng. Người yêu cầu được biết ticket trùng, và chỉ thấy số ticket gốc khi ticket đó cũng của họ.
 - **Chuyển nhóm xử lý:** chọn nhóm mới (L1, L2, Quản trị IT) và ghi lý do. Sau khi chuyển, ticket chưa có người nhận. Ticket đồng nghiệp đang giữ thì chỉ quản trị IT chuyển được.

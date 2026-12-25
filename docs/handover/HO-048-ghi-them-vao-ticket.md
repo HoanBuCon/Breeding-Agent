@@ -24,6 +24,8 @@
 
 ## 3. Quyết định trong lúc làm
 - Chỉ ghi nguyên văn: agent không diễn đạt lại, nên IT đọc đúng lời người dùng và sự kiện vẫn là `requester_reply` như khi họ tự trả lời trên cổng. Không phải sửa adapter GLPI.
+- Mô tả ticket không bị viết lại: là bản chụp lúc tạo. Mỗi lần ghi thêm, agent gửi kèm tóm tắt hiện trạng, lưu trong payload của sự kiện `requester_reply`. Không ghi đè `Ticket.agent_summary` vì người duyệt đọc cột đó. Ticket của hội thoại khác thì không lưu tóm tắt: agent chưa đọc nội dung cũ.
+- Trang ticket của IT (`RequesterWords.tsx`) hiện lời bổ sung mới nhất và tóm tắt mới nhất; nguyên văn đầy đủ ở hộp thoại. Phạm vi không đổi: tin dẫn tới ticket và lời đã ghi thêm, không gồm tin khác trong hội thoại.
 - Ghi thêm không đổi ưu tiên.
 - Hội thoại không có xóa hay chia sẻ: là hồ sơ của ticket và chỉ chủ nhân mở được.
 - `DropdownMenu` không khóa trang (`modal={false}`): menu và hộp thoại của Radix đang dùng hai bản `react-dismissable-layer` khác nhau, hộp thoại mở từ menu khi đóng sẽ để lại trang không bấm được.
@@ -32,11 +34,14 @@
 
 ## 4. Cách chạy và kiểm chứng
 - `make try` rồi mở `http://127.0.0.1:8000/login`; `make try-reset` để về dữ liệu ban đầu (INSTALL, mục dùng thử).
-- Đã kiểm: 1777 test backend đạt, 9 bỏ qua (cần file model); 234 test giao diện đạt; thử làm sai ba điều kiện của `add_to_ticket` đều đỏ.
+- Đã kiểm: 1784 test backend đạt, 9 bỏ qua (cần file model); 235 test giao diện đạt; thử làm sai bốn điều kiện của `add_to_ticket` đều đỏ.
+- LLM thật, một hội thoại bảy lượt (máy xì khói, sập điện, có người bị bỏng): ghi đủ ba lời bổ sung, tóm tắt cập nhật cả ba lần. Mới một lượt, không phải số đo.
+- Chống tràn: nhồi chuỗi dài không dấu cách và nội dung dài tối đa vào bản sao dữ liệu, đo các trang của cổng với bốn vai ở 375 px và 1366 px (trừ trang đăng nhập, điện thoại giả lập).
 - Đã dựng thật `helpdesk_demo`, kể cả dựng lại bản dở; xem trang chủ, đăng nhập, hàng đợi, chat, khung OTP, nhật ký kiểm toán trên trình duyệt trong ứng dụng, có 1280 và 375 px, hai chế độ màu (không phải trang nào cũng xem đủ các tổ hợp).
 
 ## 5. Chưa làm, hạn chế
-- **Prompt v7 chưa đo trên `dev`**, chủ dự án hoãn ngày 2026-12-25; `add_to_ticket` chưa thử với LLM thật (mới thử một lời chào). Chưa thử với GLPI thật.
+- **Prompt v7 chưa đo trên `dev`**, chủ dự án hoãn ngày 2026-12-25; `add_to_ticket` mới thử một hội thoại với LLM thật. Chưa thử với GLPI thật; GLPI chỉ nhận nguyên văn lời bổ sung, không nhận tóm tắt mới.
+- Ticket đã chuyển người mà agent vẫn hỏi có muốn chuyển không (thấy ở lượt thử).
 - Kịch bản `SV12-a-20` chờ chủ dự án duyệt.
 
 ## 6. Điểm cần chú ý cho người làm tiếp

@@ -13,11 +13,12 @@ from helpdesk.gateway.tools.intake import INTAKE_TOOLS
 from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.gateway.tools.tickets import TICKET_TOOLS
 from helpdesk.models.audit import AuditLog
-from helpdesk.models.enums import TicketStatus
+from helpdesk.models.enums import TicketEventType, TicketStatus
 from helpdesk.models.itsm import Ticket, TicketEvent
+from helpdesk.models.org import Employee
 from helpdesk.policy.engine import PolicyEngine
 from helpdesk.services.conversation import trace
-from helpdesk.services.desk import ticket_reply
+from helpdesk.services.desk import ticket_reply, ticket_views
 from helpdesk.services.tickets import filing
 
 CREATE = {
@@ -199,7 +200,7 @@ def chat(owner_session, tool_gateway, rc):
             by,
             add_message(owner_session, by.id, seq=turn),
             "add_to_ticket",
-            {"ticket_number": number, "quote": quote},
+            {"ticket_number": number, "quote": quote, "summary": f"Hiện trạng: {quote}"},
             f"c{turn}",
         )
 
@@ -214,6 +215,38 @@ def test_only_words_the_person_typed_reach_the_ticket_and_only_once(owner_sessio
     assert (added.status, repeated.status) == ("ok", "already_done")
     assert reworded.content["data"]["code"] == "not_the_users_words"
     assert replies(owner_session) == ["máy ở phòng 302 nhe"]
+
+
+def test_the_new_summary_is_for_it_and_leaves_what_was_filed_alone(owner_session, chat):
+    ticket = owner_session.scalars(select(Ticket)).one()
+    filed = (ticket.description, ticket.agent_summary)
+
+    chat("phòng 302")
+
+    owner_session.expire_all()
+    assert (ticket.description, ticket.agent_summary) == filed
+    kind = (TicketEventType.REQUESTER_REPLY,)
+    for_it = ticket_views.events_of(owner_session, ticket, kind)
+    for_requester = ticket_views.events_of(owner_session, ticket, kind, for_requester=True)
+    assert for_it[0]["payload"] == {"text": "phòng 302", "summary": "Hiện trạng: phòng 302"}
+    assert for_requester[0]["payload"] == {"text": "phòng 302"}
+
+
+def test_a_ticket_of_another_conversation_gets_the_words_without_a_summary(owner_session, chat, rc):
+    ticket = owner_session.scalars(select(Ticket)).one()
+    person = owner_session.scalars(select(Employee)).first()
+    ticket.requester_id = person.id
+    other = add_conversation(owner_session, "other", authenticated=person)
+    trace.add_requester_message(owner_session, rc.clock, other.id, "phòng 302")
+    owner_session.commit()
+
+    assert chat("phòng 302", by=other).status == "ok"
+    payload = owner_session.scalars(
+        select(TicketEvent.payload).where(
+            TicketEvent.event_type == TicketEventType.REQUESTER_REPLY.value
+        )
+    ).one()
+    assert payload == {"text": "phòng 302"}
 
 
 def test_another_conversation_reaches_neither_the_ticket_nor_lends_its_words(

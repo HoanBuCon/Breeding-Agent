@@ -135,6 +135,18 @@ class AddToTicketArgs(BaseModel):
             ),
         ),
     ]
+    summary: Annotated[
+        str,
+        Text,
+        Field(
+            max_length=MAX_DESCRIPTION,
+            description=(
+                "Tóm tắt lại toàn bộ vấn đề tới lúc này cho kỹ thuật viên: điều đã biết khi tạo "
+                "ticket cộng thông tin mới. Chỉ ghi điều người dùng đã nói, không suy đoán "
+                "nguyên nhân."
+            ),
+        ),
+    ]
 
 
 class ReopenArgs(BaseModel):
@@ -249,6 +261,7 @@ def _add_to_ticket(env: ToolEnv, args: AddToTicketArgs) -> ToolOutcome:
         env.ctx,
         args.ticket_number,
         args.quote,
+        args.summary,
         policy=env.policy,
         clock=env.clock,
         secret=env.settings.app_secret_key.get_secret_value(),
@@ -320,7 +333,8 @@ ADD_TO_TICKET = ToolSpec(
         "Ghi thêm lời người dùng vào một ticket đang mở để kỹ thuật viên đọc: ticket tạo trong "
         "hội thoại này, hoặc ticket của chính họ khi đã đăng nhập. Dùng khi họ cho biết thông "
         "tin mới sau khi ticket đã tạo. Máy chủ đối chiếu với tin nhắn của họ và từ chối đoạn "
-        "không phải nguyên văn. Không đổi ưu tiên, nhóm xử lý hay nội dung yêu cầu phê duyệt."
+        "không phải nguyên văn. Tóm tắt chỉ kỹ thuật viên đọc. Không đổi mô tả gốc, ưu tiên, nhóm "
+        "xử lý hay nội dung yêu cầu phê duyệt."
     ),
     args_model=AddToTicketArgs,
     handler=_add_to_ticket,

@@ -224,15 +224,32 @@ describe("cancelling a new ticket", () => {
 });
 
 describe("the requester's own words", () => {
-  it("shows them to IT, and no empty box when there was no conversation", async () => {
-    deskBackend(deskTicket());
+  it("opens on what led to the ticket and what was added, and is absent without a conversation", async () => {
+    const added = (text: string, summary: string) => ({
+      event_type: "requester_reply",
+      actor_type: "agent",
+      actor_id: null,
+      payload: { text, summary },
+      created_at: "2026-12-16T09:00:00Z",
+    });
+    const events = [added("sập điện rồi", "VPN lỗi, mất điện"), added("có khói", "VPN lỗi, mất điện, có khói")];
+    deskBackend(deskTicket({ events }));
     const { unmount } = renderApp("/desk/INC-000123");
-    expect(await screen.findByRole("region", { name: "Lời người yêu cầu" })).toHaveTextContent(
+
+    const words = await screen.findByRole("region", { name: "Lời người yêu cầu" });
+    expect(words).toHaveTextContent("Tóm tắt do AI tạo, chưa kiểm chứng: VPN lỗi, mất điện, có khói");
+    expect(words).not.toHaveTextContent("sập điện rồi");
+    await userEvent.click(within(words).getByRole("button", { name: "Đọc lời người yêu cầu (3)" }));
+
+    const items = within(await screen.findByRole("dialog")).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
       "VPN của em không vào được từ sáng",
-    );
+      expect.stringContaining("sập điện rồi"),
+      expect.stringContaining("có khói"),
+    ]);
     unmount();
 
-    deskBackend(deskTicket({ requester_messages: [] }));
+    deskBackend(deskTicket({ requester_messages: [], events: [] }));
     renderApp("/desk/INC-000123");
     await screen.findByText("Mô tả");
     expect(screen.queryByRole("region", { name: "Lời người yêu cầu" })).toBeNull();

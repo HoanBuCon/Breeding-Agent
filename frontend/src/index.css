@@ -263,6 +263,8 @@ body {
   font-variation-settings: "ROND" 40;
   font-size: 0.875rem;
   line-height: 1.25rem;
+  /* People paste links and codes without a space; a word longer than its box breaks everywhere, also in a flex row. */
+  overflow-wrap: anywhere;
 }
 
 /* A field or button brought into view by the keyboard stops above the phone's bottom bar. */

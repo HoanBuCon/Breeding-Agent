@@ -23,7 +23,7 @@ export function SyncRunSummary({ overview }: { overview: SyncOverview }) {
     <div className="flex flex-col gap-1 text-cell">
       <p className="tabular-nums">{runText(overview)}</p>
       {overview.last_error && (
-        <p className="break-words text-destructive">
+        <p className="text-destructive">
           {running ? "Lỗi lần chạy trước: " : "Lỗi: "}
           {overview.last_error}
         </p>
