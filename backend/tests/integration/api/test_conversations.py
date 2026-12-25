@@ -290,7 +290,7 @@ def test_the_technician_button_opens_one_ticket_with_the_summary(rc, world, owne
     number = first.json()["ticket_number"]
     assert number is not None
     assert number in first.json()["reply"]
-    assert first.json()["reply"].startswith("Mình đã chuyển yêu cầu của bạn")
+    assert first.json()["reply"].startswith("Tôi đã chuyển yêu cầu của bạn")
     assert second.json()["ticket_number"] == number
     owner_session.expire_all()
     (ticket,) = owner_session.scalars(select(Ticket)).all()

@@ -58,9 +58,9 @@ logger = logging.getLogger(__name__)
 
 APOLOGY = "Xin lỗi, hệ thống gặp sự cố khi xử lý yêu cầu của bạn. "
 APOLOGY_WITHOUT_TICKET = APOLOGY + "Bạn vui lòng liên hệ trực tiếp bộ phận IT để được hỗ trợ."
-CONVERSATION_FULL = "Cuộc trò chuyện này đã đạt giới hạn độ dài nên mình không xử lý tiếp được. "
+CONVERSATION_FULL = "Cuộc trò chuyện này đã đạt giới hạn độ dài nên tôi không xử lý tiếp được. "
 CONVERSATION_FULL_WITH_TICKET = CONVERSATION_FULL + (
-    "Mình đã chuyển cho kỹ thuật viên IT, số ticket của bạn là {ticket_number}. "
+    "Tôi đã chuyển cho kỹ thuật viên IT, số ticket của bạn là {ticket_number}. "
     "Nếu có việc khác, bạn vui lòng mở cuộc trò chuyện mới."
 )
 CONVERSATION_FULL_WITHOUT_TICKET = CONVERSATION_FULL + (

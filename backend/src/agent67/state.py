@@ -13,7 +13,8 @@ from langgraph.graph.message import add_messages
 
 MAX_LLM_STEPS = 8
 MAX_WRITE_CALLS = 3
-MAX_INPUT_TOKENS = 60_000
+# One call reads about 12 500 tokens, so this leaves room for all of MAX_LLM_STEPS.
+MAX_INPUT_TOKENS = 100_000
 GRAPH_RECURSION_LIMIT = 40  # ADR-017 item 10
 
 
