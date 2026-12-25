@@ -126,11 +126,11 @@ function useQueueSearch(text: string): Entry {
 
 /**
  * A combobox: the focus stays in the box, the arrows move through the results and Enter opens the one
- * that is marked, at first the top one.
+ * that is marked: the one chosen by arrow or pointer, else the top one once something is typed.
  */
 function SearchPanel({ me, onDone }: { me: Me; onDone: () => void }) {
   const [draft, setDraft] = useState("");
-  const [marked, setMarked] = useState(0);
+  const [marked, setMarked] = useState<number | null>(null);
   const navigate = useNavigate();
   const listId = useId();
   const { external } = useSignInMethod();
@@ -152,7 +152,7 @@ function SearchPanel({ me, onDone }: { me: Me; onDone: () => void }) {
     pageGroup(items, external, text),
   ].filter((group) => group.entries.length > 0);
   const entries = groups.flatMap((group) => group.entries);
-  const current = Math.min(marked, entries.length - 1);
+  const current = Math.min(marked ?? (text ? 0 : -1), entries.length - 1);
   const searching = asked && (settled !== text || found.isFetching);
 
   const open = (entry: Entry | undefined) => {
@@ -165,7 +165,7 @@ function SearchPanel({ me, onDone }: { me: Me; onDone: () => void }) {
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (step && entries.length > 0) {
       event.preventDefault();
-      const next = (current + step + entries.length) % entries.length;
+      const next = current < 0 && step < 0 ? entries.length - 1 : (current + step + entries.length) % entries.length;
       setMarked(next);
       document.getElementById(`${listId}-${next}`)?.scrollIntoView?.({ block: "nearest" });
     } else if (event.key === "Enter") {
@@ -192,7 +192,7 @@ function SearchPanel({ me, onDone }: { me: Me; onDone: () => void }) {
           aria-label="Từ khóa"
           aria-expanded
           aria-controls={listId}
-          aria-activedescendant={entries.length > 0 ? `${listId}-${current}` : undefined}
+          aria-activedescendant={current >= 0 ? `${listId}-${current}` : undefined}
           placeholder="Mã, tiêu đề, nội dung đã nhắn, tên trang"
           className="w-full pl-8"
           autoComplete="off"
@@ -201,7 +201,7 @@ function SearchPanel({ me, onDone }: { me: Me; onDone: () => void }) {
           value={draft}
           onChange={(event) => {
             setDraft(event.target.value);
-            setMarked(0);
+            setMarked(null);
           }}
           onKeyDown={onKeyDown}
         />
@@ -209,7 +209,14 @@ function SearchPanel({ me, onDone }: { me: Me; onDone: () => void }) {
       <p role="status" className={cn("text-cell text-muted-foreground", !status && "sr-only")}>
         {status}
       </p>
-      <ScrollArea id={listId} role="listbox" aria-label="Kết quả" size="sm" className="-mx-2 max-h-[60dvh]">
+      <ScrollArea
+        id={listId}
+        role="listbox"
+        aria-label="Kết quả"
+        size="sm"
+        className="-mx-2 max-h-[60dvh]"
+        onPointerLeave={() => setMarked(null)}
+      >
         {groups.map((group) => (
           <div key={group.name} role="group" aria-label={group.name}>
             <p className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground" aria-hidden>

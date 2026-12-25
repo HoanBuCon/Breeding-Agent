@@ -40,6 +40,11 @@ describe("the search of the portal", () => {
     renderApp("/access");
     await user.click(await screen.findByRole("button", { name: "Tìm kiếm" }));
     expect(screen.queryByRole("option", { name: "Hàng đợi" })).not.toBeInTheDocument();
+    const home = screen.getByRole("option", { name: "Trang chủ" });
+    await user.hover(home);
+    expect(home).toHaveAttribute("aria-selected", "true");
+    await user.hover(screen.getByRole("combobox", { name: "Từ khóa" }));
+    expect(screen.queryByRole("option", { selected: true })).not.toBeInTheDocument();
     await user.type(screen.getByRole("combobox", { name: "Từ khóa" }), "phe duyet");
     await waitFor(() => expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Phê duyệt"]));
   });
