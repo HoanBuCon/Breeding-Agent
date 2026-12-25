@@ -111,7 +111,7 @@ Nguồn: [Carbon button](https://carbondesignsystem.com/components/button/style/
 +---------------+-----------------------------------------------+
 ```
 
-- **PHẢI** thanh bên cao hết màn hình; đầu thanh là logo, "Agent 67", nút tìm ticket (nhân viên IT) và nút thu gọn (thu gọn chỉ còn logo; trỏ chuột vào thanh hoặc focus bằng bàn phím thì logo đổi thành nút mở, màn hình cảm ứng chạm vào logo để mở). Chân thanh là tài khoản: chữ cái đầu, tên, vai trò; bấm mở menu quyền, mật khẩu, đăng xuất, chế độ màu, hiệu ứng hạt. Khách thấy **Đăng nhập** và nút chế độ màu.
+- **PHẢI** thanh bên cao hết màn hình; đầu thanh là logo, "Agent 67", nút tìm ticket (nhân viên IT) và nút thu gọn (thu gọn chỉ còn logo; trỏ chuột vào thanh hoặc focus bằng bàn phím thì logo đổi thành nút mở, màn hình cảm ứng chạm vào logo để mở). Chân thanh là tài khoản: chữ cái đầu, tên, vai trò; bấm mở menu quyền, mật khẩu, đăng xuất và menu con **Giao diện** (chế độ màu, hiệu ứng hạt). Khách thấy **Đăng nhập** và nút chế độ màu.
 - **PHẢI** khi có thanh bên thì không có thanh trên (`--header-height` bằng 0). Chỉ điện thoại và trang đăng nhập có thanh trên cao 44 px. Trái của tiêu đề trang và của chữ cột đầu cùng một lề. Không trang nào có lề riêng.
 - **PHẢI** không có dải ngang nào trên nội dung, trừ banner mất kết nối. Nút tìm mở hộp thoại; ở hàng đợi, từ khóa đang áp dụng hiện thành nhãn bỏ được trong bộ lọc. Không có nhãn "Demo".
 - **PHẢI** dấu và tên "Agent 67" về trang chủ. Dấu là ảnh động `frontend/src/assets/agent-67.gif` (`BrandMark`, favicon cùng file; chủ dự án chọn 2026-12-25), 32 px; ai bật giảm chuyển động thì thấy ảnh tĩnh. Tiêu đề tab theo trang: "Hàng đợi · Agent 67" (`lib/pageTitle.ts`), không chứa chữ người dùng gõ.

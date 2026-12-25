@@ -42,7 +42,7 @@ Một số nhân vật hay dùng:
 
 Cũng có thể vào **Chat**, bấm **Bắt đầu hội thoại** hoặc **Hội thoại mới**, mô tả vấn đề bằng tiếng Việt. Nút **Gặp kỹ thuật viên** tạo ticket chuyển người, không cần trợ lý trả lời. Khi bạn làm theo hướng dẫn và xác nhận đã hết lỗi, trợ lý ghi một ticket ở trạng thái **Đã giải quyết** để lưu vết; lỗi bị lại thì mở lại ticket đó hoặc nhắn tiếp. Người chưa đăng nhập bị giới hạn số lượt, số hội thoại và số ticket theo giờ.
 
-Trong danh sách hội thoại, bấm nút ⋯ (hoặc tên hội thoại ở đầu khung chat) để **Ghim** hoặc **Đặt lại tên**. Chế độ sáng, tối và **Hiệu ứng hạt** nằm trong menu ở tên của bạn, cuối thanh bên; trên điện thoại là nút hình mặt trời ở thanh trên.
+Trong danh sách hội thoại, bấm nút ⋯ (hoặc tên hội thoại ở đầu khung chat) để **Ghim** hoặc **Đặt lại tên**. Chế độ sáng, tối và **Hiệu ứng hạt** nằm trong mục **Giao diện** của menu ở tên của bạn, cuối thanh bên; trên điện thoại là nút hình mặt trời ở thanh trên.
 
 ## 4. Mã OTP và điện thoại mô phỏng
 

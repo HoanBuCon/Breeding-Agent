@@ -32,7 +32,7 @@
 
 ## 4. Cách chạy và kiểm chứng
 - `make try` rồi mở `http://127.0.0.1:8000/login`; `make try-reset` để về dữ liệu ban đầu (INSTALL, mục dùng thử).
-- Đã kiểm: 1776 test backend đạt, 9 bỏ qua (cần file model); 231 test giao diện đạt; thử làm sai ba điều kiện của `add_to_ticket` đều đỏ.
+- Đã kiểm: 1777 test backend đạt, 9 bỏ qua (cần file model); 233 test giao diện đạt; thử làm sai ba điều kiện của `add_to_ticket` đều đỏ.
 - Đã dựng thật `helpdesk_demo`, kể cả dựng lại bản dở; xem trang chủ, đăng nhập, hàng đợi, chat, khung OTP, nhật ký kiểm toán trên trình duyệt trong ứng dụng, có 1280 và 375 px, hai chế độ màu (không phải trang nào cũng xem đủ các tổ hợp).
 
 ## 5. Chưa làm, hạn chế

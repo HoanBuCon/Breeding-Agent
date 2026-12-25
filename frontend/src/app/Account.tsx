@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, CircleUserRound, KeyRound, LogIn, LogOut, ShieldCheck } from "lucide-react";
+import { ChevronDown, CircleUserRound, KeyRound, LogIn, LogOut, Palette, ShieldCheck } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "@/api/endpoints";
 import { queryKeys } from "@/api/queryKeys";
@@ -12,6 +13,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -35,7 +39,7 @@ function useLogout() {
 
 type Logout = ReturnType<typeof useLogout>;
 
-function AccountItems({ me, logout }: { me: User; logout: Logout }) {
+function AccountItems({ me, logout, children }: { me: User; logout: Logout; children?: ReactNode }) {
   const { external } = useSignInMethod();
   const navigate = useNavigate();
   return (
@@ -52,6 +56,8 @@ function AccountItems({ me, logout }: { me: User; logout: Logout }) {
           <KeyRound className="size-4" aria-hidden /> Đổi mật khẩu
         </DropdownMenuItem>
       )}
+      {children}
+      <DropdownMenuSeparator />
       <DropdownMenuItem disabled={logout.isPending} onSelect={() => logout.mutate()}>
         <LogOut className="size-4" aria-hidden /> Đăng xuất
       </DropdownMenuItem>
@@ -152,10 +158,16 @@ export function SidebarAccount({ collapsed }: { collapsed: boolean }) {
           )}
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start">
-          <AccountItems me={me} logout={logout} />
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>Chế độ hiển thị</DropdownMenuLabel>
-          <ThemeOptions />
+          <AccountItems me={me} logout={logout}>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger>
+                <Palette className="size-4" aria-hidden /> Giao diện
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
+                <ThemeOptions />
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          </AccountItems>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
