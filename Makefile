@@ -13,7 +13,7 @@ PORT ?= 8000
 
 .PHONY: help quickstart setup env env-check db-up db-stop db-reset db-docs models demo-accounts api web build demo \
 	check check-backend check-web test test-web format openapi requirements db-upgrade worker \
-	stack-up stack-stop stack-logs
+	stack-up stack-stop stack-logs try try-reset
 
 help: ## Hiện danh sách lệnh này
 	@$(PY) scripts/make_help.py
@@ -73,6 +73,21 @@ build: ## Build giao diện vào frontend/dist (API sẽ phục vụ bản này 
 
 demo: build ## Build rồi chạy một tiến trình, giao diện và API tại http://127.0.0.1:8000
 	$(BACKEND) uvicorn helpdesk.server:app --host 127.0.0.1 --port $(PORT) --no-proxy-headers
+
+##@ Tự tay dùng thử (database riêng helpdesk_demo, không đụng tới DB_NAME trong .env)
+# Biến môi trường thắng .env, nên hai lệnh này luôn chạy với CSDL demo và hệ thống mô phỏng.
+try try-reset: export DB_NAME := helpdesk_demo
+try try-reset: export DEMO_MODE := true
+try try-reset: export TICKET_DESK := core
+try try-reset: export IDENTITY_PROVIDER := simulated
+
+try: db-up build ## Dùng thử toàn hệ thống tại http://127.0.0.1:8000, tự tạo CSDL demo ở lần đầu, giữ dữ liệu bạn đã thao tác
+	$(BACKEND) helpdesk-admin create-demo --if-missing
+	$(BACKEND) helpdesk-admin upgrade-db
+	$(BACKEND) uvicorn helpdesk.server:app --host 127.0.0.1 --port $(PORT) --no-proxy-headers
+
+try-reset: db-up ## XÓA và tạo lại riêng CSDL demo về dữ liệu ban đầu (hỏi xác nhận; dừng make try trước)
+	$(BACKEND) helpdesk-admin create-demo
 
 ##@ Bốn service bằng Docker (docs/guides/INSTALL.md mục 9)
 stack-up: ## Build rồi bật PostgreSQL, core và agent67; giao diện tại http://127.0.0.1:8000

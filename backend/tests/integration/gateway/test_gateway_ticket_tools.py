@@ -216,7 +216,9 @@ def test_only_words_the_person_typed_reach_the_ticket_and_only_once(owner_sessio
     assert replies(owner_session) == ["máy ở phòng 302 nhe"]
 
 
-def test_another_conversation_reaches_neither_the_ticket_nor_lends_its_words(owner_session, chat, rc):
+def test_another_conversation_reaches_neither_the_ticket_nor_lends_its_words(
+    owner_session, chat, rc
+):
     other = add_conversation(owner_session, "other")
     trace.add_requester_message(owner_session, rc.clock, other.id, "xin chào")
     owner_session.commit()

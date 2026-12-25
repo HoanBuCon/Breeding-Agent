@@ -70,6 +70,7 @@ from helpdesk.preflight import (
     revision_problem,
 )
 from helpdesk.seed import DEMO_PASSWORD, populate
+from helpdesk.seed.activity import add_activity
 from helpdesk.seed.demo import demo_accounts
 from helpdesk.services.integration import portal_login
 from helpdesk.services.integration.identity_switch import IdentitySwitch, IdentitySwitchReport
@@ -248,6 +249,36 @@ def create_template(
     _confirm("Drop and recreate", database, yes)
     assembly.create_template(settings, database, populate=_populate_hook(settings, database, empty))
     typer.echo(f"template database '{database}' created")
+
+
+@app.command("create-demo")
+def create_demo(
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask for confirmation")] = False,
+    if_missing: Annotated[
+        bool, typer.Option("--if-missing", help="Do nothing when the database exists")
+    ] = False,
+) -> None:
+    """Build ``helpdesk_demo``, a database to try the system by hand: the sample people and
+    documents, and two weeks of tickets and approvals. The database in DB_NAME is not touched."""
+    database = db_admin.DEMO_DATABASE
+    settings = _load_settings().model_copy(update={"agent_db_name": "", "db_name": database})
+    _require_database_passwords(settings, "admin", "owner", "app")
+    exists = db_admin.database_exists(settings, database)
+    if exists and if_missing:
+        typer.echo(f"database '{database}' already exists, kept as it is")
+        return
+    if exists:
+        _confirm("Drop and recreate", database, yes)
+    base = _populate_hook(settings, database, empty=False)
+
+    def fill(core_engine: Engine, agent_engine: Engine) -> None:
+        base(core_engine, agent_engine)
+        secret = settings.app_secret_key.get_secret_value()
+        counts = add_activity(core_engine, clock=SystemClock(), secret=secret)
+        typer.echo("tickets: " + ", ".join(f"{n} {status}" for status, n in counts.items()))
+
+    assembly.reset_databases(settings, database, populate=fill)
+    typer.echo(f"database '{database}' created")
 
 
 @app.command("upgrade-db")

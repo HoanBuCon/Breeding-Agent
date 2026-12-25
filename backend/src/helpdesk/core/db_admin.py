@@ -24,6 +24,7 @@ OWNER_ROLE = CORE_ROLES.owner
 APP_ROLE = CORE_ROLES.app
 TEMPLATE_DATABASE = "helpdesk_seed"
 TEST_DATABASE = "helpdesk_test"
+DEMO_DATABASE = "helpdesk_demo"
 CHECKPOINT_SCHEMA = "lg"
 
 # reset-db DROPs databases, so only names of this shape may ever be touched.
@@ -84,6 +85,12 @@ def ensure_roles(settings: AgentSettings, side: DatabaseSide = DatabaseSide.CORE
                     verb=sql.SQL(verb), role=sql.Identifier(role), password=sql.Literal(password)
                 )
             )
+
+
+def database_exists(settings: AgentSettings, database: str) -> bool:
+    with connect(settings, "admin", "postgres") as connection:
+        row = connection.execute("SELECT 1 FROM pg_database WHERE datname = %s", (database,))
+        return row.fetchone() is not None
 
 
 def recreate_database(
