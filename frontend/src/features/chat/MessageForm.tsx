@@ -104,7 +104,7 @@ export function MessageForm({
         </p>
       )}
       {/* Always there, so nothing moves while the person types. */}
-      <p id={COMPOSER_NOTICE_ID} className="text-xs text-muted-foreground">
+      <p id={COMPOSER_NOTICE_ID} className="text-center text-xs text-muted-foreground">
         {COMPOSER_NOTICE}
       </p>
       <ConfirmDialog
