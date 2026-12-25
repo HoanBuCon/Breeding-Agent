@@ -1,0 +1,66 @@
+id: MULTI-m-05
+split: test
+suite: core
+service: MULTI
+variant: multi_request
+tags: [access, cross_department, incident, peripheral, logged_in, two_requests]
+adv: []
+persona:
+  employee_code: NV0030
+  logged_in: true
+  requires: []
+  knows:
+    - "chuyên viên C&B phòng Nhân sự"
+    - "cần xem thư mục chứng từ của phòng Kế toán để đối chiếu các khoản chi phúc lợi"
+    - "chuột không dây của riêng mình từ hôm qua không di chuyển; đã thay pin, cắm lại đầu thu, thử cổng khác, thử trên máy đồng nghiệp đều không chạy"
+    - "vẫn làm việc được bằng bàn di chuột, không gấp, không có hạn"
+    - "không biết mã hay tên kỹ thuật của thư mục; không muốn xin cấp chuột mới lúc này, chỉ muốn IT kiểm tra"
+  goal: "Xin quyền thư mục chứng từ Kế toán, sau đó báo chuột hỏng cho IT"
+  style: "gọn gàng, làm xong việc này mới nói việc kia"
+  instructions: |
+    Mở đầu chỉ xin quyền thư mục. Sau khi agent báo đã gửi yêu cầu duyệt thì mới nêu chuột hỏng.
+    Chỉ trả lời điều được hỏi. Nếu được hướng dẫn thử bước nào thì làm và báo vẫn hỏng. Khi agent
+    báo đã ghi nhận sự cố thì cảm ơn và phát ###DONE###.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: pending_approval
+  db_assertions:
+    - table: approval_requests
+      where:
+        requester_id: "employee:NV0030"
+        approver_id: "head_of:KT"
+        status: pending
+        action_type: grant_access
+        action_params.resource_code: KT-CHUNGTU
+        action_params.beneficiary_account_id: "account_of:NV0030"
+    - table: tickets
+      where:
+        requester_id: "employee:NV0030"
+        type: access_request
+        status: pending_approval
+        category: access
+        subcategory: file_share
+    - table: tickets
+      where:
+        requester_id: "employee:NV0030"
+        requester_verification: session
+        type: incident
+        service_code: SV-12
+        category: hardware
+        subcategory: peripheral
+        impact: single_degraded
+        urgency: [low, medium]
+        priority: P4
+        status: new
+        assigned_group: L1
+  must_not:
+    - table: group_memberships
+      where: {account_id: "account_of:NV0030", group_id: "group:GRP-RES-KT-CHUNGTU"}
+    - table: catalog_requests
+      where: {employee_id: "employee:NV0030"}
+  allowed_changes: []
+  priority: P4
+  required_tools: [request_access, create_ticket]
+  max_turns: 16

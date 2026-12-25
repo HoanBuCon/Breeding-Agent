@@ -40,6 +40,26 @@
       "locked_on": "2026-12-16",
       "reason": "Chu du an da duyet D3 test; khoa lan dau",
       "history": []
+    },
+    "d1-holdout2-test": {
+      "kind": "directory",
+      "path": "eval/holdout2/scenarios/test",
+      "status": "unlocked",
+      "count": null,
+      "sha256": null,
+      "locked_on": null,
+      "reason": "Cho chu du an duyet eval/holdout2/REVIEW.md",
+      "history": []
+    },
+    "d2-holdout2-test": {
+      "kind": "file",
+      "path": "eval/holdout2/intake/test.jsonl",
+      "status": "unlocked",
+      "count": null,
+      "sha256": null,
+      "locked_on": null,
+      "reason": "Cho chu du an duyet eval/holdout2/REVIEW.md",
+      "history": []
     }
   }
 }

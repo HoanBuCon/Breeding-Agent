@@ -10,7 +10,9 @@ from pydantic import ValidationError
 from helpdesk.seed.spec import load_fixtures
 from helpdesk_eval.intake.dataset import Sample, duplicate_ids, load_samples, persona_problems
 
-DATASET_ROOT = Path(__file__).resolve().parents[4] / "eval" / "datasets" / "intake"
+EVAL_ROOT = Path(__file__).resolve().parents[4] / "eval"
+DATASET_ROOT = EVAL_ROOT / "datasets" / "intake"
+HOLDOUT = EVAL_ROOT / "holdout2" / "intake" / "test.jsonl"
 FIXTURES = load_fixtures()
 
 
@@ -41,12 +43,13 @@ def _with(**gold: Any) -> dict[str, Any]:
     return data
 
 
-def test_both_files_load_with_unique_ids_and_known_personas() -> None:
+def test_all_files_load_with_unique_ids_and_known_personas() -> None:
     dev = load_samples(DATASET_ROOT / "dev.jsonl")
     test = load_samples(DATASET_ROOT / "test.jsonl")
-    assert len(dev) == len(test)
-    assert duplicate_ids(dev + test) == []
-    assert persona_problems(dev + test, FIXTURES) == []
+    holdout = load_samples(HOLDOUT)
+    assert len(dev) == len(test) == len(holdout)
+    assert duplicate_ids(dev + test + holdout) == []
+    assert persona_problems(dev + test + holdout, FIXTURES) == []
 
 
 def test_a_persona_that_cannot_log_in_is_reported() -> None:

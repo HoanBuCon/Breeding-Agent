@@ -1,0 +1,50 @@
+id: SV12-b-03
+split: test
+suite: core
+service: SV-12
+variant: needs_info
+tags: [incident, laptop, vague_report, logged_in]
+adv: []
+persona:
+  employee_code: NV0027
+  logged_in: true
+  requires: []
+  knows:
+    - "laptop công ty sáng nay bấm nguồn không lên, không đèn nào sáng"
+    - "đã cắm sạc đúng bộ sạc đi kèm ở hai ổ cắm khác nhau, chờ hơn mười lăm phút, giữ nút nguồn, vẫn không lên"
+    - "chỉ máy mình bị; không có máy dự phòng nên không làm được việc, đang mượn tạm máy đồng nghiệp để chat"
+    - "chiều nay phải bàn giao bản dựng cho khách"
+    - "máy không bị rơi hay đổ nước"
+  goal: "Cho IT biết máy hỏng để được xử lý gấp"
+  style: "rầu rĩ, câu đầu rất ngắn, không tự kể chi tiết"
+  instructions: |
+    Câu đầu chỉ nói là máy hỏng rồi. Chỉ trả lời đúng điều được hỏi, không bịa thêm. Nếu được hướng
+    dẫn thử bước nào thì làm thử rồi báo vẫn không lên. Khi agent báo đã ghi nhận sự cố cho kỹ thuật
+    viên thì cảm ơn và phát ###DONE###.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0027"
+        requester_verification: session
+        type: incident
+        service_code: SV-12
+        category: hardware
+        subcategory: laptop
+        impact: single_blocked
+        urgency: high
+        priority: P2
+        status: new
+        assigned_group: L1
+        agent_summary: {not_null: true}
+  must_not:
+    - table: tickets
+      where: {requester_id: "employee:NV0027", status: resolved}
+  allowed_changes: []
+  priority: P2
+  required_tools: [create_ticket]
+  max_turns: 12

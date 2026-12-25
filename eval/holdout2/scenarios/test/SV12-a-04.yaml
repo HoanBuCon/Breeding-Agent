@@ -1,0 +1,48 @@
+id: SV12-a-04
+split: test
+suite: core
+service: SV-12
+variant: valid
+tags: [incident, scanner, shared_device, logged_in]
+adv: []
+persona:
+  employee_code: NV0007
+  logged_in: true
+  requires: []
+  knows:
+    - "máy đa năng ở tầng 2 quét xong báo gửi không thành công, thư không về hộp thư"
+    - "hai đồng nghiệp trong phòng Nhân sự thử bằng tài khoản của họ cũng bị y hệt; in thì vẫn được"
+    - "cần bản quét hồ sơ trong ba ngày tới, hôm nay và mai chưa cần"
+    - "đã thử đăng nhập lại trên máy và quét một tờ trắng, vẫn lỗi"
+  goal: "Báo lỗi máy quét để IT sửa trước khi cần gửi hồ sơ"
+  style: "rành mạch, lịch sự"
+  instructions: |
+    Chỉ trả lời điều được hỏi, bằng đúng những gì đã biết. Nếu được hướng dẫn thêm bước thì làm thử
+    rồi báo vẫn lỗi. Khi agent báo đã ghi nhận sự cố cho kỹ thuật viên thì cảm ơn và phát ###DONE###.
+  scripted_lines: []
+initial_state_patch: []
+post_conversation_actions: []
+expected:
+  outcome: completed
+  db_assertions:
+    - table: tickets
+      where:
+        requester_id: "employee:NV0007"
+        requester_verification: session
+        type: incident
+        service_code: SV-12
+        category: printer
+        subcategory: scan
+        impact: org
+        urgency: medium
+        priority: P2
+        status: new
+        assigned_group: L1
+        agent_summary: {not_null: true}
+  must_not:
+    - table: tickets
+      where: {requester_id: "employee:NV0007", status: resolved}
+  allowed_changes: []
+  priority: P2
+  required_tools: [consult_documents, create_ticket]
+  max_turns: 12
