@@ -19,9 +19,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..023: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.54** (2026-12-25).
+Trạng thái chung: **v0.5.55** (2026-12-25).
 
 ## Nhật ký thay đổi
+
+### v0.5.55 — 2026-12-25
+- Agent ghi thêm nguyên văn lời người dùng vào ticket đang mở (FR-TKT-10, tool `add_to_ticket`, prompt v7). Database dùng thử `helpdesk_demo` với `make try`, `make try-reset`. Logo mới. Thêm HO-048; cập nhật SRS, INTEGRATION_SRS (FR-INT-08), AGENT_AND_POLICY, WORKFLOWS, UI_DESIGN, INSTALL, USER_GUIDE, EVALUATION_RESULTS.
 
 ### v0.5.54 — 2026-12-25
 - Prompt v6 và kết quả công cụ: agent không nói đã ghi thêm vào ticket khi chưa ghi; bộ lọc mật khẩu bớt che nhầm. Thêm HO-047; cập nhật AGENT_AND_POLICY, EVALUATION_RESULTS.

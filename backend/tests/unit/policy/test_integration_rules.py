@@ -1,5 +1,7 @@
 """FR-INT-05, 08, 11, 14: the rules of the external ticket system."""
 
+from typing import Any
+
 from policy_fakes import ALICE, BOB, clock, make_ctx, make_state
 
 from helpdesk.policy.context import DESK_ACTIONS, Action, ActionType
@@ -7,7 +9,7 @@ from helpdesk.policy.engine import PolicyEngine
 
 
 def check(
-    action_type: ActionType, *, channel: str = "portal", desk: str = "core", **ctx_values: object
+    action_type: ActionType, *, channel: str = "portal", desk: str = "core", **ctx_values: Any
 ):
     state = make_state()
     state.desk = desk
@@ -34,7 +36,7 @@ def test_only_the_requester_replies():
 
 
 def test_the_agent_passes_words_on_for_the_same_conversation_or_the_logged_in_requester():
-    def outcome(**ctx_values: object) -> str:
+    def outcome(**ctx_values: Any) -> str:
         return check(ActionType.REPLY_TO_TICKET, channel="agent", **ctx_values).outcome
 
     assert outcome(conversation_id=7) == "allow"

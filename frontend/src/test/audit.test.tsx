@@ -47,8 +47,8 @@ describe("the audit log page", () => {
     await user.click(await screen.findByRole("button", { name: "Chi tiết bản ghi 41" }));
 
     expect(screen.getByText(/<img src=x onerror/)).toBeInTheDocument();
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector("b")).toBeNull();
+    expect(container.querySelector("main img")).toBeNull();
+    expect(container.querySelector("main b")).toBeNull();
   });
 });
 
