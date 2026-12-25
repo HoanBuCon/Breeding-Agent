@@ -2,7 +2,7 @@
 
 Thời lượng là ước tính, chưa đo. Chuẩn bị theo [INSTALL.md](INSTALL.md): `LLM_API_KEY` thật (không có khóa thì chỉ chạy được các bước không cần trợ lý), chạy `make db-reset` (xóa dữ liệu cũ) rồi `make demo`, mở `http://127.0.0.1:8000`. `make demo-accounts` in mật khẩu chung.
 
-Đăng nhập xong, ứng dụng mở **Trang chủ**; các mục dưới đây chọn trên thanh điều hướng. Kịch bản đã chạy trọn một lượt với LLM thật ngày 2026-12-23 trên giao diện hiện tại (Windows, Edge, 1366 px, `hybrid_rerank`, script bấm chuột và gõ phím thật). Cột "Đã chạy" ghi điều quan sát được. Lời agent và số câu hỏi lại có thể khác ở lần chạy sau; bước ghi **LLM** phụ thuộc câu trả lời của mô hình.
+Đăng nhập xong, ứng dụng mở **Trang chủ**; các mục dưới đây chọn trên thanh điều hướng. Kịch bản đã chạy trọn một lượt với LLM thật ngày 2026-12-25, prompt v5 (Windows, Edge, 1366 px, `hybrid_rerank`, script bấm chuột và gõ phím thật). Cột "Đã chạy" ghi điều quan sát được. Lời agent và số câu hỏi lại có thể khác ở lần chạy sau; bước ghi **LLM** phụ thuộc câu trả lời của mô hình.
 
 ## 1. Hỏi tài liệu khi chưa đăng nhập (1 phút)
 
@@ -28,15 +28,15 @@ Xin mã quá ba lần trong thời gian ngắn cho cùng một nhân viên thì 
 | Bước | Thao tác | Kết quả mong đợi | Đã chạy |
 |---|---|---|---|
 | 1 | Đăng nhập nhanh NV0031, hội thoại mới, gõ: `Em cần xem thư mục chứng từ của phòng Kế toán để đối chiếu thanh toán quý 4.` | Ticket ở trạng thái chờ phê duyệt, người duyệt là trưởng phòng Kế toán | đã chạy (LLM) |
-| 2 | Đăng xuất, đăng nhập nhanh NV0010, vào **Phê duyệt**, mở yêu cầu, bấm **Phê duyệt yêu cầu** | Yêu cầu được thực thi, quyền được cấp | đã chạy |
+| 2 | Đăng xuất, đăng nhập nhanh NV0010, vào **Phê duyệt**, mở yêu cầu (có lời gốc và tóm tắt của AI), bấm **Phê duyệt yêu cầu** | Yêu cầu được thực thi, quyền được cấp | đã chạy |
 | 3 | Đăng nhập lại NV0031, mở hội thoại cũ và **Ticket** | Có thông báo kết quả; ticket đã giải quyết | đã chạy |
 
 ## 4. Sự cố và hàng đợi IT (2 phút)
 
 | Bước | Thao tác | Kết quả mong đợi | Đã chạy |
 |---|---|---|---|
-| 1 | Đăng nhập NV0012, gõ: `Máy in tầng 3 của phòng Kế toán không in được, cả phòng đang chờ.` | Agent hướng dẫn kiểm tra máy in, có trích dẫn KB-004, và hỏi kết quả | đã chạy (LLM) |
-| 2 | Gõ: `Máy báo kẹt giấy nhưng bên trong không có giấy, em đã hủy lệnh in lại vẫn không được. Nhờ IT xử lý giúp.` | Agent tạo ticket sự cố, báo ưu tiên và hạn xử lý | đã chạy (LLM): INC-000001, P2 |
+| 1 | Đăng nhập NV0012, gõ: `Máy in tầng 3 của phòng Kế toán không in được, cả phòng đang chờ.` | Agent hỏi việc in phải xong khi nào | đã chạy (LLM) |
+| 2 | Gõ: `Máy báo kẹt giấy nhưng bên trong không có giấy, em đã hủy lệnh in lại vẫn không được. Nhờ IT xử lý giúp.` | Agent tạo ticket sự cố, báo ưu tiên và hạn xử lý, gợi ý việc làm trong lúc chờ có trích dẫn KB-004 | đã chạy (LLM): INC-000001, P2 |
 | 3 | Đăng nhập NV0005, vào **Hàng đợi**, mở ticket, bấm **Xác nhận ưu tiên** | Ticket chuyển sang đã phân loại | đã chạy |
 | 4 | **Nhận ticket này**, rồi **Bắt đầu xử lý** | Người xử lý là NV0005, trạng thái đang xử lý | đã chạy |
 | 5 | Ở **Đổi trạng thái** chọn đã giải quyết, bấm **Cập nhật** | Trạng thái đã giải quyết, có thông báo | đã chạy |

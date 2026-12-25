@@ -38,13 +38,16 @@
 - SV04-d-01 trượt 3/3 ở v4, nay đạt 3/3.
 - Hỏi đáp tài liệu, chế độ `single`: 49/60 đạt, không lộ tài liệu ngoài quyền. Mốc gần nhất là 51/60 của prompt v2, nên không thấy cải thiện. Bảy câu trước đây trả lời mà không tra tài liệu nay đều được tra.
 - Test: chạy cả bộ backend hai nhóm song song, 1767 đạt, 9 bỏ qua (thiếu model trong cache), 1 đỏ do ghi cứng mức 60.000; đã sửa test và chạy lại riêng file đó. `ruff`, `pyright`, `lint-imports` sạch.
-- Chưa kiểm chứng: kịch bản demo trên giao diện với prompt v5.
+- Kịch bản demo với LLM thật chạy một lượt sau khi merge (Edge, 1366 px, một tiến trình, `hybrid_rerank`): đủ 7 mục, 22 lời gọi, 0,008 USD theo giá cao điểm. Trang phê duyệt hiện tóm tắt của AI.
+- Chưa kiểm chứng: bản nhiều container với prompt v5.
 
 ## 5. Hạn chế
 - Bốn lượt D1 trượt: MULTI-m-01 hai lượt (ưu tiên P2 đúng nhãn nhưng ticket máy in lệch một trường khác, chưa xác định trường nào), SV01-c-01 một lượt, SV03-a-01 một lượt.
 - SV01-c-01: đã sửa sau lần đo này, xem mục 8.
 - Bốn câu hỏi cách làm bị hỏi lại trước khi tra tài liệu, nên trượt ở bộ chấm một lượt.
 - Độ khẩn cấp dao động giữa các lượt đo (61% đến 77%) vì người dùng mô phỏng trả lời khác nhau.
+
+- Sau khi tạo ticket, agent có thể gợi ý lại việc người dùng vừa nói đã làm (thấy một lần ở demo máy in).
 
 ## 6. Điểm cần chú ý cho người làm tiếp
 - Đổi prompt hay mô tả tool thì chạy `UPDATE_LLM_CONTRACT=1 uv run pytest tests/unit/agent/test_llm_contract.py` và đo lại cả D1 lẫn D2.

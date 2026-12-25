@@ -1,6 +1,6 @@
 [project]
 name = "helpdesk"
-version = "0.5.0"
+version = "0.6.0"
 description = "Simulated IT helpdesk with an AI agent guarded by a deterministic rule checker"
 requires-python = ">=3.12,<3.13"
 dependencies = [
