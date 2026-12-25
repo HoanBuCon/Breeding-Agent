@@ -295,7 +295,7 @@ Thứ tự prompt cố định để tận dụng context cache: `system prompt`
 7. Khi bị từ chối: nêu lý do theo `hint`, đề xuất bước tiếp theo.
 8. Luôn có thể chuyển người.
 
-Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến `system.v5.md`; mặc định v5 từ 2026-12-25, HO-046; số trên tập test là của v4, v5 chỉ có số trên `dev`); phiên bản prompt ghi vào trace và báo cáo đánh giá.
+Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến `system.v6.md`; mặc định v6 từ 2026-12-25, HO-047; số trên tập test là của v4, số trên `eval/holdout2` là của v5, v6 chỉ có số trên `dev`); phiên bản prompt ghi vào trace và báo cáo đánh giá.
 
 ## 9. Bảo vệ đầu vào/đầu ra
 

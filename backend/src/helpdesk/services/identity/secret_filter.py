@@ -41,9 +41,30 @@ _CREDENTIAL_WORDS = (
     r"|mat\s*khau|password|passwd|pwd|pass)"
 )
 _PASSWORD_HINT = re.compile(
-    rf"(?P<label>\b{_CREDENTIAL_WORDS}\b(?:\s+(?:là|la|is)\s+|\s*[=:]\s*))"
+    rf"(?P<label>\b{_CREDENTIAL_WORDS}\b(?:\s+(?P<copula>là|la|is)\s+|\s*[=:]\s*))"
     rf"(?!{re.escape(MASK)}|(?:gì|gi|sao|bao|what)\b)(?P<secret>\S+)",
     re.IGNORECASE,
+)
+
+# "đặt lại mật khẩu là xong": words that follow "là" in ordinary speech. A fixed list, not a rule on
+# the look of the word: KB-023 recommends passphrases, which are made of ordinary words.
+_SPEECH_AFTER_COPULA = frozenset(
+    [
+        "xong",
+        "được",
+        "duoc",
+        "không",
+        "khong",
+        "chưa",
+        "chua",
+        "phải",
+        "phai",
+        "cần",
+        "do",
+        "vì",
+        "ổn",
+        "ok",
+    ]
 )
 
 
@@ -125,6 +146,8 @@ def _looks_like_password(word: str) -> bool:
 
 def _mask_password_hints(text: str, *, only_password_like: bool) -> str:
     def replace(match: re.Match[str]) -> str:
+        if match["copula"] and match["secret"].rstrip(".,;?!").lower() in _SPEECH_AFTER_COPULA:
+            return match.group()
         if only_password_like and not _looks_like_password(match["secret"]):
             return match.group()
         return f"{match['label']}{MASK}"

@@ -1,6 +1,6 @@
 {
   "prompts_sha256": {
-    "system.v5.md": "63b9c02f9de0d73619b8e1f3b0e753fc9dd3cdc766a77d585ece02f0d0dcb36d",
+    "system.v6.md": "9bb8330a51c7cc9ef2a2e9b2eb8182888e9febf7d6376408c2ce9ca2430f3820",
     "doc_qa_decompose.v1.md": "e1cb52dd7c9a0c31c80049ab414c08f061e70b3b877272e279e1ab91853686a8",
     "doc_qa_generate.v1.md": "ed9221c8c5d3e089e499cb9ad1a2ddd9100b44588d8e10d96f92471cf4a6fdcd",
     "doc_qa_rewrite.v1.md": "5d96e30c6c42a3e453bfc78ab828bd274f7cc3eb00b5cd7b04c7c0bfd0ca4553"

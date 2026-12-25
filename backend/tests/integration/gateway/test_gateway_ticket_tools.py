@@ -76,6 +76,7 @@ def test_the_same_service_twice_answers_already_done_with_the_old_ticket(
     second = call(tool_gateway, conversation, message2, "create_ticket", CREATE, "c9")
 
     assert second.status == "already_done"
+    assert "KHÔNG được ghi" in second.content["data"]["note"]
     assert second.content["data"]["ticket_number"] == first.content["data"]["ticket_number"]
     assert ticket_count(owner_session) == 1
 
@@ -109,6 +110,8 @@ def test_escalate_creates_then_reports_already_done(owner_session, tool_gateway)
 
     assert (first.status, second.status) == ("ok", "already_done")
     assert first.content["data"]["escalated"] is True
+    assert "note" not in first.content["data"]
+    assert "KHÔNG được ghi" in second.content["data"]["note"]
     assert ticket_count(owner_session) == 1
 
 
