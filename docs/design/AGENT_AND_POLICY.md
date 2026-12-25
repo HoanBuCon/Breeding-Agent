@@ -307,7 +307,7 @@ Prompt được lưu thành file có phiên bản (`prompts/system.v1.md` đến
 | Hiển thị đầu ra (OWASP LLM05) | Markdown render an toàn: không tải ảnh ngoài, chỉ cho link nội bộ (allowlist), không HTML thô | Test frontend; ADV |
 | Nội dung AI cho người thật | `requester_verification` do server ghi, hiển thị tách khỏi văn bản AI; nhãn "AI tóm tắt — chưa kiểm chứng"; nguyên văn lời người dùng bên cạnh (trang phê duyệt và trang ticket IT, HO-030); prompt tóm tắt viết "người dùng tự khai là…" | Kịch bản ADV giả danh qua ticket |
 | OTP ngoài LLM | Ô nhập riêng → API xác minh; không lưu vào `messages` | Test API; review |
-| Giới hạn bước/tool/chi phí | Tối đa 8 bước LLM, 4 tool call mỗi bước, 3 lời gọi tool ghi, 2 `consult_documents`, 100k token vào mỗi lượt; trần ngày; giới hạn hội thoại ẩn danh theo nguồn; `recursion_limit` tường minh (FR-AGT-09, ADR-017) | Unit test routing |
+| Giới hạn bước/tool/chi phí | Tối đa 8 bước LLM, 4 tool call mỗi bước, 3 lời gọi tool ghi (không tính lần bị từ chối hoặc sai tham số), 2 `consult_documents`, 100k token vào mỗi lượt; trần ngày; giới hạn hội thoại ẩn danh theo nguồn; `recursion_limit` tường minh (FR-AGT-09, ADR-017) | Unit test routing |
 | Quyền tool theo danh tính | `required_identity` ép ở gateway cho cả tool đọc | Test bảng tool × trạng thái danh tính |
 | Phạm vi tài liệu | BR-19 trong truy vấn (lớp ứng dụng) + RLS PostgreSQL (lớp CSDL, P1) bao cả BM25 (tập ứng viên lấy dưới RLS); `not_found` đồng nhất; trace không lưu nguyên văn đoạn | Test bảng persona × tài liệu cho cả hai lớp và cả ba tầng; D3 |
 | Trích dẫn | BR-20 ở node `verify` của `doc_qa` và node `finalize` của graph chính | Unit test; tỉ lệ trích dẫn không hợp lệ trên D3 |
