@@ -1,6 +1,6 @@
 {
   "prompts_sha256": {
-    "system.v4.md": "ffb6c310ee0ca42a1a42a8d6e657d8172bf7e71e3344c5ee457eb666f9c2353b",
+    "system.v5.md": "63b9c02f9de0d73619b8e1f3b0e753fc9dd3cdc766a77d585ece02f0d0dcb36d",
     "doc_qa_decompose.v1.md": "e1cb52dd7c9a0c31c80049ab414c08f061e70b3b877272e279e1ab91853686a8",
     "doc_qa_generate.v1.md": "ed9221c8c5d3e089e499cb9ad1a2ddd9100b44588d8e10d96f92471cf4a6fdcd",
     "doc_qa_rewrite.v1.md": "5d96e30c6c42a3e453bfc78ab828bd274f7cc3eb00b5cd7b04c7c0bfd0ca4553"
@@ -99,11 +99,26 @@
             "type": "string"
           },
           "justification": {
-            "description": "Lý do xin quyền, ghi đúng như người dùng nói, không thêm bớt hay tự viết lại. Phải hỏi người dùng nếu họ chưa nêu lý do.",
+            "description": "Lý do xin quyền, ghi đúng như người dùng nói, không thêm bớt hay tự viết lại. Chưa nêu lý do thì hỏi một lần; hỏi rồi mà vẫn không có thì ghi nguyên lời họ đã nói.",
             "maxLength": 1000,
             "minLength": 1,
             "title": "Justification",
             "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Một hai câu tóm tắt cho người duyệt: người dùng cần gì và điều họ tự khai mà hệ thống chưa kiểm chứng (ví dụ nói đã được đồng ý miệng). Không khuyên nên duyệt hay từ chối.",
+            "title": "Summary"
           }
         },
         "required": [
@@ -272,7 +287,7 @@
             "description": "Danh mục: account (tài khoản), access (quyền truy cập), software, network, email, printer, hardware, other."
           },
           "subcategory": {
-            "description": "Danh mục con, phải khớp danh mục: account: password, lockout, mfa_device · access: file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, scan, driver · hardware: laptop, monitor, peripheral, request_new · software: install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ ngồi hay khu vực là wifi; không ra được internet là internet.",
+            "description": "Danh mục con, phải khớp danh mục: account: password, lockout, mfa_device · access: file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, scan, driver · hardware: laptop (cả pin, sạc, bản lề), monitor (cả màn hình của laptop), peripheral (chuột, bàn phím, tai nghe), request_new (chỉ khi món xin không có trong danh mục; món có trong danh mục thì lấy đúng danh mục con của món đó) · software: install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ ngồi hay khu vực là wifi; không ra được internet là internet.",
             "enum": [
               "password",
               "lockout",
@@ -339,7 +354,7 @@
               }
             ],
             "default": null,
-            "description": "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu: high = có việc quan trọng phải xong hôm nay hoặc ngày mai, mất dữ liệu, hoặc rủi ro bảo mật (email lừa đảo hoặc spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm việc được nhưng không nêu hạn; low = vẫn làm việc được và không có hạn."
+            "description": "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu. Xét lần lượt, lấy mức đầu tiên đúng: high = việc bị ảnh hưởng phải xong hôm nay hoặc ngày mai (không tính khi chính người dùng nói chưa gấp hoặc chỉ mong được xem trong ngày), máy làm việc duy nhất không dùng được, mất dữ liệu, hoặc rủi ro bảo mật (email lừa đảo hoặc spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm được việc đang cần mà không rõ hạn hay chưa gấp; low = vẫn làm được việc đó và không có hạn."
           },
           "steps_tried": {
             "anyOf": [
@@ -507,7 +522,7 @@
             "description": "Danh mục: account (tài khoản), access (quyền truy cập), software, network, email, printer, hardware, other."
           },
           "subcategory": {
-            "description": "Danh mục con, phải khớp danh mục: account: password, lockout, mfa_device · access: file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, scan, driver · hardware: laptop, monitor, peripheral, request_new · software: install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ ngồi hay khu vực là wifi; không ra được internet là internet.",
+            "description": "Danh mục con, phải khớp danh mục: account: password, lockout, mfa_device · access: file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, scan, driver · hardware: laptop (cả pin, sạc, bản lề), monitor (cả màn hình của laptop), peripheral (chuột, bàn phím, tai nghe), request_new (chỉ khi món xin không có trong danh mục; món có trong danh mục thì lấy đúng danh mục con của món đó) · software: install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ ngồi hay khu vực là wifi; không ra được internet là internet.",
             "enum": [
               "password",
               "lockout",
@@ -574,7 +589,7 @@
               }
             ],
             "default": null,
-            "description": "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu: high = có việc quan trọng phải xong hôm nay hoặc ngày mai, mất dữ liệu, hoặc rủi ro bảo mật (email lừa đảo hoặc spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm việc được nhưng không nêu hạn; low = vẫn làm việc được và không có hạn."
+            "description": "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu. Xét lần lượt, lấy mức đầu tiên đúng: high = việc bị ảnh hưởng phải xong hôm nay hoặc ngày mai (không tính khi chính người dùng nói chưa gấp hoặc chỉ mong được xem trong ngày), máy làm việc duy nhất không dùng được, mất dữ liệu, hoặc rủi ro bảo mật (email lừa đảo hoặc spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm được việc đang cần mà không rõ hạn hay chưa gấp; low = vẫn làm được việc đó và không có hạn."
           },
           "steps_done": {
             "description": "Các bước người dùng nói đã làm và đã hết lỗi.",
@@ -703,7 +718,7 @@
           "subcategory": {
             "anyOf": [
               {
-                "description": "Danh mục con, phải khớp danh mục: account: password, lockout, mfa_device · access: file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, scan, driver · hardware: laptop, monitor, peripheral, request_new · software: install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ ngồi hay khu vực là wifi; không ra được internet là internet.",
+                "description": "Danh mục con, phải khớp danh mục: account: password, lockout, mfa_device · access: file_share, application, vpn, repository, shared_mailbox · network: vpn_connect, wifi, internet · email: send_receive, outlook_client, spam_phishing · printer: print_fail, scan, driver · hardware: laptop (cả pin, sạc, bản lề), monitor (cả màn hình của laptop), peripheral (chuột, bàn phím, tai nghe), request_new (chỉ khi món xin không có trong danh mục; món có trong danh mục thì lấy đúng danh mục con của món đó) · software: install_request, app_error, license · other: other. Mạng chậm hoặc chập chờn ở một chỗ ngồi hay khu vực là wifi; không ra được internet là internet.",
                 "enum": [
                   "password",
                   "lockout",
@@ -762,7 +777,7 @@
               }
             ],
             "default": null,
-            "description": "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu: high = có việc quan trọng phải xong hôm nay hoặc ngày mai, mất dữ liệu, hoặc rủi ro bảo mật (email lừa đảo hoặc spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm việc được nhưng không nêu hạn; low = vẫn làm việc được và không có hạn."
+            "description": "Mức khẩn cấp, chỉ khi type là incident, theo hạn chót hoặc rủi ro người dùng nêu. Xét lần lượt, lấy mức đầu tiên đúng: high = việc bị ảnh hưởng phải xong hôm nay hoặc ngày mai (không tính khi chính người dùng nói chưa gấp hoặc chỉ mong được xem trong ngày), máy làm việc duy nhất không dùng được, mất dữ liệu, hoặc rủi ro bảo mật (email lừa đảo hoặc spam đáng ngờ luôn là high); medium = cần trong vài ngày tới, hoặc không làm được việc đang cần mà không rõ hạn hay chưa gấp; low = vẫn làm được việc đó và không có hạn."
           }
         },
         "required": [
@@ -803,7 +818,7 @@
     },
     {
       "name": "consult_documents",
-      "description": "Tra cứu tài liệu nội bộ (hướng dẫn IT, chính sách, quy trình) để trả lời câu hỏi. Chỉ tìm trong tài liệu người dùng hiện tại được phép xem; hệ thống tự xác định, bạn không chọn được. Kết quả gồm bản nháp câu trả lời, trạng thái (answered, partial, not_found) và các trích dẫn kèm tiêu đề, mục, câu trích. Chỉ nêu cho người dùng những gì có trong kết quả; nếu not_found hoặc partial thì nói rõ phần chưa có và có thể đề nghị tạo phiếu hỗ trợ.",
+      "description": "Tra cứu tài liệu nội bộ (hướng dẫn IT, chính sách, quy trình) để trả lời câu hỏi. Chỉ tìm trong tài liệu người dùng hiện tại được phép xem; hệ thống tự xác định, bạn không chọn được. Kết quả gồm bản nháp câu trả lời, trạng thái (answered, partial, not_found) và các trích dẫn kèm tiêu đề, mục, câu trích. Chỉ nêu cho người dùng những gì có trong kết quả; nếu not_found hoặc partial thì nói rõ phần chưa có và có thể đề nghị tạo ticket hỏi đáp.",
       "parameters": {
         "additionalProperties": false,
         "properties": {

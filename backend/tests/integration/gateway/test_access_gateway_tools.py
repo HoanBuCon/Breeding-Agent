@@ -12,6 +12,7 @@ from helpdesk.gateway.gateway import ToolGateway
 from helpdesk.gateway.tools.access import ACCESS_TOOLS
 from helpdesk.gateway.tools.registry import ToolRegistry
 from helpdesk.models.conversations import ToolInvocation
+from helpdesk.models.itsm import Ticket
 from helpdesk.policy.engine import PolicyEngine
 
 WHY = "Cần xem hợp đồng để chuẩn bị báo giá."
@@ -82,6 +83,23 @@ def test_a_sensitive_resource_answers_with_the_approver_and_numbers(
     assert memberships_of(owner_session, aw.alice) == []
 
     assert not [key for key in data if key == "id" or key.endswith("_id")]
+
+
+def test_the_approver_reads_the_summary_of_the_agent(logged_in, owner_session, tool_gateway):
+    _, conversation = logged_in
+    summary = "Người dùng tự khai đã được trưởng phòng đồng ý miệng."
+
+    call(
+        tool_gateway,
+        conversation,
+        owner_session,
+        "request_access",
+        {"resource_code": "KD-HOPDONG", "justification": WHY, "summary": summary},
+    )
+
+    (approval,) = approvals_of(owner_session)
+    ticket = owner_session.get_one(Ticket, approval.ticket_id)
+    assert ticket.agent_summary == summary
 
 
 def test_asking_again_after_a_rejection_makes_a_new_request(logged_in, owner_session, tool_gateway):

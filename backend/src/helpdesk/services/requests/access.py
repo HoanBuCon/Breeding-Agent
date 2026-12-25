@@ -10,6 +10,7 @@ request is recognised by the state instead: already a member, or a live request 
 ``action_hash``.
 """
 
+from dataclasses import replace
 from typing import Any, Final
 
 from sqlalchemy import and_, delete, or_, select
@@ -404,11 +405,13 @@ def _ask_approver(
     resource: Resource,
     account: Account,
     justification: str,
+    agent_summary: str | None,
 ) -> ServiceResult:
+    draft = _ticket_draft(resource, justification, APPROVAL_SERVICE)
     pending = approvals.create_request(
         session,
         ctx,
-        ticket_draft=_ticket_draft(resource, justification, APPROVAL_SERVICE),
+        ticket_draft=replace(draft, agent_summary=agent_summary),
         action_type=ApprovalActionType.GRANT_ACCESS,
         params={"beneficiary_account_id": account.id, "resource_code": resource.code},
         justification=justification,
@@ -450,10 +453,12 @@ def request_access(
     justification: str,
     policy: PolicyEngine,
     clock: Clock,
+    agent_summary: str | None = None,
     external: RefreshCopy | None = None,
 ) -> ServiceResult:
     """SV-03 / SV-04 for the effective employee of the context. With an ``external`` account
-    system a grant that needs no approval is returned as a change still to be made.
+    system a grant that needs no approval is returned as a change still to be made. The
+    ``agent_summary`` goes on the ticket an approver reads.
 
     ``data["result"]`` is ``granted``, ``already_has_access``, ``pending_approval`` or
     ``already_pending``. Raises DomainError for a blank or oversized justification and for an
@@ -505,4 +510,4 @@ def request_access(
                 params={"justification": reason},
             ),
         )
-    return _ask_approver(session, ctx, clock, decision, resource, account, reason)
+    return _ask_approver(session, ctx, clock, decision, resource, account, reason, agent_summary)

@@ -91,4 +91,5 @@ Không chế độ nào để lộ tài liệu ngoài quyền. Không cặp nào
 ## 6. Giới hạn khi đọc kết quả
 - Tập nhỏ, khoảng tin cậy rộng. Chỉ chênh lệch pass@1 giữa A0 và A1 là kết luận được, và chưa hiệu chỉnh cho nhiều phép so sánh.
 - FR-TKT-06 (lưu vết sự cố tự khắc phục) chỉ có kịch bản ở `dev`, không có số trên tập test.
+- Các số trên là của prompt v4. Từ 2026-12-25 hệ thống dùng prompt v5, mới đo trên `dev` ([HO-046](../handover/HO-046-prompt-v5.md)), chưa có số độc lập.
 - Tập test đã được đọc để phân tích lỗi. Nếu sau này chỉnh prompt hay code theo các lỗi trên thì không được dùng lại tập này làm bằng chứng cải thiện.

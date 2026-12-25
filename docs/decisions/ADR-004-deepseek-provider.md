@@ -60,4 +60,4 @@ Giờ cao điểm theo giờ Việt Nam: 8–11h và 13–17h, thứ Hai đến 
 Hệ quả:
 - Kiểm soát ngân sách ngày dùng **giá cao điểm** làm cận trên, vì `PriceTable` chỉ giữ một mức giá cho mỗi model.
 - Chạy đánh giá hàng loạt vào giờ thấp điểm để giảm một nửa chi phí.
-- Một lượt chạm trần 60 nghìn token đầu vào tốn tối đa 0,018 USD tiền đầu vào với `deepseek-flash`.
+- Một lượt chạm trần 100 nghìn token đầu vào (60 nghìn trước 2026-12-25) tốn tối đa 0,03 USD tiền đầu vào với `deepseek-flash`.

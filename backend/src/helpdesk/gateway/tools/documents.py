@@ -33,7 +33,7 @@ DOCUMENT_TOOLS = (
             "bạn không chọn được. Kết quả gồm bản nháp câu trả lời, trạng thái "
             "(answered, partial, not_found) và các trích dẫn kèm tiêu đề, mục, câu trích. "
             "Chỉ nêu cho người dùng những gì có trong kết quả; nếu not_found hoặc partial thì "
-            "nói rõ phần chưa có và có thể đề nghị tạo phiếu hỗ trợ."
+            "nói rõ phần chưa có và có thể đề nghị tạo ticket hỏi đáp."
         ),
         args_model=ConsultDocumentsArgs,
         handler=None,

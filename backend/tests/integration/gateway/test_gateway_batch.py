@@ -6,15 +6,19 @@ import logging
 import pytest
 from batch_support import run_batch
 from company_rows import add_conversation, add_message, build_world, invocations
-from gw_dummies import Runs, dummy, otp_prompt
+from gw_dummies import Runs, domain_failure, dummy, otp_prompt
 from sqlalchemy.orm import Session
 
 from helpdesk.contract.tools import ToolCall
 from helpdesk.core.run_context import RunContext
 from helpdesk.gateway.gateway import ToolGateway
 from helpdesk.gateway.tool_arguments import MAX_ARGUMENT_CHARS
-from helpdesk.gateway.tools.registry import ToolRegistry
+from helpdesk.gateway.tools.registry import ToolOutcome, ToolRegistry
 from helpdesk.policy.engine import PolicyEngine
+
+
+def refuse(env, args) -> ToolOutcome:
+    return ToolOutcome(status="denied")
 
 
 @pytest.fixture
@@ -31,6 +35,8 @@ def setup(owner_session: Session, rc: RunContext, runs: Runs):
                 dummy("read", runs),
                 dummy("write", runs, access="write"),
                 dummy("send_otp", runs, access="write", behaviour=otp_prompt),
+                dummy("forbidden", runs, access="write", behaviour=refuse),
+                dummy("failing", runs, access="write", behaviour=domain_failure),
             ]
         ),
         PolicyEngine(rc.clock),
@@ -81,6 +87,26 @@ def test_write_calls_beyond_writes_left_are_skipped_without_touching_anything(
     assert batch.writes_used == 1
     assert runs.calls == 2
     assert len(invocations(owner_session)) == 2  # skipped calls leave no row
+
+
+def test_a_refused_write_leaves_the_allowance_for_the_corrected_one(setup):
+    calls = [
+        ToolCall("a", "forbidden", "{}"),
+        ToolCall("b", "write", '{"unknown": 1}'),
+        ToolCall("c", "write", "{}"),
+        ToolCall("d", "write", "{}"),
+    ]
+
+    batch = go(setup, calls, writes_left=1)
+
+    assert [r.status for r in batch.results] == ["denied", "invalid_args", "ok", "skipped"]
+    assert batch.writes_used == 1
+
+
+def test_a_write_that_failed_costs_allowance(setup):
+    batch = go(setup, [ToolCall("a", "failing", "{}")])
+
+    assert (batch.results[0].status, batch.writes_used) == ("error", 1)
 
 
 def test_after_an_otp_prompt_everything_else_is_skipped(setup, runs, owner_session):

@@ -19,9 +19,13 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..023: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.51** (2026-12-24).
+Trạng thái chung: **v0.5.52** (2026-12-25).
 
 ## Nhật ký thay đổi
+
+### v0.5.52 — 2026-12-25
+- Lần gọi tool ghi bị từ chối hoặc sai tham số không tính vào hạn mức 3 lần mỗi lượt (FR-AGT-09); sửa mức token cũ trong ADR-004. HO-046 mục 8.
+- Prompt v5, tóm tắt của agent cho người duyệt quyền, giới hạn token mỗi lượt từ 60k lên 100k (FR-AGT-09). Cập nhật SRS, ADR-017, AGENT_AND_POLICY, EVALUATION_RESULTS; thêm HO-046.
 
 ### v0.5.51 — 2026-12-24
 - Worker tự gỡ quyền nhạy cảm hết hạn trên Keycloak (FR-ACCESS-05), BR-03 giữ nguyên. Kiểm lại các thay đổi của v0.5.50 với GLPI, Keycloak thật và container `core`; INSTALL ghi cách khai báo gateway của Docker. Cập nhật SRS, HO-045.

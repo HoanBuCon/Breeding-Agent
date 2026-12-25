@@ -54,3 +54,4 @@ Quy ước:
 | [HO-043](HO-043-dang-nhap-chung-glpi.md) | Đăng nhập chung GLPI bằng Keycloak qua plugin samlSSO (FR-INT-15); nghiệm thu giai đoạn 3 | 2026-12-24 | M6 | Xong |
 | [HO-044](HO-044-tach-service.md) | Tách Agent 67 thành service: gói riêng, bản HTTP có mã lượt, hai CSDL, Docker Compose (FR-SVC-01..10) | 2026-12-24 | M6 | Xong |
 | [HO-045](HO-045-xu-ly-van-de-ton.md) | Xử lý vấn đề tồn: địa chỉ nguồn, đổi thiết bị OTP, quyền hết hạn, trace, ngân sách hội thoại, giao diện | 2026-12-24 | M6 | Xong |
+| [HO-046](HO-046-prompt-v5.md) | Prompt v5: hỏi đủ ý trước khi phân loại, độ khẩn cấp, xưng hô, tóm tắt cho người duyệt; giới hạn token mỗi lượt | 2026-12-25 | M6 | Xong |
