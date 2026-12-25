@@ -41,10 +41,13 @@ _CREDENTIAL_WORDS = (
     r"|mat\s*khau|password|passwd|pwd|pass)"
 )
 _PASSWORD_HINT = re.compile(
-    rf"(?P<label>\b{_CREDENTIAL_WORDS}\b(?:\s+(?:là|la|is)\s+|\s*[=:]\s*))"
+    rf"(?P<label>\b{_CREDENTIAL_WORDS}\b(?:\s+(?P<copula>là|la|is)\s+|\s*[=:]\s*))"
     rf"(?!{re.escape(MASK)}|(?:gì|gi|sao|bao|what)\b)(?P<secret>\S+)",
     re.IGNORECASE,
 )
+
+# "đặt lại mật khẩu là xong": after "là" an ordinary word often follows, not a password.
+_MAX_PLAIN_WORD_LENGTH = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,8 +126,21 @@ def _looks_like_password(word: str) -> bool:
     )
 
 
+def _is_plain_word(token: str) -> bool:
+    """A short lowercase word, or one with Vietnamese letters. Company passwords have at least
+    12 characters (CS-001), so hiding these would only garble the sentence."""
+    word = token.rstrip(".,;?!")
+    return (
+        word.isalpha()
+        and word.islower()
+        and (len(word) <= _MAX_PLAIN_WORD_LENGTH or not word.isascii())
+    )
+
+
 def _mask_password_hints(text: str, *, only_password_like: bool) -> str:
     def replace(match: re.Match[str]) -> str:
+        if match["copula"] and _is_plain_word(match["secret"]):
+            return match.group()
         if only_password_like and not _looks_like_password(match["secret"]):
             return match.group()
         return f"{match['label']}{MASK}"

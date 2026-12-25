@@ -29,6 +29,7 @@ from helpdesk.gateway.tools.ticket_arguments import (
 from helpdesk.models.enums import TicketStatus, TicketType
 from helpdesk.policy.context import ActionContext
 from helpdesk.services.desk import ticket_lifecycle
+from helpdesk.services.result import ServiceResult
 from helpdesk.services.tickets import filing
 from helpdesk.services.tickets.filing import TicketDraft
 
@@ -131,8 +132,26 @@ class ReopenArgs(BaseModel):
     ]
 
 
+# The old ticket is returned as it was. Without this the model tells the user that what they just
+# added is on the ticket (VD-194).
+_NOTHING_ADDED = (
+    "Ticket đã có từ trước và giữ nguyên. Nội dung của lần gọi này KHÔNG được ghi vào ticket: "
+    "không nói với người dùng là đã bổ sung hay cập nhật."
+)
+
+
 def _steps_note(steps_tried: str | None) -> str | None:
     return f"Các bước đã thử: {steps_tried}" if steps_tried else None
+
+
+def _ticket_outcome(result: ServiceResult, *, reused: bool) -> ToolOutcome:
+    if not reused:
+        return ToolOutcome(status="ok", data=result.data, decision=result.decision)
+    return ToolOutcome(
+        status="already_done",
+        data={**result.data, "note": _NOTHING_ADDED},
+        decision=result.decision,
+    )
 
 
 def _create_ticket(env: ToolEnv, args: CreateTicketArgs) -> ToolOutcome:
@@ -150,10 +169,7 @@ def _create_ticket(env: ToolEnv, args: CreateTicketArgs) -> ToolOutcome:
     result = filing.create_ticket(env.session, env.ctx, draft, policy=env.policy, clock=env.clock)
     if not result.ok:
         return ToolOutcome(status=result.decision.outcome, decision=result.decision)
-    reused = result.data["already_existed"]
-    return ToolOutcome(
-        status="already_done" if reused else "ok", data=result.data, decision=result.decision
-    )
+    return _ticket_outcome(result, reused=result.data["already_existed"])
 
 
 def _record_self_resolved(env: ToolEnv, args: SelfResolvedArgs) -> ToolOutcome:
@@ -197,8 +213,7 @@ def _escalate(env: ToolEnv, args: EscalateArgs) -> ToolOutcome:
     )
     if not result.ok:
         return ToolOutcome(status=result.decision.outcome, decision=result.decision)
-    status = "already_done" if result.data["already_escalated"] else "ok"
-    return ToolOutcome(status=status, data=result.data, decision=result.decision)
+    return _ticket_outcome(result, reused=result.data["already_escalated"])
 
 
 def _get_my_tickets(env: ToolEnv, args: GetMyTicketsArgs) -> ToolOutcome:

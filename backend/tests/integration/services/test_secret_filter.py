@@ -146,7 +146,13 @@ def test_password_context_heuristic(owner_session, session, frozen_clock):
         ("mk: Abc12345!", f"mk: {MASK}"),
         ("PASSWORD=hunter2 nhé", f"PASSWORD={MASK} nhé"),
         ("pass là qwerty", f"pass là {MASK}"),
+        ("mật khẩu là matkhaucuatoi", f"mật khẩu là {MASK}"),
+        ("mật khẩu là abc1!", f"mật khẩu là {MASK}"),
+        ("mật khẩu là Hanoi", f"mật khẩu là {MASK}"),
+        ("mk: abc", f"mk: {MASK}"),
         ("mật khẩu là bao nhiêu ký tự?", "mật khẩu là bao nhiêu ký tự?"),
+        ("đặt lại mật khẩu là xong, đúng không?", "đặt lại mật khẩu là xong, đúng không?"),
+        ("quên mật khẩu là không vào được", "quên mật khẩu là không vào được"),
         ("tôi đã pass bài thi", "tôi đã pass bài thi"),
         ("mật khẩu laptop của tôi sai", "mật khẩu laptop của tôi sai"),
     ):
