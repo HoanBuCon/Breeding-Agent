@@ -4,7 +4,7 @@ Cơ sở: `docs/testing/EVALUATION_PLAN.md` mục 2 và quy tắc dữ liệu 6�
 
 Người duyệt ở mọi bộ là "chủ dự án". Mọi bộ là dữ liệu giả lập: công ty "ABC", nhân viên, tài liệu và hội thoại không có thật.
 
-Bộ kiểm tra độc lập thứ hai (75 mẫu D2, 22 kịch bản D1, soạn 2026-12-25 để đo prompt v5) nằm riêng ở [`eval/holdout2/`](../holdout2/README.md), chờ chủ dự án duyệt nên chưa khóa. Số đếm dưới đây không gồm bộ đó.
+Bộ kiểm tra độc lập thứ hai (75 mẫu D2, 22 kịch bản D1, soạn 2026-12-25 để đo prompt v5) nằm riêng ở [`eval/holdout2/`](../holdout2/README.md), chủ dự án đã duyệt và khóa hash cùng ngày. Số đếm dưới đây không gồm bộ đó.
 
 ## Cách hash và khóa
 

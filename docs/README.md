@@ -19,9 +19,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..023: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.52** (2026-12-25).
+Trạng thái chung: **v0.5.53** (2026-12-25).
 
 ## Nhật ký thay đổi
+
+### v0.5.53 — 2026-12-25
+- Bộ kiểm tra độc lập thứ hai `eval/holdout2/` (75 mẫu D2, 22 kịch bản D1) và kết quả của prompt v5, kèm đọc tay: EVALUATION_RESULTS mục 7. SRS bỏ hai chỗ ghi lỗi thời về tích hợp.
 
 ### v0.5.52 — 2026-12-25
 - Lần gọi tool ghi bị từ chối hoặc sai tham số không tính vào hạn mức 3 lần mỗi lượt (FR-AGT-09); sửa mức token cũ trong ADR-004. HO-046 mục 8.

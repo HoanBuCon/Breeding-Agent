@@ -46,3 +46,10 @@ Một sub-agent khác chạy lời giải mẫu (provider giả, không gọi LL
 
 ## Trạng thái
 Chủ dự án duyệt toàn bộ ngày 2026-12-25, giữ nguyên nhãn và kỳ vọng; đã khóa hash trong `eval/TEST_LOCK.json` trước khi chạy.
+
+## Quy tắc đọc kết quả (ghi khi lượt chính đang chạy, trước khi xem số liệu)
+- Lượt `simulator_error` hoặc lỗi hạ tầng được chạy bù đúng một lần, cùng cấu hình, seed gốc 20261222; lại lỗi thì bỏ trống. Bảng chính giữ số của lượt chính, số sau chạy bù ghi riêng.
+- Không chạy lại vì kết quả thấp, không sửa nhãn. Nếu phát hiện nhãn sai thì ghi chú, giữ số máy chấm.
+- Không so cặp được với prompt v4, vì v4 không chạy trên bộ này. Đặt cạnh số của tập test cũ chỉ để tham khảo: hai bộ mẫu khác nhau và do hai lần soạn khác nhau.
+
+Đã chạy ngày 2026-12-25 với v0.6.0, kết quả ở [EVALUATION_RESULTS mục 7](../../docs/testing/EVALUATION_RESULTS.md). Không chạy lại trên cùng phiên bản.
