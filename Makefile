@@ -80,6 +80,8 @@ try try-reset: export DB_NAME := helpdesk_demo
 try try-reset: export DEMO_MODE := true
 try try-reset: export TICKET_DESK := core
 try try-reset: export IDENTITY_PROVIDER := simulated
+try try-reset: export AGENT_DB_NAME :=
+try try-reset: export AGENT_BASE_URL :=
 
 try: db-up build ## Dùng thử toàn hệ thống tại http://127.0.0.1:8000, tự tạo CSDL demo ở lần đầu, giữ dữ liệu bạn đã thao tác
 	$(BACKEND) helpdesk-admin create-demo --if-missing
