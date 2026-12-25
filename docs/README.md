@@ -24,7 +24,7 @@ Trạng thái chung: **v0.5.58** (2026-12-25).
 ## Nhật ký thay đổi
 
 ### v0.5.58 — 2026-12-25
-- Nút Demo: danh sách điện thoại, tài liệu nội bộ, cây phân quyền; đặt lại dữ liệu demo từ trang đăng nhập; nút mở điện thoại trong khung chat (FR-AUTH-05, HO-050). Ghi chú dưới ô soạn dùng một component (UI_DESIGN 1.9). Cập nhật SRS, ARCHITECTURE, INSTALL, USER_GUIDE, DEMO.
+- Nút Demo: danh sách điện thoại, tài liệu nội bộ, cây phân quyền; đặt lại dữ liệu demo từ trang đăng nhập; nút mở điện thoại trong khung chat (FR-AUTH-06, HO-050). Ghi chú dưới ô soạn dùng một component (UI_DESIGN 1.9). Cập nhật SRS, ARCHITECTURE, INSTALL, USER_GUIDE, DEMO.
 
 ### v0.5.57 — 2026-12-25
 - `add_to_ticket` kèm tóm tắt hiện trạng cho IT (FR-TKT-10, HO-048); chống tràn chữ toàn giao diện (UI_DESIGN mục 8, số 13).

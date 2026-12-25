@@ -1,6 +1,6 @@
 # HO-050 — Nút Demo: điện thoại, tài liệu, cây phân quyền; đặt lại dữ liệu demo
 
-> 2026-12-25 · nhánh `feat/ticket-add-info` · FR-AUTH-04, FR-AUTH-05
+> 2026-12-25 · nhánh `feat/ticket-add-info` · FR-AUTH-04, FR-AUTH-06
 
 ## 1. Đã làm
 - Nút **Demo** ở chân thanh bên và ở thanh trên (trang đăng nhập, điện thoại), chỉ có khi `DEMO_MODE=true`. Code: `frontend/src/app/DemoMenu.tsx`, `features/demo/`.
