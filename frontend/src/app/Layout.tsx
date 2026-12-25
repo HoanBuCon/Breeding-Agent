@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { HeaderAccount } from "@/app/Account";
 import { HomeLink } from "@/components/BrandMark";
+import { SearchDialog } from "@/app/Search";
 import { BottomNav, Sidebar } from "@/app/Sidebar";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { HeaderSearch } from "@/components/TicketSearch";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useMe } from "@/features/auth/session";
 import { pageTitle } from "@/lib/pageTitle";
@@ -31,7 +31,6 @@ export function Layout() {
   // keys it by address), with the menu closed again.
   const [openOnTablet, setOpenOnTablet] = useState(false);
   const collapsed = compact ? !openOnTablet : collapsedWide;
-  const [searchOpen, setSearchOpen] = useState(false);
   const toggleSidebar = () => {
     const next = !collapsed;
     if (compact) {
@@ -51,9 +50,6 @@ export function Layout() {
   const visitorOnLogin = pathname === ROUTES.login && !me.data;
   const showSidebar = !narrow && !visitorOnLogin;
   const showBottomNav = narrow && !visitorOnLogin;
-  const searches = me.data?.is_it_staff === true;
-  // On a phone the open search box takes the whole header; the rest comes back when it closes.
-  const searchTakesHeader = searches && narrow && searchOpen;
 
   return (
     <TooltipProvider>
@@ -70,14 +66,12 @@ export function Layout() {
           {!showSidebar && (
             <header className="sticky top-0 z-20 flex h-(--header-height) shrink-0 items-center gap-2 border-b border-border bg-background px-(--page-gutter)">
               {/* Pulled back by its own padding, so the mark sits on the page margin. */}
-              {!searchTakesHeader && <HomeLink className="-mx-1" />}
-              {searches && <HeaderSearch open={searchOpen} onOpenChange={setSearchOpen} />}
-              {!searchTakesHeader && (
-                <div className={searches ? "flex items-center gap-1" : "ml-auto flex items-center gap-1"}>
-                  <ThemeToggle />
-                  <HeaderAccount />
-                </div>
-              )}
+              <HomeLink className="-mx-1" />
+              <div className="ml-auto flex items-center gap-1">
+                {me.data && <SearchDialog />}
+                <ThemeToggle />
+                <HeaderAccount />
+              </div>
             </header>
           )}
           <div className="flex-1" data-bottom-nav={showBottomNav ? "" : undefined}>

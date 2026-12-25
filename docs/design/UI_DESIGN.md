@@ -1,7 +1,8 @@
 # UI_DESIGN — Thiết kế giao diện web
 
-> Phiên bản 1.7, 2026-12-25. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
+> Phiên bản 1.8, 2026-12-25. Tên sản phẩm trên giao diện: **Agent 67**. Áp dụng cho mọi màn hình trong `frontend/`.
 > **PHẢI** là điều kiện để PR giao diện được merge; **NÊN** là mặc định, lệch thì ghi lý do trong PR.
+> Bản 1.8: một ô tìm cho cả cổng (ticket, hội thoại, phê duyệt, nhân sự, trang), mở bằng Ctrl+K.
 > Bản 1.7 theo góp ý của chủ dự án: bỏ thanh trên, đưa tìm kiếm, chế độ màu và tài khoản vào thanh bên; menu ghim, đặt tên hội thoại; ô soạn cao hơn; nền hạt ở chat, tắt được.
 >
 > Bản 1.6 theo góp ý của chủ dự án: font Google Sans Flex, khung OTP màu trung tính, hạt kéo thành giọt nước, thanh bên thu gọn chỉ còn logo.
@@ -111,14 +112,14 @@ Nguồn: [Carbon button](https://carbondesignsystem.com/components/button/style/
 +---------------+-----------------------------------------------+
 ```
 
-- **PHẢI** thanh bên cao hết màn hình; đầu thanh là logo, "Agent 67", nút tìm ticket (nhân viên IT) và nút thu gọn (thu gọn chỉ còn logo; trỏ chuột vào thanh hoặc focus bằng bàn phím thì logo đổi thành nút mở, màn hình cảm ứng chạm vào logo để mở). Chân thanh là tài khoản: chữ cái đầu, tên, vai trò; bấm mở menu quyền, mật khẩu, đăng xuất và menu con **Giao diện** (chế độ màu, hiệu ứng hạt). Khách thấy **Đăng nhập** và nút chế độ màu.
+- **PHẢI** thanh bên cao hết màn hình; đầu thanh là logo, "Agent 67", nút tìm kiếm và nút thu gọn (thu gọn chỉ còn logo; trỏ chuột vào thanh hoặc focus bằng bàn phím thì logo đổi thành nút mở, màn hình cảm ứng chạm vào logo để mở). Chân thanh là tài khoản: chữ cái đầu, tên, vai trò; bấm mở menu quyền, mật khẩu, đăng xuất và menu con **Giao diện** (chế độ màu, hiệu ứng hạt). Khách thấy **Đăng nhập** và nút chế độ màu.
 - **PHẢI** khi có thanh bên thì không có thanh trên (`--header-height` bằng 0). Chỉ điện thoại và trang đăng nhập có thanh trên cao 44 px. Trái của tiêu đề trang và của chữ cột đầu cùng một lề. Không trang nào có lề riêng.
-- **PHẢI** không có dải ngang nào trên nội dung, trừ banner mất kết nối. Nút tìm mở hộp thoại; ở hàng đợi, từ khóa đang áp dụng hiện thành nhãn bỏ được trong bộ lọc. Không có nhãn "Demo".
+- **PHẢI** không có dải ngang nào trên nội dung, trừ banner mất kết nối. Nút tìm (hoặc Ctrl+K) mở hộp thoại: kết quả hiện khi gõ, chia nhóm, mỗi nhóm tối đa 5, chỉ có nhóm người đó được dùng; mũi tên để chọn, Enter để mở; chưa gõ thì liệt kê các trang. Với nhân viên IT, mục đầu là lọc hàng đợi theo từ khóa. Ở hàng đợi, từ khóa đang áp dụng hiện thành nhãn bỏ được trong bộ lọc. Không có nhãn "Demo".
 - **PHẢI** dấu và tên "Agent 67" về trang chủ. Dấu là ảnh động `frontend/src/assets/agent-67.gif` (`BrandMark`, favicon cùng file; chủ dự án chọn 2026-12-25), 32 px; ai bật giảm chuyển động thì thấy ảnh tĩnh. Tiêu đề tab theo trang: "Hàng đợi · Agent 67" (`lib/pageTitle.ts`), không chứa chữ người dùng gõ.
 - Điều hướng: **Trang chủ**, rồi các nhóm *Việc của tôi* (Chat, Ticket, Phê duyệt), *Hỗ trợ IT* (Hàng đợi), *Quản trị* (Nhân sự, Nhật ký kiểm toán, Tài khoản bị khóa, Trace hội thoại). Tên nhóm chỉ hiện khi có từ hai nhóm. Mục đang mở có nền `selected` và chữ đậm vừa, không có vạch màu ở cạnh.
 - **Ba cỡ màn hình** (mốc `md`, `lg`, `xl` của Tailwind, `lib/useMediaQuery.ts`): điện thoại dưới 768, tablet 768 đến 1023, desktop từ 1024.
 - Tablet: thanh bên chỉ còn icon; mở ra thì tự thu lại khi sang trang khác, không ghi vào lựa chọn đã lưu của desktop. Màn cảm ứng: thanh icon rộng 64, vùng chạm của nút, ô nhập và mục menu ít nhất 44 (trừ kính lúp trong ô tìm rộng 28 và liên kết breadcrumb cao 24, vẫn đạt mức 24 của WCAG 2.5.8).
-- Dưới 768 px: thanh đáy bốn mục và **Thêm**; dấu "67" nằm ở thanh trên. Ô tìm của nhân viên IT là nút chỉ có icon; bấm thì ô tìm chiếm cả thanh trên, đóng bằng Esc hoặc nút đóng, focus về nút mở.
+- Dưới 768 px: thanh đáy bốn mục và **Thêm**; dấu "67" nằm ở thanh trên. Nút tìm ở thanh trên mở cùng hộp thoại như trên máy tính.
 - Không có thanh breadcrumb riêng. Breadcrumb là dòng đầu của tiêu đề bản ghi và cũng là đường quay lại (giữ bộ lọc của danh sách).
 
 ## 5. Mẫu trang

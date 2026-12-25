@@ -72,19 +72,3 @@ describe("bottom navigation on a phone", () => {
     }
   });
 });
-
-describe("ticket search on a phone", () => {
-  it("opens from a button across the header and closes with Escape", async () => {
-    vi.stubGlobal("matchMedia", matchMediaAt(375));
-    mockBackend({ "GET /api/auth/me": () => staff });
-    const user = userEvent.setup();
-    renderApp("/approvals");
-    await user.click(await screen.findByRole("button", { name: "Tìm ticket" }));
-    expect(screen.getByRole("searchbox")).toHaveFocus();
-    expect(screen.queryByRole("button", { name: /^Tài khoản/ })).not.toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Tìm ticket" })).toHaveFocus();
-    expect(screen.getByRole("button", { name: /^Tài khoản/ })).toBeInTheDocument();
-  });
-});

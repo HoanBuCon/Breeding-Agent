@@ -28,6 +28,7 @@ import type {
   Onboarded,
   PeopleFilter,
   PeoplePage,
+  SearchResults,
   Phone,
   Priority,
   UnlockedAccount,
@@ -153,6 +154,8 @@ export const api = {
   offboard: (employeeCode: string) => request<Offboarded>("POST", `/people/${enc(employeeCode)}/offboard`),
   myAccess: () => request<MyAccess[]>("GET", "/access/mine"),
   revokeAccess: (resourceCode: string) => request<AccessRevoked>("POST", `/access/${enc(resourceCode)}/revoke`),
+
+  search: (q: string) => request<SearchResults>("GET", "/search", { query: { q } }),
 
   auditList: (filter: AuditFilter) => request<AuditPage>("GET", "/desk/audit", { query: filter }),
 

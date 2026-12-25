@@ -184,7 +184,7 @@ allow_indirect_imports = true
 name = "Service groups: what a group may use of the others"
 type = "layers"
 containers = ["helpdesk.services"]
-layers = ["oversight | desk | integration", "people", "requests | identity", "tickets", "conversation", "audit : context : result : paging : state_view : person_search : fuzzy_match"]
+layers = ["search", "oversight | desk | integration", "people", "requests | identity", "tickets", "conversation", "audit : context : result : paging : state_view : person_search : text_search : fuzzy_match"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]

@@ -8,3 +8,6 @@ export function cleanSearchText(raw: string): string {
     .trim();
   return Array.from(spaced).slice(0, SEARCH_MAX_CHARS).join("").trim();
 }
+
+/** As the server compares text: case and Vietnamese marks do not count. */
+export const foldText = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/đ/g, "d");

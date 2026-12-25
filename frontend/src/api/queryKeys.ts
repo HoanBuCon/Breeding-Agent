@@ -54,6 +54,7 @@ export const queryKeys = {
   people: ["people"] as const,
   peopleList: (filter: PeopleFilter) => ["people", "list", filter] as const,
   departments: ["people", "departments"] as const,
+  search: (q: string) => ["search", q] as const,
   myAccess: ["my-access"] as const,
 
   auditLog: (filter: AuditFilter) => ["audit", filter] as const,

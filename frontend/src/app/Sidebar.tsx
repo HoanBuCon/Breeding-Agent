@@ -1,23 +1,9 @@
-import {
-  CheckSquare,
-  House,
-  LayoutList,
-  ListTree,
-  MessageSquare,
-  MoreHorizontal,
-  PanelLeftClose,
-  PanelLeftOpen,
-  RefreshCw,
-  ScrollText,
-  ShieldAlert,
-  Ticket,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { MoreHorizontal, PanelLeftClose, PanelLeftOpen, type LucideIcon } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { SidebarAccount } from "@/app/Account";
+import { useNavItems, type NavGroup, type NavItem } from "@/app/navItems";
+import { SearchDialog } from "@/app/Search";
 import { BrandMark, HomeLink } from "@/components/BrandMark";
-import { SearchDialog } from "@/components/TicketSearch";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -27,22 +13,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip } from "@/components/ui/tooltip";
-import { IT_ADMIN_ROLE, useMe } from "@/features/auth/session";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-
-interface NavItem {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-  badge?: number;
-  /** Paths under `to` that belong to other items, so two are not both marked as the current page. */
-  exceptUnder?: string[];
-  group?: NavGroup;
-}
-
-/** Named blocks of the menu; a name is shown only when the person has more than one of them. */
-type NavGroup = "Việc của tôi" | "Hỗ trợ IT" | "Quản trị";
 
 type NavLayout = "expanded" | "collapsed" | "bottom";
 
@@ -131,43 +103,6 @@ function NavItemLink({ item, layout }: { item: NavItem; layout: NavLayout }) {
   );
 }
 
-/** Empty until the session is known, so the bar does not grow when the user's own sections arrive. */
-function useNavItems(): NavItem[] {
-  const session = useMe();
-  const me = session.data;
-  if (session.isPending) return [];
-  const mine: NavGroup = "Việc của tôi";
-  const admin: NavGroup = "Quản trị";
-  const items: NavItem[] = [
-    { to: "/", label: "Trang chủ", icon: House },
-    { to: ROUTES.chat, label: "Chat", icon: MessageSquare, group: mine },
-  ];
-  if (me) {
-    items.push(
-      { to: ROUTES.tickets, label: "Ticket", icon: Ticket, group: mine },
-      { to: ROUTES.approvals, label: "Phê duyệt", icon: CheckSquare, badge: me.pending_approvals, group: mine },
-    );
-    if (me.is_it_staff)
-      items.push({
-        to: ROUTES.desk,
-        label: "Hàng đợi",
-        icon: LayoutList,
-        exceptUnder: [ROUTES.audit, ROUTES.lockedAccounts, ROUTES.trace, ROUTES.sync],
-        group: "Hỗ trợ IT",
-      });
-    if (me.can_manage_people) items.push({ to: ROUTES.people, label: "Nhân sự", icon: Users, group: admin });
-    if (me.role === IT_ADMIN_ROLE) {
-      items.push(
-        { to: ROUTES.audit, label: "Nhật ký kiểm toán", icon: ScrollText, group: admin },
-        { to: ROUTES.lockedAccounts, label: "Tài khoản bị khóa", icon: ShieldAlert, group: admin },
-        { to: ROUTES.trace, label: "Trace hội thoại", icon: ListTree, group: admin },
-        { to: ROUTES.sync, label: "Đồng bộ", icon: RefreshCw, group: admin },
-      );
-    }
-  }
-  return items;
-}
-
 function groupsOf(items: NavItem[]): { group: NavGroup | undefined; items: NavItem[] }[] {
   const groups: { group: NavGroup | undefined; items: NavItem[] }[] = [];
   for (const item of items) {
@@ -186,7 +121,6 @@ function groupsOf(items: NavItem[]): { group: NavGroup | undefined; items: NavIt
  */
 export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const groups = groupsOf(useNavItems());
-  const searches = useMe().data?.is_it_staff === true;
   const layout: NavLayout = collapsed ? "collapsed" : "expanded";
   const named = groups.filter((entry) => entry.group).length > 1;
   const toggleLabel = collapsed ? "Mở rộng thanh điều hướng" : "Thu gọn thanh điều hướng";
@@ -200,7 +134,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
     >
       <div className={cn("flex h-11 shrink-0 items-center gap-1", collapsed ? "justify-center" : "pr-2 pl-3")}>
         {!collapsed && <HomeLink className="mr-auto" />}
-        {!collapsed && searches && <SearchDialog />}
+        {!collapsed && <SearchDialog />}
         <Tooltip content={toggleLabel} side="right">
           <Button
             variant="ghost"
@@ -224,7 +158,7 @@ export function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle:
           </Button>
         </Tooltip>
       </div>
-      {collapsed && searches && <SearchDialog className="mt-2 self-center" />}
+      {collapsed && <SearchDialog className="mt-2 self-center" />}
       <ScrollArea size="sm" className="min-h-0 flex-1 p-2">
         <nav aria-label="Chính" className={cn("flex flex-col", named || collapsed ? "gap-2" : "gap-1")}>
           {groups.map(({ group, items }) => (

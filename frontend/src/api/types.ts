@@ -60,6 +60,7 @@ export type TicketStatus = Schemas["TicketStatus"];
 export type Priority = Schemas["Priority"];
 export type AssignedGroup = Schemas["AssignedGroup"];
 export type Person = Schemas["PersonOut"];
+export type SearchResults = Schemas["SearchOut"];
 export type PeoplePage = Schemas["PeoplePage"];
 export type PersonActionName = Person["actions"][number];
 export type EmploymentStatus = Schemas["EmploymentStatus"];

@@ -33,6 +33,7 @@ from helpdesk.services.conversation import trace
 from helpdesk.services.desk import ticket_views
 from helpdesk.services.paging import MAX_PAGE_SIZE, SortOrder
 from helpdesk.services.state_view import stored_ticket_desk
+from helpdesk.services.text_search import matches
 from helpdesk.services.tickets import transitions
 
 
@@ -70,7 +71,7 @@ def queue(
     resolution deadline) unless ``sort`` and ``order`` say otherwise. Requester and assignee come
     with the same query, so a page costs two statements whatever its size. Without ``statuses``
     every ticket not yet closed, rejected or cancelled.
-    ``text`` matches part of the number or the subject, ignoring case, and is never a pattern;
+    ``text`` is matched against the number and the subject (``text_search.matches``);
     ``mine`` keeps the tickets assigned to the caller."""
     staff_id = require_staff(ctx)
     wanted = statuses or tuple(s for s in TicketStatus if s not in FINAL_TICKET_STATUSES)
@@ -82,13 +83,7 @@ def queue(
     if mine:
         conditions.append(Ticket.assignee_id == staff_id)
     if text is not None and text.strip():
-        part = text.strip()
-        conditions.append(
-            or_(
-                Ticket.number.icontains(part, autoescape=True),
-                Ticket.subject.icontains(part, autoescape=True),
-            )
-        )
+        conditions.append(matches(text, Ticket.number, Ticket.subject))
     total = session.execute(
         select(func.count()).select_from(Ticket).where(*conditions)
     ).scalar_one()

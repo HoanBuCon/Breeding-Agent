@@ -6142,6 +6142,102 @@
         }
       }
     },
+    "/api/search": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "summary": "Search Everything",
+        "description": "What the caller may open that holds every word of ``q``; case and Vietnamese marks are\nignored, and ``q`` is never a pattern.",
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/health": {
       "get": {
         "tags": [
@@ -6431,6 +6527,33 @@
           "requester_messages"
         ],
         "title": "ApprovalDetailOut"
+      },
+      "ApprovalHit": {
+        "properties": {
+          "approval_number": {
+            "type": "string",
+            "title": "Approval Number"
+          },
+          "ticket_subject": {
+            "type": "string",
+            "title": "Ticket Subject"
+          },
+          "requester_name": {
+            "type": "string",
+            "title": "Requester Name"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ApprovalStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approval_number",
+          "ticket_subject",
+          "requester_name",
+          "status"
+        ],
+        "title": "ApprovalHit"
       },
       "ApprovalList": {
         "properties": {
@@ -6886,6 +7009,57 @@
         ],
         "title": "CitationOut",
         "description": "A passage an answer cites as ``[CODE#n]``, only for documents the viewer may read."
+      },
+      "ConversationHit": {
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "title": "Public Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "Name the person gave it"
+          },
+          "preview": {
+            "type": "string",
+            "title": "Preview",
+            "description": "Start of the first message"
+          },
+          "excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excerpt",
+            "description": "Part of the first message that matches, if any"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public_id",
+          "title",
+          "preview",
+          "excerpt",
+          "started_at"
+        ],
+        "title": "ConversationHit"
       },
       "ConversationListItem": {
         "properties": {
@@ -8371,6 +8545,29 @@
         ],
         "title": "PeoplePage"
       },
+      "PersonHit": {
+        "properties": {
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_code",
+          "full_name",
+          "department_name"
+        ],
+        "title": "PersonHit"
+      },
       "PersonOut": {
         "properties": {
           "employee_code": {
@@ -8622,6 +8819,47 @@
           "shared_mailbox"
         ],
         "title": "ResourceType"
+      },
+      "SearchOut": {
+        "properties": {
+          "tickets": {
+            "items": {
+              "$ref": "#/components/schemas/TicketHit"
+            },
+            "type": "array",
+            "title": "Tickets"
+          },
+          "conversations": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationHit"
+            },
+            "type": "array",
+            "title": "Conversations"
+          },
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ApprovalHit"
+            },
+            "type": "array",
+            "title": "Approvals"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PersonHit"
+            },
+            "type": "array",
+            "title": "People"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tickets",
+          "conversations",
+          "approvals",
+          "people"
+        ],
+        "title": "SearchOut",
+        "description": "At most five of each kind; a kind the caller has no page for is empty."
       },
       "SendMessageRequest": {
         "properties": {
@@ -9109,6 +9347,28 @@
           "requester_reply"
         ],
         "title": "TicketEventType"
+      },
+      "TicketHit": {
+        "properties": {
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TicketStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "subject",
+          "status"
+        ],
+        "title": "TicketHit"
       },
       "TicketPage": {
         "properties": {

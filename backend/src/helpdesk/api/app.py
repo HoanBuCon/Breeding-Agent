@@ -33,6 +33,7 @@ from helpdesk.api.routers import (
     external_login,
     people,
     phone,
+    search,
     sync,
     tickets,
     trace,
@@ -202,6 +203,7 @@ def create_app(
         people,
         access,
         sync,
+        search,
     ):
         root.include_router(module.router)
 

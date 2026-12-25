@@ -8,7 +8,7 @@ import string
 from dataclasses import dataclass
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
@@ -180,6 +180,24 @@ def is_access_token(conversation: Conversation, token: str) -> bool:
     return hmac.compare_digest(conversation.access_token_hash, hash_token(token))
 
 
+def first_messages(
+    session: Session, conversation_ids: list[int], *conditions: ColumnElement[bool]
+) -> dict[int, str]:
+    """The first message of each conversation that meets the conditions."""
+    firsts = session.scalars(
+        select(RequesterMessage)
+        .where(RequesterMessage.conversation_id.in_(conversation_ids), *conditions)
+        .ext(distinct_on(RequesterMessage.conversation_id))
+        .order_by(RequesterMessage.conversation_id, RequesterMessage.id)
+    )
+    return {message.conversation_id: message.content for message in firsts}
+
+
+def previews(session: Session, conversation_ids: list[int]) -> dict[int, str]:
+    firsts = first_messages(session, conversation_ids)
+    return {of: content[:PREVIEW_CHARS] for of, content in firsts.items()}
+
+
 def list_for_employee(session: Session, employee_id: int) -> list[tuple[Conversation, str]]:
     """The employee's own conversations, pinned ones first, then newest first, each with the start
     of the first message."""
@@ -195,13 +213,7 @@ def list_for_employee(session: Session, employee_id: int) -> list[tuple[Conversa
             .limit(MAX_LISTED_CONVERSATIONS)
         )
     )
-    firsts = session.scalars(
-        select(RequesterMessage)
-        .where(RequesterMessage.conversation_id.in_([row.id for row in rows]))
-        .ext(distinct_on(RequesterMessage.conversation_id))
-        .order_by(RequesterMessage.conversation_id, RequesterMessage.id)
-    )
-    preview = {m.conversation_id: m.content[:PREVIEW_CHARS] for m in firsts}
+    preview = previews(session, [row.id for row in rows])
     return [(row, preview.get(row.id, "")) for row in rows]
 
 

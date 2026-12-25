@@ -1071,6 +1071,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Everything
+         * @description What the caller may open that holds every word of ``q``; case and Vietnamese marks are
+         *     ignored, and ``q`` is never a pattern.
+         */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1179,6 +1200,16 @@ export interface components {
              * @default AI tóm tắt, chưa kiểm chứng
              */
             ticket_summary_label: string;
+        };
+        /** ApprovalHit */
+        ApprovalHit: {
+            /** Approval Number */
+            approval_number: string;
+            /** Ticket Subject */
+            ticket_subject: string;
+            /** Requester Name */
+            requester_name: string;
+            status: components["schemas"]["ApprovalStatus"];
         };
         /** ApprovalList */
         ApprovalList: {
@@ -1380,6 +1411,31 @@ export interface components {
              * @description Title path of the section
              */
             heading: string;
+        };
+        /** ConversationHit */
+        ConversationHit: {
+            /** Public Id */
+            public_id: string;
+            /**
+             * Title
+             * @description Name the person gave it
+             */
+            title: string | null;
+            /**
+             * Preview
+             * @description Start of the first message
+             */
+            preview: string;
+            /**
+             * Excerpt
+             * @description Part of the first message that matches, if any
+             */
+            excerpt: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
         };
         /** ConversationListItem */
         ConversationListItem: {
@@ -1979,6 +2035,15 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PersonHit */
+        PersonHit: {
+            /** Employee Code */
+            employee_code: string;
+            /** Full Name */
+            full_name: string;
+            /** Department Name */
+            department_name: string;
+        };
         /** PersonOut */
         PersonOut: {
             /** Employee Code */
@@ -2071,6 +2136,20 @@ export interface components {
          * @enum {string}
          */
         ResourceType: "file_share" | "vpn" | "repository" | "application" | "shared_mailbox";
+        /**
+         * SearchOut
+         * @description At most five of each kind; a kind the caller has no page for is empty.
+         */
+        SearchOut: {
+            /** Tickets */
+            tickets: components["schemas"]["TicketHit"][];
+            /** Conversations */
+            conversations: components["schemas"]["ConversationHit"][];
+            /** Approvals */
+            approvals: components["schemas"]["ApprovalHit"][];
+            /** People */
+            people: components["schemas"]["PersonHit"][];
+        };
         /** SendMessageRequest */
         SendMessageRequest: {
             /** Text */
@@ -2261,6 +2340,14 @@ export interface components {
          * @enum {string}
          */
         TicketEventType: "created" | "status_changed" | "assigned" | "escalated" | "priority_changed" | "comment" | "approval_requested" | "approval_decided" | "sla_paused" | "sla_resumed" | "sla_breached" | "linked" | "reopened" | "cancelled" | "auto_closed" | "external_comment" | "requester_reply";
+        /** TicketHit */
+        TicketHit: {
+            /** Number */
+            number: string;
+            /** Subject */
+            subject: string;
+            status: components["schemas"]["TicketStatus"];
+        };
         /** TicketPage */
         TicketPage: {
             /** Items */
@@ -7102,6 +7189,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncRetryOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchOut"];
                 };
             };
             /** @description Unauthorized */

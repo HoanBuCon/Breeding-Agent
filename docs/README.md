@@ -19,9 +19,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..023: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.56** (2026-12-25).
+Trạng thái chung: **v0.5.57** (2026-12-25).
 
 ## Nhật ký thay đổi
+
+### v0.5.57 — 2026-12-25
+- Ô tìm chung của cổng (FR-SEARCH-01, HO-049, UI_DESIGN 1.8). Tìm ở hàng đợi, nhân sự và tài khoản bị khóa cũng bỏ qua dấu tiếng Việt.
 
 ### v0.5.56 — 2026-12-25
 - Đặt tên và ghim hội thoại (FR-CHAT-04, migration 0011). Giao diện: bỏ thanh trên, nền hạt ở chat, ô soạn cao hơn (UI_DESIGN 1.7). Công ty giả lập đổi tên từ ABC thành Endfield; prompt v7 có lời giới thiệu. Cập nhật SRS, ERD, DATASHEET, USER_GUIDE, HO-048.
