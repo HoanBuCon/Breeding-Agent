@@ -1,4 +1,5 @@
 import type {
+  AccessHoldersFilter,
   ApprovalsFilter,
   PageFilter,
   AuditFilter,
@@ -38,6 +39,8 @@ export const queryKeys = {
   approvals: ["approvals"] as const,
   approvalList: (filter: ApprovalsFilter) => ["approvals", "list", filter] as const,
   departmentRequests: (filter: PageFilter) => ["approvals", "department", filter] as const,
+  ownedResources: ["approvals", "owned-resources"] as const,
+  accessHolders: (filter: AccessHoldersFilter) => ["approvals", "holders", filter] as const,
   approval: (number: string) => ["approvals", number] as const,
 
   desk: ["desk"] as const,

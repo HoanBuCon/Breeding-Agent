@@ -27,6 +27,7 @@ export const staff: User = {
   must_change_password: false,
   pending_approvals: 0,
   department_pending: null,
+  owns_resources: false,
   can_manage_people: false,
   ticket_desk: "core",
 };

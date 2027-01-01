@@ -76,6 +76,8 @@ export type Onboarded = Schemas["OnboardedOut"];
 export type Transferred = Schemas["TransferredOut"];
 export type Offboarded = Schemas["OffboardedOut"];
 export type MyAccess = Schemas["MyAccessOut"];
+export type OwnedResource = Schemas["OwnedResourceOut"];
+export type AccessHolderList = Schemas["AccessHolderList"];
 export type DeviceVerification = Schemas["DeviceVerification"];
 export type AccessRevoked = Schemas["AccessRevokedOut"];
 
@@ -96,6 +98,12 @@ export type PageFilter = {
 
 export type ApprovalsFilter = {
   status?: readonly ApprovalStatus[];
+  limit?: number;
+  offset?: number;
+};
+
+export type AccessHoldersFilter = {
+  resource?: string;
   limit?: number;
   offset?: number;
 };

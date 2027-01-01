@@ -1,5 +1,7 @@
 import { buildUrl, request } from "./client";
 import type {
+  AccessHolderList,
+  AccessHoldersFilter,
   AccessRevoked,
   ApprovalDetail,
   ApprovalList,
@@ -27,6 +29,7 @@ import type {
   MyAccess,
   MyTicket,
   MyTicketsFilter,
+  OwnedResource,
   Offboarded,
   Onboarded,
   PeopleFilter,
@@ -160,6 +163,9 @@ export const api = {
     }),
   offboard: (employeeCode: string) => request<Offboarded>("POST", `/people/${enc(employeeCode)}/offboard`),
   myAccess: () => request<MyAccess[]>("GET", "/access/mine"),
+  ownedResources: () => request<OwnedResource[]>("GET", "/access/owned"),
+  accessHolders: (filter: AccessHoldersFilter) =>
+    request<AccessHolderList>("GET", "/access/holders", { query: filter }),
   revokeAccess: (resourceCode: string) => request<AccessRevoked>("POST", `/access/${enc(resourceCode)}/revoke`),
 
   search: (q: string) => request<SearchResults>("GET", "/search", { query: { q } }),
