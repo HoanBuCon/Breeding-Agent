@@ -35,6 +35,7 @@ class UserOut(BaseModel):
         description="Waiting access requests of my department that another person decides; null "
         "for someone who heads no department"
     )
+    owns_resources: bool = Field(description="Owner of a resource: show who holds access to it")
     can_manage_people: bool = Field(description="HR or a department head: show the people page")
     ticket_desk: TicketDesk = Field(
         description="Where IT works on tickets; unless ``core`` the desk here is read only"

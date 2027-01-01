@@ -31,7 +31,7 @@ from helpdesk.seed.demo import demo_accounts
 from helpdesk.services.identity import authentication, phone
 from helpdesk.services.identity.authentication import LoginResult
 from helpdesk.services.people import employee_lifecycle
-from helpdesk.services.requests import approval_views
+from helpdesk.services.requests import access_holders, approval_views
 from helpdesk.services.state_view import stored_ticket_desk
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -91,6 +91,7 @@ def user_out(session: Session, ctx: ActionContext, user: CurrentUser) -> UserOut
         must_change_password=user.must_change_password,
         pending_approvals=approval_views.count_pending_for(session, ctx),
         department_pending=approval_views.count_department_pending(session, ctx),
+        owns_resources=access_holders.owns_resources(session, ctx),
         can_manage_people=employee_lifecycle.can_manage_people(session, ctx),
         ticket_desk=TicketDesk(stored_ticket_desk(session)),
     )

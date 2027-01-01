@@ -59,3 +59,4 @@ Quy ước:
 | [HO-048](HO-048-ghi-them-vao-ticket.md) | Agent ghi thêm nguyên văn lời người dùng vào ticket (prompt v7); database dùng thử `make try`; logo mới | 2026-12-25 | M6 | Xong |
 | [HO-049](HO-049-o-tim-chung.md) | Ô tìm chung: ticket, hội thoại, phê duyệt, nhân sự, trang | 2026-12-25 | M6 | Xong |
 | [HO-050](HO-050-trang-demo.md) | Nút Demo: điện thoại, tài liệu nội bộ, cây phân quyền kèm kịch bản; đặt lại dữ liệu demo | 2026-12-25 | M6 | Xong |
+| [HO-051](HO-051-nguoi-dang-co-quyen.md) | Chủ sở hữu tài nguyên xem ai đang có quyền | 2027-01-01 | M6 | Xong |

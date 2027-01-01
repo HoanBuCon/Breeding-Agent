@@ -17,6 +17,7 @@ import { keepRowsOfSameList } from "@/lib/pagedQuery";
 import { approvalPath, BACK_TO } from "@/lib/routes";
 import { LIST_QUERY, useMediaQuery } from "@/lib/useMediaQuery";
 import { useFilterUpdate, useListPaging, useSearchParam } from "@/lib/useSearchParam";
+import { AccessHolders, RESOURCE_PARAM } from "./AccessHolders";
 import { DepartmentRequests } from "./DepartmentRequests";
 
 const TABS = [
@@ -38,8 +39,10 @@ const TABS = [
 
 const DEPARTMENT_TAB = { id: "department", label: "Của phòng tôi" } as const;
 
+const HOLDERS_TAB = { id: "holders", label: "Người đang có quyền" } as const;
+
 type OwnTab = (typeof TABS)[number];
-type Tab = OwnTab | typeof DEPARTMENT_TAB;
+type Tab = OwnTab | typeof DEPARTMENT_TAB | typeof HOLDERS_TAB;
 
 interface ApprovalsProps {
   label: string;
@@ -154,7 +157,11 @@ function OwnApprovals({ tab }: { tab: OwnTab }) {
 export function ApprovalsPage() {
   const [tabParam] = useSearchParam("tab");
   const me = useMe().data;
-  const tabs: readonly Tab[] = typeof me?.department_pending === "number" ? [...TABS, DEPARTMENT_TAB] : TABS;
+  const tabs: readonly Tab[] = [
+    ...TABS,
+    ...(typeof me?.department_pending === "number" ? [DEPARTMENT_TAB] : []),
+    ...(me?.owns_resources ? [HOLDERS_TAB] : []),
+  ];
   const tab = tabs.find((entry) => entry.id === tabParam) ?? TABS[0];
   const changeFilter = useFilterUpdate();
   return (
@@ -165,7 +172,7 @@ export function ApprovalsPage() {
         prefix="approvals"
         tabs={tabs}
         active={tab.id}
-        onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id })}
+        onChange={(id) => changeFilter({ tab: id === TABS[0].id ? "" : id, [RESOURCE_PARAM]: "" })}
       />
       <div
         role="tabpanel"
@@ -173,7 +180,9 @@ export function ApprovalsPage() {
         className="flex min-h-0 flex-1 flex-col"
         aria-labelledby={`approvals-tab-${tab.id}`}
       >
-        {tab.id === "department" ? <DepartmentRequests /> : <OwnApprovals tab={tab} />}
+        {tab.id === "department" && <DepartmentRequests />}
+        {tab.id === "holders" && <AccessHolders />}
+        {"status" in tab && <OwnApprovals tab={tab} />}
       </div>
     </PageShell>
   );

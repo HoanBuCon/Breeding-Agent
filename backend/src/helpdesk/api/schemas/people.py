@@ -107,6 +107,28 @@ class MyAccessOut(BaseModel):
     removal_pending: bool = Field(description="The account system has yet to take it away")
 
 
+class OwnedResourceOut(BaseModel):
+    resource_code: str
+    resource_name: str
+    holder_count: int
+
+
+class AccessHolderOut(BaseModel):
+    resource_code: str
+    resource_name: str
+    employee_code: str
+    employee_name: str
+    department_name: str
+    granted_via: GrantedVia
+    granted_at: datetime
+    expires_at: datetime | None = Field(description="None for access that does not run out")
+
+
+class AccessHolderList(BaseModel):
+    items: list[AccessHolderOut]
+    total: int = Field(description="Before ``limit``/``offset``")
+
+
 RevokeStatus = Literal["revoked", "pending", "failed", "manual"]
 
 

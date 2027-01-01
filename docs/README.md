@@ -19,9 +19,12 @@
 | [testing/EVALUATION_RESULTS.md](testing/EVALUATION_RESULTS.md) | Kết quả trên tập test, phân tích lỗi, giới hạn |
 | [decisions/](decisions/) | ADR-001..023: các quyết định kiến trúc và phương án đã loại |
 
-Trạng thái chung: **v0.5.59** (2026-12-26).
+Trạng thái chung: **v0.5.60** (2027-01-01).
 
 ## Nhật ký thay đổi
+
+### v0.5.60 — 2027-01-01
+- Chủ sở hữu tài nguyên xem ai đang có quyền (FR-ACCESS-06, UR-B3, HO-051). Cập nhật SRS, USER_GUIDE.
 
 ### v0.5.59 — 2026-12-26
 - Đo prompt v7 trên `dev`: D1 71/72; D2 62/75 và 61/75; đo lại v6 được 62/75 nên không thấy v7 kém hơn (HO-048 mục 4).

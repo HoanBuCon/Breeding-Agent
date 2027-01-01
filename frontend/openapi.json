@@ -5895,6 +5895,219 @@
         }
       }
     },
+    "/api/access/owned": {
+      "get": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Owned",
+        "operationId": "access_owned",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OwnedResourceOut"
+                  },
+                  "type": "array",
+                  "title": "Response Access Owned"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/access/holders": {
+      "get": {
+        "tags": [
+          "access"
+        ],
+        "summary": "Holders",
+        "description": "Who holds access to the resources the caller owns. Empty for someone who owns none.",
+        "operationId": "access_holders",
+        "parameters": [
+          {
+            "name": "resource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9._-]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Code of one resource",
+              "title": "Resource"
+            },
+            "description": "Code of one resource"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessHolderList"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/access/{resource_code}/revoke": {
       "post": {
         "tags": [
@@ -6657,6 +6870,85 @@
   },
   "components": {
     "schemas": {
+      "AccessHolderList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AccessHolderOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Before ``limit``/``offset``"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "AccessHolderList"
+      },
+      "AccessHolderOut": {
+        "properties": {
+          "resource_code": {
+            "type": "string",
+            "title": "Resource Code"
+          },
+          "resource_name": {
+            "type": "string",
+            "title": "Resource Name"
+          },
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "employee_name": {
+            "type": "string",
+            "title": "Employee Name"
+          },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
+          "granted_via": {
+            "$ref": "#/components/schemas/GrantedVia"
+          },
+          "granted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Granted At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "None for access that does not run out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_code",
+          "resource_name",
+          "employee_code",
+          "employee_name",
+          "department_name",
+          "granted_via",
+          "granted_at",
+          "expires_at"
+        ],
+        "title": "AccessHolderOut"
+      },
       "AccessRevokedOut": {
         "properties": {
           "status": {
@@ -9362,6 +9654,29 @@
         ],
         "title": "OnboardedOut"
       },
+      "OwnedResourceOut": {
+        "properties": {
+          "resource_code": {
+            "type": "string",
+            "title": "Resource Code"
+          },
+          "resource_name": {
+            "type": "string",
+            "title": "Resource Name"
+          },
+          "holder_count": {
+            "type": "integer",
+            "title": "Holder Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_code",
+          "resource_name",
+          "holder_count"
+        ],
+        "title": "OwnedResourceOut"
+      },
       "PeoplePage": {
         "properties": {
           "items": {
@@ -11255,6 +11570,11 @@
             "title": "Department Pending",
             "description": "Waiting access requests of my department that another person decides; null for someone who heads no department"
           },
+          "owns_resources": {
+            "type": "boolean",
+            "title": "Owns Resources",
+            "description": "Owner of a resource: show who holds access to it"
+          },
           "can_manage_people": {
             "type": "boolean",
             "title": "Can Manage People",
@@ -11277,6 +11597,7 @@
           "must_change_password",
           "pending_approvals",
           "department_pending",
+          "owns_resources",
           "can_manage_people",
           "ticket_desk"
         ],

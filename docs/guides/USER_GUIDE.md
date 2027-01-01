@@ -70,6 +70,8 @@ Tin nhắn dẫn tới một ticket hoặc yêu cầu phê duyệt được hi�
 
 Trưởng phòng có thêm tab **Của phòng tôi**: yêu cầu quyền của nhân viên trong phòng do người khác duyệt, chỉ để nắm thông tin. Trang chủ báo số yêu cầu đang chờ.
 
+Người sở hữu tài nguyên có thêm tab **Người đang có quyền**: ai đang có quyền vào tài nguyên của mình, cấp từ đâu, ngày cấp và hạn; lọc theo từng tài nguyên. Trang này chỉ để xem, cần gỡ quyền của ai thì báo bộ phận IT.
+
 ## 7. Hàng đợi (nhân viên IT)
 
 - **Hàng đợi:** lọc theo trạng thái, ưu tiên, nhóm, "Của tôi"; tìm theo mã hoặc tiêu đề bằng ô tìm kiếm (mục đầu tiên là **Lọc hàng đợi**). Bấm mã hoặc bấm đúp vào hàng để mở.
